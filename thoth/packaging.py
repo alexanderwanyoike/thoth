@@ -68,6 +68,7 @@ import sys
 if not os.path.isdir({str(osiris_lib / "osiris")!r}):
     print("Osiris is not set up yet; Thoth is set up after it.")
     sys.exit(0)
+sys.path.insert(0, {str(osiris_lib)!r})
 sys.argv[0] = "thoth-setup"
 runpy.run_path({str(setup)!r}, run_name="__main__")
 """
