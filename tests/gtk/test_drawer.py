@@ -448,7 +448,6 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
 
     gi.require_version("GtkSource", "5")
     from gi.repository import GtkSource
-
     from osiris.programs.manifest import parse
     from osiris.programs.programs import Program
 
@@ -551,7 +550,6 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
     from pathlib import Path
 
     from gi.repository import GLib
-
     from osiris.programs.manifest import parse
     from osiris.programs.programs import Program
 

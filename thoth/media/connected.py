@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from osiris.platform import FileSystem
+
 from thoth.media.error import MediaError
 from thoth.media.key import fal_key
 from thoth.media.limit import DailyLimit

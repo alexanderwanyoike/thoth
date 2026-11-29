@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from osiris.platform import CommandRunner, FileSystem, HttpClient, HttpError, Identity
+
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse

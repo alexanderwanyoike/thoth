@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 
 from osiris.platform import HttpError
+
 from thoth.admin import Request
 from thoth.engine import (
     Answered,

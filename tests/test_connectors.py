@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import FakeFileSystem
+
 from thoth.connectors import Connector, State, connectors
 from thoth.engine_config import ENGINE_CONFIG
 
@@ -197,6 +197,7 @@ def test_the_harness_attaches_the_osiris_tools_under_the_name_they_log_by() -> N
     """Each logs its runs as <its name>_<tool>, the action the Engine checks,
     so a different name would hide their steps."""
     from osiris.apps.tool_server import NAME
+
     from thoth.connectors import OWN_TOOLS
 
     assert OWN_TOOLS == NAME

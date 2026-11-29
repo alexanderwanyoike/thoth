@@ -6,8 +6,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import FakeFileSystem
+
 from thoth.media.error import MediaError
 from thoth.media.limit import DailyLimit
 

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-
 from osiris.platform import FakeHttpClient
+
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import ModelRef
 from thoth.opencode import OpencodeAccounts, Service

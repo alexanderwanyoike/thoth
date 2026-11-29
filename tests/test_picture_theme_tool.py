@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from PIL import Image
-
 from osiris.platform import FakeFileSystem
 from osiris.themes.store import FakeThemeStore
+from PIL import Image
+
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, Change, HarnessLog
 from thoth.media.error import MediaError

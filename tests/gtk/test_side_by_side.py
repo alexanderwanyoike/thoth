@@ -8,8 +8,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import main
-
 from osiris.platform import FakeFileSystem
+
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.conversation import Conversation
 from thoth.engine import Event, Finished, PastTurn, Text
@@ -295,6 +295,7 @@ def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth()
     from osiris.platform import FakeRunner
     from osiris.platform.process import Result
     from osiris.programs.programs import Programs
+
     from thoth.engine import FileChange
     from thoth.log import Change
 
@@ -338,6 +339,7 @@ def test_changes_from_the_toolbar_open_each_questions_in_order_newest_last() -> 
     from osiris.platform import FakeRunner
     from osiris.platform.process import Result
     from osiris.programs.programs import Programs
+
     from thoth.log import Change
 
     def show(commit: str) -> str:
@@ -377,6 +379,7 @@ def test_changes_whose_program_is_gone_say_so_on_their_question() -> None:
     """As after the Program the question made was deleted."""
     from osiris.platform import CommandError, FakeRunner
     from osiris.programs.programs import Programs
+
     from thoth.log import Change
 
     show = f"git -C {HOME}/Code/coin-flip show --format= --patch abc"
@@ -409,6 +412,7 @@ def replaced_turn(held: str) -> tuple[App, Any]:
     from osiris.platform import FakeRunner
     from osiris.platform.process import Result
     from osiris.programs.programs import Programs
+
     from thoth.log import Change
 
     def patch(path: str) -> Result:

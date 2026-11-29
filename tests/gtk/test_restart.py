@@ -7,9 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import main
-
 from osiris.platform import FakeFileSystem
 from osiris.provision.upgrade import Upgrade
+
 from thoth.conversation import Conversation
 
 MARKER = Path("/usr/share/osiris/setup-ran")

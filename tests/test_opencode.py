@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import (
     FakeFileSystem,
     FakeHttpClient,
@@ -15,6 +14,7 @@ from osiris.platform import (
     FakeRunner,
     HttpError,
 )
+
 from thoth.engine import (
     Answered,
     Choice,

@@ -4,6 +4,7 @@ answer reaches the Engine (the question tool hung without one)."""
 from __future__ import annotations
 
 from osiris.platform import HttpError
+
 from thoth.engine import Choice, FormAsked, FormField
 from thoth.status import Status
 

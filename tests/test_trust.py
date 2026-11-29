@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from osiris.platform import FakeFileSystem
+
 from thoth.trust import auto_mode_on, turn_auto_mode
 
 HOME = Path("/home/tester")

@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import FakeFileSystem, HttpError
+
 from thoth.admin import Request
 from thoth.engine import (
     Answered,

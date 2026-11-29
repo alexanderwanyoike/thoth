@@ -4,6 +4,7 @@ proposed them, written only when the person keeps one."""
 from __future__ import annotations
 
 from osiris.platform import FakeFileSystem
+
 from tests.test_harness import HOME
 from thoth.engine import Finished
 from thoth.proposals import Proposal, skill_path

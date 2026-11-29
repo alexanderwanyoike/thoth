@@ -6,9 +6,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from mcp.server.mcpserver.exceptions import ToolError
-
 from osiris.apps.session_tools import LOOK, SessionTools
 from osiris.themes.store import ThemeStore
+
 from thoth.apps.picture_tools import TOLD, add_picture_tools
 from thoth.connectors import HARNESS_TOOLS
 from thoth.log import HarnessLog

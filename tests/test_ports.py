@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from osiris.platform import FakeHttpClient
+
 from thoth.accounts import Accounts
 from thoth.engine import Engine
 from thoth.opencode import OpencodeAccounts, OpencodeEngine, Service

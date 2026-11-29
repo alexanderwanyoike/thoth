@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import FakeFileSystem, RealFileSystem
+
 from thoth.media.limit_setting import (
     LIMIT_FILE,
     daily_limit,

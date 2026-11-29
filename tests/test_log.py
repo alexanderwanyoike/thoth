@@ -10,6 +10,7 @@ from pathlib import Path
 
 from osiris.platform import FakeFileSystem
 from osiris.records.tools import RECORD_FILE, ToolRecord
+
 from thoth.log import LOG_FILE, Change, HarnessLog
 
 HOME = Path("/home/tester")

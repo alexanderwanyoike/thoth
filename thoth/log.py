@@ -16,6 +16,7 @@ from typing import Any, Protocol
 
 from osiris.platform import FileSystem
 from osiris.records.lines import JsonLines, now
+
 from thoth.proposals import Proposal
 
 #: Relative to the home: the person's data, not configuration.

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from osiris.platform import FakeRunner
 from osiris.platform.process import CommandError, Result
+
 from thoth.where import branch
 
 TIMER = Path("/home/tester/Code/timer")

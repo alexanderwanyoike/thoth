@@ -9,10 +9,10 @@ from collections.abc import Callable
 from dataclasses import asdict
 
 from mcp.server.mcpserver import MCPServer
-
 from osiris.apps.session_tools import LOOK, UNDOABLE, Logged, explained_by
 from osiris.themes import actions
 from osiris.themes.store import ThemeStore
+
 from thoth.media.error import MediaError
 from thoth.media.pictures import Pictures
 

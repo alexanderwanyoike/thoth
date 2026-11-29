@@ -8,8 +8,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
+
 from thoth.media.connected import USAGE_FILE, ConnectedFal
 from thoth.media.error import MediaError
 from thoth.media.fal import RUN, FalImages

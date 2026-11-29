@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from osiris.platform import FileSystem
+
 from thoth.engine import Event, Failed, Finished
 
 #: Relative to the home: state the Harness keeps, not the person's data.

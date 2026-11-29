@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from osiris.platform import FileSystem
+
 from thoth.engine_config import ENGINE_CONFIG, edit, read
 from thoth.picker import Entry
 

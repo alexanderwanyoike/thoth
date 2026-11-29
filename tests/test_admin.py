@@ -10,8 +10,8 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import replace
 
 import pytest
-
 from osiris.platform.processes import FakeProcesses, Process
+
 from thoth.admin import (
     AGENT_SUDO_SCRIPT,
     ASK_TIMEOUT,

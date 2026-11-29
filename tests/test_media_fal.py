@@ -7,9 +7,9 @@ import json
 from collections.abc import Mapping
 
 import pytest
-
 from osiris.platform import FakeHttpClient, HttpError
 from osiris.platform.http import Body
+
 from thoth.media.error import MediaError
 from thoth.media.fal import RUN, FalImages
 from thoth.media.model_setting import DEFAULT_IMAGE_MODEL

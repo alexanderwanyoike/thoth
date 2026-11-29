@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from osiris.platform import FakeFileSystem
+
 from thoth.changes import credit_shell_commits
 from thoth.engine import FileChange
 from thoth.log import Change, HarnessLog

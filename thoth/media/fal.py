@@ -8,6 +8,7 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from osiris.platform import HttpClient, HttpError
+
 from thoth.media.error import MediaError
 from thoth.media.model_spec import ModelSpec
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 import pytest
-
 from osiris.platform import FakeHttpClient, HttpError
 from osiris.platform.http import Body
+
 from thoth.media.catalog import CATALOG, FalCatalog
 from thoth.media.error import MediaError
 from thoth.media.image_model import ImageModel

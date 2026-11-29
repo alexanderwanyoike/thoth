@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from gi.repository import Adw, Gdk, Gsk, Gtk
 from look import Look
-
 from osiris.apps.user_css import UserCss
 
 from .conftest import settle, widgets
@@ -146,7 +145,6 @@ def test_a_panels_tabs_are_slim_in_every_look(tmp_path: Path) -> None:
 
     from canvas import Canvas
     from gi.repository import GLib
-
     from osiris.programs.manifest import parse
     from osiris.programs.programs import Program
 

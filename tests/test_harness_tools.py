@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
-
 from osiris.platform import FakeFileSystem
+
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.proposals import Proposal

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from osiris.platform import FakeFileSystem
+
 from tests.test_picture_theme_tool import Catalog
 from thoth.media.pictures import Pictures, keep_picture
 

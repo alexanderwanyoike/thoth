@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from osiris.platform import FakeFileSystem
+
 from thoth.media import key as media_key
 
 HOME = Path("/home/tester")

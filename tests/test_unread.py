@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from osiris.platform import FakeFileSystem
+
 from thoth.engine import Failed, Finished, Stopped
 from thoth.unread import UNREAD_FILE, Unread
 

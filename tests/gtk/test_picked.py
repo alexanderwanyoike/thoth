@@ -67,6 +67,7 @@ def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
     from types import SimpleNamespace
 
     from osiris.programs.programs import ProgramError
+
     from tests.test_harness import GPT, HOME
     from thoth.harness import Harness
 
@@ -124,6 +125,7 @@ def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -
     from types import SimpleNamespace
 
     from osiris.platform import FakeFileSystem
+
     from tests.test_harness import GPT, HOME
     from thoth.connectors import Connector, State
     from thoth.harness import Harness

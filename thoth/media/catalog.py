@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from osiris.platform import HttpClient, HttpError
+
 from thoth.media.error import MediaError
 from thoth.media.image_model import ImageModel
 from thoth.media.model_spec import ModelSpec

@@ -44,6 +44,7 @@ def test_a_choice_is_kept_in_the_engines_config_and_read_back() -> None:
     from pathlib import Path
 
     from osiris.platform import FakeFileSystem
+
     from thoth.engine_config import ENGINE_CONFIG
     from thoth.skill_rules import choose_skill, skill_choice
 
