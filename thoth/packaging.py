@@ -36,8 +36,9 @@ REPOSITORY_SERVER = "https://osiris-downloads.alphaneuron.net/thoth/$arch"
 OSIRIS_LIB = "/usr/share/osiris/lib"
 
 #: Sorts after zz-osiris-setup.hook, so Osiris's library is in place first when
-#: both packages change in one transaction.
-HOOK_PATH = "/usr/share/libalpm/hooks/zz-thoth-setup.hook"
+#: both packages change in one transaction, and before snap-pac's
+#: zz-snap-pac-post.hook, so its closing snapshot holds what setup did.
+HOOK_PATH = "/usr/share/libalpm/hooks/zz-osiris-thoth-setup.hook"
 
 HOOK = f"""[Trigger]
 Operation = Install
@@ -80,6 +81,7 @@ import sys
 if not os.path.isdir({str(osiris_lib / "osiris")!r}):
     print("Osiris is not set up yet; Thoth is set up after it.")
     sys.exit(0)
+sys.path.insert(0, {str(osiris_lib)!r})
 sys.argv[0] = "thoth-setup"
 runpy.run_path({str(setup)!r}, run_name="__main__")
 """
@@ -98,6 +100,7 @@ def pkgbuild(version: str, release: int = 1) -> str:
         f"pkgrel={release}\n"
         "pkgdesc='Thoth: the AI built into Osiris'\n"
         "arch=('any')\n"
+        "license=('GPL-3.0-or-later')\n"
         f"url='{URL}'\n"
         f"depends=({quoted})\n"
         "options=('!strip' '!debug')\n"
