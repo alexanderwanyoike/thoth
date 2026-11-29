@@ -1,6 +1,6 @@
 """GTK tests run headless under Xvfb, and skip where there is no GTK 4.
 
-CI has no GTK yet; build/gtktest.py runs these in the Arch container.
+CI has no GTK yet; run them by hand under xvfb-run (README.md).
 """
 
 from __future__ import annotations
@@ -24,11 +24,6 @@ if not Gtk.init_check():
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 sys.path.insert(0, str(APPS / "harness"))
-# Appended, not inserted: both apps have a main.py, and the harness tests
-# import the harness's.
-sys.path.append(str(APPS / "installer"))
-sys.path.append(str(APPS / "appearance"))
-sys.path.append(str(APPS / "switcher"))
 
 
 def settle(until: Callable[[], bool], seconds: float = 3.0) -> bool:
