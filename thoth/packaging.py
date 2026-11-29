@@ -29,8 +29,9 @@ SETUP = "/usr/bin/thoth-setup"
 OSIRIS_LIB = "/usr/share/osiris/lib"
 
 #: Sorts after zz-osiris-setup.hook, so Osiris's library is in place first when
-#: both packages change in one transaction.
-HOOK_PATH = "/usr/share/libalpm/hooks/zz-thoth-setup.hook"
+#: both packages change in one transaction, and before snap-pac's
+#: zz-snap-pac-post.hook, so its closing snapshot holds what setup did.
+HOOK_PATH = "/usr/share/libalpm/hooks/zz-osiris-thoth-setup.hook"
 
 HOOK = f"""[Trigger]
 Operation = Install
