@@ -84,6 +84,15 @@ finds it in `/usr/share/osiris/themes`; for the tests, put an Osiris checkout's
 PYTHONPATH=../osiris/shell/themes xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk
 ```
 
+## Package
+
+Thoth reaches a machine as the `thoth` pacman package, described in
+`thoth/packaging.py`. To build it on Arch, as a normal user:
+
+```
+python3 packaging/build.py
+```
+
 ## Licence
 
 GPL-3.0-or-later, as Osiris.

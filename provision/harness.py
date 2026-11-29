@@ -15,9 +15,9 @@ Lays down:
     /usr/lib/osiris/askpass                 the askpass helper (ADR 0018)
     /usr/lib/osiris/agent-bin/sudo          the agent's sudo
 
-The bar imports the osiris package that provision/themes.py installs into
+The bar imports the osiris package that Osiris's own setup installs into
 /usr/share/osiris/lib, so it runs after that. The Engine, opencode, is a
-package dependency (osiris/iso/package.py), not installed here.
+package dependency (thoth/packaging.py), not installed here.
 """
 import argparse
 import os
@@ -39,7 +39,7 @@ HARNESS_DIR = "/usr/share/osiris/harness"
 LIB_DIR = "/usr/share/thoth/lib"
 MOVED_TO_TOOLS = ("tool_server.py", "theme_store.py", "skin_store.py")
 LAUNCHER_PATH = "/usr/bin/osiris-harness"
-# Enabled in provision/cinnamon.py.
+# Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
 PANEL_BUTTON = "harness@osiris"
 
