@@ -81,3 +81,22 @@ def test_setup_runs_once_osiris_is_set_up(tmp_path: Path) -> None:
     done = run_setup(tmp_path, lib)
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "ran").exists()
+
+
+def test_setup_imports_osiris_from_osiris_library(tmp_path: Path) -> None:
+    """Osiris installs its library only in /usr/share/osiris/lib, so the
+    launcher puts it on the path before the Harness's setup imports osiris."""
+    lib = tmp_path / "lib"
+    (lib / "osiris").mkdir(parents=True)
+    (lib / "osiris" / "__init__.py").write_text("")
+    ran = tmp_path / "ran"
+    script = tmp_path / "setup.py"
+    script.write_text(
+        f"import osiris\nopen({str(ran)!r}, 'w').write(osiris.__file__)\n"
+    )
+    launcher = packaging.setup_launcher(osiris_lib=lib, setup=script)
+    done = subprocess.run(
+        [sys.executable, "-c", launcher], capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    assert ran.read_text() == str(lib / "osiris" / "__init__.py")
