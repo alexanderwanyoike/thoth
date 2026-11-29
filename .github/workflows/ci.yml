@@ -1,0 +1,46 @@
+name: CI
+
+# Tests and static analysis, against the Osiris commit pyproject.toml names.
+# The GTK tests need a display and the GTK stack; they skip here and are run
+# headless by hand until CI has them.
+on:
+  push:
+    branches: [main, dev, "refactor/**", "feature/**", "fix/**"]
+    paths-ignore: ["**/*.md"]
+  pull_request:
+    branches: [main, dev]
+    paths-ignore: ["**/*.md"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+      - name: Format
+        run: ruff format --check .
+
+      - name: Types
+        run: mypy
+
+      - name: Architecture contracts
+        run: lint-imports
+
+      - name: Dead code
+        run: vulture
+
+      - name: Tests
+        run: pytest --cov --cov-report=term-missing
