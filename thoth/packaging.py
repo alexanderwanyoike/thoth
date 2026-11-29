@@ -88,6 +88,7 @@ def pkgbuild(version: str, release: int = 1) -> str:
         f"pkgrel={release}\n"
         "pkgdesc='Thoth: the AI built into Osiris'\n"
         "arch=('any')\n"
+        "license=('GPL-3.0-or-later')\n"
         f"url='{URL}'\n"
         f"depends=({quoted})\n"
         "options=('!strip' '!debug')\n"
