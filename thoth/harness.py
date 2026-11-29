@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
 
-from osiris.harness.admin import Request
-from osiris.harness.engine import (
+from osiris.platform import HttpError
+from thoth.admin import Request
+from thoth.engine import (
     Answered,
     Engine,
     Event,
@@ -26,10 +27,9 @@ from osiris.harness.engine import (
     ToolCalled,
     ToolRequested,
 )
-from osiris.harness.log import HarnessLog
-from osiris.harness.picker import Reference
-from osiris.harness.titles import title_of
-from osiris.platform import HttpError
+from thoth.log import HarnessLog
+from thoth.picker import Reference
+from thoth.titles import title_of
 
 #: Passed to the model with every action the person denies.
 REFUSED = (
@@ -101,7 +101,7 @@ class Harness:
         model: ModelRef | None = None,
         *,
         directory: Path,
-        tools: tuple[str, list[str]] | None = None,
+        tools: Sequence[tuple[str, list[str]]] = (),
         auto_mode: Callable[[], bool] = lambda: False,
     ) -> None:
         """``directory`` is where a Conversation with no Project runs."""
@@ -111,12 +111,12 @@ class Harness:
         self._directory = directory
         #: Where a Conversation with no Project runs.
         self._home = directory
-        #: The tool server, which the Engine keeps per folder.
-        self._tools = tools
+        #: The tool servers, by name and command, which the Engine keeps per folder.
+        self._tools = tuple(tools)
         self._tools_in: set[Path] = set()
         #: Moves run off the main loop, two at once at an answer's end.
         self._attaching = threading.Lock()
-        #: A restart of the tool server held until no answer runs.
+        #: A restart of the tool servers held until no answer runs.
         self._restart_when_idle = False
         self._session: str | None = None
         #: Sessions working on a question, served whichever one is on screen,
@@ -185,22 +185,22 @@ class Harness:
 
     def _ready(self, directory: Path) -> None:
         with self._attaching:
-            if self._tools is None:
-                return
-            name, command = self._tools
-            if directory in self._tools_in and self._engine.has_tools(name, directory):
-                return
-            self._engine.attach_tools(name, command, directory)
+            for name, command in self._tools:
+                if directory in self._tools_in and self._engine.has_tools(
+                    name, directory
+                ):
+                    continue
+                self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
 
     def restart_tools(self) -> None:
-        """Attach the tool server again where it runs now; other folders get a
-        fresh one when next used."""
+        """Attach every tool server again where it runs now; other folders get
+        fresh ones when next used."""
         self._tools_in.clear()
         self._ready(self._directory)
 
     def restart_tools_once_idle(self) -> None:
-        """Restart the tool server now, or once no answer runs: a restart
+        """Restart the tool servers now, or once no answer runs: a restart
         stops any tool call under way."""
         if self._running:
             self._restart_when_idle = True

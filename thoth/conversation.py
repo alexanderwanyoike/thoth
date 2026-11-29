@@ -7,10 +7,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
-from osiris.harness.activity import THINKING, WRITING, Step
-from osiris.harness.admin import Request
-from osiris.harness.detail import patched_file
-from osiris.harness.engine import (
+from thoth.activity import THINKING, WRITING, Step
+from thoth.admin import Request
+from thoth.detail import patched_file
+from thoth.engine import (
     Answered,
     Delivered,
     Event,
@@ -24,13 +24,13 @@ from osiris.harness.engine import (
     ToolCalled,
     ToolFinished,
 )
-from osiris.harness.harness import Allowed, Asking, Decision, Refused
-from osiris.harness.log import Change
-from osiris.harness.markdown import next_step
-from osiris.harness.proposals import Proposal
-from osiris.harness.status import Status
-from osiris.harness.tasks import TASK_TOOL, Task, tasks_of
-from osiris.harness.titles import title_of
+from thoth.harness import Allowed, Asking, Decision, Refused
+from thoth.log import Change
+from thoth.markdown import next_step
+from thoth.proposals import Proposal
+from thoth.status import Status
+from thoth.tasks import TASK_TOOL, Task, tasks_of
+from thoth.titles import title_of
 
 
 class State(Enum):
@@ -52,7 +52,7 @@ class Turn:
     doing: str = THINKING
     error: str = ""
     changes: list[Change] = field(default_factory=list)
-    #: The tool server's runs already shown as steps.
+    #: The runs Osiris's own tool servers logged, already shown as steps.
     served: int = 0
     #: Skills proposed while answering, for the person to keep or not.
     proposals: list[Proposal] = field(default_factory=list)
@@ -288,8 +288,8 @@ class Conversation:
             self.turns[-1].changes = changes
 
     def ran(self, tools: list[str]) -> None:
-        """The tool server's tools run so far for the latest question, as it
-        logged them; each becomes a step once."""
+        """The tools of Osiris's own servers run so far for the latest
+        question, as they logged them; each becomes a step once."""
         if not self.turns:
             return
         turn = self.turns[-1]
@@ -313,7 +313,7 @@ class Conversation:
             turn.tasks = tasks_of(arguments)
             return
         self._inputs[call] = arguments
-        # The catalogue's code is no step: the tool server reports what it ran.
+        # The catalogue's code is no step: the tool servers report what they ran.
         if name and name != "execute":
             turn.steps.append(_ran(name, call, arguments))
             turn.doing = turn.steps[-1].doing

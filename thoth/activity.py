@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from thoth.connectors import OWN_SERVERS
+
 
 def _path(resource: str) -> str:
     """The last two parts of a path; a folder pattern loses its ``*``."""
@@ -84,10 +86,12 @@ PHRASES = {
     "osiris_commit_program": Phrase("Saving", "Saved", "save", what="a change"),
     "osiris_check_program": Phrase("Checking", "Checked", "check", what="the program"),
     "osiris_make_wallpaper": Phrase("Making", "Made", "make", what="a wallpaper"),
-    "osiris_make_picture_theme": Phrase(
+    "osiris_harness_make_picture_theme": Phrase(
         "Making", "Made", "make", what="a theme from a picture"
     ),
 }
+# A Conversation from before the picture tools moved names them the old way.
+PHRASES["osiris_make_picture_theme"] = PHRASES["osiris_harness_make_picture_theme"]
 
 
 @dataclass(frozen=True)
@@ -127,8 +131,7 @@ class Step:
     def _phrase(self) -> Phrase:
         if self.action in PHRASES:
             return PHRASES[self.action]
-        name = self.action.removeprefix("osiris_").replace("_", " ")
-        return Phrase("Using", "Used", "use", what=name)
+        return Phrase("Using", "Used", "use", what=tool_name(self.action))
 
     @property
     def _what(self) -> str:
@@ -150,3 +153,12 @@ def elapsed(seconds: float) -> str:
     """Whole seconds only, so the count steps once a second."""
     minutes, rest = divmod(int(seconds), 60)
     return f"{minutes}m {rest:02d}s" if minutes else f"{rest}s"
+
+
+def tool_name(action: str) -> str:
+    """An action in words, without the name of the server that offers it.
+    Longest first, as the Harness's own tools' name starts with the other."""
+    for server in sorted(OWN_SERVERS, key=len, reverse=True):
+        if action.startswith(f"{server}_"):
+            return action.removeprefix(f"{server}_").replace("_", " ")
+    return action.replace("_", " ")

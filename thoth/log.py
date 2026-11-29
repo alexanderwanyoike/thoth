@@ -7,15 +7,16 @@ deleting a Conversation, which erases it from here too (CONTEXT.md).
 
 from __future__ import annotations
 
-import json
-from collections.abc import Callable, Mapping
+import heapq
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
-from osiris.harness.proposals import Proposal
 from osiris.platform import FileSystem
+from osiris.records.lines import JsonLines, now
+from thoth.proposals import Proposal
 
 #: Relative to the home: the person's data, not configuration.
 LOG_FILE = ".local/share/osiris/harness/log.jsonl"
@@ -37,8 +38,26 @@ def _made_by(change: Mapping[str, Any], asking: str) -> str:
     return session if isinstance(session, str) else asking
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
+def _in_time_order(
+    sources: Sequence[list[dict[str, Any]]],
+) -> list[tuple[dict[str, Any], int]]:
+    """Every entry with the index of the source it came from, merged by time.
+    Merged, never sorted, so each source keeps the order it was written in even
+    when a clock stepped back, and entries from one instant come in the
+    sources' order."""
+    tagged = [[(entry, at) for entry in entries] for at, entries in enumerate(sources)]
+    return list(heapq.merge(*tagged, key=lambda pair: str(pair[0]["time"])))
+
+
+class Record(Protocol):
+    """Another program's record of what it did for the Harness's sessions,
+    in the log's own line shape, such as the Osiris tools'."""
+
+    def entries(self) -> list[dict[str, Any]]: ...
+
+    def keep(self, entries: Iterable[dict[str, Any]]) -> None:
+        """Write the record again with only ``entries``."""
+        ...
 
 
 class HarnessLog:
@@ -46,15 +65,15 @@ class HarnessLog:
         self,
         files: FileSystem,
         path: Path,
-        clock: Callable[[], datetime] = _now,
+        clock: Callable[[], datetime] = now,
+        records: Sequence[Record] = (),
     ) -> None:
-        self._files = files
-        self._path = path
-        self._clock = clock
+        self._lines = JsonLines(files, path, clock)
+        #: Read as part of the log, in time order; written only by their owners.
+        self._records = tuple(records)
 
     def write(self, kind: str, **fields: object) -> None:
-        entry = {"time": self._clock().isoformat(), "kind": kind, **fields}
-        self._files.append(self._path, json.dumps(entry, ensure_ascii=False) + "\n")
+        self._lines.write(kind, **fields)
 
     def programs_worked_on(self) -> list[tuple[str, str]]:
         """Each session that changed a Program, and the first Program it changed."""
@@ -81,15 +100,21 @@ class HarnessLog:
         return list(changed)
 
     def forget(self, session: str) -> None:
-        """Erase everything logged for a deleted Conversation."""
-        kept = []
-        current = ""
-        for entry in self._entries():
-            current = entry.get("session", current)
-            if current != session:
-                kept.append(json.dumps(entry, ensure_ascii=False) + "\n")
-        if self._files.exists(self._path):
-            self._files.write(self._path, "".join(kept))
+        """Erase everything logged for a deleted Conversation, from the log and
+        each record: what its questions show, by the same rule (_made_by), so
+        an entry naming no session goes with the question asked last before
+        it, in whichever file that is."""
+        sources = self._sources()
+        kept: list[list[dict[str, Any]]] = [[] for _ in sources]
+        asking = ""
+        for entry, source in _in_time_order(sources):
+            if entry["kind"] == "sent":
+                asking = entry.get("session", "")
+            if _made_by(entry, asking) != session:
+                kept[source].append(entry)
+        self._lines.keep(kept[0])
+        for record, entries in zip(self._records, kept[1:], strict=True):
+            record.keep(entries)
 
     def tokens_spent(self, session: str) -> int:
         """The tokens a session's answers used, counted as the drawer counts
@@ -103,9 +128,11 @@ class HarnessLog:
         )
 
     def _entries(self) -> list[dict[str, Any]]:
-        if not self._files.exists(self._path):
-            return []
-        return [json.loads(line) for line in self._files.read(self._path).splitlines()]
+        return [entry for entry, _source in _in_time_order(self._sources())]
+
+    def _sources(self) -> list[list[dict[str, Any]]]:
+        """The log's own entries first, then each record's."""
+        return [self._lines.entries(), *(r.entries() for r in self._records)]
 
     def asked_at(self, session: str) -> datetime | None:
         """When the session was last asked a question."""
@@ -135,8 +162,8 @@ class HarnessLog:
         )
 
     def ran_by_question(self, session: str) -> list[list[str]]:
-        """For each question the session was asked, the tool server's tools
-        that ran while answering it, as the Engine names them."""
+        """For each question the session was asked, the tools of Osiris's own
+        servers that ran while answering it, as the Engine names them."""
         return self._by_question(session, "ran", lambda e: str(e["tool"]))
 
     def _by_question[T](
