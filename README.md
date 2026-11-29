@@ -35,10 +35,12 @@ pip install -e ".[dev]"
 ruff check . && ruff format --check . && mypy && lint-imports && vulture && pytest
 ```
 
-The GTK tests need a display and the GTK stack:
+The GTK tests need a display, the GTK stack, and Osiris's theme engine, which
+is not in the osiris package yet: the window's `look.py` imports it from an
+Osiris checkout's `shell/themes`, or `/usr/share/osiris/themes` on a machine.
 
 ```
-xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk
+PYTHONPATH=../osiris/shell/themes xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk
 ```
 
 ## Licence
