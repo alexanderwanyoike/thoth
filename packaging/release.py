@@ -66,7 +66,7 @@ def main() -> None:
     # makepkg refuses to run as root.
     run(
         "runuser", "-u", "builder", "--", sys.executable,
-        str(REPO / "packaging" / "build.py"), version, "--out", str(out),
+        str(REPO / "packaging" / "build.py"), "--version", version, "--out", str(out),
     )  # fmt: skip
     built = sorted(out.glob("thoth-*.pkg.tar.zst"))
     built = [path for path in built if "-debug-" not in path.name]
