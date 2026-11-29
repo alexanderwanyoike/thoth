@@ -52,7 +52,9 @@ def test_setup_runs_on_install_and_upgrade_after_osiris_own() -> None:
     assert "Target = thoth\n" in hook
     assert f"Exec = {packaging.SETUP}\n" in hook
     name = Path(packaging.HOOK_PATH).name
-    assert name > "zz-osiris-setup.hook"
+    # pacman runs hooks in name order: after Osiris's setup, and before
+    # snap-pac's closing snapshot, so that snapshot holds what this did.
+    assert "zz-osiris-setup.hook" < name < "zz-snap-pac-post.hook"
 
 
 def run_setup(tmp_path: Path, osiris_lib: Path) -> subprocess.CompletedProcess[str]:
