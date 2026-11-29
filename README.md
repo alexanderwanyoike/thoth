@@ -1,12 +1,10 @@
 # Thoth
 
-Thoth is the AI built into [Osiris](https://osiris.alphaneuron.net/), a Linux
-desktop you can ask for things. Press Super+A and it opens beside your
-desktop. Type what you want: an app, a new look, a change to how your
-computer is set up. It does the work in front of you and asks before anything
-it should not do alone.
-
-The person sees it called Osiris. In the code it is the Harness.
+Thoth is the agentic development environment built into
+[Osiris](https://osiris.alphaneuron.net/), a Linux desktop you can ask for
+things. Press Super+A and it opens beside your desktop. Type what you want: an
+app, a new look, a change to how your computer is set up. It does the work in
+front of you and asks before anything it should not do alone.
 
 ![Thoth beside the desktop, having just built Focus Timer: the timer runs next to it, and its card offers Try and Install](docs/screenshots/home.png)
 
@@ -28,7 +26,7 @@ The person sees it called Osiris. In the code it is the Harness.
   asks for it in the Conversation, and the password goes to sudo only. Turn on
   Allow everything when you trust the task.
 - **Keeps a record.** Everything sent to a model and every action taken is
-  kept in the Harness log, as plain text you can read.
+  kept in a log, as plain text you can read.
 
 ![Thoth expanded: the Conversation that made Focus Timer, beside cards for its folder, MCP servers, context and changes, and the app's code on the Canvas](docs/screenshots/agent.png)
 
@@ -56,11 +54,12 @@ the commit `pyproject.toml` names, and Osiris never uses Thoth's. The
 decisions behind it are Osiris's
 [ADRs](https://github.com/alexanderwanyoike/osiris/tree/dev/docs/adr) (0015 to
 0021 above all); new decisions start at ADR 0001 here. The words are defined in
-[CONTEXT.md](CONTEXT.md).
+[CONTEXT.md](CONTEXT.md). Older code and paths still call Thoth the Harness
+(`HarnessLog`, `apps/harness/`); renaming them is planned.
 
 ```
-thoth/              the Harness: Conversations, the Engine port and its
-                    opencode adapter, the Harness log, permissions, media
+thoth/              Thoth's core: Conversations, the Engine port and its
+                    opencode adapter, the log, permissions, media
 thoth/apps/         Thoth's own tool servers
 thoth/resources/    the reviewer agent and skill given to the Engine
 apps/harness/       the GTK window, its Cinnamon applet and extension, Skins
