@@ -17,6 +17,7 @@ def test_the_package_is_thoth_at_the_version_given() -> None:
     assert "pkgname=thoth\n" in built
     assert "pkgver=0.1.0\n" in built
     assert "arch=('any')\n" in built
+    assert "license=('GPL-3.0-or-later')\n" in built
 
 
 @pytest.mark.parametrize("version", ["", "0.1.0-rc1"])
