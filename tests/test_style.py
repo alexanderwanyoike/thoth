@@ -8,8 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-
 from osiris.model.colour import Colour
+
 from thoth.markdown import InlineStyle
 from thoth.style import (
     DEFAULT_SKIN,
@@ -22,7 +22,8 @@ from thoth.style import (
     source_scheme,
 )
 
-THEMES = Path(__file__).resolve().parent.parent / "shell" / "themes"
+# Copies of two of the Themes Osiris ships, which live in its repository.
+THEMES = Path(__file__).resolve().parent / "fixtures" / "themes"
 
 
 def theme(name: str) -> dict[str, object]:
