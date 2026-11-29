@@ -41,6 +41,15 @@ The GTK tests need a display and the GTK stack:
 xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk
 ```
 
+## Package
+
+Thoth reaches a machine as the `thoth` pacman package, described in
+`thoth/packaging.py`. To build it on Arch, as a normal user:
+
+```
+python3 packaging/build.py 0.1.0
+```
+
 ## Licence
 
 GPL-3.0-or-later, as Osiris.
