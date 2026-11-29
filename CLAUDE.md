@@ -1,0 +1,29 @@
+# Thoth - Project Context
+
+Thoth is the Harness: the AI built into Osiris. It moved here from the osiris
+repository and is built for Osiris only. See [README.md](README.md) for the
+layout and [CONTEXT.md](CONTEXT.md) for the words; use them as defined there.
+The decisions behind it are Osiris's ADRs (0015 to 0021 above all).
+
+## Hard rules
+
+- **One way only.** Thoth may use Osiris's code; Osiris never uses Thoth's. The
+  contracts in `.importlinter` hold Thoth to Osiris's lower layers.
+- **No bash that we author.** Every process is spawned as an argv array through
+  Osiris's process adapter, never `bash -c` or `shell=True`.
+- **No emojis** in code, configs, docs, commit messages or PR descriptions.
+- **Research before implementation.** Do not guess an API, a flag or a format.
+
+## Engineering discipline
+
+- Strict red, green, refactor: one behaviour per cycle, a failing test first,
+  committed on its own, then the least code that passes it. The GTK layer too:
+  drive widgets headless under Xvfb.
+- Atomic commits: a failing test, the code that passes it, a refactor, a
+  rename and a formatting change are separate commits. Commit messages say why.
+- ruff (complexity 10), mypy --strict, lint-imports, vulture and pytest all
+  pass before a PR, run as CI does.
+- Runtime paths stay where they were in Osiris (`~/.config/osiris/harness`,
+  `~/.local/share/osiris/harness`, `/usr/share/osiris/harness`, the D-Bus
+  name `dev.osiris.Harness`), so a machine moving to this repository's
+  package keeps the person's data.
