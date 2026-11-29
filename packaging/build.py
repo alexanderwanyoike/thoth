@@ -58,8 +58,14 @@ def main() -> None:
     stage(args.out, args.version)
     # --nodeps: the build host need not have Osiris installed to package
     # something that depends on it.
+    # Here and by this name, whatever a ~/.makepkg.conf says, as the release
+    # looks for exactly one thoth-*.pkg.tar.zst in this folder.
+    env = {**os.environ, "PKGDEST": str(args.out), "PKGEXT": ".pkg.tar.zst"}
     subprocess.run(
-        ["makepkg", "--force", "--nodeps", "--noconfirm"], cwd=args.out, check=True
+        ["makepkg", "--force", "--nodeps", "--noconfirm"],
+        cwd=args.out,
+        env=env,
+        check=True,
     )
 
 
