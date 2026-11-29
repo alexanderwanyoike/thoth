@@ -25,6 +25,13 @@ PAYLOAD = ("thoth", "apps/harness", "provision")
 
 SETUP = "/usr/bin/thoth-setup"
 
+#: The pacman repository Thoth is published to, apart from Osiris's, on the
+#: same bucket and signed with the same key. Each repository has one writer, so
+#: a Thoth release and an Osiris release never race on one database.
+REPOSITORY = "thoth"
+REPOSITORY_SERVER = "https://osiris-downloads.alphaneuron.net/thoth/$arch"
+
+
 #: Osiris's library, which Thoth's setup and Thoth itself import from.
 OSIRIS_LIB = "/usr/share/osiris/lib"
 
@@ -55,6 +62,27 @@ RUNTIME = (
 
 def depends() -> list[str]:
     return sorted({f"osiris>={OLDEST_OSIRIS}", *RUNTIME})
+
+
+def published_folder(arch: str) -> str:
+    """The bucket's folder REPOSITORY_SERVER reads for ``arch``."""
+    return f"{REPOSITORY}/{arch}"
+
+
+def published_files(names: list[str]) -> list[str]:
+    """Which of a release's build files are uploaded, in order: the package and
+    its signature, then the database, so it never names a package not yet
+    there. Debug packages, the build tree and repo-add's backups stay behind."""
+    ours = [
+        name
+        for name in names
+        if name.startswith((f"{NAME}-", f"{REPOSITORY}."))
+        and "-debug-" not in name
+        and not name.endswith(".old")
+    ]
+    packages = sorted(n for n in ours if n.endswith((".pkg.tar.zst", ".sig")))
+    databases = sorted(n for n in ours if n not in packages)
+    return packages + databases
 
 
 def setup_launcher(osiris_lib: Path, setup: Path) -> str:

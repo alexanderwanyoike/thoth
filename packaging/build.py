@@ -1,6 +1,6 @@
 """Build the `thoth` package.
 
-    python3 packaging/build.py VERSION [--out build/package]
+    python3 packaging/build.py [--version 0.1.0] [--out build/package]
 
 Run as a normal user: makepkg refuses to run as root. What goes into the
 package is described in thoth/packaging.py; this only stages the files and
@@ -17,6 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+import thoth  # noqa: E402
 from thoth import packaging  # noqa: E402
 
 
@@ -49,7 +50,7 @@ def stage(directory: Path, version: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version")
+    parser.add_argument("--version", default=thoth.__version__)
     parser.add_argument("--out", type=Path, default=REPO / "build" / "package")
     args = parser.parse_args()
     if os.geteuid() == 0:

@@ -50,7 +50,7 @@ Thoth reaches a machine as the `thoth` pacman package, described in
 `thoth/packaging.py`. To build it on Arch, as a normal user:
 
 ```
-python3 packaging/build.py 0.1.0
+python3 packaging/build.py
 ```
 
 ## Licence
