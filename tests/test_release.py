@@ -1,0 +1,25 @@
+"""A Thoth release: a tag builds the package and publishes it to the [thoth]
+pacman repository, apart from Osiris's."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import thoth
+from thoth import packaging
+
+ROOT = Path(__file__).parent.parent
+
+
+def test_the_code_says_the_version_the_project_does() -> None:
+    """A tag must name the code's own version; the project names it too."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert thoth.__version__ == project["version"]
+
+
+def test_the_repository_is_published_where_pacman_reads_it() -> None:
+    """pacman fills in $arch; the release uploads to the same folder."""
+    assert packaging.REPOSITORY == "thoth"
+    assert packaging.REPOSITORY_SERVER.endswith("/thoth/$arch")
+    assert packaging.published_folder("x86_64") == "thoth/x86_64"
