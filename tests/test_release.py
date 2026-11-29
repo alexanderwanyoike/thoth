@@ -23,3 +23,33 @@ def test_the_repository_is_published_where_pacman_reads_it() -> None:
     assert packaging.REPOSITORY == "thoth"
     assert packaging.REPOSITORY_SERVER.endswith("/thoth/$arch")
     assert packaging.published_folder("x86_64") == "thoth/x86_64"
+
+
+#: What a release's build folder holds once the package is signed and indexed.
+BUILT = [
+    "PKGBUILD",
+    "pkg",
+    "root",
+    "src",
+    "thoth-0.1.0-1-any.pkg.tar.zst",
+    "thoth-0.1.0-1-any.pkg.tar.zst.sig",
+    "thoth-debug-0.1.0-1-any.pkg.tar.zst",
+    "thoth.db",
+    "thoth.db.tar.gz",
+    "thoth.files",
+    "thoth.files.tar.gz",
+    "thoth.db.tar.gz.old",
+]
+
+
+def test_a_release_uploads_the_package_then_the_database_and_nothing_else() -> None:
+    """The database last, so it never names a package not yet there; no
+    debug package, no build tree, no repo-add backup."""
+    assert packaging.published_files(BUILT) == [
+        "thoth-0.1.0-1-any.pkg.tar.zst",
+        "thoth-0.1.0-1-any.pkg.tar.zst.sig",
+        "thoth.db",
+        "thoth.db.tar.gz",
+        "thoth.files",
+        "thoth.files.tar.gz",
+    ]
