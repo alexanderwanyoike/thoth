@@ -4,7 +4,7 @@
 
 Run as root in archlinux:latest by .github/workflows/release.yml, from a copy
 of this repository installed into a virtual environment (with osiris, which
-says what a tag must be and in what order a repository is uploaded). The
+says what a tag must be). The
 package is built by packaging/build.py, signed with the key in
 PACKAGE_SIGNING_KEY, indexed into the thoth database and published to
 thoth/x86_64/ in the bucket through rclone, configured by the RCLONE_CONFIG_R2_*
@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 from osiris.iso.package import SIGNING_KEY
-from osiris.iso.release import ReleaseError, publish_order, version_from_tag
+from osiris.iso.release import ReleaseError, version_from_tag
 
 import thoth
 from thoth import packaging
@@ -76,14 +76,7 @@ def main() -> None:
     run("repo-add", str(out / f"{packaging.REPOSITORY}.db.tar.gz"), str(built[0]))
 
     destination = f"r2:{args.bucket}/{packaging.published_folder('x86_64')}/"
-    files = [
-        path.name
-        for path in out.iterdir()
-        if path.name.startswith((f"{packaging.NAME}-", f"{packaging.REPOSITORY}."))
-        and "-debug-" not in path.name
-    ]
-    uploads, databases = publish_order(files)
-    for name in uploads + databases:
+    for name in packaging.published_files([path.name for path in out.iterdir()]):
         # The databases are symlinks to their archives; upload what they name.
         run("rclone", "copy", "--copy-links", str(out / name), destination)
     print(f"RELEASED thoth {version} to {destination}", flush=True)
