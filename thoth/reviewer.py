@@ -21,7 +21,7 @@ SHIPPED = (
 
 
 def write_reviewer(files: FileSystem, home: Path) -> None:
-    resources = Resources()
+    resources = Resources("thoth.resources")
     for name in SHIPPED:
         target = home / ENGINE_DIR / name
         if not files.exists(target):
