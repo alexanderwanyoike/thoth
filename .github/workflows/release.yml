@@ -1,0 +1,55 @@
+name: Release
+
+# Builds the thoth package for a tag such as v0.1.0, signs it with the Osiris
+# key and publishes it to the [thoth] pacman repository in the R2 bucket served
+# at https://osiris-downloads.alphaneuron.net/thoth/$arch. The work is in
+# packaging/release.py; this only gives it an Arch container to run in.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  BUCKET: osiris-releases
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start an Arch container
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACL: private
+          # The token can write objects but not list or create buckets.
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+        run: >-
+          docker run --detach --name build
+          --volume ${{ github.workspace }}:/src:ro
+          --env RCLONE_CONFIG_R2_TYPE --env RCLONE_CONFIG_R2_PROVIDER
+          --env RCLONE_CONFIG_R2_ACCESS_KEY_ID --env RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+          --env RCLONE_CONFIG_R2_ENDPOINT --env RCLONE_CONFIG_R2_ACL
+          --env RCLONE_CONFIG_R2_NO_CHECK_BUCKET --env PACKAGE_SIGNING_KEY
+          archlinux:latest sleep infinity
+
+      - run: docker exec build pacman -Syu --noconfirm python git
+
+      # A writable copy, installed with osiris into a virtual environment.
+      - run: docker exec build mkdir -p /work
+      - run: docker exec build cp -a /src /work/src
+      - run: docker exec build python -m venv /work/venv
+      - run: docker exec build /work/venv/bin/pip install /work/src
+
+      - name: Build and publish
+        run: >-
+          docker exec -w /work/src build /work/venv/bin/python packaging/release.py
+          ${{ github.ref_name }} --bucket ${{ env.BUCKET }}
