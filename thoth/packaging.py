@@ -25,6 +25,13 @@ PAYLOAD = ("thoth", "apps/harness", "provision")
 
 SETUP = "/usr/bin/thoth-setup"
 
+#: The pacman repository Thoth is published to, apart from Osiris's, on the
+#: same bucket and signed with the same key. Each repository has one writer, so
+#: a Thoth release and an Osiris release never race on one database.
+REPOSITORY = "thoth"
+REPOSITORY_SERVER = "https://osiris-downloads.alphaneuron.net/thoth/$arch"
+
+
 #: Osiris's library, which Thoth's setup and Thoth itself import from.
 OSIRIS_LIB = "/usr/share/osiris/lib"
 
@@ -54,6 +61,11 @@ RUNTIME = (
 
 def depends() -> list[str]:
     return sorted({f"osiris>={OLDEST_OSIRIS}", *RUNTIME})
+
+
+def published_folder(arch: str) -> str:
+    """The bucket's folder REPOSITORY_SERVER reads for ``arch``."""
+    return f"{REPOSITORY}/{arch}"
 
 
 def setup_launcher(osiris_lib: Path, setup: Path) -> str:
