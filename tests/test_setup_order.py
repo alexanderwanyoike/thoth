@@ -1,5 +1,5 @@
-"""The order of thoth-setup's steps, read from its source: running it writes
-into the system's folders."""
+"""The order of thoth-setup's steps, read from its source because running it
+writes into the system's folders."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ SETUP = Path(__file__).parent.parent / "provision" / "harness.py"
 
 
 def steps() -> list[str]:
-    """main()'s statements of every kind, in order, but for what it prints."""
+    """The statements in main(), in order, without the print calls."""
     tree = ast.parse(SETUP.read_text(), str(SETUP))
     main = next(
         node

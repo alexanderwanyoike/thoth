@@ -1,8 +1,8 @@
 """The mark each run of thoth-setup leaves for a window already running.
 
 osiris-setup leaves its own (osiris/provision/upgrade.py). The window watches
-both: it runs on Osiris's code and Thoth's, and either can be upgraded without
-the other.
+both, because it runs on Osiris's code and Thoth's, and either can be upgraded
+without the other.
 """
 
 from __future__ import annotations

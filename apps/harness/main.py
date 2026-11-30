@@ -786,7 +786,7 @@ class Drawer(Gtk.ApplicationWindow):
 
 
 def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
-    """The marks the window restarts on (see thoth/upgrade.py)."""
+    """What the window restarts after (see thoth/upgrade.py)."""
     return Upgrade(files), Upgrade(files, THOTH_MARKER)
 
 
