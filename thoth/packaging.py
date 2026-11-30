@@ -14,7 +14,7 @@ NAME = "thoth"
 URL = "https://github.com/alexanderwanyoike/thoth"
 
 #: The first Osiris release that carries the split, so the oldest Thoth works
-#: with. pyproject.toml names the same Osiris, by commit until it is tagged.
+#: with. pyproject.toml pins the same Osiris, by the commit of its tag.
 OLDEST_OSIRIS = "0.6.0"
 
 #: Where the package puts the tree its setup installs from.

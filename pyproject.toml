@@ -7,9 +7,9 @@ license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
     # Thoth is built for Osiris only, and uses its code (never the reverse).
-    # The oldest Osiris it works with, named once; pinned to a commit until
-    # Osiris tags a release that carries the split.
-    "osiris @ git+https://github.com/alexanderwanyoike/osiris@359b5c14035ce06670c09909f43522345e7e157b",
+    # The oldest Osiris it works with, named once: v0.6.0, the first release
+    # that carries the split. Pinned to the tag's commit, as a tag can move.
+    "osiris @ git+https://github.com/alexanderwanyoike/osiris@6c05e04382cef7006f1fcaf08daddf66f9601c58",
     # Parses the model's answers; Arch packages it as python-markdown-it-py.
     "markdown-it-py>=4.0",
     # The Harness's own tool server. Pinned to the python-mcp Arch ships.
