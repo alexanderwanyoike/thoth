@@ -36,7 +36,6 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
 
 @pytest.mark.parametrize("marker", [OSIRIS, THOTH])
 def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
-    """It runs on Osiris's code and Thoth's, and either setup can run alone."""
     app = harness(upgraded=True, marker=marker)
     main.Application._restart_if_upgraded(app)
     assert app.quits == 1

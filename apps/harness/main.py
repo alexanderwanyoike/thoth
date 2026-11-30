@@ -786,7 +786,7 @@ class Drawer(Gtk.ApplicationWindow):
 
 
 def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
-    """Osiris's setup and Thoth's, either of which can run alone."""
+    """The marks the window restarts on (see thoth/upgrade.py)."""
     return Upgrade(files), Upgrade(files, THOTH_MARKER)
 
 
