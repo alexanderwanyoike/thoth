@@ -131,11 +131,13 @@ from thoth.style import ring_colours, token_colours  # noqa: E402
 from thoth.settings import Models, load_models, save_models  # noqa: E402
 from thoth.trust import auto_mode_on, turn_auto_mode  # noqa: E402
 from thoth.unread import Unread  # noqa: E402
+from thoth.upgrade import MARKER as THOTH_MARKER  # noqa: E402
 from osiris.programs.programs import ProgramError, Programs  # noqa: E402
 from osiris.provision.upgrade import Upgrade  # noqa: E402
 from osiris.records.tools import RECORD_FILE, ToolRecord  # noqa: E402
 from osiris.platform import (  # noqa: E402
     CommandError,
+    FileSystem,
     HttpError,
     ProcFs,
     RealFileSystem,
@@ -145,7 +147,7 @@ from osiris.platform import (  # noqa: E402
 )
 
 APP_ID = "dev.osiris.Harness"
-#: Seconds between looks at whether Osiris was upgraded under the Harness.
+#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
 UPGRADE_POLL = 10
 # Matches WIDTH in harness-drawer@osiris, which sizes the window to the
 # monitor's full height.
@@ -783,6 +785,11 @@ class Drawer(Gtk.ApplicationWindow):
             GLib.idle_add(lambda: adjustment.set_value(adjustment.get_upper()))
 
 
+def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
+    """Osiris's setup and Thoth's, either of which can run alone."""
+    return Upgrade(files), Upgrade(files, THOTH_MARKER)
+
+
 class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID)
@@ -814,7 +821,7 @@ class Application(Adw.Application):
         self.program_busy: dict[str, str] = {}
         self.program_problem: dict[str, str] = {}
         self.open = False
-        self.upgrade = Upgrade(self.files)
+        self.upgrades = watched_upgrades(self.files)
         self.processes = ProcFs()
         self.uid = os.getuid()
         #: The Engine's process, which the agent's commands descend from.
@@ -861,11 +868,11 @@ class Application(Adw.Application):
         GLib.timeout_add_seconds(UPGRADE_POLL, self._restart_if_upgraded)
 
     def _restart_if_upgraded(self) -> bool:
-        """Quit once Osiris is upgraded under it and nothing is under way;
-        D-Bus starts the new code on the next Super+A."""
+        """Quit once Osiris or Thoth is upgraded under it and nothing is under
+        way; D-Bus starts the new code on the next Super+A."""
         in_use = (self.open or self.conversation.busy
                   or bool(self.backgrounded) or bool(self.program_busy))
-        if not self.upgrade.restart_due(in_use=in_use):
+        if not any(each.restart_due(in_use=in_use) for each in self.upgrades):
             return GLib.SOURCE_CONTINUE
         self.quit()
         return GLib.SOURCE_REMOVE
