@@ -10,6 +10,8 @@ on:
   pull_request:
     branches: [main, dev]
     paths-ignore: ["**/*.md"]
+  # A push of Markdown alone starts nothing, so a run can also be asked for.
+  workflow_dispatch:
 
 jobs:
   check:
