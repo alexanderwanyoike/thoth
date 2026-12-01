@@ -7,34 +7,36 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import main
+import pytest
 from osiris.platform import FakeFileSystem
-from osiris.provision.upgrade import Upgrade
 
 from thoth.conversation import Conversation
 
-MARKER = Path("/usr/share/osiris/setup-ran")
+OSIRIS = Path("/usr/share/osiris/setup-ran")
+THOTH = Path("/usr/share/thoth/setup-ran")
 
 
-def harness(upgraded: bool, **state: object) -> SimpleNamespace:
+def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNamespace:
     files = FakeFileSystem()
     app = SimpleNamespace(
         open=False,
         conversation=Conversation(),
         backgrounded={},
         program_busy={},
-        upgrade=Upgrade(files, MARKER),
+        upgrades=main.watched_upgrades(files),
         quits=0,
     )
     app.quit = lambda: setattr(app, "quits", app.quits + 1)
     for name, value in state.items():
         setattr(app, name, value)
     if upgraded:
-        files.write(MARKER, "0.1.0 2\n")
+        files.write(marker, "0.1.0 2\n")
     return app
 
 
-def test_an_upgraded_harness_put_away_quits() -> None:
-    app = harness(upgraded=True)
+@pytest.mark.parametrize("marker", [OSIRIS, THOTH])
+def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
+    app = harness(upgraded=True, marker=marker)
     main.Application._restart_if_upgraded(app)
     assert app.quits == 1
 

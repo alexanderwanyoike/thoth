@@ -14,6 +14,7 @@ Lays down:
     /usr/share/icons/hicolor/scalable/apps/osiris-maker-*     model makers' logos
     /usr/lib/osiris/askpass                 the askpass helper (ADR 0018)
     /usr/lib/osiris/agent-bin/sudo          the agent's sudo
+    /usr/share/thoth/setup-ran              the mark a running Thoth restarts on
 
 The bar imports the osiris package that Osiris's own setup installs into
 /usr/share/osiris/lib, so it runs after that. The Engine, opencode, is a
@@ -24,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -33,6 +35,8 @@ from thoth.admin import (  # noqa: E402
     HELPER,
     HELPER_SCRIPT,
 )
+from thoth.upgrade import mark_setup  # noqa: E402
+from osiris.platform import RealFileSystem  # noqa: E402
 
 HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.
@@ -142,6 +146,8 @@ def main() -> None:
     subprocess.run(run_quietly, check=False)
     print(f"  logos -> {icons}")
     install_admin_scripts()
+    # Last, so a running Thoth that sees it restarts onto finished code.
+    mark_setup(RealFileSystem(), time.time_ns())
     print("HARNESS_INSTALLED")
 
 
