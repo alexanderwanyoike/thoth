@@ -48,7 +48,12 @@ FILES_OVER_400 = Measure(
     lambda root: sum(count > FILE_LIMIT for count in line_counts(root)),
 )
 
-MEASURES: tuple[Measure, ...] = (FILES_OVER_400,)
+LARGEST_FILE = Measure(
+    "largest file (lines)",
+    lambda root: max(line_counts(root), default=0),
+)
+
+MEASURES: tuple[Measure, ...] = (FILES_OVER_400, LARGEST_FILE)
 
 
 def main(
