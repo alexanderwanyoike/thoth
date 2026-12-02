@@ -298,3 +298,17 @@ def test_a_number_that_got_better_must_be_stored(
 
     assert status == 1
     assert "store it with --update" in capsys.readouterr().err
+
+
+def test_a_new_number_must_be_stored(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(tmp_path, "thoth/small.py", lines(10))
+    saved = baseline(tmp_path, {})
+
+    status = scorecard.main(
+        [str(tmp_path), str(saved)], measures=(scorecard.FILES_OVER_400,)
+    )
+
+    assert status == 1
+    assert "store it with --update" in capsys.readouterr().err
