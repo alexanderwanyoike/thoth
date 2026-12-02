@@ -5,6 +5,6 @@
   "switched-off checks without a reason": 183,
   "imports the contracts ignore": 17,
   "copied blocks": 5,
-  "size-limit breaches": 12,
+  "size-limit breaches": 11,
   "coverage (percent)": 98
 }
