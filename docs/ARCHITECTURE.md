@@ -92,8 +92,8 @@ Each module has up to four layers, and only the ones it needs:
   FAL, files on disk.
 
 The import order, top to bottom, is `adapters > application > ports > domain`.
-A layer may import only the layers below it. Adapters are at the top because
-they import the ports and domain types they implement.
+A layer may import only the layers below it. [Thoth ADR 0001](adr/0001-a-modular-monolith-with-layers-in-each-module.md)
+says why adapters are at the top.
 
 ## Dependency injection
 
@@ -105,8 +105,8 @@ they import the ports and domain types they implement.
   passes in.
 - When the Engine reconnects, the Engine connection swaps its adapter. The use
   cases keep their references.
-- Until the Engine connects, a not-connected Engine stands in, so no code
-  checks for `None`.
+- Until the Engine connects, a not-connected Engine stands in (Null Object,
+  under Patterns).
 
 There is no IoC container. [ADR 0002](adr/0002-dependency-injection-by-hand.md)
 says why, and when to look again.
@@ -132,8 +132,9 @@ says why, and when to look again.
 
 Engines and Media providers register in `bootstrap` under a name, in a typed
 registry. Skins and tool servers are data, read from files. What a person adds
-arrives as MCP servers and skill files, so Thoth has no plugin API of its own.
-[ADR 0003](adr/0003-extension-points-are-typed-registries.md) says why.
+arrives as MCP servers and Skill files.
+[Thoth ADR 0003](adr/0003-extension-points-are-typed-registries.md) says why
+there is no plugin API.
 
 ## Patterns
 

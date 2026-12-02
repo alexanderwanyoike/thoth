@@ -34,8 +34,7 @@ Lifetimes are handled in plain code:
   composition root passes in.
 - A reconnect swaps the Engine adapter inside the Engine connection object.
   The use cases keep their references and do not change.
-- Until the Engine connects, a not-connected Engine stands in, so no code
-  checks for `None`.
+- Until the Engine connects, a not-connected Engine stands in.
 
 ## Consequences
 
