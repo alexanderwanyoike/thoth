@@ -88,6 +88,9 @@ jobs:
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
+          # wily runs in its own environment: 2.0.0a1, the first release for
+          # Python 3.14, needs rich<14, and import-linter needs rich>=14.2.
+          wily() { pipx run --python "$(command -v python)" --spec "wily==2.0.0a1" wily "$@"; }
           files=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- 'thoth/*.py' 'apps/*.py')
           if [ -z "$files" ]; then exit 0; fi
           head=$(git rev-parse HEAD)

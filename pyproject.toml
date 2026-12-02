@@ -33,9 +33,6 @@ dev = [
     "pyscn>=1.33",
     # Coverage of the lines a PR changes.
     "diff-cover>=11.0",
-    # Maintainability per file over git history. 2.0 is the first release for
-    # Python 3.14; pinned while it is an alpha.
-    "wily==2.0.0a1",
 ]
 
 [build-system]
