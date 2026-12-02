@@ -21,6 +21,7 @@ import tokenize
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import coverage
 from osiris.platform.process import CommandRunner, SubprocessRunner
@@ -104,9 +105,9 @@ SWITCHED_OFF = re.compile(
 
 def unexplained_in(comment: str) -> int:
     markers = list(SWITCHED_OFF.finditer(comment))
-    ends = [marker.start() for marker in markers[1:]] + [len(comment)]
     if not markers:
         return 0
+    ends = [marker.start() for marker in markers[1:]] + [len(comment)]
     return sum(
         not re.search(r"[A-Za-z]", comment[marker.end() : end])
         for marker, end in zip(markers, ends, strict=True)
@@ -210,7 +211,10 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def verdict(measure: Measure, was: float | None, value: float) -> str:
+Verdict = Literal["new", "worse", "better", ""]
+
+
+def verdict(measure: Measure, was: float | None, value: float) -> Verdict:
     if was is None:
         return "new"
     if measure.worse(was, value):
