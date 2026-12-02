@@ -314,3 +314,25 @@ def test_a_new_number_must_be_stored(
 
     assert status == 1
     assert "store it with --update" in capsys.readouterr().err
+
+
+RUFF_REPORT = json.dumps(
+    [
+        {"code": "PLR0912", "filename": "thoth/markdown.py"},
+        {"code": "PLR0915", "filename": "thoth/markdown.py"},
+    ]
+)
+
+
+def test_size_breaches_are_what_ruff_reports_for_the_size_rules(
+    tmp_path: Path,
+) -> None:
+    write(tmp_path, "thoth/a.py", "")
+    runner = FakeRunner(results={"ruff": Result(("ruff",), 0, RUFF_REPORT)})
+
+    breaches = scorecard.size_breaches(runner).read(tmp_path)
+
+    assert breaches == 2
+    (argv,) = runner.arguments_to("ruff")
+    assert "--select=PLR0911,PLR0912,PLR0913,PLR0915" in argv
+    assert "--exit-zero" in argv
