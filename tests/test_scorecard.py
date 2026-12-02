@@ -184,3 +184,12 @@ def test_coverage_is_counted_in_whole_percent_rounded_down(tmp_path: Path) -> No
     ran.write()
 
     assert scorecard.COVERAGE.read(tmp_path) == 66
+
+
+def test_a_pylint_crash_is_an_error_not_zero_copied_blocks(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/a.py", "")
+    crashed = Result(("pylint",), 1, "thoth/a.py:1:0: F0001: No module named a\n")
+    runner = FakeRunner(results={"pylint": crashed})
+
+    with pytest.raises(RuntimeError, match="pylint"):
+        scorecard.copied_blocks(runner).read(tmp_path)
