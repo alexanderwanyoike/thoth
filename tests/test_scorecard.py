@@ -261,3 +261,26 @@ def test_every_switched_off_check_on_a_line_needs_its_own_reason(
     write(tmp_path, "thoth/quiet.py", line)
 
     assert scorecard.UNEXPLAINED.read(tmp_path) == count
+
+
+def test_a_file_pylint_cannot_parse_is_an_error(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/a.py", "")
+    broken = Result(("pylint",), 2, "thoth/a.py:1:0: E0001: syntax-error\n")
+    runner = FakeRunner(results={"pylint": broken})
+
+    with pytest.raises(RuntimeError, match="exit code 2"):
+        scorecard.copied_blocks(runner).read(tmp_path)
+
+
+def test_pylint_reads_every_folder_and_the_repositorys_settings(
+    tmp_path: Path,
+) -> None:
+    write(tmp_path, "packaging/build.py", "")
+    write(tmp_path, "pyproject.toml", "")
+    runner = FakeRunner(results={"pylint": Result(("pylint",), 0, "")})
+
+    scorecard.copied_blocks(runner).read(tmp_path)
+
+    (argv,) = runner.arguments_to("pylint")
+    assert "--recursive=y" in argv
+    assert f"--rcfile={tmp_path / 'pyproject.toml'}" in argv
