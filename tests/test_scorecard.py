@@ -209,3 +209,15 @@ def test_a_number_missing_from_the_baseline_is_new_and_update_stores_it(
     assert status == 0
     assert "new" in capsys.readouterr().out
     assert json.loads(saved.read_text()) == {"files over 400 lines": 1}
+
+
+def test_update_drops_numbers_that_are_no_longer_measured(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/small.py", lines(10))
+    saved = baseline(tmp_path, {"files over 400 lines": 0, "a retired number": 5})
+
+    scorecard.main(
+        [str(tmp_path), str(saved), "--update"],
+        measures=(scorecard.FILES_OVER_400,),
+    )
+
+    assert json.loads(saved.read_text()) == {"files over 400 lines": 0}
