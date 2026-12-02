@@ -172,6 +172,29 @@ def copied_blocks(runner: CommandRunner) -> Measure:
     return Measure("copied blocks", read)
 
 
+#: ruff's rules for the size of a function. The limits are in pyproject.toml.
+SIZE_RULES = "PLR0911,PLR0912,PLR0913,PLR0915"
+
+
+def size_breaches(runner: CommandRunner) -> Measure:
+    def read(root: Path) -> float:
+        report = runner.run(
+            "ruff",
+            "check",
+            "--no-cache",
+            f"--select={SIZE_RULES}",
+            "--exit-zero",
+            "--output-format=json",
+            *[str(folder) for folder in code_folders(root)],
+            check=True,
+            quiet=True,
+        )
+        rules = SIZE_RULES.split(",")
+        return sum(found["code"] in rules for found in json.loads(report.stdout))
+
+    return Measure("size-limit breaches", read)
+
+
 def total_coverage(root: Path) -> float:
     if not (root / ".coverage").exists():
         raise RuntimeError("No coverage data, so run the tests with --cov first.")
@@ -197,6 +220,7 @@ def every_measure(runner: CommandRunner) -> tuple[Measure, ...]:
         UNEXPLAINED,
         IGNORED_IMPORTS,
         copied_blocks(runner),
+        size_breaches(runner),
         COVERAGE,
     )
 

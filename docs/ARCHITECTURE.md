@@ -32,7 +32,7 @@ at a time, and every PR that moves code updates the table below.
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Not yet |
 | Checks over every folder | Partly: ruff and ruff format over every folder |
-| Size limits | Partly: complexity 10, for `thoth/` only |
+| Size limits | Partly: complexity 10 over every folder; the rest counted by the scorecard |
 | No switched-off check without a reason | Not yet |
 | No copied code | Not yet |
 
