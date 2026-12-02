@@ -189,7 +189,8 @@ def size_breaches(runner: CommandRunner) -> Measure:
             check=True,
             quiet=True,
         )
-        return len(json.loads(report.stdout or "[]"))
+        rules = SIZE_RULES.split(",")
+        return sum(found["code"] in rules for found in json.loads(report.stdout))
 
     return Measure("functions over the size limits", read)
 
