@@ -193,3 +193,19 @@ def test_a_pylint_crash_is_an_error_not_zero_copied_blocks(tmp_path: Path) -> No
 
     with pytest.raises(RuntimeError, match="pylint"):
         scorecard.copied_blocks(runner).read(tmp_path)
+
+
+def test_a_number_missing_from_the_baseline_is_new_and_update_stores_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(tmp_path, "thoth/big.py", lines(401))
+    saved = baseline(tmp_path, {})
+
+    status = scorecard.main(
+        [str(tmp_path), str(saved), "--update"],
+        measures=(scorecard.FILES_OVER_400,),
+    )
+
+    assert status == 0
+    assert "new" in capsys.readouterr().out
+    assert json.loads(saved.read_text()) == {"files over 400 lines": 1}
