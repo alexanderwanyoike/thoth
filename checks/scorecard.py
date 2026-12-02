@@ -10,8 +10,11 @@ gain is kept.
 """
 
 import ast
+import io
 import json
+import re
 import sys
+import tokenize
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +42,10 @@ def code_files(root: Path) -> list[Path]:
         if (root / folder).is_dir()
         for path in (root / folder).rglob("*.py")
     )
+
+
+def tests(root: Path) -> list[Path]:
+    return sorted((root / "tests").rglob("*.py"))
 
 
 def line_counts(root: Path) -> list[int]:
@@ -75,7 +82,37 @@ def crowded_classes(root: Path) -> int:
 
 CROWDED_CLASSES = Measure("classes over 20 public methods", crowded_classes)
 
-MEASURES: tuple[Measure, ...] = (FILES_OVER_400, LARGEST_FILE, CROWDED_CLASSES)
+#: A switched-off check, its codes, and whatever follows them on the line.
+SWITCHED_OFF = re.compile(
+    r"#\s*(?:noqa|type:\s*ignore)(?:\[[^\]]*\])?"
+    r"(?::?\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?(?P<rest>.*)$"
+)
+
+
+def unexplained(source: str) -> int:
+    count = 0
+    lines = io.StringIO(source).readline
+    for token in tokenize.generate_tokens(lines):
+        found = token.type == tokenize.COMMENT and SWITCHED_OFF.search(token.string)
+        if found and not re.search(r"[A-Za-z]", found["rest"]):
+            count += 1
+    return count
+
+
+UNEXPLAINED = Measure(
+    "switched-off checks without a reason",
+    lambda root: sum(
+        unexplained(path.read_text()) for path in [*code_files(root), *tests(root)]
+    ),
+)
+
+
+MEASURES: tuple[Measure, ...] = (
+    FILES_OVER_400,
+    LARGEST_FILE,
+    CROWDED_CLASSES,
+    UNEXPLAINED,
+)
 
 
 def main(
