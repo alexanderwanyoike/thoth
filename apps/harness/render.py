@@ -15,7 +15,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("GtkSource", "5")
 from gi.repository import GLib, Gtk, GtkSource, Pango  # noqa: E402
-from step_labels import exact_label, input_labels  # noqa: E402
+from step_labels import exact_label, input_labels  # noqa: E402 - GTK first
 
 from thoth.activity import Step, elapsed, summary  # noqa: E402
 from thoth.admin import Request  # noqa: E402

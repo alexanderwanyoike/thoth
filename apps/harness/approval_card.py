@@ -8,7 +8,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
-from step_labels import exact_label, input_labels  # noqa: E402
+from step_labels import exact_label, input_labels  # noqa: E402 - GTK first
 
 from thoth.activity import Step  # noqa: E402
 from thoth.detail import detail  # noqa: E402
