@@ -114,6 +114,11 @@ markers = [
 source = ["thoth"]
 omit = ["thoth/apps/*"]
 
+# Coverage's own floor for the whole package, beside diff-cover's gate on
+# the lines a PR changes. It was 98.7 percent on 2026-12-02.
+[tool.coverage.report]
+fail_under = 98
+
 [tool.vulture]
 paths = ["thoth"]
 min_confidence = 80
