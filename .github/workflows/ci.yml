@@ -47,6 +47,27 @@ jobs:
       - name: Cognitive complexity
         run: complexipy
 
+      - name: Dead code and dependency cycles
+        run: pyscn check --select deadcode,deps thoth apps provision packaging
+
+      # For reading, not gates. pyscn's dependency-injection check also flags
+      # the GTK widgets a view builds in its constructor, so it only reports.
+      - name: Code health report
+        if: always()
+        run: |
+          {
+            echo '```'
+            pyscn analyze --html --json --no-open thoth apps provision packaging
+            pyscn check --select di thoth || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pyscn-report
+          path: .pyscn/reports/
+
       - name: Tests
         run: pytest --cov --cov-report=term-missing
 
