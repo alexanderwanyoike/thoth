@@ -9,6 +9,7 @@ fails if one is worse. ``--update`` stores the numbers when none is worse, so a
 gain is kept.
 """
 
+import ast
 import json
 import sys
 from collections.abc import Callable, Sequence
@@ -18,6 +19,7 @@ from pathlib import Path
 #: The folders whose files are Thoth's code, held to the size limits.
 CODE = ("thoth", "apps", "provision", "packaging", "checks")
 FILE_LIMIT = 400
+PUBLIC_METHOD_LIMIT = 20
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,27 @@ LARGEST_FILE = Measure(
     lambda root: max(line_counts(root), default=0),
 )
 
-MEASURES: tuple[Measure, ...] = (FILES_OVER_400, LARGEST_FILE)
+
+def public_methods(node: ast.ClassDef) -> int:
+    return sum(
+        isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef)
+        and not item.name.startswith("_")
+        for item in node.body
+    )
+
+
+def crowded_classes(root: Path) -> int:
+    return sum(
+        public_methods(node) > PUBLIC_METHOD_LIMIT
+        for path in code_files(root)
+        for node in ast.walk(ast.parse(path.read_text()))
+        if isinstance(node, ast.ClassDef)
+    )
+
+
+CROWDED_CLASSES = Measure("classes over 20 public methods", crowded_classes)
+
+MEASURES: tuple[Measure, ...] = (FILES_OVER_400, LARGEST_FILE, CROWDED_CLASSES)
 
 
 def main(
