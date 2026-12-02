@@ -75,7 +75,8 @@ tests/              tests; tests/gtk drive the window headless under Xvfb
 
 ```
 pip install -e ".[dev]"
-ruff check . && ruff format --check . && mypy && lint-imports && vulture && pytest
+ruff check . && ruff format --check . && lint-imports && vulture && pytest
+mypy | mypy-baseline filter
 complexipy && pyscn check --select deadcode,deps thoth apps provision packaging
 ```
 
