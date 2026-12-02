@@ -22,10 +22,10 @@ def baseline(root: Path, numbers: dict[str, float]) -> Path:
     return path
 
 
-def ran(root: Path, name: str, numbers: list[int]) -> None:
+def ran(root: Path, name: str, line_numbers: list[int]) -> None:
     """Leave coverage data as if the tests had run these lines of a file."""
     data = CoverageData(basename=str(root / ".coverage"))
-    data.add_lines({str(root / name): numbers})
+    data.add_lines({str(root / name): line_numbers})
     data.write()
 
 
