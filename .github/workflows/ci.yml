@@ -38,8 +38,10 @@ jobs:
       - name: Format
         run: ruff format --check .
 
+      # The window's errors from before it was checked are in
+      # mypy-baseline.txt; only new ones fail.
       - name: Types
-        run: mypy
+        run: mypy | mypy-baseline filter
 
       - name: Architecture contracts
         run: lint-imports
