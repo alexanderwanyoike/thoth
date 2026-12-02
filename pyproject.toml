@@ -31,6 +31,8 @@ dev = [
     "complexipy>=9.0",
     # Code health: dead code, clones, coupling, cohesion, dependency cycles.
     "pyscn>=1.33",
+    # Coverage of the lines a PR changes.
+    "diff-cover>=11.0",
 ]
 
 [build-system]
