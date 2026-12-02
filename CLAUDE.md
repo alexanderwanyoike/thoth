@@ -14,6 +14,28 @@ The decisions behind it are Osiris's ADRs (0015 to 0021 above all).
 - **No emojis** in code, configs, docs, commit messages or PR descriptions.
 - **Research before implementation.** Do not guess an API, a flag or a format.
 
+## Architecture
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before writing code. Its
+"Where we are" table says which parts are done; new code follows the design
+even where old code does not yet.
+
+- **Where code goes.** New code goes in the module that owns its data, in the
+  layer it belongs to: `adapters`, `application`, `ports` or `domain`. A layer
+  imports only the layers below it. A module uses another only through its
+  `__init__.py`.
+- **Dependencies come in through constructors**, typed as ports. Only
+  `thoth.bootstrap` builds adapters. No container, no globals, no lookups
+  (ADR 0002).
+- **The window draws and decides nothing.** Logic goes in a use case or a
+  presenter, both plain Python.
+- **A new Engine or Media provider** is a new adapter registered by name in
+  `thoth.bootstrap` (ADR 0003).
+- **A pattern only for a problem the code has.** The patterns in use, and
+  why, are in the doc.
+- **Docs move with the code.** A PR that changes the design updates
+  `docs/ARCHITECTURE.md` and its "Where we are" table.
+
 ## Engineering discipline
 
 - Strict red, green, refactor: one behaviour per cycle, a failing test first,
