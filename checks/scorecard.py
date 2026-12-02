@@ -210,6 +210,16 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def verdict(measure: Measure, was: float | None, value: float) -> str:
+    if was is None:
+        return "new"
+    if measure.worse(was, value):
+        return "worse"
+    if measure.worse(value, was):
+        return "better"
+    return ""
+
+
 def main(
     argv: Sequence[str] | None = None,
     measures: Sequence[Measure] | None = None,
@@ -220,19 +230,22 @@ def main(
     if measures is None:
         measures = every_measure(SubprocessRunner())
     now = {measure.name: measure.read(args.root) for measure in measures}
-    worse = []
+    problems = []
     for measure in measures:
-        was = before.get(measure.name)
-        if was is None:
-            print(f"{measure.name:<38} {'-':>8} {now[measure.name]:>8g}  new")
-            continue
-        flag = "worse" if measure.worse(was, now[measure.name]) else ""
-        print(f"{measure.name:<38} {was:>8g} {now[measure.name]:>8g}  {flag}")
-        if flag:
-            worse.append(f"{measure.name} got worse: {was:g} -> {now[measure.name]:g}")
-    for line in worse:
+        was, value = before.get(measure.name), now[measure.name]
+        found = verdict(measure, was, value)
+        shown = "-" if was is None else f"{was:g}"
+        print(f"{measure.name:<38} {shown:>8} {value:>8g}  {found}")
+        if found == "worse":
+            problems.append(f"{measure.name} got worse: {shown} -> {value:g}")
+        elif found == "better" and not args.update:
+            problems.append(
+                f"{measure.name} got better: {shown} -> {value:g}; "
+                "store it with --update"
+            )
+    for line in problems:
         print(line, file=sys.stderr)
-    if worse:
+    if problems:
         return 1
     if args.update:
         saved.write_text(json.dumps(now, indent=2) + "\n")
