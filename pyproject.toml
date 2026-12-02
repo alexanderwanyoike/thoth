@@ -23,14 +23,10 @@ gui = ["PyGObject>=3.46"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
-    # The scorecard reads the coverage data itself.
-    "coverage>=7.0",
     "ruff>=0.6",
     "mypy>=1.11",
     "vulture>=2.11",
     "import-linter>=2.0",
-    # Only its duplicate-code check runs, for the scorecard.
-    "pylint>=4.1",
 ]
 
 [build-system]
@@ -66,8 +62,9 @@ combine-as-imports = true
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
-# The size limits per function. The scorecard counts the breaches until none
-# is left; then these rules join the selection above.
+# The size limits per function. Today's code breaks some, so they join the
+# selection above once none is left (card 27); complexipy holds function size
+# meanwhile.
 [tool.ruff.lint.pylint]
 max-statements = 50
 max-branches = 12
@@ -82,7 +79,7 @@ max-returns = 6
 
 [tool.mypy]
 python_version = "3.14"
-packages = ["thoth", "checks"]
+packages = ["thoth"]
 strict = true
 warn_unreachable = true
 
@@ -106,12 +103,8 @@ source = ["thoth"]
 omit = ["thoth/apps/*"]
 
 [tool.vulture]
-paths = ["thoth", "checks"]
+paths = ["thoth"]
 min_confidence = 80
 # Arguments of Protocol methods whose implementations are in Osiris, which
 # vulture does not read here.
 ignore_names = ["since"]
-
-[tool.pylint.similarities]
-# Shared imports are not copied logic.
-ignore-imports = true
