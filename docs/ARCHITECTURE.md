@@ -36,10 +36,11 @@ at a time, and every PR that moves code updates the table below.
 | No switched-off check without a reason | Not yet |
 | No copied code | Not yet |
 
-The diagram below shows the code today. The window is outside the checks
-and has one 1,927-line file. The core under it is 40 flat modules and two code
-packages, `apps` and `media`. The dashed line is the window using Osiris's packages
-directly, past the core and its import rules.
+The diagram below shows the code on 2026-12-02, when this design was
+written. The window was outside the checks and had one 1,927-line file.
+The core under it was 40 flat modules and two code packages, `apps` and
+`media`. The dashed line is the window using Osiris's
+packages directly, past the core and its import rules.
 
 ![Thoth's code as it was on 2026-12-02](architecture/today.svg)
 
