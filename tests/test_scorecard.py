@@ -48,3 +48,24 @@ def test_the_largest_file_may_not_grow(tmp_path: Path) -> None:
     )
 
     assert status == 1
+
+
+def methods(names: list[str]) -> str:
+    return "".join(f"    def {name}(self) -> None: ...\n" for name in names)
+
+
+def test_a_class_counts_when_it_has_more_than_20_public_methods(
+    tmp_path: Path,
+) -> None:
+    public = [f"step_{n}" for n in range(20)]
+    private = ["_hidden", "_also_hidden", "__init__"]
+    write(
+        tmp_path,
+        "thoth/crowded.py",
+        "class Fine:\n"
+        + methods(public + private)
+        + "\n\nclass Crowded:\n"
+        + methods([*public, "one_more"]),
+    )
+
+    assert scorecard.CROWDED_CLASSES.read(tmp_path) == 1
