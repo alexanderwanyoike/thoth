@@ -23,8 +23,14 @@ at a time, and every PR that moves code updates the table below.
 | `log` | Not yet |
 | `ui` (the window) | Not yet |
 | `bootstrap` (the composition root) | Not yet |
+| `packaging` (build and setup) | Not yet |
 | The report port | Not yet |
 | The scorecard and ratchet | Not yet |
+| Import contracts for modules and layers | Not yet |
+| Checks over every folder | Not yet |
+| Size limits | Not yet |
+| No switched-off check without a reason | Not yet |
+| No copied code | Not yet |
 
 Today the code still has the shape below: a window outside the checks, with
 one 1,927-line file, over a flat core of 40 modules and two small packages. The dashed line is the
@@ -170,7 +176,10 @@ an event bus or Mediator (it hides who listens to what); a Service Locator
 them); Visitor over events (`match` on frozen dataclasses does it, and mypy
 checks that every case is handled).
 
-## Rules that CI enforces
+## Rules CI will enforce
+
+These are the target. The "Where we are" table says which ones CI enforces
+today.
 
 - **Import contracts** (`.importlinter`): the layers in each module, the order
   of the modules, the public API, only `bootstrap` imports adapters, GTK only
