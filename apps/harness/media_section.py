@@ -5,9 +5,8 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
-
 from badge import badge  # noqa: E402
+from gi.repository import Gtk  # noqa: E402
 from provider_parts import add_key, connected_chip  # noqa: E402
 
 from thoth.media.limit_setting import SUGGESTED_LIMIT  # noqa: E402

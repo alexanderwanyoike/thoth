@@ -16,9 +16,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("GtkSource", "5")
 from gi.repository import Gdk, Gio, Gtk, GtkSource  # noqa: E402
-
 from osiris.apps.theme_scheme import ThemeScheme  # noqa: E402
 from osiris.apps.user_css import UserCss  # noqa: E402
+
 from thoth.style import (  # noqa: E402
     HELD_CSS,
     SCHEME_FILE,

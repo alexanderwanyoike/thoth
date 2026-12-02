@@ -30,14 +30,15 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from thoth.admin import (  # noqa: E402
+from osiris.platform import RealFileSystem
+
+from thoth.admin import (
     AGENT_SUDO,
     AGENT_SUDO_SCRIPT,
     HELPER,
     HELPER_SCRIPT,
 )
-from thoth.upgrade import mark_setup  # noqa: E402
-from osiris.platform import RealFileSystem  # noqa: E402
+from thoth.upgrade import mark_setup
 
 HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.

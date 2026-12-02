@@ -14,7 +14,6 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Vte", "3.91")
 from gi.repository import Gdk, GLib, Pango, Vte  # noqa: E402
-
 from osiris.themes.terminal import palette  # noqa: E402
 
 #: The terminal's size, as ghostty's own.

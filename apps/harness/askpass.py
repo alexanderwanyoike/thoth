@@ -31,12 +31,11 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
-
 from admin_card import AdminCard  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from osiris.platform import ProcFs  # noqa: E402
 
 from thoth import admin  # noqa: E402
-from osiris.platform import ProcFs  # noqa: E402
 
 
 class AdminDialog(Gtk.Window):

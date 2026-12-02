@@ -20,11 +20,11 @@ main loop one at a time.
 """
 
 import os
-from dataclasses import dataclass
-from pathlib import Path
 import sys
 import threading
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 import gi
 
@@ -50,45 +50,74 @@ sys.path.insert(0, HERE)
 from admin_card import AdminCard  # noqa: E402
 from allowed_tab import AllowedTab  # noqa: E402
 from approval_card import ApprovalCard  # noqa: E402
+from browser import Page  # noqa: E402
+from canvas import Canvas, open_in_code  # noqa: E402
+from composer_picker import Picker  # noqa: E402
+from connectors_page import ConnectorsPage  # noqa: E402
+from conversation_panel import ConversationPanel  # noqa: E402
 from form_card import FormCard  # noqa: E402
 from going_back import going_back_dialog  # noqa: E402
 from look import Look  # noqa: E402
 from media_section import MediaSection  # noqa: E402
-from providers import ProvidersPage  # noqa: E402
-from browser import Page  # noqa: E402
-from canvas import Canvas, open_in_code  # noqa: E402
-from connectors_page import ConnectorsPage  # noqa: E402
-from conversation_panel import ConversationPanel  # noqa: E402
-from composer_picker import Picker  # noqa: E402
 from model_menu import ModelMenu  # noqa: E402
-from program_history import ProgramHistory  # noqa: E402
-from rail import Rail  # noqa: E402
+from osiris.apps import tools_command  # noqa: E402
+from osiris.apps.user_css import UserCss  # noqa: E402
+from osiris.platform import (  # noqa: E402
+    CommandError,
+    FileSystem,
+    HttpError,
+    ProcFs,
+    RealFileSystem,
+    SubprocessRunner,
+    SystemIdentity,
+    UrllibClient,
+)
+from osiris.programs.programs import ProgramError, Programs  # noqa: E402
+from osiris.provision.upgrade import Upgrade  # noqa: E402
+from osiris.records.tools import RECORD_FILE, ToolRecord  # noqa: E402
 from program_card import ProgramCard  # noqa: E402
+from program_history import ProgramHistory  # noqa: E402
 from proposal_card import ProposalCard  # noqa: E402
+from providers import ProvidersPage  # noqa: E402
+from rail import Rail  # noqa: E402
 from render import TurnView  # noqa: E402
 from sidebar import Sidebar  # noqa: E402
 from skills_tab import SkillsTab  # noqa: E402
 from terminal import Terminal  # noqa: E402
 
-from osiris.apps import tools_command  # noqa: E402
-from osiris.apps.user_css import UserCss  # noqa: E402
-
-from thoth import __version__  # noqa: E402
-from thoth import admin  # noqa: E402
+from thoth import (  # noqa: E402
+    __version__,
+    admin,
+)
 from thoth.changes import credit_shell_commits, file_changes  # noqa: E402
 from thoth.connectors import (  # noqa: E402
     HARNESS_TOOLS,
-    OWN_TOOLS as TOOLS,
     Connector,
     Servers,
-    State as ConnectorState,
     offered_servers,
     read_connectors,
     remove_connector,
     save_connector,
     theirs,
 )
+from thoth.connectors import (  # noqa: E402
+    OWN_TOOLS as TOOLS,
+)
+from thoth.connectors import (  # noqa: E402
+    State as ConnectorState,
+)
+from thoth.context import slices  # noqa: E402
 from thoth.conversation import Conversation, State, Turn  # noqa: E402
+from thoth.engine import (  # noqa: E402
+    Failed,
+    Finished,
+    FormAnswer,
+    FormAsked,
+    ModelRef,
+    Stopped,
+    ToolCalled,
+    ToolFinished,
+)
 from thoth.harness import Answer, Asking, Harness  # noqa: E402
 from thoth.history import (  # noqa: E402
     CODE_DIR,
@@ -100,53 +129,29 @@ from thoth.log import LOG_FILE, HarnessLog  # noqa: E402
 from thoth.media.key import fal_key, remove_fal_key, save_fal_key  # noqa: E402
 from thoth.media.limit_setting import daily_limit, set_daily_limit  # noqa: E402
 from thoth.notice import notice_of  # noqa: E402
+from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate  # noqa: E402
+from thoth.picker import Entry, Reference, Skills, project_files  # noqa: E402
 from thoth.proposals import Proposal, skill_file, skill_path  # noqa: E402
 from thoth.rail import ticks  # noqa: E402
+from thoth.review import comment  # noqa: E402
+from thoth.reviewer import write_reviewer  # noqa: E402
+from thoth.rules import switch_on_task_list, write_starting_rules  # noqa: E402
 from thoth.saved_rules import SavedRule  # noqa: E402
+from thoth.settings import Models, load_models, save_models  # noqa: E402
 from thoth.skill_rules import (  # noqa: E402
     SkillInfo,
     choose_skill,
     origin_of,
     skill_choice,
 )
-from thoth.context import slices  # noqa: E402
-from thoth.titles import title_of  # noqa: E402
-from thoth.where import branch, project_name  # noqa: E402
-from thoth.widgets_place import GAP, place  # noqa: E402
-from thoth.picker import Entry, Reference, Skills, project_files  # noqa: E402
-from thoth.engine import (  # noqa: E402
-    Failed,
-    Finished,
-    FormAnswer,
-    FormAsked,
-    ModelRef,
-    Stopped,
-    ToolCalled,
-    ToolFinished,
-)
-from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate  # noqa: E402
-from thoth.review import comment  # noqa: E402
-from thoth.reviewer import write_reviewer  # noqa: E402
-from thoth.rules import switch_on_task_list, write_starting_rules  # noqa: E402
 from thoth.status import Status, status_of  # noqa: E402
 from thoth.style import ring_colours, token_colours  # noqa: E402
-from thoth.settings import Models, load_models, save_models  # noqa: E402
+from thoth.titles import title_of  # noqa: E402
 from thoth.trust import auto_mode_on, turn_auto_mode  # noqa: E402
 from thoth.unread import Unread  # noqa: E402
 from thoth.upgrade import MARKER as THOTH_MARKER  # noqa: E402
-from osiris.programs.programs import ProgramError, Programs  # noqa: E402
-from osiris.provision.upgrade import Upgrade  # noqa: E402
-from osiris.records.tools import RECORD_FILE, ToolRecord  # noqa: E402
-from osiris.platform import (  # noqa: E402
-    CommandError,
-    FileSystem,
-    HttpError,
-    ProcFs,
-    RealFileSystem,
-    SubprocessRunner,
-    SystemIdentity,
-    UrllibClient,
-)
+from thoth.where import branch, project_name  # noqa: E402
+from thoth.widgets_place import GAP, place  # noqa: E402
 
 APP_ID = "dev.osiris.Harness"
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
@@ -194,7 +199,7 @@ ALLOW_EVERYTHING = (
 
 
 class Drawer(Gtk.ApplicationWindow):
-    def __init__(self, app: "Application"):
+    def __init__(self, app: Application):
         super().__init__(application=app, title="Osiris", decorated=False)
         self.app = app
         self.add_css_class("harness-drawer")
@@ -1330,7 +1335,7 @@ class Application(Adw.Application):
         def run():
             try:
                 result = work()
-            except Exception as error:  # noqa: BLE001 - shown in the drawer
+            except Exception as error:
                 self.problem = str(error)
                 GLib.idle_add(self._refresh)
                 return
@@ -1377,7 +1382,7 @@ class Application(Adw.Application):
         def run():
             try:
                 result = work()
-            except Exception as error:  # noqa: BLE001 - shown on the card
+            except Exception as error:
                 GLib.idle_add(finish, None, str(error))
                 return
             GLib.idle_add(finish, result, None)
@@ -2083,7 +2088,7 @@ class Application(Adw.Application):
                     handled = self.harness.handle(event)
                     if handled is not None:
                         GLib.idle_add(self._apply, handled)
-            except Exception as error:  # noqa: BLE001 - shown, then retried
+            except Exception as error:
                 self.problem = f"The Engine is not reachable: {error}"
                 GLib.idle_add(self._refresh)
             time.sleep(RECONNECT_SECONDS)

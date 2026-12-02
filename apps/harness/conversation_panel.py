@@ -10,9 +10,8 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402
-
 from context_ring import ContextRing  # noqa: E402
+from gi.repository import Gtk, Pango  # noqa: E402
 
 from thoth.connectors import State, said_of  # noqa: E402
 from thoth.context import Slice, grid  # noqa: E402

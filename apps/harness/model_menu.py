@@ -8,8 +8,8 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 from badge import badge  # noqa: E402
+from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 from list_moves import move  # noqa: E402
 
 from thoth.accounts import ModelInfo  # noqa: E402
