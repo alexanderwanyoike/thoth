@@ -44,6 +44,9 @@ jobs:
       - name: Dead code
         run: vulture
 
+      - name: Cognitive complexity
+        run: complexipy
+
       - name: Tests
         run: pytest --cov --cov-report=term-missing
 

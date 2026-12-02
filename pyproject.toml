@@ -27,6 +27,8 @@ dev = [
     "mypy>=1.11",
     "vulture>=2.11",
     "import-linter>=2.0",
+    # Cognitive complexity per function, held by its snapshot.
+    "complexipy>=9.0",
 ]
 
 [build-system]
@@ -76,6 +78,12 @@ max-returns = 6
 # The setup runs as root at install and has no tests over its file work, so
 # its os.path calls move to pathlib only once tests cover them.
 "provision/harness.py" = ["PTH"]
+
+# Cognitive complexity, the measure Sonar uses. Functions over the limit today
+# are in complexipy-snapshot.json, so only new or worse ones fail.
+[tool.complexipy]
+paths = ["thoth", "apps", "provision", "packaging"]
+max-complexity-allowed = 15
 
 [tool.mypy]
 python_version = "3.14"
