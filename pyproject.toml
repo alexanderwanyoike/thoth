@@ -27,12 +27,11 @@ dev = [
     "mypy>=1.11",
     "vulture>=2.11",
     "import-linter>=2.0",
-    # Cognitive complexity per function, held by its snapshot.
-    "complexipy>=9.0",
-    # Code health: dead code, clones, coupling, cohesion, dependency cycles.
-    "pyscn>=1.33",
-    # Coverage of the lines a PR changes.
-    "diff-cover>=11.0",
+    # Capped below the next major version, which may change the snapshot
+    # format or the default thresholds these gates rely on.
+    "complexipy>=9.0,<10",
+    "pyscn>=1.33,<2",
+    "diff-cover>=11.0,<12",
 ]
 
 [build-system]
@@ -69,7 +68,7 @@ combine-as-imports = true
 max-complexity = 10
 
 # The size limits per function. Today's code breaks some, so they join the
-# selection above once none is left (card 27); complexipy holds function size
+# selection above once none is left; complexipy holds cognitive complexity
 # meanwhile.
 [tool.ruff.lint.pylint]
 max-statements = 50
@@ -83,8 +82,8 @@ max-returns = 6
 # its os.path calls move to pathlib only once tests cover them.
 "provision/harness.py" = ["PTH"]
 
-# Cognitive complexity, the measure Sonar uses. Functions over the limit today
-# are in complexipy-snapshot.json, so only new or worse ones fail.
+# Functions over the limit today are in complexipy-snapshot.json, so only new
+# or worse ones fail.
 [tool.complexipy]
 paths = ["thoth", "apps", "provision", "packaging"]
 max-complexity-allowed = 15
