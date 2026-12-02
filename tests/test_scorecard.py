@@ -69,3 +69,17 @@ def test_a_class_counts_when_it_has_more_than_20_public_methods(
     )
 
     assert scorecard.CROWDED_CLASSES.read(tmp_path) == 1
+
+
+def test_a_switched_off_check_without_a_reason_counts(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        "thoth/quiet.py",
+        "import os  # noqa: F401\n"
+        "URL = 'x'  # noqa: E501 - a link cannot be split\n"
+        'y: int = "a"  # type: ignore[assignment]\n'
+        "z = 2  # type: ignore[misc]  # the stub is wrong\n"
+        "text = '# noqa: E402 inside a string is not a comment'\n",
+    )
+
+    assert scorecard.UNEXPLAINED.read(tmp_path) == 2
