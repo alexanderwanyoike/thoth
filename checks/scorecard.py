@@ -94,21 +94,32 @@ def crowded_classes(root: Path) -> int:
 
 CROWDED_CLASSES = Measure("classes over 20 public methods", crowded_classes)
 
-#: A switched-off check, its codes, and whatever follows them on the line.
+#: A switched-off check and its codes. The reason is whatever words follow,
+#: up to the next switched-off check on the same line.
 SWITCHED_OFF = re.compile(
-    r"#\s*(?:noqa|type:\s*ignore)(?:\[[^\]]*\])?"
-    r"(?::?\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?(?P<rest>.*)$"
+    r"#\s*(?:(?i:noqa)|type:\s*ignore)(?:\[[^\]]*\])?"
+    r"(?::?\s*[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*)?"
 )
 
 
+def unexplained_in(comment: str) -> int:
+    markers = list(SWITCHED_OFF.finditer(comment))
+    ends = [marker.start() for marker in markers[1:]] + [len(comment)]
+    if not markers:
+        return 0
+    return sum(
+        not re.search(r"[A-Za-z]", comment[marker.end() : end])
+        for marker, end in zip(markers, ends, strict=True)
+    )
+
+
 def unexplained(source: str) -> int:
-    count = 0
     readline = io.StringIO(source).readline
-    for token in tokenize.generate_tokens(readline):
-        found = token.type == tokenize.COMMENT and SWITCHED_OFF.search(token.string)
-        if found and not re.search(r"[A-Za-z]", found["rest"]):
-            count += 1
-    return count
+    return sum(
+        unexplained_in(token.string)
+        for token in tokenize.generate_tokens(readline)
+        if token.type == tokenize.COMMENT
+    )
 
 
 UNEXPLAINED = Measure(
