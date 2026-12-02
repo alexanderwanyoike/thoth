@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from osiris.platform.process import FakeRunner, Result
 
 from checks import scorecard
 
@@ -107,3 +108,26 @@ def test_each_import_a_contract_ignores_counts(tmp_path: Path) -> None:
     )
 
     assert scorecard.IGNORED_IMPORTS.read(tmp_path) == 3
+
+
+PYLINT_REPORT = """\
+************* Module thoth.a
+thoth/a.py:1:0: R0801: Similar lines in 2 files
+==thoth.a:[3:12]
+==thoth.b:[5:14]
+thoth/c.py:1:0: R0801: Similar lines in 3 files
+==thoth.c:[1:9]
+"""
+
+
+def test_copied_blocks_are_what_pylint_reports_as_duplicate_code(
+    tmp_path: Path,
+) -> None:
+    write(tmp_path, "thoth/a.py", "")
+    runner = FakeRunner(results={"pylint": Result(("pylint",), 8, PYLINT_REPORT)})
+
+    copied = scorecard.copied_blocks(runner).read(tmp_path)
+
+    assert copied == 2
+    (argv,) = runner.arguments_to("pylint")
+    assert "--enable=duplicate-code" in argv
