@@ -84,8 +84,7 @@ jobs:
           diff-cover coverage.xml
           --compare-branch=origin/${{ github.base_ref }} --fail-under=90
 
-      # For reading, not a gate. It shows each changed file's maintainability
-      # and complexity, before and after the PR.
+      # For reading, not a gate.
       - name: Maintainability of the changed files
         if: github.event_name == 'pull_request'
         continue-on-error: true
