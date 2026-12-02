@@ -10,4 +10,5 @@ def title_of(question: str) -> str:
     line = question.strip().splitlines()[0]
     if len(line) <= TITLE_LENGTH:
         return line
-    return line[:TITLE_LENGTH].rsplit(" ", 1)[0] + "…"
+    shortened = line[:TITLE_LENGTH].rsplit(" ", 1)[0]
+    return shortened + "…"
