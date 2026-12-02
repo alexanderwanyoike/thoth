@@ -26,7 +26,7 @@ import coverage
 from osiris.platform.process import CommandRunner, SubprocessRunner
 
 #: The folders whose files are Thoth's code, held to the size limits.
-CODE = ("thoth", "apps", "provision", "packaging", "checks")
+CODE_FOLDERS = ("thoth", "apps", "provision", "packaging", "checks")
 FILE_LIMIT = 400
 PUBLIC_METHOD_LIMIT = 20
 #: The bits of pylint's exit code that mean it did not run.
@@ -44,16 +44,17 @@ class Measure:
         return now > before if self.lower_is_better else now < before
 
 
+def code_folders(root: Path) -> list[Path]:
+    return [root / name for name in CODE_FOLDERS if (root / name).is_dir()]
+
+
 def code_files(root: Path) -> list[Path]:
     return sorted(
-        path
-        for folder in CODE
-        if (root / folder).is_dir()
-        for path in (root / folder).rglob("*.py")
+        path for folder in code_folders(root) for path in folder.rglob("*.py")
     )
 
 
-def tests(root: Path) -> list[Path]:
+def test_files(root: Path) -> list[Path]:
     return sorted((root / "tests").rglob("*.py"))
 
 
@@ -100,8 +101,8 @@ SWITCHED_OFF = re.compile(
 
 def unexplained(source: str) -> int:
     count = 0
-    lines = io.StringIO(source).readline
-    for token in tokenize.generate_tokens(lines):
+    readline = io.StringIO(source).readline
+    for token in tokenize.generate_tokens(readline):
         found = token.type == tokenize.COMMENT and SWITCHED_OFF.search(token.string)
         if found and not re.search(r"[A-Za-z]", found["rest"]):
             count += 1
@@ -111,7 +112,7 @@ def unexplained(source: str) -> int:
 UNEXPLAINED = Measure(
     "switched-off checks without a reason",
     lambda root: sum(
-        unexplained(path.read_text()) for path in [*code_files(root), *tests(root)]
+        unexplained(path.read_text()) for path in [*code_files(root), *test_files(root)]
     ),
 )
 
@@ -131,7 +132,7 @@ IGNORED_IMPORTS = Measure("imports the contracts ignore", ignored_imports)
 
 def copied_blocks(runner: CommandRunner) -> Measure:
     def read(root: Path) -> float:
-        folders = [str(root / folder) for folder in CODE if (root / folder).is_dir()]
+        folders = [str(folder) for folder in code_folders(root)]
         # pylint exits non-zero whenever it reports anything, so the exit code
         # is read as its bit flags rather than checked.
         report = runner.run(
@@ -198,7 +199,7 @@ def main(
     saved = args.baseline or args.root / "checks" / "scorecard.json"
     before: dict[str, float] = json.loads(saved.read_text())
     if measures is None:
-        measures = every_measure(SubprocessRunner(sink=lambda _line: None))
+        measures = every_measure(SubprocessRunner())
     now = {measure.name: measure.read(args.root) for measure in measures}
     worse = []
     for measure in measures:
