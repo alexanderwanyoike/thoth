@@ -83,3 +83,27 @@ def test_a_switched_off_check_without_a_reason_counts(tmp_path: Path) -> None:
     )
 
     assert scorecard.UNEXPLAINED.read(tmp_path) == 2
+
+
+def test_each_import_a_contract_ignores_counts(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        ".importlinter",
+        "[importlinter]\n"
+        "root_packages =\n    thoth\n\n"
+        "[importlinter:contract:one]\n"
+        "name = One\ntype = forbidden\n"
+        "source_modules =\n    thoth\n"
+        "forbidden_modules =\n    gi\n"
+        "ignore_imports =\n"
+        "    # Why these two are allowed for now.\n"
+        "    thoth.a -> gi\n"
+        "    thoth.b -> gi\n\n"
+        "[importlinter:contract:two]\n"
+        "name = Two\ntype = forbidden\n"
+        "source_modules =\n    thoth\n"
+        "forbidden_modules =\n    subprocess\n"
+        "ignore_imports =\n    thoth.c -> subprocess\n",
+    )
+
+    assert scorecard.IGNORED_IMPORTS.read(tmp_path) == 3
