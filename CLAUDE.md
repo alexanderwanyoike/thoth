@@ -45,8 +45,8 @@ even where old code does not yet.
   drive widgets headless under Xvfb.
 - Atomic commits: a failing test, the code that passes it, a refactor, a
   rename and a formatting change are separate commits. Commit messages say why.
-- ruff (complexity 10), mypy --strict, lint-imports, vulture and pytest all
-  pass before a PR, run as CI does.
+- ruff (complexity 10), mypy --strict, lint-imports, vulture, pytest, complexipy
+  and pyscn check all pass before a PR, run as CI does.
 - Runtime paths stay where they were in Osiris (`~/.config/osiris/harness`,
   `~/.local/share/osiris/harness`, `/usr/share/osiris/harness`, the D-Bus
   name `dev.osiris.Harness`), so a machine moving to this repository's

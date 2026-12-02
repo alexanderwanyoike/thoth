@@ -33,6 +33,7 @@ at a time, and every PR that moves code updates the table below.
 | Checks over every folder | Partly: ruff and ruff format over every folder |
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |
+| Code analysis: pyscn, complexipy, diff-cover, wily | Done |
 
 The diagram below shows the code on 2026-12-02, when this design was
 written. The window was outside the checks and had one 1,927-line file.
@@ -210,6 +211,15 @@ today.
   returns 6 per function, in ruff.
 - **No switched-off check without a reason:** every `noqa` and `type: ignore`
   says why on the same line. Reviews check it.
+- **Code analysis** by maintained tools, never a script of our own:
+  - pyscn fails CI on dead code or a dependency cycle, and reports a health
+    score with clones, coupling (CBO), cohesion (LCOM4) and
+    dependency-injection findings, as a job summary and an HTML artifact;
+  - complexipy fails CI on a function over cognitive complexity 15 that is
+    new or got worse; today's are in `complexipy-snapshot.json`;
+  - diff-cover fails a PR whose changed lines are under 90 percent covered;
+  - wily shows each changed file's maintainability index, complexity and
+    Halstead effort before and after a PR, for reading in review.
 
 ## How to
 
