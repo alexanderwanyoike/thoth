@@ -13,18 +13,19 @@ is tested; this file only asks and draws.
 
 import os
 import sys
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-for candidate in ("/usr/share/osiris/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "osiris")):
-        sys.path.insert(0, candidate)
+HERE = Path(__file__).absolute().parent
+REPO = HERE.parent.parent
+for candidate in (Path("/usr/share/osiris/lib"), REPO):
+    if (candidate / "osiris").is_dir():
+        sys.path.insert(0, str(candidate))
         break
-for candidate in ("/usr/share/thoth/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "thoth")):
-        sys.path.insert(0, candidate)
+for candidate in (Path("/usr/share/thoth/lib"), REPO):
+    if (candidate / "thoth").is_dir():
+        sys.path.insert(0, str(candidate))
         break
-sys.path.insert(0, HERE)
+sys.path.insert(0, str(HERE))
 
 import gi  # noqa: E402
 

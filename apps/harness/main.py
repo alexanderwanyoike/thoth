@@ -34,18 +34,18 @@ gi.require_version("GdkX11", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-for candidate in ("/usr/share/osiris/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "osiris")):
-        sys.path.insert(0, candidate)
+HERE = Path(__file__).absolute().parent
+REPO = HERE.parent.parent
+for candidate in (Path("/usr/share/osiris/lib"), REPO):
+    if (candidate / "osiris").is_dir():
+        sys.path.insert(0, str(candidate))
         break
-for candidate in ("/usr/share/thoth/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "thoth")):
-        sys.path.insert(0, candidate)
+for candidate in (Path("/usr/share/thoth/lib"), REPO):
+    if (candidate / "thoth").is_dir():
+        sys.path.insert(0, str(candidate))
         break
 # render.py and look.py sit beside this file.
-sys.path.insert(0, HERE)
+sys.path.insert(0, str(HERE))
 
 from admin_card import AdminCard  # noqa: E402
 from allowed_tab import AllowedTab  # noqa: E402
@@ -172,7 +172,7 @@ NO_CANVAS_BELOW = "max-width: 1100sp"
 UNTITLED = "New conversation"
 
 #: Run by the Engine for every session; it acts through the theme engine.
-HARNESS_TOOL_SERVER = os.path.join(HERE, "harness_tools.py")
+HARNESS_TOOL_SERVER = str(HERE / "harness_tools.py")
 
 DRAWER_BUS = "dev.osiris.HarnessDrawer"
 DRAWER_PATH = "/dev/osiris/HarnessDrawer"
