@@ -26,7 +26,7 @@
 <line x1="200" y1="222" x2="200" y2="248" class="arr" marker-end="url(#arrow)"/>
 <g class="c-purple"><rect x="40" y="252" width="600" height="120" rx="16" stroke-width="0.5"/>
 <text class="th" x="60" y="274" dominant-baseline="central">Thoth core, thoth/ (checked)</text>
-<text class="ts" x="60" y="292" dominant-baseline="central">45 flat modules, no layers inside</text></g>
+<text class="ts" x="60" y="292" dominant-baseline="central">40 flat modules, no layers inside</text></g>
 <g class="c-gray"><rect x="56" y="306" width="104" height="52" rx="8" stroke-width="0.5"/>
 <text class="th" x="108" y="324" text-anchor="middle" dominant-baseline="central">Conversation</text>
 <text class="ts" x="108" y="342" text-anchor="middle" dominant-baseline="central">What is shown</text></g>

@@ -6,11 +6,11 @@
 
 On 2026-12-02 Thoth was 89 source files and 11,249 lines. Half of it, the
 window, was excluded from ruff, mypy, coverage and vulture. One file,
-`apps/harness/main.py`, had 1,927 lines, and its `Application` class held about
-115 methods across nine jobs: asking, approvals, admin passwords, forms,
+`apps/harness/main.py`, had 1,927 lines, and its `Application` class held 96
+methods across nine jobs: asking, approvals, admin passwords, forms,
 Programs, history, skills and connectors, media settings and window placement.
-The core under `thoth/` was 45 modules in one flat folder, with no rule about
-which module may use which.
+The core under `thoth/` was 40 modules in one flat folder, plus two small
+packages, with no rule about which module may use which.
 
 The import contracts held only the edges: GTK stays out of the core, processes
 and HTTP go through Osiris's adapters. Inside, anything could import anything.

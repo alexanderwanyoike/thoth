@@ -27,7 +27,7 @@ at a time, and every PR that moves code updates the table below.
 | The scorecard and ratchet | Not yet |
 
 Today the code still has the shape below: a window outside the checks, with
-one 1,927-line file, over a flat core of 45 modules. The dashed line is the
+one 1,927-line file, over a flat core of 40 modules and two small packages. The dashed line is the
 window using Osiris's packages directly, past the core and its import rules.
 
 ![Thoth's code as it was on 2026-12-02](architecture/today.svg)

@@ -13,8 +13,8 @@ Thoth did not follow it in the window. `Application` built its own adapters,
 and its listening thread rebuilt the Harness each time the Engine reconnected.
 It held the opencode adapter six times under six names (`skills`, `servers`,
 `contexts`, `skill_list`, `saved`, `requests`), so a second Engine would have
-meant changing the window. It also had 37 `is None` checks for parts that did
-not exist until the Engine connected.
+meant changing the window. 37 lines of `main.py` checked `is None`, most of
+them for parts that did not exist until the Engine connected.
 
 The question was whether Thoth needs an IoC container to fix this.
 
