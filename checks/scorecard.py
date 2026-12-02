@@ -5,8 +5,8 @@ Run after the tests, from the repository's root:
     python -m checks.scorecard
 
 It prints each number beside the baseline in ``checks/scorecard.json`` and
-fails if one is worse. ``--update`` stores the numbers when none is worse, so a
-gain is kept.
+fails if one is worse. It also fails if one is better or new, until
+``--update`` stores the numbers, which it does only when none is worse.
 """
 
 import argparse
