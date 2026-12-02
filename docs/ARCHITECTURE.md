@@ -34,6 +34,7 @@ at a time, and every PR that moves code updates the table below.
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
+| No copied code | Reported by pyscn (1.5 percent duplicated on 2026-12-02), not a gate yet |
 
 The diagram below shows the code on 2026-12-02, when this design was
 written. The window was outside the checks and had one 1,927-line file.
@@ -211,15 +212,23 @@ today.
   returns 6 per function, in ruff.
 - **No switched-off check without a reason:** every `noqa` and `type: ignore`
   says why on the same line. Reviews check it.
+- **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
+  so reviews hold the line until the copies are gone.
 - **Code analysis** by maintained tools, never a script of our own:
-  - pyscn fails CI on dead code or a dependency cycle, and reports a health
-    score with clones, coupling (CBO), cohesion (LCOM4) and
-    dependency-injection findings, as a job summary and an HTML artifact;
+  - pyscn fails CI on dead code or a dependency cycle. It also reports a
+    health score, clones, coupling (CBO), cohesion (LCOM4) and
+    dependency-injection findings, in the job summary and an HTML artifact.
   - complexipy fails CI on a function over cognitive complexity 15 that is
-    new or got worse; today's are in `complexipy-snapshot.json`;
-  - diff-cover fails a PR whose changed lines are under 90 percent covered;
+    new or got worse. Today's are in `complexipy-snapshot.json`.
+  - diff-cover fails a PR whose changed lines are under 90 percent covered.
+    It sees only what coverage measures, which is `thoth/` today; the window
+    joins when it becomes a package.
+  - coverage itself fails under 98 percent for the whole of `thoth/`.
   - wily shows each changed file's maintainability index, complexity and
     Halstead effort before and after a PR, for reading in review.
+- **Not used:** limits on lines per file or public methods per class. Line
+  counts say little about quality, and pyscn's coupling and cohesion measure
+  class design directly.
 
 ## How to
 
