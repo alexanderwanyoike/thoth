@@ -9,6 +9,7 @@ fails if one is worse. ``--update`` stores the numbers when none is worse, so a
 gain is kept.
 """
 
+import argparse
 import ast
 import configparser
 import io
@@ -166,25 +167,38 @@ def every_measure(runner: CommandRunner) -> tuple[Measure, ...]:
     )
 
 
+def arguments(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", type=Path, default=Path())
+    parser.add_argument("baseline", nargs="?", type=Path)
+    parser.add_argument(
+        "--update", action="store_true", help="store the numbers when none is worse"
+    )
+    return parser.parse_args(argv)
+
+
 def main(
     argv: Sequence[str] | None = None,
     measures: Sequence[Measure] | None = None,
 ) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    root = Path(args[0]) if args else Path()
-    saved = Path(args[1]) if len(args) > 1 else root / "checks" / "scorecard.json"
+    args = arguments(sys.argv[1:] if argv is None else argv)
+    saved = args.baseline or args.root / "checks" / "scorecard.json"
     before: dict[str, float] = json.loads(saved.read_text())
     if measures is None:
         measures = every_measure(SubprocessRunner(sink=lambda _line: None))
+    now = {measure.name: measure.read(args.root) for measure in measures}
     worse = []
     for measure in measures:
-        now = measure.read(root)
         was = before[measure.name]
-        flag = "worse" if measure.worse(was, now) else ""
-        print(f"{measure.name:<32} {was:>8g} {now:>8g}  {flag}")
+        flag = "worse" if measure.worse(was, now[measure.name]) else ""
+        print(f"{measure.name:<38} {was:>8g} {now[measure.name]:>8g}  {flag}")
         if flag:
             worse.append(measure.name)
-    return 1 if worse else 0
+    if worse:
+        return 1
+    if args.update:
+        saved.write_text(json.dumps(before | now, indent=2) + "\n")
+    return 0
 
 
 if __name__ == "__main__":
