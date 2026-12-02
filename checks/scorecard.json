@@ -1,10 +1,10 @@
 {
   "files over 400 lines": 7,
-  "largest file (lines)": 2209,
+  "largest file (lines)": 2206,
   "classes over 20 public methods": 4,
   "switched-off checks without a reason": 183,
   "imports the contracts ignore": 17,
-  "copied blocks": 5,
+  "copied blocks": 3,
   "size-limit breaches": 11,
   "coverage (percent)": 98
 }
