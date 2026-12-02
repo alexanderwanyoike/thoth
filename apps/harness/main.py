@@ -72,6 +72,7 @@ from terminal import Terminal  # noqa: E402
 from osiris.apps import tools_command  # noqa: E402
 from osiris.apps.user_css import UserCss  # noqa: E402
 
+from thoth import __version__  # noqa: E402
 from thoth import admin  # noqa: E402
 from thoth.changes import credit_shell_commits, file_changes  # noqa: E402
 from thoth.connectors import (  # noqa: E402
@@ -594,6 +595,10 @@ class Drawer(Gtk.ApplicationWindow):
         holder.append(back)
         holder.append(switcher)
         holder.append(tabs)
+        version = Gtk.Label(label=f"Version {__version__}", margin_top=12,
+                            margin_bottom=12)
+        version.add_css_class("harness-meta")
+        holder.append(version)
         self.pages.add_named(Gtk.ScrolledWindow(child=holder, vexpand=True), "providers")
         self.pages.set_visible_child_name("providers")
 
