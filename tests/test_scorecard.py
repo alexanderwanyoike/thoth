@@ -162,3 +162,16 @@ def test_update_stores_the_numbers_that_got_better(tmp_path: Path) -> None:
 
     assert status == 0
     assert json.loads(saved.read_text()) == {"files over 400 lines": 1}
+
+
+def test_update_stores_nothing_when_a_number_is_worse(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/big.py", lines(401))
+    saved = baseline(tmp_path, {"files over 400 lines": 0})
+
+    status = scorecard.main(
+        [str(tmp_path), str(saved), "--update"],
+        measures=(scorecard.FILES_OVER_400,),
+    )
+
+    assert status == 1
+    assert json.loads(saved.read_text()) == {"files over 400 lines": 0}
