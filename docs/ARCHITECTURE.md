@@ -31,7 +31,7 @@ at a time, and every PR that moves code updates the table below.
 | The scorecard | Done |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Not yet |
-| Checks over every folder | Not yet |
+| Checks over every folder | Partly: ruff and ruff format over every folder |
 | Size limits | Partly: complexity 10, for `thoth/` only |
 | No switched-off check without a reason | Not yet |
 | No copied code | Not yet |
@@ -216,6 +216,8 @@ today.
   these numbers and fails a PR that makes one worse. It also fails a PR that
   makes one better until the PR stores it with `--update`, so the gain is
   kept.
+  A number only goes up by hand in `checks/scorecard.json`, in its own
+  commit that says why, so review sees it.
 
 ## How to
 
