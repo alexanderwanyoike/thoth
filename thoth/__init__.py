@@ -5,4 +5,4 @@ Model access and the agent loop are rented from an Engine behind the port in
 ``engine``; ``opencode`` is the first adapter.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
