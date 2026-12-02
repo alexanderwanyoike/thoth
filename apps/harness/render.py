@@ -532,11 +532,7 @@ class TurnView(Gtk.Box):
         return line
 
     def _extras(self, turn: Turn) -> None:
-        child = self.extras.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self.extras.remove(child)
-            child = following
+        self._clear_extras()
         self._turn = turn
         self._pencil.set_visible(self._edit is not None and self._may_go_back(turn))
         self.record.show(turn.steps)
@@ -544,21 +540,37 @@ class TurnView(Gtk.Box):
             self.working.show(turn.doing)
         else:
             self.working.stop()
+        for widget in [*self._cards(turn), *self._endings(turn)]:
+            self.extras.append(widget)
+
+    def _clear_extras(self) -> None:
+        child = self.extras.get_first_child()
+        while child is not None:
+            following = child.get_next_sibling()
+            self.extras.remove(child)
+            child = following
+
+    def _cards(self, turn: Turn) -> list[Gtk.Widget]:
+        """What an answer brought, in the order it is shown under the answer."""
+        cards: list[Gtk.Widget] = []
         if turn.tasks:
-            self.extras.append(task_list(turn.tasks))
+            cards.append(task_list(turn.tasks))
         if turn.changes:
-            self.extras.append(self._changes(turn))
-        for name in turn.programs:
-            self.extras.append(self._program_card(name))
+            cards.append(self._changes(turn))
+        cards += [self._program_card(name) for name in turn.programs]
         if self._proposal_card is not None:
-            for proposal in turn.proposals:
-                self.extras.append(self._proposal_card(proposal))
+            cards += [self._proposal_card(proposal) for proposal in turn.proposals]
         if turn.admin is not None and self._admin_card is not None:
-            self.extras.append(self._admin_card(turn.admin))
+            cards.append(self._admin_card(turn.admin))
         if turn.held is not None and self._approval_card is not None:
-            self.extras.append(self._approval_card(turn))
+            cards.append(self._approval_card(turn))
         if turn.form is not None and self._form_card is not None:
-            self.extras.append(self._form_card(turn))
+            cards.append(self._form_card(turn))
+        return cards
+
+    def _endings(self, turn: Turn) -> list[Gtk.Widget]:
+        """How an answer ended: its error, its model and time, and its note."""
+        endings: list[Gtk.Widget] = []
         if turn.state is State.FAILED:
             error = Gtk.Label(
                 label=turn.error or "The answer failed.",
@@ -567,15 +579,16 @@ class TurnView(Gtk.Box):
                 selectable=True,
             )
             error.add_css_class("harness-error")
-            self.extras.append(error)
+            endings.append(error)
         if turn.state in (State.DONE, State.STOPPED):
             parts = [turn.model.model] if turn.model else []
             if turn.state is State.STOPPED:
                 parts.append("stopped")
             if turn.finished is not None:
                 parts.append(datetime.fromtimestamp(turn.finished).strftime("%H:%M"))
-            self.extras.append(self._meta_line(turn, "  ·  ".join(parts)))
+            endings.append(self._meta_line(turn, "  ·  ".join(parts)))
         if turn.note:
             note = Gtk.Label(label=turn.note, xalign=0, wrap=True)
             note.add_css_class("harness-step-note")
-            self.extras.append(note)
+            endings.append(note)
+        return endings
