@@ -209,7 +209,7 @@ def main(
     if worse:
         return 1
     if args.update:
-        saved.write_text(json.dumps(before | now, indent=2) + "\n")
+        saved.write_text(json.dumps(now, indent=2) + "\n")
     return 0
 
 
