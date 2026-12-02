@@ -3,6 +3,7 @@ terminal, running the person's shell in a Program's folder, in the Theme's
 terminal colours and font. VTE draws no ligatures; the desktop's terminal,
 ghostty, does."""
 
+import contextlib
 import os
 import signal
 from collections.abc import Mapping
@@ -64,7 +65,5 @@ class Terminal(Vte.Terminal):
     def close(self) -> None:
         """End the shell, as closing a terminal window does."""
         if self.pid is not None:
-            try:
+            with contextlib.suppress(ProcessLookupError):
                 os.kill(self.pid, signal.SIGHUP)
-            except ProcessLookupError:
-                pass

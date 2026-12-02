@@ -791,7 +791,7 @@ class Drawer(Gtk.ApplicationWindow):
     def redraw(self, turn: Turn) -> None:
         """One answer on screen, which refresh skips once it is not the newest."""
         look = self.app.look
-        for view, shown in zip(self.views, self.app.conversation.turns):
+        for view, shown in zip(self.views, self.app.conversation.turns, strict=False):
             if shown is turn:
                 view.update(turn, look.style, look.scheme)
 
@@ -819,7 +819,9 @@ class Drawer(Gtk.ApplicationWindow):
             self.views.append(view)
             self.turns.append(view)
         newest = len(self.views) - 1
-        for index, (view, turn) in enumerate(zip(self.views, conversation.turns)):
+        for index, (view, turn) in enumerate(
+            zip(self.views, conversation.turns, strict=False)
+        ):
             if restyle:
                 view.restyle(turn, look.style, look.scheme)
             elif index >= min(fresh - 1, newest):

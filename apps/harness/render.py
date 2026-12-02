@@ -203,8 +203,7 @@ def _table(block: Table) -> Gtk.Widget:
 
 def block_widget(block, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
     if isinstance(block, Heading):
-        label = _markup_label(block.markup, "harness-heading", f"level-{block.level}")
-        return label
+        return _markup_label(block.markup, "harness-heading", f"level-{block.level}")
     if isinstance(block, Paragraph):
         return _markup_label(block.markup, "harness-paragraph")
     if isinstance(block, Code):

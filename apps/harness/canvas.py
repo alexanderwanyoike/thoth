@@ -532,7 +532,7 @@ class Canvas(Gtk.Box):
             line.append(folder)
             for text, kind in (
                 (f"+{change.additions}", "harness-count-added"),
-                (f"−{change.deletions}", "harness-count-removed"),
+                (f"\N{MINUS SIGN}{change.deletions}", "harness-count-removed"),
             ):
                 count = Gtk.Label(label=text)
                 count.add_css_class(kind)

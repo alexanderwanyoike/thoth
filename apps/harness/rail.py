@@ -62,7 +62,7 @@ class Rail(Gtk.Widget):
             self._marks.pop().unparent()
         while len(self._marks) < len(ticks):
             self._marks.append(self._mark(len(self._marks)))
-        for mark, tick in zip(self._marks, ticks):
+        for mark, tick in zip(self._marks, ticks, strict=True):
             near = [c for c in mark.get_css_classes() if c.startswith("near-")]
             mark.set_css_classes(
                 [
