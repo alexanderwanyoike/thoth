@@ -5,6 +5,7 @@ What the command is and how it is labelled is decided in thoth/admin.py,
 where it is tested. The password goes from the entry to on_allow and nowhere
 else; the entry is emptied as it goes.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -16,19 +17,31 @@ from thoth.admin import Request  # noqa: E402
 
 
 class AdminCard(Gtk.Box):
-    def __init__(self, request: Request, *, on_allow: Callable[[str], None],
-                 on_deny: Callable[[], None], asker: str = "Osiris"):
+    def __init__(
+        self,
+        request: Request,
+        *,
+        on_allow: Callable[[str], None],
+        on_deny: Callable[[], None],
+        asker: str = "Osiris",
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-admin")
         self._on_allow = on_allow
         self._on_deny = on_deny
         whom = "" if request.user == "root" else f" as {request.user}"
-        heading = Gtk.Label(label=f"{asker} needs your password to run{whom}:",
-                            xalign=0, wrap=True)
+        heading = Gtk.Label(
+            label=f"{asker} needs your password to run{whom}:", xalign=0, wrap=True
+        )
         heading.add_css_class("heading")
         self.append(heading)
-        command = Gtk.Label(label=request.shown, xalign=0, wrap=True, selectable=True,
-                            wrap_mode=Pango.WrapMode.WORD_CHAR)
+        command = Gtk.Label(
+            label=request.shown,
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+        )
         command.add_css_class("monospace")
         command.add_css_class("harness-admin-command")
         self.append(command)

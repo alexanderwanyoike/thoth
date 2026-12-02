@@ -20,6 +20,7 @@ The bar imports the osiris package that Osiris's own setup installs into
 /usr/share/osiris/lib, so it runs after that. The Engine, opencode, is a
 package dependency (thoth/packaging.py), not installed here.
 """
+
 import argparse
 import os
 import shutil
@@ -29,14 +30,15 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from thoth.admin import (  # noqa: E402
+from osiris.platform import RealFileSystem
+
+from thoth.admin import (
     AGENT_SUDO,
     AGENT_SUDO_SCRIPT,
     HELPER,
     HELPER_SCRIPT,
 )
-from thoth.upgrade import mark_setup  # noqa: E402
-from osiris.platform import RealFileSystem  # noqa: E402
+from thoth.upgrade import mark_setup
 
 HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.
@@ -95,8 +97,9 @@ def install_admin_scripts() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", default=os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__))))
+    parser.add_argument(
+        "--repo", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
     args = parser.parse_args()
 
     print("installing the thoth package")
@@ -107,8 +110,9 @@ def main() -> None:
     if os.path.isdir(target):
         shutil.rmtree(target)
     os.makedirs(LIB_DIR, exist_ok=True)
-    shutil.copytree(package, target,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(
+        package, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+    )
     print(f"  {target}")
 
     print("installing the Harness bar")
@@ -141,8 +145,16 @@ def main() -> None:
     for name in sorted(os.listdir(logos)):
         if name.endswith(".svg"):
             shutil.copy(os.path.join(logos, name), os.path.join(icons, name))
-    shutil.copy(os.path.join(logos, "NOTICE"), os.path.join(HARNESS_DIR, "LOGOS-NOTICE"))
-    run_quietly = ["gtk-update-icon-cache", "-q", "-f", "-t", "/usr/share/icons/hicolor"]
+    shutil.copy(
+        os.path.join(logos, "NOTICE"), os.path.join(HARNESS_DIR, "LOGOS-NOTICE")
+    )
+    run_quietly = [
+        "gtk-update-icon-cache",
+        "-q",
+        "-f",
+        "-t",
+        "/usr/share/icons/hicolor",
+    ]
     subprocess.run(run_quietly, check=False)
     print(f"  logos -> {icons}")
     install_admin_scripts()

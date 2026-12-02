@@ -1,5 +1,6 @@
 """The mark leading a Provider or a model: its logo where Osiris ships one,
 else a monogram of its name (apps/harness/logos)."""
+
 import gi
 
 gi.require_version("Gtk", "4.0")

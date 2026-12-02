@@ -4,6 +4,7 @@ what it says, and whether Osiris may use it.
 Where a skill came from and how a choice is kept are decided in
 thoth/skill_rules.py; this draws them and passes on a choice.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -20,16 +21,23 @@ SAID = {"on": "On", "ask": "Ask first", "off": "Off"}
 
 
 class SkillsTab(Gtk.Box):
-    def __init__(self, read: Callable[[], list[SkillInfo]],
-                 choice: Callable[[str], str], choose: Callable[[str, str], bool],
-                 origin: Callable[[str], str], background):
+    def __init__(
+        self,
+        read: Callable[[], list[SkillInfo]],
+        choice: Callable[[str], str],
+        choose: Callable[[str, str], bool],
+        origin: Callable[[str], str],
+        background,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-skills")
         self._choice, self._choose, self._origin = choice, choose, origin
         intro = Gtk.Label(
             label="Skills teach Osiris how to do a kind of task. Turn one off to "
-                  "keep it from Osiris, or have Osiris ask you before it uses one.",
-            xalign=0, wrap=True)
+            "keep it from Osiris, or have Osiris ask you before it uses one.",
+            xalign=0,
+            wrap=True,
+        )
         intro.add_css_class("harness-meta")
         self.append(intro)
         self._list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -47,11 +55,19 @@ class SkillsTab(Gtk.Box):
 
     def _row(self, skill: SkillInfo) -> Gtk.Widget:
         about = " · ".join(filter(None, (self._origin(skill.path), skill.description)))
-        row = Adw.ExpanderRow(title=skill.name, subtitle=about, use_markup=False,
-                              subtitle_lines=2)
-        says = Gtk.Label(label=skill.content, xalign=0, wrap=True, selectable=True,
-                         margin_top=10, margin_bottom=10, margin_start=14,
-                         margin_end=14)
+        row = Adw.ExpanderRow(
+            title=skill.name, subtitle=about, use_markup=False, subtitle_lines=2
+        )
+        says = Gtk.Label(
+            label=skill.content,
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            margin_top=10,
+            margin_bottom=10,
+            margin_start=14,
+            margin_end=14,
+        )
         says.add_css_class("harness-skill-text")
         row.add_row(says)
         picker = Gtk.DropDown.new_from_strings([SAID[c] for c in CHOICES])
@@ -68,8 +84,10 @@ class SkillsTab(Gtk.Box):
         if wanted == kept:
             return
         if not self._choose(picker.skill, wanted):
-            self._problem.set_text("Your opencode config has comments in it, so "
-                                   "Osiris leaves it for you to edit by hand.")
+            self._problem.set_text(
+                "Your opencode config has comments in it, so "
+                "Osiris leaves it for you to edit by hand."
+            )
             self._problem.set_visible(True)
             # Back to what is kept; this notifies again and returns above.
             picker.set_selected(CHOICES.index(kept))

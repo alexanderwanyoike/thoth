@@ -3,6 +3,7 @@
 What a connector is, where it is kept and how its state is said are decided in
 thoth/connectors.py; this draws them and passes on what is changed.
 """
+
 import shlex
 from collections.abc import Callable
 from dataclasses import replace
@@ -31,13 +32,18 @@ class ConnectorsPage(Gtk.Box):
     #: The longest state shown whole, in characters: "Needs signing in".
     SHORT = 16
 
-    def __init__(self, read: Callable[[], list[Connector]],
-                 save: Callable[[Connector], bool], remove: Callable[[str], bool],
-                 states: Callable[[], dict[str, State]], background,
-                 later: Callable[[int, Callable[[], None]], None] = lambda _s, _t: None,
-                 sign_in: Callable[[str], SignIn] | None = None,
-                 sign_in_state: Callable[[SignIn], SignInState] | None = None,
-                 open_page: Callable[[str], None] = lambda _url: None):
+    def __init__(
+        self,
+        read: Callable[[], list[Connector]],
+        save: Callable[[Connector], bool],
+        remove: Callable[[str], bool],
+        states: Callable[[], dict[str, State]],
+        background,
+        later: Callable[[int, Callable[[], None]], None] = lambda _s, _t: None,
+        sign_in: Callable[[str], SignIn] | None = None,
+        sign_in_state: Callable[[SignIn], SignInState] | None = None,
+        open_page: Callable[[str], None] = lambda _url: None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-connectors")
         self._read, self._save, self._remove = read, save, remove
@@ -53,9 +59,11 @@ class ConnectorsPage(Gtk.Box):
         self._rows: dict[str, Adw.ActionRow] = {}
         intro = Gtk.Label(
             label="MCP servers give Osiris other tools and data: one it starts "
-                  "with a command, or one it reaches at a web address. "
-                  "They are kept in your opencode config.",
-            xalign=0, wrap=True)
+            "with a command, or one it reaches at a web address. "
+            "They are kept in your opencode config.",
+            xalign=0,
+            wrap=True,
+        )
         intro.add_css_class("harness-meta")
         self.append(intro)
         self.connectors = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -81,8 +89,9 @@ class ConnectorsPage(Gtk.Box):
         self.done = Gtk.Button(label="Save")
         self.done.add_css_class("suggested-action")
         self.done.connect("clicked", lambda _b: self._finish())
-        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                            visible=False)
+        self.form = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False
+        )
         self.form.add_css_class("harness-connector-form")
         self.problem = Gtk.Label(xalign=0, wrap=True, visible=False)
         self.problem.add_css_class("harness-problem")
@@ -110,19 +119,22 @@ class ConnectorsPage(Gtk.Box):
 
     def _finish(self) -> None:
         if self.name.get_text().strip() in OWN_SERVERS:
-            self._say("Osiris uses that name for its own tools; give this one "
-                      "another.")
+            self._say("Osiris uses that name for its own tools; give this one another.")
             return
         connector = connector_of(self.name.get_text(), self.reach.get_text())
         if connector is None:
-            self._say("Give it a name, and the command that starts it or the "
-                      "web address it answers at.")
+            self._say(
+                "Give it a name, and the command that starts it or the "
+                "web address it answers at."
+            )
             return
         if self._editing is not None:
             connector = replace(connector, on=self._editing.on)
         if not self._save(connector):
-            self._say("Your opencode config has comments in it, so Osiris leaves "
-                      "it for you to edit by hand.")
+            self._say(
+                "Your opencode config has comments in it, so Osiris leaves "
+                "it for you to edit by hand."
+            )
             return
         if self._editing is not None and self._editing.name != connector.name:
             self._remove(self._editing.name)
@@ -146,27 +158,42 @@ class ConnectorsPage(Gtk.Box):
         self._ask_states()
 
     def _row(self, connector: Connector) -> Gtk.Widget:
-        row = Adw.ActionRow(title=connector.name, use_markup=False,
-                            subtitle=_reach(connector), activatable=True,
-                            subtitle_lines=1, tooltip_text=_reach(connector))
+        row = Adw.ActionRow(
+            title=connector.name,
+            use_markup=False,
+            subtitle=_reach(connector),
+            activatable=True,
+            subtitle_lines=1,
+            tooltip_text=_reach(connector),
+        )
         row.connect("activated", lambda _r: self._open_form(connector))
-        said = Gtk.Label(valign=Gtk.Align.CENTER, max_width_chars=22,
-                         ellipsize=Pango.EllipsizeMode.END)
+        said = Gtk.Label(
+            valign=Gtk.Align.CENTER,
+            max_width_chars=22,
+            ellipsize=Pango.EllipsizeMode.END,
+        )
         said.add_css_class("harness-connector-state")
         row.add_suffix(said)
         row.said = said
-        row.sign_in = Gtk.Button(label="Sign in", valign=Gtk.Align.CENTER,
-                                 visible=False)
+        row.sign_in = Gtk.Button(
+            label="Sign in", valign=Gtk.Align.CENTER, visible=False
+        )
         row.sign_in.add_css_class("harness-sign-in")
         row.sign_in.connect("clicked", lambda _b: self._begin_sign_in(connector.name))
         row.add_suffix(row.sign_in)
-        row.switch = Gtk.Switch(active=connector.on, valign=Gtk.Align.CENTER,
-                                tooltip_text="Use this server")
-        row.switch.connect("notify::active", lambda switch, _p: self._switched(
-            connector, switch.get_active()))
+        row.switch = Gtk.Switch(
+            active=connector.on, valign=Gtk.Align.CENTER, tooltip_text="Use this server"
+        )
+        row.switch.connect(
+            "notify::active",
+            lambda switch, _p: self._switched(connector, switch.get_active()),
+        )
         row.add_suffix(row.switch)
-        row.trash = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
-                               tooltip_text="Remove this server")
+        row.trash = Gtk.Button(
+            icon_name="user-trash-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Remove this server",
+        )
         row.trash.add_css_class("flat")
         row.trash.connect("clicked", lambda _b: self._removed(connector.name))
         row.add_suffix(row.trash)
@@ -186,8 +213,9 @@ class ConnectorsPage(Gtk.Box):
     def _check(self, attempt: SignIn) -> None:
         state = self._sign_in_state
         if state is not None:
-            self._background(lambda: state(attempt),
-                             lambda now: self._checked(attempt, now))
+            self._background(
+                lambda: state(attempt), lambda now: self._checked(attempt, now)
+            )
 
     def _checked(self, attempt: SignIn, now: SignInState) -> None:
         if now.status == "pending":
@@ -215,19 +243,25 @@ class ConnectorsPage(Gtk.Box):
         unsettled = False
         for connector in self._connectors:
             # Switched off here, it is off before the Engine has reloaded.
-            state = (states.get(connector.name) if connector.on
-                     else State("disabled"))
+            state = states.get(connector.name) if connector.on else State("disabled")
             words, tone = said_of(state)
             unsettled |= state is None or state.status == "pending"
             label = self._said[connector.name]
             label.set_text(words)
             label.set_tooltip_text(words)
             # A short state is never cut; a long one is, whole on hover.
-            label.set_ellipsize(Pango.EllipsizeMode.END if len(words) > self.SHORT
-                                else Pango.EllipsizeMode.NONE)
+            label.set_ellipsize(
+                Pango.EllipsizeMode.END
+                if len(words) > self.SHORT
+                else Pango.EllipsizeMode.NONE
+            )
             label.set_css_classes(["harness-connector-state", f"harness-{tone}"])
-            needs = (state is not None and state.status == "needs_auth"
-                     and bool(state.integration) and self._sign_in is not None)
+            needs = (
+                state is not None
+                and state.status == "needs_auth"
+                and bool(state.integration)
+                and self._sign_in is not None
+            )
             if needs and state is not None:
                 self._integrations[connector.name] = state.integration
             self._rows[connector.name].sign_in.set_visible(needs)

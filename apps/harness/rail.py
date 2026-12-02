@@ -5,6 +5,7 @@ Which ticks are lit, current and tinted, and where the column stands, are
 decided in thoth/rail.py; this lays the ticks out, grows the one
 pointed at and its neighbours, shows its card, and passes on a click.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -44,8 +45,13 @@ class Rail(Gtk.Widget):
         card.append(self._question)
         # Without autohide the card leaves the pointer and keyboard where they
         # are, so moving down the rail moves it along.
-        self.card = Gtk.Popover(child=card, autohide=False, has_arrow=False,
-                                position=Gtk.PositionType.LEFT, can_focus=False)
+        self.card = Gtk.Popover(
+            child=card,
+            autohide=False,
+            has_arrow=False,
+            position=Gtk.PositionType.LEFT,
+            can_focus=False,
+        )
         self.card.add_css_class("harness-rail-card")
         self.card.set_parent(self)
 
@@ -56,11 +62,17 @@ class Rail(Gtk.Widget):
             self._marks.pop().unparent()
         while len(self._marks) < len(ticks):
             self._marks.append(self._mark(len(self._marks)))
-        for mark, tick in zip(self._marks, ticks):
+        for mark, tick in zip(self._marks, ticks, strict=True):
             near = [c for c in mark.get_css_classes() if c.startswith("near-")]
-            mark.set_css_classes(["harness-rail-tick", tick.tone, *near,
-                                  *(["lit"] if tick.lit else []),
-                                  *(["current"] if tick.current else [])])
+            mark.set_css_classes(
+                [
+                    "harness-rail-tick",
+                    tick.tone,
+                    *near,
+                    *(["lit"] if tick.lit else []),
+                    *(["current"] if tick.current else []),
+                ]
+            )
         self._ticks = list(ticks)
         self.queue_allocate()
 
@@ -118,8 +130,9 @@ class Rail(Gtk.Widget):
         start, pitch = column(len(self._marks), height)
         for index, mark in enumerate(self._marks):
             down = Graphene.Point().init(0, start + index * pitch)
-            mark.allocate(width, max(round(pitch), 1), -1,
-                          Gsk.Transform().translate(down))
+            mark.allocate(
+                width, max(round(pitch), 1), -1, Gsk.Transform().translate(down)
+            )
         self.card.present()
 
     def do_dispose(self):

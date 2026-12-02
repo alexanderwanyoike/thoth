@@ -4,6 +4,7 @@ What opens it, what it lists and where picked entries stand in the text are
 decided in thoth/picker.py; this draws the list as a card over the
 message box and puts the chosen entry into the message.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -41,9 +42,13 @@ COMPLETES = (Gdk.KEY_Tab, Gdk.KEY_Return, Gdk.KEY_KP_Enter)
 
 
 class Picker:
-    def __init__(self, entry: Gtk.TextView, offered: Callable[[str], list[Entry]],
-                 anchor: Gtk.Widget | None = None,
-                 on_open: Callable[[str], None] = lambda _sign: None):
+    def __init__(
+        self,
+        entry: Gtk.TextView,
+        offered: Callable[[str], list[Entry]],
+        anchor: Gtk.Widget | None = None,
+        on_open: Callable[[str], None] = lambda _sign: None,
+    ):
         self._entry = entry
         #: Told the sign each time the picker opens, to fetch afresh what it
         #: lists; an Engine still starting up can offer less at first.
@@ -59,13 +64,20 @@ class Picker:
         pointer = Gtk.EventControllerMotion()
         pointer.connect("motion", self.pointed)
         self.list.add_controller(pointer)
-        self.card = Gtk.ScrolledWindow(child=self.list, max_content_height=HEIGHT,
-                                       propagate_natural_height=True,
-                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.card = Gtk.ScrolledWindow(
+            child=self.list,
+            max_content_height=HEIGHT,
+            propagate_natural_height=True,
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+        )
         # Without autohide the popover leaves the keyboard with the message
         # box, so typing carries on filtering while it is open.
-        self.popover = Gtk.Popover(child=self.card, autohide=False, has_arrow=False,
-                                   position=Gtk.PositionType.TOP)
+        self.popover = Gtk.Popover(
+            child=self.card,
+            autohide=False,
+            has_arrow=False,
+            position=Gtk.PositionType.TOP,
+        )
         self.popover.add_css_class("harness-picker-popover")
         self.popover.set_offset(0, -GAP)
         self.popover.set_parent(self._anchor)
@@ -140,8 +152,10 @@ class Picker:
             self.list.append(_row(entry))
         # A scrollbar has a least length that would hold a short card open
         # below its rows, so there is one only when there is more to see.
-        self.card.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
-                             if len(entries) > ROWS else Gtk.PolicyType.NEVER)
+        self.card.set_policy(
+            Gtk.PolicyType.NEVER,
+            Gtk.PolicyType.AUTOMATIC if len(entries) > ROWS else Gtk.PolicyType.NEVER,
+        )
         self.list.select_row(self.list.get_row_at_index(0))
         # The anchor's width, whatever is listed, so the card holds still
         # while typing narrows it; descriptions are cut to fit. Its bounds,
@@ -155,8 +169,11 @@ class Picker:
         stops looking like one the moment it stops being one."""
         buffer.remove_tag(self.token, buffer.get_start_iter(), buffer.get_end_iter())
         for found in self.references(text):
-            buffer.apply_tag(self.token, buffer.get_iter_at_offset(found.start),
-                             buffer.get_iter_at_offset(found.end))
+            buffer.apply_tag(
+                self.token,
+                buffer.get_iter_at_offset(found.start),
+                buffer.get_iter_at_offset(found.end),
+            )
 
 
 def _row(entry: Entry) -> Gtk.ListBoxRow:
@@ -164,13 +181,22 @@ def _row(entry: Entry) -> Gtk.ListBoxRow:
     icon = Gtk.Image(icon_name=ICONS[entry.kind])
     icon.add_css_class("harness-picker-icon")
     line.append(icon)
-    label = Gtk.Label(label=entry.label, xalign=0, max_width_chars=28,
-                      ellipsize=Pango.EllipsizeMode.START)
+    label = Gtk.Label(
+        label=entry.label,
+        xalign=0,
+        max_width_chars=28,
+        ellipsize=Pango.EllipsizeMode.START,
+    )
     label.add_css_class("harness-picker-label")
     line.append(label)
     if entry.description:
-        about = Gtk.Label(label=entry.description, xalign=0, hexpand=True,
-                          max_width_chars=1, ellipsize=Pango.EllipsizeMode.END)
+        about = Gtk.Label(
+            label=entry.description,
+            xalign=0,
+            hexpand=True,
+            max_width_chars=1,
+            ellipsize=Pango.EllipsizeMode.END,
+        )
         about.add_css_class("harness-meta")
         line.append(about)
     row = Gtk.ListBoxRow(child=line)

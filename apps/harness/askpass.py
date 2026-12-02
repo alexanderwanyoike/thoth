@@ -10,42 +10,48 @@ standard output and nowhere else.
 Whom to answer and what to show is decided in thoth/admin.py, where it
 is tested; this file only asks and draws.
 """
+
 import os
 import sys
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-for candidate in ("/usr/share/osiris/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "osiris")):
-        sys.path.insert(0, candidate)
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+for candidate in (Path("/usr/share/osiris/lib"), REPO):
+    if (candidate / "osiris").is_dir():
+        sys.path.insert(0, str(candidate))
         break
-for candidate in ("/usr/share/thoth/lib", REPO):
-    if os.path.isdir(os.path.join(candidate, "thoth")):
-        sys.path.insert(0, candidate)
+for candidate in (Path("/usr/share/thoth/lib"), REPO):
+    if (candidate / "thoth").is_dir():
+        sys.path.insert(0, str(candidate))
         break
-sys.path.insert(0, HERE)
+sys.path.insert(0, str(HERE))
 
 import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
-
 from admin_card import AdminCard  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from osiris.platform import ProcFs  # noqa: E402
 
 from thoth import admin  # noqa: E402
-from osiris.platform import ProcFs  # noqa: E402
 
 
 class AdminDialog(Gtk.Window):
     def __init__(self, request: admin.Request, *, asker: str, on_answer):
-        super().__init__(title="Administrator password", resizable=False,
-                         default_width=440)
+        super().__init__(
+            title="Administrator password", resizable=False, default_width=440
+        )
         self._on_answer = on_answer
         self._answered = False
-        card = AdminCard(request, asker=asker, on_allow=self._answer,
-                         on_deny=lambda: self._answer(None))
+        card = AdminCard(
+            request,
+            asker=asker,
+            on_allow=self._answer,
+            on_deny=lambda: self._answer(None),
+        )
         for side in ("top", "bottom", "start", "end"):
             card.set_property(f"margin-{side}", 18)
         self.set_child(card)
@@ -67,15 +73,22 @@ def ask_harness(request: admin.Request, prompt: str) -> admin.HarnessAnswer:
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         reply = bus.call_sync(
-            admin.BUS_NAME, admin.OBJECT_PATH, admin.INTERFACE, "Ask",
+            admin.BUS_NAME,
+            admin.OBJECT_PATH,
+            admin.INTERFACE,
+            "Ask",
             GLib.Variant("(ass)", (list(request.command), prompt)),
             GLib.VariantType("(bs)"),
             # A Harness that is not running is not started for this: the
             # helper asks itself instead.
-            Gio.DBusCallFlags.NO_AUTO_START, admin.ASK_TIMEOUT * 1000, None)
+            Gio.DBusCallFlags.NO_AUTO_START,
+            admin.ASK_TIMEOUT * 1000,
+            None,
+        )
     except GLib.Error as error:
         return admin.HarnessAnswer(
-            error=Gio.DBusError.get_remote_error(error) or error.message)
+            error=Gio.DBusError.get_remote_error(error) or error.message
+        )
     approved, password = reply.unpack()
     return admin.HarnessAnswer(password=password if approved else None)
 
@@ -102,9 +115,11 @@ def ask_person(program: str, request: admin.Request) -> str | None:
 def main() -> int:
     prompt = sys.argv[1] if len(sys.argv) > 1 else ""
     password = admin.helper_answer(
-        ProcFs(), os.getpid(),
+        ProcFs(),
+        os.getpid(),
         ask_harness=lambda request: ask_harness(request, prompt),
-        ask_person=ask_person)
+        ask_person=ask_person,
+    )
     if password is None:
         return 1
     sys.stdout.write(password + "\n")

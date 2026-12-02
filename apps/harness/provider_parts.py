@@ -1,4 +1,5 @@
 """The parts of a Provider's card that every kind of Provider shares."""
+
 from collections.abc import Callable
 
 import gi
@@ -17,8 +18,9 @@ def connected_chip() -> Gtk.Widget:
 
 def add_key(section: Gtk.Box, on_save: Callable[[str], None]) -> None:
     """An Add key button, which opens a field for the key."""
-    entry = Gtk.PasswordEntry(placeholder_text="API key", hexpand=True,
-                              show_peek_icon=True)
+    entry = Gtk.PasswordEntry(
+        placeholder_text="API key", hexpand=True, show_peek_icon=True
+    )
     save = Gtk.Button(label="Save")
     save.connect("clicked", lambda _b: on_save(entry.get_text().strip()))
     form = Gtk.Box(spacing=6, visible=False)

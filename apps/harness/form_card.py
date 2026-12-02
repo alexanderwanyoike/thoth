@@ -18,7 +18,9 @@ from thoth.forms import reply  # noqa: E402
 
 
 class FormCard(Gtk.Box):
-    def __init__(self, form: FormAsked, *, on_answer: Callable[[dict[str, FormAnswer]], None]):
+    def __init__(
+        self, form: FormAsked, *, on_answer: Callable[[dict[str, FormAnswer]], None]
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-approval")
         self._form = form

@@ -1,12 +1,14 @@
 """The card an action outside the Action tier waits on (#150): what it is,
 exactly, and the person's answer. What it shows is decided in
 thoth/detail.py and activity.py; what an answer does, in the Harness."""
+
 from collections.abc import Callable
 
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402
+from gi.repository import Gtk  # noqa: E402
+from step_labels import exact_label, input_labels  # noqa: E402 - GTK first
 
 from thoth.activity import Step  # noqa: E402
 from thoth.detail import detail  # noqa: E402
@@ -22,34 +24,34 @@ class ApprovalCard(Gtk.Box):
         heading.add_css_class("heading")
         self.append(heading)
         shown = detail(held)
-        exact = Gtk.Label(label=shown.asked, xalign=0, wrap=True, selectable=True,
-                          wrap_mode=Pango.WrapMode.WORD_CHAR)
+        exact = exact_label(shown.asked)
         exact.add_css_class("monospace")
         exact.add_css_class("harness-approval-input")
         self.append(exact)
-        for name, value in shown.inputs:
-            given = Gtk.Label(label=f"{name}: {value}", xalign=0, wrap=True,
-                              selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
-            given.add_css_class("harness-step-input")
+        for given in input_labels(shown):
             self.append(given)
 
         buttons = Gtk.Box(spacing=6)
-        for label, answer in (("Allow once", Answer.ONCE),
-                              ("Always allow here", Answer.ALWAYS),
-                              ("Deny", Answer.DENY)):
+        for label, answer in (
+            ("Allow once", Answer.ONCE),
+            ("Always allow here", Answer.ALWAYS),
+            ("Deny", Answer.DENY),
+        ):
             button = Gtk.Button(label=label)
             if answer is Answer.ONCE:
                 button.add_css_class("suggested-action")
             if answer is Answer.ALWAYS:
                 button.set_tooltip_text(
                     "Allow this and anything like it in this Project, from now "
-                    "on, until you remove it from your rules")
+                    "on, until you remove it from your rules"
+                )
             button.connect("clicked", lambda _b, a=answer: self._on_answer(a, ""))
             buttons.append(button)
         self.append(buttons)
 
-        self.entry = Gtk.Entry(placeholder_text="Or tell Osiris what to do instead",
-                               hexpand=True)
+        self.entry = Gtk.Entry(
+            placeholder_text="Or tell Osiris what to do instead", hexpand=True
+        )
         self.entry.connect("activate", lambda _e: self._reply())
         self.append(self.entry)
 

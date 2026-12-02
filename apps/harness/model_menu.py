@@ -2,13 +2,14 @@
 person's accounts reach, each with its maker's icon, the Providers pinned
 below. What it lists, in what order, and whose icon each wears is decided in
 thoth/model_menu.py; this draws it."""
+
 from collections.abc import Callable
 
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 from badge import badge  # noqa: E402
+from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 from list_moves import move  # noqa: E402
 
 from thoth.accounts import ModelInfo  # noqa: E402
@@ -42,8 +43,13 @@ def _lead(info: ModelInfo) -> Gtk.Widget:
 
 
 class ModelMenu(Gtk.Box):
-    def __init__(self, *, on_chosen: Callable[[ModelRef], None],
-                 on_providers: Callable[[], None], on_close: Callable[[], None]):
+    def __init__(
+        self,
+        *,
+        on_chosen: Callable[[ModelRef], None],
+        on_providers: Callable[[], None],
+        on_close: Callable[[], None],
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._on_chosen = on_chosen
         self._on_providers = on_providers
@@ -57,28 +63,39 @@ class ModelMenu(Gtk.Box):
         keys.connect("key-pressed", self.key)
         self.search.add_controller(keys)
         anywhere = Gtk.EventControllerKey(
-            propagation_phase=Gtk.PropagationPhase.CAPTURE)
+            propagation_phase=Gtk.PropagationPhase.CAPTURE
+        )
         anywhere.connect("key-pressed", self._super)
         self.add_controller(anywhere)
         self.append(self.search)
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self.list.add_css_class("navigation-sidebar")
-        self.list.connect("row-activated", lambda _l, row: self._on_chosen(row.model.ref))
+        self.list.connect(
+            "row-activated", lambda _l, row: self._on_chosen(row.model.ref)
+        )
         # The chosen row follows the pointer, so only one row is ever lit.
         pointer = Gtk.EventControllerMotion()
         pointer.connect("motion", self._pointed)
         self.list.add_controller(pointer)
-        self.card = Gtk.ScrolledWindow(child=self.list, propagate_natural_height=True,
-                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.card = Gtk.ScrolledWindow(
+            child=self.list,
+            propagate_natural_height=True,
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+        )
         self.append(self.card)
         self.providers = Gtk.Button(
-            child=Gtk.Label(label="Providers and accounts…", xalign=0))
+            child=Gtk.Label(label="Providers and accounts…", xalign=0)
+        )
         self.providers.add_css_class("flat")
         self.providers.connect("clicked", lambda _b: self._on_providers())
         self.append(self.providers)
 
-    def show_models(self, models: list[ModelInfo], in_use: ModelRef | None,
-                    providers: dict[str, str]) -> None:
+    def show_models(
+        self,
+        models: list[ModelInfo],
+        in_use: ModelRef | None,
+        providers: dict[str, str],
+    ) -> None:
         """The models in the menu's order; ``providers`` names each by id."""
         self._models = in_menu_order(models, in_use)
         self._providers = providers
@@ -100,9 +117,15 @@ class ModelMenu(Gtk.Box):
     def _row(self, info: ModelInfo) -> Gtk.Widget:
         box = Gtk.Box(spacing=8)
         box.append(_lead(info))
-        box.append(Gtk.Label(label=info.name, xalign=0, hexpand=True,
-                             width_chars=NAME_CHARS,
-                             ellipsize=Pango.EllipsizeMode.END))
+        box.append(
+            Gtk.Label(
+                label=info.name,
+                xalign=0,
+                hexpand=True,
+                width_chars=NAME_CHARS,
+                ellipsize=Pango.EllipsizeMode.END,
+            )
+        )
         named = self._providers.get(info.ref.provider, info.ref.provider)
         provider = Gtk.Label(label=named)
         if len(named) > PROVIDER_CHARS:
