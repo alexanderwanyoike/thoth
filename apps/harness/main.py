@@ -90,21 +90,17 @@ from thoth import (  # noqa: E402
     admin,
 )
 from thoth.changes import credit_shell_commits, file_changes  # noqa: E402
-from thoth.connectors import (  # noqa: E402
+from thoth.connectors import (  # noqa: E402  # noqa: E402  # noqa: E402
     HARNESS_TOOLS,
+    OWN_TOOLS as TOOLS,
     Connector,
     Servers,
+    State as ConnectorState,
     offered_servers,
     read_connectors,
     remove_connector,
     save_connector,
     theirs,
-)
-from thoth.connectors import (  # noqa: E402
-    OWN_TOOLS as TOOLS,
-)
-from thoth.connectors import (  # noqa: E402
-    State as ConnectorState,
 )
 from thoth.context import slices  # noqa: E402
 from thoth.conversation import Conversation, State, Turn  # noqa: E402

@@ -59,6 +59,10 @@ ignore = [
     "RUF012",      # mutable class defaults; we use them for literal tables
 ]
 
+[tool.ruff.lint.isort]
+# One import statement per module, with its renamed names in it too.
+combine-as-imports = true
+
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
