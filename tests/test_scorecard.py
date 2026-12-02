@@ -320,6 +320,7 @@ RUFF_REPORT = json.dumps(
     [
         {"code": "PLR0912", "filename": "thoth/markdown.py"},
         {"code": "PLR0915", "filename": "thoth/markdown.py"},
+        {"code": None, "filename": "thoth/broken.py"},
     ]
 )
 
@@ -328,6 +329,7 @@ def test_size_breaches_are_what_ruff_reports_for_the_size_rules(
     tmp_path: Path,
 ) -> None:
     write(tmp_path, "thoth/a.py", "")
+    write(tmp_path, "apps/window.py", "")
     runner = FakeRunner(results={"ruff": Result(("ruff",), 0, RUFF_REPORT)})
 
     breaches = scorecard.size_breaches(runner).read(tmp_path)
@@ -336,3 +338,5 @@ def test_size_breaches_are_what_ruff_reports_for_the_size_rules(
     (argv,) = runner.arguments_to("ruff")
     assert "--select=PLR0911,PLR0912,PLR0913,PLR0915" in argv
     assert "--exit-zero" in argv
+    # Named on the command line, so ruff reads apps/ although it is excluded.
+    assert str(tmp_path / "apps") in argv
