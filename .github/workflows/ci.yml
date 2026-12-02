@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # diff-cover compares the PR with its base branch.
+          # diff-cover and wily compare the PR with its base branch.
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -79,6 +79,26 @@ jobs:
         run: >-
           diff-cover coverage.xml
           --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+
+      # For reading, not a gate: each changed file's maintainability and
+      # complexity, before and after the PR.
+      - name: Maintainability of the changed files
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          files=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- 'thoth/*.py' 'apps/*.py')
+          if [ -z "$files" ]; then exit 0; fi
+          head=$(git rev-parse HEAD)
+          git checkout -q "$(git merge-base "$BASE" HEAD)"
+          wily build thoth apps -n 30
+          git checkout -q "$head"
+          {
+            echo '```'
+            COLUMNS=200 wily diff $files --no-wrap -m maintainability.mi,maintainability.rank,cyclomatic.complexity,cognitive.cognitive_complexity,halstead.difficulty,halstead.effort
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   gtk:
     # Osiris ships Arch's GTK 4, libadwaita and WebKit, which are newer than
