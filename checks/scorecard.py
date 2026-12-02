@@ -152,12 +152,16 @@ def copied_blocks(runner: CommandRunner) -> Measure:
 
 
 def total_coverage(root: Path) -> float:
+    if not (root / ".coverage").exists():
+        raise RuntimeError("No coverage data: run the tests with --cov first.")
     config = root / "pyproject.toml"
     measured = coverage.Coverage(
         data_file=str(root / ".coverage"),
         config_file=str(config) if config.exists() else False,
     )
     measured.load()
+    # Rounded down to a whole percent: machines differ by a fraction, which
+    # must not fail a PR that changed nothing.
     return math.floor(measured.report(file=io.StringIO()))
 
 
