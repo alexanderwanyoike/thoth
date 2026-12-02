@@ -1,8 +1,8 @@
 name: CI
 
 # Tests and static analysis, against the Osiris commit pyproject.toml names.
-# The GTK tests need a display and the GTK stack; they skip here and are run
-# headless by hand until CI has them.
+# The GTK tests need a display and the GTK stack, so they skip in the check
+# job and run headless in the gtk job, on Arch.
 on:
   push:
     branches: [main, dev, "refactor/**", "feature/**", "fix/**"]
@@ -46,3 +46,55 @@ jobs:
 
       - name: Tests
         run: pytest --cov --cov-report=term-missing
+
+  gtk:
+    # Arch packages GTK 4, libadwaita and WebKit as Osiris ships them; the
+    # Ubuntu runner does not have them.
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install the GTK stack
+        run: >-
+          pacman -Syu --noconfirm --needed
+          git python python-pip python-gobject python-cairo
+          gtk4 libadwaita gtksourceview5 vte4 webkitgtk-6.0 librsvg dconf
+          xorg-server-xvfb xorg-xauth dbus ttf-dejavu noto-fonts
+
+      - uses: actions/checkout@v4
+
+      # The window imports Osiris's theme engine, which is not in the osiris
+      # package, so the pinned commit's checkout provides it.
+      - name: Find the pinned Osiris commit
+        id: osiris
+        run: >-
+          python -c "import re, tomllib;
+          deps = tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies'];
+          print('commit=' + next(re.search(r'@([0-9a-f]{40})', d)[1]
+          for d in deps if d.startswith('osiris')))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: alexanderwanyoike/osiris
+          ref: ${{ steps.osiris.outputs.commit }}
+          path: osiris-checkout
+
+      - name: Install
+        run: |
+          python -m venv --system-site-packages /opt/venv
+          /opt/venv/bin/pip install -e ".[dev]"
+
+      - name: GTK tests
+        env:
+          GDK_BACKEND: x11
+          GSK_RENDERER: cairo
+          GDK_DEBUG: no-portals
+          GSETTINGS_BACKEND: memory
+          GTK_A11Y: test
+          NO_AT_BRIDGE: "1"
+          # WebKit's bubblewrap sandbox cannot start inside the container.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/osiris-checkout/shell/themes"
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" \
+            /opt/venv/bin/pytest -p no:cacheprovider --no-cov -rs tests/gtk
