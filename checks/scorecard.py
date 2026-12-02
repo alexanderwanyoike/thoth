@@ -238,9 +238,9 @@ def main(
         print(f"{measure.name:<38} {shown:>8} {value:>8g}  {found}")
         if found == "worse":
             problems.append(f"{measure.name} got worse: {shown} -> {value:g}")
-        elif found == "better" and not args.update:
+        elif found in ("better", "new") and not args.update:
             problems.append(
-                f"{measure.name} got better: {shown} -> {value:g}; "
+                f"{measure.name} is {found}: {shown} -> {value:g}; "
                 "store it with --update"
             )
     for line in problems:
