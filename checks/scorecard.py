@@ -205,7 +205,9 @@ def main(
         flag = "worse" if measure.worse(was, now[measure.name]) else ""
         print(f"{measure.name:<38} {was:>8g} {now[measure.name]:>8g}  {flag}")
         if flag:
-            worse.append(measure.name)
+            worse.append(f"{measure.name} got worse: {was:g} -> {now[measure.name]:g}")
+    for line in worse:
+        print(line, file=sys.stderr)
     if worse:
         return 1
     if args.update:
