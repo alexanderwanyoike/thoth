@@ -51,12 +51,16 @@ jobs:
         run: complexipy
 
       - name: Dead code and dependency cycles
-        run: pyscn check --select deadcode,deps thoth apps provision packaging
+        run: >-
+          pyscn check --select deadcode,deps --max-cycles 0
+          thoth apps provision packaging
 
-      # For reading, not gates. pyscn's dependency-injection check also flags
-      # the GTK widgets a view builds in its constructor, so it only reports.
+      # For reading, not gates. The dependency-injection check finds real
+      # problems in the core today, which the cards that move code fix, and
+      # it also counts a type used only as an annotation.
       - name: Code health report
         if: always()
+        shell: bash
         run: |
           {
             echo '```'
@@ -80,22 +84,23 @@ jobs:
           diff-cover coverage.xml
           --compare-branch=origin/${{ github.base_ref }} --fail-under=90
 
-      # For reading, not a gate: each changed file's maintainability and
-      # complexity, before and after the PR.
+      # For reading, not a gate. It shows each changed file's maintainability
+      # and complexity, before and after the PR.
       - name: Maintainability of the changed files
         if: github.event_name == 'pull_request'
         continue-on-error: true
+        shell: bash
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
-          # wily runs in its own environment: 2.0.0a1, the first release for
-          # Python 3.14, needs rich<14, and import-linter needs rich>=14.2.
+          # wily runs in its own environment. Its 2.0.0a1, the first release
+          # for Python 3.14, needs rich<14, and import-linter needs rich>=14.2.
           wily() { pipx run --python "$(command -v python)" --spec "wily==2.0.0a1" wily "$@"; }
-          files=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- 'thoth/*.py' 'apps/*.py')
+          files=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- 'thoth/*.py' 'apps/*.py' 'provision/*.py' 'packaging/*.py')
           if [ -z "$files" ]; then exit 0; fi
           head=$(git rev-parse HEAD)
           git checkout -q "$(git merge-base "$BASE" HEAD)"
-          wily build thoth apps -n 30
+          wily build thoth apps provision packaging -n 1
           git checkout -q "$head"
           {
             echo '```'
