@@ -791,6 +791,7 @@ class Drawer(Gtk.ApplicationWindow):
     def redraw(self, turn: Turn) -> None:
         """One answer on screen, which refresh skips once it is not the newest."""
         look = self.app.look
+        # A view and its turn can differ in number for a moment, while one is added.
         for view, shown in zip(self.views, self.app.conversation.turns, strict=False):
             if shown is turn:
                 view.update(turn, look.style, look.scheme)
@@ -1337,7 +1338,7 @@ class Application(Adw.Application):
         def run():
             try:
                 result = work()
-            except Exception as error:
+            except Exception as error:  # Any error is shown in the drawer.
                 self.problem = str(error)
                 GLib.idle_add(self._refresh)
                 return
@@ -1384,7 +1385,7 @@ class Application(Adw.Application):
         def run():
             try:
                 result = work()
-            except Exception as error:
+            except Exception as error:  # Any error is shown on the card.
                 GLib.idle_add(finish, None, str(error))
                 return
             GLib.idle_add(finish, result, None)
@@ -2090,7 +2091,7 @@ class Application(Adw.Application):
                     handled = self.harness.handle(event)
                     if handled is not None:
                         GLib.idle_add(self._apply, handled)
-            except Exception as error:
+            except Exception as error:  # Any error is shown, then retried.
                 self.problem = f"The Engine is not reachable: {error}"
                 GLib.idle_add(self._refresh)
             time.sleep(RECONNECT_SECONDS)
