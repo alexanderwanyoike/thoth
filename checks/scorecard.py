@@ -20,6 +20,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from osiris.platform.process import CommandRunner, SubprocessRunner
+
 #: The folders whose files are Thoth's code, held to the size limits.
 CODE = ("thoth", "apps", "provision", "packaging", "checks")
 FILE_LIMIT = 400
@@ -121,23 +123,44 @@ def ignored_imports(root: Path) -> int:
 IGNORED_IMPORTS = Measure("imports the contracts ignore", ignored_imports)
 
 
-MEASURES: tuple[Measure, ...] = (
-    FILES_OVER_400,
-    LARGEST_FILE,
-    CROWDED_CLASSES,
-    UNEXPLAINED,
-    IGNORED_IMPORTS,
-)
+def copied_blocks(runner: CommandRunner) -> Measure:
+    def read(root: Path) -> float:
+        folders = [str(root / folder) for folder in CODE if (root / folder).is_dir()]
+        report = runner.run(
+            "pylint",
+            "--disable=all",
+            "--enable=duplicate-code",
+            "--score=n",
+            *folders,
+            check=False,
+            quiet=True,
+        )
+        return sum(": R0801: " in line for line in report.stdout.splitlines())
+
+    return Measure("copied blocks", read)
+
+
+def every_measure(runner: CommandRunner) -> tuple[Measure, ...]:
+    return (
+        FILES_OVER_400,
+        LARGEST_FILE,
+        CROWDED_CLASSES,
+        UNEXPLAINED,
+        IGNORED_IMPORTS,
+        copied_blocks(runner),
+    )
 
 
 def main(
     argv: Sequence[str] | None = None,
-    measures: Sequence[Measure] = MEASURES,
+    measures: Sequence[Measure] | None = None,
 ) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     root = Path(args[0]) if args else Path()
     saved = Path(args[1]) if len(args) > 1 else root / "checks" / "scorecard.json"
     before: dict[str, float] = json.loads(saved.read_text())
+    if measures is None:
+        measures = every_measure(SubprocessRunner(sink=lambda _line: None))
     worse = []
     for measure in measures:
         now = measure.read(root)
