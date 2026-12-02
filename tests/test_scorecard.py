@@ -36,3 +36,15 @@ def test_a_file_past_400_lines_fails_when_the_baseline_had_none(
 
     assert status == 1
     assert "files over 400 lines" in capsys.readouterr().out
+
+
+def test_the_largest_file_may_not_grow(tmp_path: Path) -> None:
+    write(tmp_path, "apps/window.py", lines(120))
+    write(tmp_path, "thoth/small.py", lines(10))
+    saved = baseline(tmp_path, {"largest file (lines)": 100})
+
+    status = scorecard.main(
+        [str(tmp_path), str(saved)], measures=(scorecard.LARGEST_FILE,)
+    )
+
+    assert status == 1
