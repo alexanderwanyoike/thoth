@@ -213,8 +213,9 @@ today.
   says why on the same line.
 - **No copied code:** pylint's `duplicate-code` check.
 - **The scorecard** (`python -m checks.scorecard`, after the tests): prints
-  these numbers and fails a PR that makes one worse.
-  When a number gets better, the PR stores it, so the gain is kept.
+  these numbers and fails a PR that makes one worse. It also fails a PR that
+  makes one better until the PR stores it with `--update`, so the gain is
+  kept.
 
 ## How to
 
