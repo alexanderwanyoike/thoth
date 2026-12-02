@@ -21,8 +21,8 @@
 <text class="th" x="200" y="180" text-anchor="middle" dominant-baseline="central">main.py, 1,927 lines</text>
 <text class="ts" x="200" y="198" text-anchor="middle" dominant-baseline="central">State, wiring and drawing</text></g>
 <g class="c-gray"><rect x="360" y="164" width="260" height="48" rx="8" stroke-width="0.5"/>
-<text class="th" x="490" y="180" text-anchor="middle" dominant-baseline="central">28 widget files</text>
-<text class="ts" x="490" y="198" text-anchor="middle" dominant-baseline="central">Cards, pages, canvas</text></g>
+<text class="th" x="490" y="180" text-anchor="middle" dominant-baseline="central">28 other files</text>
+<text class="ts" x="490" y="198" text-anchor="middle" dominant-baseline="central">Widgets and helpers</text></g>
 <line x1="200" y1="222" x2="200" y2="248" class="arr" marker-end="url(#arrow)"/>
 <g class="c-purple"><rect x="40" y="252" width="600" height="120" rx="16" stroke-width="0.5"/>
 <text class="th" x="60" y="274" dominant-baseline="central">Thoth core, thoth/ (checked)</text>
@@ -31,7 +31,7 @@
 <text class="th" x="108" y="324" text-anchor="middle" dominant-baseline="central">Conversation</text>
 <text class="ts" x="108" y="342" text-anchor="middle" dominant-baseline="central">What is shown</text></g>
 <g class="c-gray"><rect x="172" y="306" width="104" height="52" rx="8" stroke-width="0.5"/>
-<text class="th" x="224" y="324" text-anchor="middle" dominant-baseline="central">Session</text>
+<text class="th" x="224" y="324" text-anchor="middle" dominant-baseline="central">Requests</text>
 <text class="ts" x="224" y="342" text-anchor="middle" dominant-baseline="central">Log, admin</text></g>
 <g class="c-gray"><rect x="288" y="306" width="104" height="52" rx="8" stroke-width="0.5"/>
 <text class="th" x="340" y="324" text-anchor="middle" dominant-baseline="central">Engine port</text>

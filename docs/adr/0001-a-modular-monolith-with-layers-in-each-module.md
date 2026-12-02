@@ -7,10 +7,10 @@
 On 2026-12-02 Thoth was 89 source files and 11,249 lines. Half of it, the
 window, was excluded from ruff, mypy, coverage and vulture. One file,
 `apps/harness/main.py`, had 1,927 lines, and its `Application` class held 96
-methods across nine jobs: asking, approvals, admin passwords, forms,
+methods. They did nine jobs: asking, approvals, admin passwords, forms,
 Programs, history, Skills and connectors, media settings and window placement.
-The core under `thoth/` was 40 modules in one flat folder, plus two small
-packages, with no rule about which module may use which.
+The core under `thoth/` was 40 modules in one flat folder, plus two packages,
+`apps` and `media`. No rule said which module may use which.
 
 The import contracts held only the edges: GTK stays out of the core, processes
 and HTTP go through Osiris's adapters. Inside, anything could import anything.
@@ -23,8 +23,8 @@ window, which is only a move if the window already decides nothing.
 
 ## Decision
 
-Thoth stays one process and one package. This is a modular monolith. The package is
-cut into modules by domain, and each module is cut into layers.
+Thoth stays one process and one package. This is a modular monolith. The
+package is cut into modules by domain, and each module is cut into layers.
 
 The modules are `conversations`, `engine`, `permissions`, `accounts`, `media`,
 `programs`, `tools` and `log`. Outside them are `ui` (the window), `bootstrap`
@@ -50,7 +50,8 @@ media | log | engine
 ```
 
 A module uses another only through the names its `__init__.py` exports. Only
-`bootstrap` may import a module's adapters. The window draws and decides nothing. Presenters, which are plain Python, give it what to show.
+`bootstrap` may import a module's adapters. The window draws and decides
+nothing. Presenters, which are plain Python, give it what to show.
 
 import-linter enforces each rule. Code that breaks a rule while the move is in
 progress is listed in `ignore_imports`, and the list may only get shorter.
