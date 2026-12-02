@@ -22,6 +22,13 @@ def baseline(root: Path, numbers: dict[str, float]) -> Path:
     return path
 
 
+def ran(root: Path, name: str, numbers: list[int]) -> None:
+    """Leave coverage data as if the tests had run these lines of a file."""
+    data = CoverageData(basename=str(root / ".coverage"))
+    data.add_lines({str(root / name): numbers})
+    data.write()
+
+
 def lines(count: int) -> str:
     return "x = 1\n" * count
 
@@ -140,9 +147,7 @@ def test_coverage_may_not_fall(tmp_path: Path) -> None:
         "thoth/half.py",
         "def a():\n    return 1\n\n\ndef b():\n    return 2\n",
     )
-    ran = CoverageData(basename=str(tmp_path / ".coverage"))
-    ran.add_lines({str(tmp_path / "thoth" / "half.py"): [1, 2, 5]})
-    ran.write()
+    ran(tmp_path, "thoth/half.py", [1, 2, 5])
     saved = baseline(tmp_path, {"coverage (percent)": 80})
 
     status = scorecard.main([str(tmp_path), str(saved)], measures=(scorecard.COVERAGE,))
@@ -179,9 +184,7 @@ def test_update_stores_nothing_when_a_number_is_worse(tmp_path: Path) -> None:
 
 def test_coverage_is_counted_in_whole_percent_rounded_down(tmp_path: Path) -> None:
     write(tmp_path, "thoth/thirds.py", "a = 1\nb = 2\nc = 3\n")
-    ran = CoverageData(basename=str(tmp_path / ".coverage"))
-    ran.add_lines({str(tmp_path / "thoth" / "thirds.py"): [1, 2]})
-    ran.write()
+    ran(tmp_path, "thoth/thirds.py", [1, 2])
 
     assert scorecard.COVERAGE.read(tmp_path) == 66
 
