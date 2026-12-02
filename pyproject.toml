@@ -27,6 +27,8 @@ dev = [
     "mypy>=1.11",
     "vulture>=2.11",
     "import-linter>=2.0",
+    # Only its duplicate-code check runs, for the scorecard.
+    "pylint>=4.1",
 ]
 
 [build-system]
@@ -65,7 +67,7 @@ max-complexity = 10
 
 [tool.mypy]
 python_version = "3.14"
-packages = ["thoth"]
+packages = ["thoth", "checks"]
 strict = true
 warn_unreachable = true
 
@@ -89,8 +91,12 @@ source = ["thoth"]
 omit = ["thoth/apps/*"]
 
 [tool.vulture]
-paths = ["thoth"]
+paths = ["thoth", "checks"]
 min_confidence = 80
 # Arguments of Protocol methods whose implementations are in Osiris, which
 # vulture does not read here.
 ignore_names = ["since"]
+
+[tool.pylint.similarities]
+# Shared imports are not copied logic.
+ignore-imports = true
