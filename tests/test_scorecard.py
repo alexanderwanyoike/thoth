@@ -221,3 +221,14 @@ def test_update_drops_numbers_that_are_no_longer_measured(tmp_path: Path) -> Non
     )
 
     assert json.loads(saved.read_text()) == {"files over 400 lines": 0}
+
+
+def test_each_number_that_got_worse_is_named_with_both_values(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(tmp_path, "thoth/big.py", lines(401))
+    saved = baseline(tmp_path, {"files over 400 lines": 0})
+
+    scorecard.main([str(tmp_path), str(saved)], measures=(scorecard.FILES_OVER_400,))
+
+    assert "files over 400 lines got worse: 0 -> 1" in capsys.readouterr().err
