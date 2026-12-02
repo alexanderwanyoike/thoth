@@ -1,0 +1,40 @@
+[
+  {
+    "path": "thoth/conversation.py",
+    "file_name": "conversation.py",
+    "functions": [
+      {
+        "name": "Conversation::_step",
+        "complexity": 16
+      }
+    ]
+  },
+  {
+    "path": "thoth/markdown.py",
+    "file_name": "markdown.py",
+    "functions": [
+      {
+        "name": "parse",
+        "complexity": 46
+      }
+    ]
+  },
+  {
+    "path": "apps/harness/main.py",
+    "file_name": "main.py",
+    "functions": [
+      {
+        "name": "Application::go_back",
+        "complexity": 16
+      },
+      {
+        "name": "Application::update_panel",
+        "complexity": 17
+      },
+      {
+        "name": "Application::_show_changes",
+        "complexity": 18
+      }
+    ]
+  }
+]

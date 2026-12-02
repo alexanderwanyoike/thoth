@@ -28,13 +28,13 @@ at a time, and every PR that moves code updates the table below.
 | `bootstrap` (the composition root) | Not yet |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
-| The scorecard | Done |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Not yet |
 | Checks over every folder | Partly: ruff and ruff format over every folder |
-| Size limits | Partly: complexity 10 over every folder; the rest counted by the scorecard |
+| Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |
-| No copied code | Not yet |
+| Code analysis: pyscn, complexipy, diff-cover, wily | Done |
+| No copied code | Reported by pyscn (1.5 percent duplicated on 2026-12-02), not a gate yet |
 
 The diagram below shows the code on 2026-12-02, when this design was
 written. The window was outside the checks and had one 1,927-line file.
@@ -209,16 +209,26 @@ today.
 - **Checks over every folder:** ruff, ruff format, mypy strict, vulture and
   pytest with coverage. No folder is excluded.
 - **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
-  returns 6 per function; 400 lines per file; 20 public methods per class.
+  returns 6 per function, in ruff.
 - **No switched-off check without a reason:** every `noqa` and `type: ignore`
-  says why on the same line.
-- **No copied code:** pylint's `duplicate-code` check.
-- **The scorecard** (`python -m checks.scorecard`, after the tests): prints
-  these numbers and fails a PR that makes one worse. It also fails a PR that
-  makes one better until the PR stores it with `--update`, so the gain is
-  kept.
-  A number only goes up by hand in `checks/scorecard.json`, in its own
-  commit that says why, so review sees it.
+  says why on the same line. Reviews check it.
+- **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
+  so reviews hold the line until the copies are gone.
+- **Code analysis** by maintained tools, never a script of our own:
+  - pyscn fails CI on dead code or a dependency cycle. It also reports a
+    health score, clones, coupling (CBO), cohesion (LCOM4) and
+    dependency-injection findings, in the job summary and an HTML artifact.
+  - complexipy fails CI on a function over cognitive complexity 15 that is
+    new or got worse. Today's are in `complexipy-snapshot.json`.
+  - diff-cover fails a PR whose changed lines are under 90 percent covered.
+    It sees only what coverage measures, which is `thoth/` except
+    `thoth/apps/` today; the window joins when it becomes a package.
+  - coverage itself fails under 98 percent for `thoth/` except `thoth/apps/`.
+  - wily shows each changed file's maintainability index, complexity and
+    Halstead effort before and after a PR, for reading in review.
+- **Not used:** limits on lines per file or public methods per class. Line
+  counts say little about quality, and pyscn's coupling and cohesion measure
+  class design directly.
 
 ## How to
 
