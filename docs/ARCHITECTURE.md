@@ -28,7 +28,7 @@ at a time, and every PR that moves code updates the table below.
 | `bootstrap` (the composition root) | Not yet |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
-| The scorecard | Not yet |
+| The scorecard | Done |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Not yet |
 | Checks over every folder | Not yet |
@@ -212,8 +212,10 @@ today.
 - **No switched-off check without a reason:** every `noqa` and `type: ignore`
   says why on the same line.
 - **No copied code:** pylint's `duplicate-code` check.
-- **The scorecard:** prints these numbers and fails a PR that makes one worse.
-  When a number gets better, the PR stores it, so the gain is kept.
+- **The scorecard** (`python -m checks.scorecard`, after the tests): prints
+  these numbers and fails a PR that makes one worse. It also fails a PR that
+  makes one better until the PR stores it with `--update`, so the gain is
+  kept.
 
 ## How to
 
