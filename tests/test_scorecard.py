@@ -232,3 +232,10 @@ def test_each_number_that_got_worse_is_named_with_both_values(
     scorecard.main([str(tmp_path), str(saved)], measures=(scorecard.FILES_OVER_400,))
 
     assert "files over 400 lines got worse: 0 -> 1" in capsys.readouterr().err
+
+
+def test_missing_coverage_data_says_to_run_the_tests_first(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/a.py", "a = 1\n")
+
+    with pytest.raises(RuntimeError, match="run the tests with --cov first"):
+        scorecard.COVERAGE.read(tmp_path)
