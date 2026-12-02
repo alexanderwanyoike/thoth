@@ -1,6 +1,6 @@
 """GTK tests run headless under Xvfb, and skip where there is no GTK 4.
 
-CI has no GTK yet; run them by hand under xvfb-run (README.md).
+To run them by hand, see README.md.
 """
 
 from __future__ import annotations
