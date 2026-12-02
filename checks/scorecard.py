@@ -198,7 +198,10 @@ def main(
     now = {measure.name: measure.read(args.root) for measure in measures}
     worse = []
     for measure in measures:
-        was = before[measure.name]
+        was = before.get(measure.name)
+        if was is None:
+            print(f"{measure.name:<38} {'-':>8} {now[measure.name]:>8g}  new")
+            continue
         flag = "worse" if measure.worse(was, now[measure.name]) else ""
         print(f"{measure.name:<38} {was:>8g} {now[measure.name]:>8g}  {flag}")
         if flag:
