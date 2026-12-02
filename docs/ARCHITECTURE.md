@@ -1,0 +1,256 @@
+# Architecture
+
+How Thoth's code is built, and the rules that hold it together. The decisions
+behind it are [Thoth ADR 0001](adr/0001-a-modular-monolith-with-layers-in-each-module.md)
+(modules and layers), [Thoth ADR 0002](adr/0002-dependency-injection-by-hand.md)
+(dependency injection) and
+[Thoth ADR 0003](adr/0003-extension-points-are-typed-registries.md) (extension
+points). Thoth's words (Conversation, Engine, Program and the rest) are
+defined in [CONTEXT.md](../CONTEXT.md). Names from the code, such as `Turn`,
+are in code font.
+
+This doc describes the design Thoth is moving to. The code gets there one PR
+at a time, and every PR that moves code updates the table below.
+
+## Where we are
+
+| Part | State |
+|---|---|
+| `conversations` | Not yet |
+| `programs` | Not yet |
+| `permissions` | Not yet |
+| `tools` | Not yet |
+| `accounts` | Not yet |
+| `media` | Not yet |
+| `log` | Not yet |
+| `engine` | Not yet |
+| `ui` (the window) | Not yet |
+| `bootstrap` (the composition root) | Not yet |
+| `packaging` (build and setup) | Not yet |
+| The report ports | Not yet |
+| The scorecard | Not yet |
+| Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
+| Import contracts for modules and layers | Not yet |
+| Checks over every folder | Not yet |
+| Size limits | Partly: complexity 10, for `thoth/` only |
+| No switched-off check without a reason | Not yet |
+| No copied code | Not yet |
+
+The diagram below shows the code today. The window is outside the checks
+and has one 1,927-line file. The core under it is 40 flat modules and two code
+packages, `apps` and `media`. The dashed line is the window using Osiris's packages
+directly, past the core and its import rules.
+
+![Thoth's code as it was on 2026-12-02](architecture/today.svg)
+
+## The shape
+
+![Thoth's target shape: the composition root, the window, eight modules, the Osiris package and what is outside](architecture/modules.svg)
+
+Thoth is a modular monolith. It is one process and one package, cut into
+modules by domain. Each module owns its data. Another module uses it only
+through the names its `__init__.py` exports.
+
+| Module | What it owns |
+|---|---|
+| `conversations` | Conversations, their questions and answers (`Turn` in the code), the steps of an answer, history, unread, notices, the context window |
+| `programs` | Programs as Thoth builds them: changes, Go back, review, the Reviewer |
+| `permissions` | Permission rules, saved rules, Auto mode, approvals, admin password requests |
+| `tools` | Thoth's own tool servers, connectors, Skills and Skill proposals |
+| `accounts` | Providers, signing in, the Accounts router, the Default and Fallback models, the model menu, Usage |
+| `media` | Media providers, Image models, pictures, the daily limit |
+| `log` | The Thoth log, and the Osiris tools' record read with it |
+| `engine` | The Engine port and its events, models, the Engine router, the Engine adapters |
+
+Outside the modules:
+
+- **`ui`:** the window. GTK views, presenters, the Theme's colours and the
+  Skin, placement, and the Entry points over D-Bus. The Cinnamon extension and
+  applet and the askpass helper go with it.
+- **`bootstrap`:** the composition root, and the Engine connection that
+  reconnects.
+- **`packaging`:** builds and sets up the package (`packaging/` and
+  `provision/` today). Not part of the running app, but held to the same
+  checks.
+
+The modules have an order, so the module graph has no cycles. A module may
+use the modules below it. `|` marks modules that may not use each other.
+
+```
+conversations
+programs | permissions | tools | accounts
+media | log | engine
+```
+
+## Layers in a module
+
+![The Engine module from the inside: the composition root, the Engine router, the Engine port, three adapters and the domain](architecture/engine-module.svg)
+
+The drawing shows who uses whom. The import order of the layers is below.
+
+Each module has up to four layers, and only the ones it needs:
+
+- **`application`:** the use cases, such as Ask, Stop, Go back and Answer an
+  approval. A use case takes ports in its constructor and reports what changed
+  through its module's report port. No GTK, no I/O.
+- **`ports`:** Protocols for what a use case needs from outside: the Engine,
+  files, the clock, another module's API.
+- **`domain`:** the data and the rules: Conversation, `Turn`, Permission rules,
+  Image model. Frozen dataclasses and plain functions, no I/O.
+- **`adapters`:** the real implementations of the ports: opencode over HTTP,
+  FAL, files on disk.
+
+The import order, top to bottom, is `adapters > application > ports > domain`.
+A layer may import only the layers below it.
+[Thoth ADR 0001](adr/0001-a-modular-monolith-with-layers-in-each-module.md)
+says why adapters are at the top.
+
+## Dependency injection
+
+- A class gets what it needs as constructor arguments, typed as ports. It never
+  builds an adapter, reads a global or looks one up.
+- Only `bootstrap` builds adapters. It builds each one once and passes it in.
+- Tests build the same objects with fakes, through the same constructors.
+- An object per Conversation is made by a factory function that `bootstrap`
+  passes in.
+- When the Engine reconnects, the Engine connection swaps its adapter. The use
+  cases keep their references.
+- Until the Engine connects, a not-connected Engine stands in (Null Object,
+  under Patterns).
+
+There is no IoC container.
+[Thoth ADR 0002](adr/0002-dependency-injection-by-hand.md) says why, and when
+to look again.
+
+## How the window hears about changes
+
+- Each module has a report port. A use case reports changes through it, and
+  never calls the window.
+- Each job that reacts to a change (drawing, the log, unread, notices) is its
+  own subscriber.
+- A GLib adapter passes each report to GTK's main loop. It is the only code
+  that crosses from the Engine's thread to the main loop.
+- When Thoth splits into a service and a window, a D-Bus adapter carries the
+  same reports. Nothing above the adapter changes.
+
+## Extension points
+
+| Extension point | Port | Today | Known next |
+|---|---|---|---|
+| Engine | Engine, Accounts | opencode | Claude Code, Antigravity |
+| Media provider | ImageMaker, ModelCatalog | FAL | none planned |
+| Skin | a CSS file | Bubbles, Transcript, Studio | more Skins |
+| Tool server | an MCP command | the Osiris tools, Thoth's own tools | the person's connectors |
+
+Engines and Media providers register in `bootstrap` under a name, in a typed
+registry. Skins and tool servers are data, read from files. What a person adds
+arrives as MCP servers and Skill files.
+[Thoth ADR 0003](adr/0003-extension-points-are-typed-registries.md) says why
+there is no plugin API.
+
+## Patterns
+
+A pattern is used only where it solves a problem the code has, or one a
+planned feature brings.
+
+**Structural**
+
+| Pattern | Where | Why |
+|---|---|---|
+| Adapter, as an anti-corruption layer | Each Engine adapter | The adapter translates the Engine's names into Osiris's action names, so the rest of Thoth never sees an Engine's own words. |
+| Facade | Each module's `__init__.py` | Other modules see a small public API, not the module's insides. |
+| Proxy | The Engine router, the Accounts router | Each router implements its own port (`Engine` or `Accounts`) and passes each call to the right Engine, so nothing above it changes when an Engine is added. |
+| Decorator | Logging, the daily picture limit, the Fallback model | A wrapper adds the behaviour to any Engine or image maker, so a new one gets it with no extra code. |
+| Composite | The Thoth log | It reads the Thoth log and the Osiris tools' record as one. |
+
+**Behavioural**
+
+| Pattern | Where | Why |
+|---|---|---|
+| Observer | The report ports | The ports are the seam for D-Bus. |
+| State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
+| Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
+| Command | Ask, Stop, Go back, Answer an approval | Each use case is one command with one method. Queued messages are a command queue. |
+| Null Object | No Engine yet | A not-connected Engine answers until the real one connects, so no code checks for `None`. |
+
+**Domain and application**
+
+| Pattern | Where | Why |
+|---|---|---|
+| Value Object | All domain data | Frozen dataclasses: compared by value, never changed in place. |
+| Domain events | Engine events, after translation | The application layer reacts to them, and the report ports carry the result out. |
+| Repository | Thoth's own small files: settings, saved rules, unread, titles, archive | One port per kind of file, a file adapter, and an in-memory fake for tests. |
+| Registry and Factory | Engines, objects per Conversation | Engines register by name. A factory makes what each Conversation needs. |
+| Presentation Model | Presenters in `ui` | The presenter is plain Python, and the GTK view only binds to it, so the window's logic is tested without a display. |
+
+**Not used**
+
+- Base classes and Template Method. Thoth uses composition, not inheritance.
+- An event bus or Mediator. It hides who listens to what.
+- A Service Locator. Osiris ADR 0003 rules it out.
+- Abstract Factory and Builder. Nothing in Thoth needs them.
+- Visitor over events. `match` on frozen dataclasses does it, and mypy checks
+  that every case is handled.
+
+## Rules CI will enforce
+
+These are the target. The "Where we are" table says which ones CI enforces
+today.
+
+- **Import contracts** (`.importlinter`):
+  - the layers in each module, and the order of the modules;
+  - the public API of each module;
+  - only `bootstrap` imports adapters;
+  - GTK only in `ui`;
+    - processes and HTTP only through Osiris's adapters;
+  - MCP only in Thoth's tool servers;
+  - Osiris's packages only from the list Thoth may use.
+- **Checks over every folder:** ruff, ruff format, mypy strict, vulture and
+  pytest with coverage. No folder is excluded.
+- **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
+  returns 6 per function; 400 lines per file; 20 public methods per class.
+- **No switched-off check without a reason:** every `noqa` and `type: ignore`
+  says why on the same line.
+- **No copied code:** pylint's `duplicate-code` check.
+- **The scorecard:** prints these numbers and fails a PR that makes one worse.
+  When a number gets better, the PR stores it, so the gain is kept.
+
+## How to
+
+### Add an Engine
+
+1. Run the shared Engine contract tests against a new package under the
+   `engine` module's `adapters`, with a fake of its service, and see them
+   fail.
+2. Implement the `Engine` port, and the `Accounts` port if it has its own
+   Providers. Translate its tool names into Osiris's action names inside the
+   adapter. An action it cannot name asks.
+3. Register it by name in `bootstrap`'s Engine registry.
+4. Update the extension points table above.
+
+### Add a use case
+
+1. Write its test first, with fakes of its ports, and see it fail.
+2. Put it in the `application` layer of the module that owns the data.
+3. Take every dependency as a constructor argument, typed as a port.
+4. Report what changed through the module's report port.
+5. Build it in `bootstrap`.
+
+### Add a view
+
+1. Write the presenter's test first, as plain Python, and see it fail.
+2. Write a presenter in `ui` that turns use case reports into a view model.
+   No GTK in it.
+3. Write the GTK view in its own file, test first, headless under Xvfb. It
+   binds to the presenter and passes input to use cases. It decides nothing.
+
+## The diagrams
+
+The diagrams are SVG files in [`architecture/`](architecture/). Edit them as
+text, and keep their colours:
+
+- grey for structure;
+- purple for Thoth's own layers;
+- teal for ports, adapters and Osiris;
+- pink for the window;
+- coral for code that breaks a rule.
