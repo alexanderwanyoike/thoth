@@ -14,6 +14,7 @@ import ast
 import configparser
 import io
 import json
+import math
 import re
 import sys
 import tokenize
@@ -149,7 +150,7 @@ def total_coverage(root: Path) -> float:
         config_file=str(config) if config.exists() else False,
     )
     measured.load()
-    return round(measured.report(file=io.StringIO()), 1)
+    return math.floor(measured.report(file=io.StringIO()))
 
 
 COVERAGE = Measure("coverage (percent)", total_coverage, lower_is_better=False)
