@@ -77,7 +77,7 @@ tests/              tests; tests/gtk drive the window headless under Xvfb
 pip install -e ".[dev]"
 ruff check . && ruff format --check . && lint-imports && vulture && pytest
 mypy | mypy-baseline filter
-complexipy && pyscn check --select deadcode,deps thoth apps provision packaging
+complexipy && pyscn check --select deadcode,deps --max-cycles 0 thoth apps provision packaging
 ```
 
 The GTK tests need a display, the GTK stack, and Osiris's theme engine. The

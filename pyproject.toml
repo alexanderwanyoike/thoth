@@ -27,14 +27,12 @@ dev = [
     "mypy>=1.11",
     "vulture>=2.11",
     "import-linter>=2.0",
-    # Cognitive complexity per function, held by its snapshot.
-    "complexipy>=9.0",
-    # Code health: dead code, clones, coupling, cohesion, dependency cycles.
-    "pyscn>=1.33",
-    # Coverage of the lines a PR changes.
-    "diff-cover>=11.0",
-    # Holds today's mypy errors in the window, so only new ones fail.
-    "mypy-baseline>=0.7",
+    # Capped below the next major version, which may change the snapshot
+    # format or the default thresholds these gates rely on.
+    "complexipy>=9.0,<10",
+    "pyscn>=1.33,<2",
+    "diff-cover>=11.0,<12",
+    "mypy-baseline>=0.7,<1",
 ]
 
 [build-system]
@@ -71,7 +69,7 @@ combine-as-imports = true
 max-complexity = 10
 
 # The size limits per function. Today's code breaks some, so they join the
-# selection above once none is left (card 27); complexipy holds function size
+# selection above once none is left; complexipy holds cognitive complexity
 # meanwhile.
 [tool.ruff.lint.pylint]
 max-statements = 50
@@ -85,8 +83,8 @@ max-returns = 6
 # its os.path calls move to pathlib only once tests cover them.
 "provision/harness.py" = ["PTH"]
 
-# Cognitive complexity, the measure Sonar uses. Functions over the limit today
-# are in complexipy-snapshot.json, so only new or worse ones fail.
+# Functions over the limit today are in complexipy-snapshot.json, so only new
+# or worse ones fail.
 [tool.complexipy]
 paths = ["thoth", "apps", "provision", "packaging"]
 max-complexity-allowed = 15
@@ -120,6 +118,11 @@ markers = [
 [tool.coverage.run]
 source = ["thoth"]
 omit = ["thoth/apps/*"]
+
+# Coverage's own floor for the whole package, beside diff-cover's gate on
+# the lines a PR changes. It was 98.7 percent on 2026-12-02.
+[tool.coverage.report]
+fail_under = 98
 
 [tool.vulture]
 paths = ["thoth", "apps", "provision"]
