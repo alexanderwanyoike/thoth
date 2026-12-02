@@ -1,6 +1,6 @@
 """GTK tests run headless under Xvfb, and skip where there is no GTK 4.
 
-CI runs them in its gtk job, on Arch; to run them by hand, see README.md.
+To run them by hand, see README.md.
 """
 
 from __future__ import annotations
