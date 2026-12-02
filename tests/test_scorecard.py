@@ -242,3 +242,21 @@ def test_missing_coverage_data_says_to_run_the_tests_first(tmp_path: Path) -> No
 
     with pytest.raises(RuntimeError, match="run the tests with --cov first"):
         scorecard.COVERAGE.read(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("line", "count"),
+    [
+        ("x = 1  # type: ignore[misc]  # noqa: E501\n", 2),
+        ("x = 1  # type: ignore  # noqa\n", 2),
+        ("import os  # noqa: E501 F401\n", 1),
+        ("import os  # NOQA\n", 1),
+        ("x = 1  # type: ignore[misc]  # the stub is wrong\n", 0),
+    ],
+)
+def test_every_switched_off_check_on_a_line_needs_its_own_reason(
+    tmp_path: Path, line: str, count: int
+) -> None:
+    write(tmp_path, "thoth/quiet.py", line)
+
+    assert scorecard.UNEXPLAINED.read(tmp_path) == count
