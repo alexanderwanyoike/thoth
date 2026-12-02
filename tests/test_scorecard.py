@@ -175,3 +175,12 @@ def test_update_stores_nothing_when_a_number_is_worse(tmp_path: Path) -> None:
 
     assert status == 1
     assert json.loads(saved.read_text()) == {"files over 400 lines": 0}
+
+
+def test_coverage_is_counted_in_whole_percent_rounded_down(tmp_path: Path) -> None:
+    write(tmp_path, "thoth/thirds.py", "a = 1\nb = 2\nc = 3\n")
+    ran = CoverageData(basename=str(tmp_path / ".coverage"))
+    ran.add_lines({str(tmp_path / "thoth" / "thirds.py"): [1, 2]})
+    ran.write()
+
+    assert scorecard.COVERAGE.read(tmp_path) == 66
