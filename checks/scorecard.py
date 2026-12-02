@@ -20,6 +20,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import coverage
 from osiris.platform.process import CommandRunner, SubprocessRunner
 
 #: The folders whose files are Thoth's code, held to the size limits.
@@ -140,6 +141,19 @@ def copied_blocks(runner: CommandRunner) -> Measure:
     return Measure("copied blocks", read)
 
 
+def total_coverage(root: Path) -> float:
+    config = root / "pyproject.toml"
+    measured = coverage.Coverage(
+        data_file=str(root / ".coverage"),
+        config_file=str(config) if config.exists() else False,
+    )
+    measured.load()
+    return round(measured.report(file=io.StringIO()), 1)
+
+
+COVERAGE = Measure("coverage (percent)", total_coverage, lower_is_better=False)
+
+
 def every_measure(runner: CommandRunner) -> tuple[Measure, ...]:
     return (
         FILES_OVER_400,
@@ -148,6 +162,7 @@ def every_measure(runner: CommandRunner) -> tuple[Measure, ...]:
         UNEXPLAINED,
         IGNORED_IMPORTS,
         copied_blocks(runner),
+        COVERAGE,
     )
 
 
