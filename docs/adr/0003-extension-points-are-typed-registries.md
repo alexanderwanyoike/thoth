@@ -21,14 +21,16 @@ works. The question was how Thoth finds them.
 - **Engines and Media providers** register in the composition root under a
   name, in a typed registry such as `dict[str, Callable[..., Engine]]`. The
   Engine router picks an Engine by the Conversation's model.
-- **Skins and tool servers** stay data, read from files, as Osiris's
-  [ADR 0004](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0004-configuration-is-data.md)
+- **Skins and tool servers** stay data, read from files, as
+  [Osiris ADR 0004](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0004-configuration-is-data.md)
   says.
-- **What a person adds** (tools, skills) arrives as MCP servers and skill
+- **What a person adds** (tools, Skills) arrives as MCP servers and Skill
   files. These are open formats Thoth already reads, so Thoth has no plugin
   API of its own.
 
-An extension point needs a second real use, today or planned in a feature.
+An extension point needs a second real use, today or planned in a feature, or
+a port that already exists. Media providers have no second use planned, but
+their ports came with FAL.
 
 ## Consequences
 

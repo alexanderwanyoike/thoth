@@ -4,13 +4,13 @@
 
 ## Context
 
-Osiris's [ADR 0003](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0003-ports-and-adapters.md)
-already says that dependencies are passed to constructors, with no service
-locator, no framework and no global state, and that composition happens only
-at entry points.
+[Osiris ADR 0003](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0003-ports-and-adapters.md)
+already sets the rule. Dependencies are passed to constructors. There is no
+service locator, no framework and no global state. Composition happens only
+where a process starts.
 
 Thoth did not follow it in the window. `Application` built its own adapters,
-and its listening thread rebuilt the Harness each time the Engine reconnected.
+and its listening thread rebuilt the `Harness` each time the Engine reconnected.
 It held the opencode adapter six times under six names (`skills`, `servers`,
 `contexts`, `skill_list`, `saved`, `requests`), so a second Engine would have
 meant changing the window. 37 lines of `main.py` checked `is None`, most of
@@ -59,5 +59,4 @@ Not chosen, checked on 2026-12-02:
 - **punq** (MIT): a good small container, but it resolves by type at run time,
   so a wiring mistake shows only when the app starts.
 - **lagom** (MIT): no Python 3.14 support yet.
-- **svcs** (MIT): its own docs call it a service locator, which Osiris's ADR
-  0003 rules out.
+- **svcs** (MIT): its own docs call it a service locator, which Osiris ADR 0003 rules out.

@@ -8,7 +8,7 @@ On 2026-12-02 Thoth was 89 source files and 11,249 lines. Half of it, the
 window, was excluded from ruff, mypy, coverage and vulture. One file,
 `apps/harness/main.py`, had 1,927 lines, and its `Application` class held 96
 methods across nine jobs: asking, approvals, admin passwords, forms,
-Programs, history, skills and connectors, media settings and window placement.
+Programs, history, Skills and connectors, media settings and window placement.
 The core under `thoth/` was 40 modules in one flat folder, plus two small
 packages, with no rule about which module may use which.
 
@@ -23,7 +23,7 @@ window, which is only a move if the window already decides nothing.
 
 ## Decision
 
-Thoth stays one process and one package: a modular monolith. The package is
+Thoth stays one process and one package. This is a modular monolith. The package is
 cut into modules by domain, and each module is cut into layers.
 
 The modules are `conversations`, `engine`, `permissions`, `accounts`, `media`,
@@ -50,8 +50,7 @@ media | log | engine
 ```
 
 A module uses another only through the names its `__init__.py` exports. Only
-`bootstrap` may import a module's adapters. The window draws and decides
-nothing: presenters, which are plain Python, give it what to show.
+`bootstrap` may import a module's adapters. The window draws and decides nothing. Presenters, which are plain Python, give it what to show.
 
 import-linter enforces each rule. Code that breaks a rule while the move is in
 progress is listed in `ignore_imports`, and the list may only get shorter.
@@ -72,7 +71,7 @@ The work to get here is about 28 cards, each one PR that keeps behaviour.
 Not chosen:
 
 - **Separate packages or services per module now.** Thoth is one app on one
-  machine. A process boundary adds failure modes and buys nothing until Thoth
+  machine. A process boundary adds failure modes and gives no benefit until Thoth
   in the background needs exactly one, between the service and the window.
 - **Layers across the whole app, with no modules.** A single `domain` folder
   for all of Thoth would grow into the same flat folder the core is today.
