@@ -46,3 +46,7 @@ jobs:
 
       - name: Tests
         run: pytest --cov --cov-report=term-missing
+
+      # After the tests, which leave the coverage data it reads.
+      - name: Scorecard
+        run: python -m checks.scorecard
