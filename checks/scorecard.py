@@ -10,6 +10,7 @@ gain is kept.
 """
 
 import ast
+import configparser
 import io
 import json
 import re
@@ -107,11 +108,25 @@ UNEXPLAINED = Measure(
 )
 
 
+def ignored_imports(root: Path) -> int:
+    contracts = configparser.ConfigParser()
+    contracts.read(root / ".importlinter")
+    return sum(
+        "->" in line
+        for name in contracts.sections()
+        for line in contracts[name].get("ignore_imports", "").splitlines()
+    )
+
+
+IGNORED_IMPORTS = Measure("imports the contracts ignore", ignored_imports)
+
+
 MEASURES: tuple[Measure, ...] = (
     FILES_OVER_400,
     LARGEST_FILE,
     CROWDED_CLASSES,
     UNEXPLAINED,
+    IGNORED_IMPORTS,
 )
 
 
