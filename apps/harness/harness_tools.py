@@ -9,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-HERE = Path(__file__).absolute().parent
+HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 for candidate in (Path("/usr/share/osiris/lib"), REPO):
     if (candidate / "osiris").is_dir():

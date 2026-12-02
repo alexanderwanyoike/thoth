@@ -34,7 +34,7 @@ gi.require_version("GdkX11", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
 
-HERE = Path(__file__).absolute().parent
+HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 for candidate in (Path("/usr/share/osiris/lib"), REPO):
     if (candidate / "osiris").is_dir():
