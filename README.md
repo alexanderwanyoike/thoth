@@ -53,7 +53,8 @@ Thoth is built for Osiris only. It uses Osiris's code, installed from git at
 the commit `pyproject.toml` names, and Osiris never uses Thoth's. The
 decisions behind it are Osiris's
 [ADRs](https://github.com/alexanderwanyoike/osiris/tree/dev/docs/adr) (0015 to
-0021 above all); Thoth's own start at [ADR 0001](docs/adr/README.md) here. How
+0021 above all); Thoth's own start at ADR 0001, in
+[docs/adr](docs/adr/README.md). How
 the code is built, and where it is going, is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The words are defined in
 [CONTEXT.md](CONTEXT.md). Older code and paths still call Thoth the Harness

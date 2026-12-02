@@ -32,12 +32,12 @@ at a time, and every PR that moves code updates the table below.
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Not yet |
 | Checks over every folder | Not yet |
-| Size limits | Partly: complexity 10 only |
+| Size limits | Partly: complexity 10, for `thoth/` only |
 | No switched-off check without a reason | Not yet |
 | No copied code | Not yet |
 
 The diagram below shows the code today. The window is outside the checks
-and has one 1,927-line file. The core under it is 40 flat modules and two
+and has one 1,927-line file. The core under it is 40 flat modules and two code
 packages, `apps` and `media`. The dashed line is the window using Osiris's packages
 directly, past the core and its import rules.
 
@@ -167,7 +167,7 @@ planned feature brings.
 
 | Pattern | Where | Why |
 |---|---|---|
-| Observer | The report ports | Each job that reacts to a change is its own subscriber, and the ports are the seam for D-Bus. |
+| Observer | The report ports | The ports are the seam for D-Bus. |
 | State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
 | Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
 | Command | Ask, Stop, Go back, Answer an approval | Each use case is one command with one method. Queued messages are a command queue. |
@@ -202,7 +202,8 @@ today.
   - the public API of each module;
   - only `bootstrap` imports adapters;
   - GTK only in `ui`;
-  - processes and HTTP only through Osiris's adapters;
+    - processes and HTTP only through Osiris's adapters;
+  - MCP only in Thoth's tool servers;
   - Osiris's packages only from the list Thoth may use.
 - **Checks over every folder:** ruff, ruff format, mypy strict, vulture and
   pytest with coverage. No folder is excluded.
@@ -218,14 +219,14 @@ today.
 
 ### Add an Engine
 
-1. Add a package for it under the `engine` module's `adapters`.
-2. Run the shared Engine contract tests against it, with a fake of its
-   service, and see them fail.
-3. Implement the `Engine` port, and the `Accounts` port if it has its own
+1. Run the shared Engine contract tests against a new package under the
+   `engine` module's `adapters`, with a fake of its service, and see them
+   fail.
+2. Implement the `Engine` port, and the `Accounts` port if it has its own
    Providers. Translate its tool names into Osiris's action names inside the
    adapter. An action it cannot name asks.
-4. Register it by name in `bootstrap`'s Engine registry.
-5. Update the extension points table above.
+3. Register it by name in `bootstrap`'s Engine registry.
+4. Update the extension points table above.
 
 ### Add a use case
 

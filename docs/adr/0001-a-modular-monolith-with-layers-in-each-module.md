@@ -9,8 +9,8 @@ window, was excluded from ruff, mypy, coverage and vulture. One file,
 `apps/harness/main.py`, had 1,927 lines, and its `Application` class held 96
 methods. They did nine jobs: asking, approvals, admin passwords, forms,
 Programs, history, Skills and connectors, media settings and window placement.
-The core under `thoth/` was 40 modules in one flat folder, plus two packages,
-`apps` and `media`. No rule said which module may use which.
+The core under `thoth/` was 40 modules in one flat folder, plus two code
+packages, `apps` and `media`. No rule said which module may use which.
 
 The import contracts held only the edges: GTK stays out of the core, processes
 and HTTP go through Osiris's adapters. Inside, anything could import anything.
@@ -26,8 +26,8 @@ window, which is only a move if the window already decides nothing.
 Thoth stays one process and one package. This is a modular monolith. The
 package is cut into modules by domain, and each module is cut into layers.
 
-The modules are `conversations`, `engine`, `permissions`, `accounts`, `media`,
-`programs`, `tools` and `log`. Outside them are `ui` (the window), `bootstrap`
+The modules are `conversations`, `programs`, `permissions`, `tools`,
+`accounts`, `media`, `log` and `engine`. Outside them are `ui` (the window), `bootstrap`
 (the composition root) and `packaging` (build and setup, not part of the
 running app).
 
