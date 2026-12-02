@@ -1,0 +1,19 @@
+# Architecture decision records
+
+One file per decision about how Thoth is built. Each records what was decided,
+what it was decided against, and what it costs.
+
+A record does not change once accepted. If a decision changes, write a new
+record that supersedes it and say so in both.
+
+Thoth started inside the osiris repository. The decisions from that time stay
+there as Osiris's records, above all
+[0003 (ports and adapters)](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0003-ports-and-adapters.md),
+[0004 (configuration is data)](https://github.com/alexanderwanyoike/osiris/blob/dev/docs/adr/0004-configuration-is-data.md)
+and 0015 to 0021. Thoth's own records start here, at 0001.
+
+| | Decision | Status |
+|---|---|---|
+| [0001](0001-a-modular-monolith-with-layers-in-each-module.md) | A modular monolith, with layers in each module | Accepted |
+| [0002](0002-dependency-injection-by-hand.md) | Dependency injection by hand, with no container | Accepted |
+| [0003](0003-extension-points-are-typed-registries.md) | Extension points are typed registries, not plugins | Accepted |
