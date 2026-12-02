@@ -90,7 +90,7 @@ from thoth import (  # noqa: E402
     admin,
 )
 from thoth.changes import credit_shell_commits, file_changes  # noqa: E402
-from thoth.connectors import (  # noqa: E402  # noqa: E402  # noqa: E402
+from thoth.connectors import (  # noqa: E402
     HARNESS_TOOLS,
     OWN_TOOLS as TOOLS,
     Connector,
