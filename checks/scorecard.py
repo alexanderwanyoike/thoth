@@ -59,7 +59,9 @@ def test_files(root: Path) -> list[Path]:
 
 
 def line_counts(root: Path) -> list[int]:
-    return [len(path.read_text().splitlines()) for path in code_files(root)]
+    return [
+        len(path.read_text(encoding="utf-8").splitlines()) for path in code_files(root)
+    ]
 
 
 FILES_OVER_400 = Measure(
@@ -85,7 +87,7 @@ def crowded_classes(root: Path) -> int:
     return sum(
         public_methods(node) > PUBLIC_METHOD_LIMIT
         for path in code_files(root)
-        for node in ast.walk(ast.parse(path.read_text()))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.ClassDef)
     )
 
@@ -112,7 +114,8 @@ def unexplained(source: str) -> int:
 UNEXPLAINED = Measure(
     "switched-off checks without a reason",
     lambda root: sum(
-        unexplained(path.read_text()) for path in [*code_files(root), *test_files(root)]
+        unexplained(path.read_text(encoding="utf-8"))
+        for path in [*code_files(root), *test_files(root)]
     ),
 )
 
