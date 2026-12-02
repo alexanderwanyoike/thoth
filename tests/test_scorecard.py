@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from coverage import CoverageData
 from osiris.platform.process import FakeRunner, Result
 
 from checks import scorecard
@@ -131,3 +132,20 @@ def test_copied_blocks_are_what_pylint_reports_as_duplicate_code(
     assert copied == 2
     (argv,) = runner.arguments_to("pylint")
     assert "--enable=duplicate-code" in argv
+
+
+def test_coverage_may_not_fall(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        "thoth/half.py",
+        "def a():\n    return 1\n\n\ndef b():\n    return 2\n",
+    )
+    ran = CoverageData(basename=str(tmp_path / ".coverage"))
+    ran.add_lines({str(tmp_path / "thoth" / "half.py"): [1, 2, 5]})
+    ran.write()
+    saved = baseline(tmp_path, {"coverage (percent)": 80})
+
+    status = scorecard.main([str(tmp_path), str(saved)], measures=(scorecard.COVERAGE,))
+
+    assert scorecard.COVERAGE.read(tmp_path) == 75
+    assert status == 1
