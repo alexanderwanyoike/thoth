@@ -29,9 +29,9 @@ from osiris.platform.process import CommandRunner, SubprocessRunner
 CODE_FOLDERS = ("thoth", "apps", "provision", "packaging", "checks")
 FILE_LIMIT = 400
 PUBLIC_METHOD_LIMIT = 20
-#: The bits of pylint's exit code that mean it did not run.
-PYLINT_FATAL = 1
-PYLINT_USAGE_ERROR = 32
+#: The bit of pylint's exit code for refactor messages, duplicate-code among
+#: them. Any other bit means it did not read every file.
+PYLINT_REFACTOR = 8
 
 
 @dataclass(frozen=True)
@@ -147,6 +147,7 @@ IGNORED_IMPORTS = Measure("imports the contracts ignore", ignored_imports)
 def copied_blocks(runner: CommandRunner) -> Measure:
     def read(root: Path) -> float:
         folders = [str(folder) for folder in code_folders(root)]
+        settings = root / "pyproject.toml"
         # pylint exits non-zero whenever it reports anything, so the exit code
         # is read as its bit flags rather than checked.
         report = runner.run(
@@ -155,12 +156,16 @@ def copied_blocks(runner: CommandRunner) -> Measure:
             "--enable=duplicate-code",
             "--score=n",
             "--recursive=y",
+            *([f"--rcfile={settings}"] if settings.exists() else []),
             *folders,
             check=False,
             quiet=True,
         )
-        if report.returncode & (PYLINT_FATAL | PYLINT_USAGE_ERROR):
-            raise RuntimeError(f"pylint could not run:\n{report.stdout}")
+        if report.returncode & ~PYLINT_REFACTOR:
+            raise RuntimeError(
+                f"pylint did not read every file (exit code {report.returncode}).\n"
+                f"{report.stdout}"
+            )
         return sum(": R0801: " in line for line in report.stdout.splitlines())
 
     return Measure("copied blocks", read)
