@@ -15,6 +15,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("GtkSource", "5")
 from gi.repository import GLib, Gtk, GtkSource, Pango  # noqa: E402
+from step_labels import exact_label, input_labels  # noqa: E402
 
 from thoth.activity import Step, elapsed, summary  # noqa: E402
 from thoth.admin import Request  # noqa: E402
@@ -316,26 +317,12 @@ def _step_detail(step: Step) -> Gtk.Widget:
     shown = detail(step)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     box.add_css_class("harness-step-detail")
-    asked = Gtk.Label(
-        label=shown.asked,
-        xalign=0,
-        wrap=True,
-        selectable=True,
-        wrap_mode=Pango.WrapMode.WORD_CHAR,
-    )
+    asked = exact_label(shown.asked)
     asked.add_css_class("harness-step-asked")
     if shown.kind is Kind.COMMAND:
         asked.add_css_class("monospace")
     box.append(asked)
-    for name, value in shown.inputs:
-        given = Gtk.Label(
-            label=f"{name}: {value}",
-            xalign=0,
-            wrap=True,
-            selectable=True,
-            wrap_mode=Pango.WrapMode.WORD_CHAR,
-        )
-        given.add_css_class("harness-step-input")
+    for given in input_labels(shown):
         box.append(given)
     if shown.note:
         note = Gtk.Label(label=shown.note, xalign=0, wrap=True)

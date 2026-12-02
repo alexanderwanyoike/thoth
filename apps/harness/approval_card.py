@@ -7,7 +7,8 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402
+from gi.repository import Gtk  # noqa: E402
+from step_labels import exact_label, input_labels  # noqa: E402
 
 from thoth.activity import Step  # noqa: E402
 from thoth.detail import detail  # noqa: E402
@@ -23,25 +24,11 @@ class ApprovalCard(Gtk.Box):
         heading.add_css_class("heading")
         self.append(heading)
         shown = detail(held)
-        exact = Gtk.Label(
-            label=shown.asked,
-            xalign=0,
-            wrap=True,
-            selectable=True,
-            wrap_mode=Pango.WrapMode.WORD_CHAR,
-        )
+        exact = exact_label(shown.asked)
         exact.add_css_class("monospace")
         exact.add_css_class("harness-approval-input")
         self.append(exact)
-        for name, value in shown.inputs:
-            given = Gtk.Label(
-                label=f"{name}: {value}",
-                xalign=0,
-                wrap=True,
-                selectable=True,
-                wrap_mode=Pango.WrapMode.WORD_CHAR,
-            )
-            given.add_css_class("harness-step-input")
+        for given in input_labels(shown):
             self.append(given)
 
         buttons = Gtk.Box(spacing=6)
