@@ -4,6 +4,7 @@ What the blocks are, and how inline text becomes Pango markup, is decided in
 thoth/markdown.py, where it is tested. Every widget here only carries
 CSS classes; how they look is the Skin's, in which colour the Theme's.
 """
+
 import re
 import time
 from collections.abc import Callable
@@ -36,23 +37,57 @@ from thoth.markdown import (  # noqa: E402
 
 # Fence names as models write them, mapped to GtkSourceView's language ids.
 LANGUAGES = {
-    "sh": "sh", "bash": "sh", "shell": "sh", "zsh": "sh", "console": "sh",
-    "py": "python3", "python": "python3", "python3": "python3",
-    "js": "js", "javascript": "js", "ts": "typescript", "typescript": "typescript",
-    "json": "json", "yaml": "yaml", "yml": "yaml", "toml": "toml", "ini": "ini",
-    "diff": "diff", "patch": "diff", "c": "c", "cpp": "cpp", "c++": "cpp",
-    "rust": "rust", "rs": "rust", "go": "go", "css": "css", "html": "html",
-    "xml": "xml", "markdown": "markdown", "md": "markdown", "sql": "sql",
-    "lua": "lua", "java": "java", "kotlin": "kotlin", "ruby": "ruby",
-    "make": "makefile", "makefile": "makefile", "dockerfile": "dockerfile",
+    "sh": "sh",
+    "bash": "sh",
+    "shell": "sh",
+    "zsh": "sh",
+    "console": "sh",
+    "py": "python3",
+    "python": "python3",
+    "python3": "python3",
+    "js": "js",
+    "javascript": "js",
+    "ts": "typescript",
+    "typescript": "typescript",
+    "json": "json",
+    "yaml": "yaml",
+    "yml": "yaml",
+    "toml": "toml",
+    "ini": "ini",
+    "diff": "diff",
+    "patch": "diff",
+    "c": "c",
+    "cpp": "cpp",
+    "c++": "cpp",
+    "rust": "rust",
+    "rs": "rust",
+    "go": "go",
+    "css": "css",
+    "html": "html",
+    "xml": "xml",
+    "markdown": "markdown",
+    "md": "markdown",
+    "sql": "sql",
+    "lua": "lua",
+    "java": "java",
+    "kotlin": "kotlin",
+    "ruby": "ruby",
+    "make": "makefile",
+    "makefile": "makefile",
+    "dockerfile": "dockerfile",
 }
 COPIED_MS = 1500
 _LINK_TAGS = re.compile(r'<a href="[^"]*">|</a>')
 
 
 def _markup_label(markup: str, *classes: str) -> Gtk.Label:
-    label = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                      selectable=True, hexpand=True)
+    label = Gtk.Label(
+        xalign=0,
+        wrap=True,
+        wrap_mode=Pango.WrapMode.WORD_CHAR,
+        selectable=True,
+        hexpand=True,
+    )
     try:
         # The markup is built escaped, so this should never fail; if it does,
         # the text is shown plain rather than not at all. Links are GTK's
@@ -97,18 +132,28 @@ class CodeView(Gtk.Box):
         # Long lines wrap rather than scroll: inside a scrolled window a text
         # view does not report its full height and the block is clipped, and
         # Copy always takes the source exactly as written.
-        view = GtkSource.View(buffer=self.buffer, editable=False,
-                              cursor_visible=False, monospace=True,
-                              wrap_mode=Gtk.WrapMode.CHAR,
-                              left_margin=12, right_margin=12,
-                              top_margin=10, bottom_margin=10)
+        view = GtkSource.View(
+            buffer=self.buffer,
+            editable=False,
+            cursor_visible=False,
+            monospace=True,
+            wrap_mode=Gtk.WrapMode.CHAR,
+            left_margin=12,
+            right_margin=12,
+            top_margin=10,
+            bottom_margin=10,
+        )
         view.add_css_class("harness-code-view")
         # A text view lays its lines out in idle time, after it was first
         # measured with none, and is not measured again: the block showed only
         # its margins. One more measure once it is on screen, at a priority
         # below that layout, gives it its full height.
-        view.connect("map", lambda v: GLib.idle_add(
-            self._remeasure, v, priority=GLib.PRIORITY_DEFAULT_IDLE))
+        view.connect(
+            "map",
+            lambda v: GLib.idle_add(
+                self._remeasure, v, priority=GLib.PRIORITY_DEFAULT_IDLE
+            ),
+        )
         self.append(header)
         self.append(view)
 
@@ -254,10 +299,16 @@ class ActivityRecord(Gtk.Expander):
         row.add_css_class("harness-step")
         if not step.allowed:
             row.add_css_class("refused")
-        row.append(Gtk.Image(icon_name="object-select-symbolic" if step.allowed
-                             else "changes-prevent-symbolic"))
-        row.append(Gtk.Label(label=step.record, xalign=0,
-                             ellipsize=Pango.EllipsizeMode.END))
+        row.append(
+            Gtk.Image(
+                icon_name="object-select-symbolic"
+                if step.allowed
+                else "changes-prevent-symbolic"
+            )
+        )
+        row.append(
+            Gtk.Label(label=step.record, xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        )
         return Gtk.Expander(label_widget=row, child=_step_detail(step))
 
 
@@ -266,15 +317,25 @@ def _step_detail(step: Step) -> Gtk.Widget:
     shown = detail(step)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     box.add_css_class("harness-step-detail")
-    asked = Gtk.Label(label=shown.asked, xalign=0, wrap=True, selectable=True,
-                      wrap_mode=Pango.WrapMode.WORD_CHAR)
+    asked = Gtk.Label(
+        label=shown.asked,
+        xalign=0,
+        wrap=True,
+        selectable=True,
+        wrap_mode=Pango.WrapMode.WORD_CHAR,
+    )
     asked.add_css_class("harness-step-asked")
     if shown.kind is Kind.COMMAND:
         asked.add_css_class("monospace")
     box.append(asked)
     for name, value in shown.inputs:
-        given = Gtk.Label(label=f"{name}: {value}", xalign=0, wrap=True,
-                          selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
+        given = Gtk.Label(
+            label=f"{name}: {value}",
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+        )
         given.add_css_class("harness-step-input")
         box.append(given)
     if shown.note:
@@ -291,7 +352,7 @@ def _step_detail(step: Step) -> Gtk.Widget:
         more.add_css_class("flat")
 
         def unfold(_button: Gtk.Button) -> None:
-            for line in shown.lines[len(kept):]:
+            for line in shown.lines[len(kept) :]:
                 lines.append(_line(line))
             box.remove(more)
 
@@ -306,8 +367,11 @@ MARKS = {"+": "harness-added", "-": "harness-removed"}
 
 def _line(line: Line) -> Gtk.Label:
     marked = line.mark in MARKS
-    label = Gtk.Label(label=f"{line.mark} {line.text}" if marked else line.text,
-                      xalign=0, selectable=True)
+    label = Gtk.Label(
+        label=f"{line.mark} {line.text}" if marked else line.text,
+        xalign=0,
+        selectable=True,
+    )
     label.add_css_class("monospace")
     if marked:
         label.add_css_class(MARKS[line.mark])
@@ -335,8 +399,11 @@ def task_list(tasks: list[Task]) -> Gtk.Widget:
         mark = Gtk.Box(valign=Gtk.Align.CENTER)
         mark.add_css_class("harness-task-mark")
         row.append(mark)
-        row.append(Gtk.Label(label=task.text, xalign=0, wrap=True,
-                             wrap_mode=Pango.WrapMode.WORD_CHAR))
+        row.append(
+            Gtk.Label(
+                label=task.text, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR
+            )
+        )
         box.append(row)
     return box
 
@@ -344,17 +411,20 @@ def task_list(tasks: list[Task]) -> Gtk.Widget:
 class TurnView(Gtk.Box):
     """One question and its answer, redrawn only where the answer changed."""
 
-    def __init__(self, turn: Turn,
-                 program_card: Callable[[str], Gtk.Widget],
-                 clock: Callable[[], float] = time.monotonic,
-                 admin_card: Callable[[Request], Gtk.Widget] | None = None,
-                 approval_card: Callable[[Turn], Gtk.Widget] | None = None,
-                 form_card: Callable[[Turn], Gtk.Widget] | None = None,
-                 edit: Callable[[Turn], None] | None = None,
-                 try_again: Callable[[Turn], None] | None = None,
-                 may_go_back: Callable[[Turn], bool] = lambda _turn: False,
-                 may_try_again: Callable[[Turn], bool] = lambda _turn: False,
-                 proposal_card: Callable[[Proposal], Gtk.Widget] | None = None):
+    def __init__(
+        self,
+        turn: Turn,
+        program_card: Callable[[str], Gtk.Widget],
+        clock: Callable[[], float] = time.monotonic,
+        admin_card: Callable[[Request], Gtk.Widget] | None = None,
+        approval_card: Callable[[Turn], Gtk.Widget] | None = None,
+        form_card: Callable[[Turn], Gtk.Widget] | None = None,
+        edit: Callable[[Turn], None] | None = None,
+        try_again: Callable[[Turn], None] | None = None,
+        may_go_back: Callable[[Turn], bool] = lambda _turn: False,
+        may_try_again: Callable[[Turn], bool] = lambda _turn: False,
+        proposal_card: Callable[[Proposal], Gtk.Widget] | None = None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
         self._proposal_card = proposal_card
@@ -366,19 +436,29 @@ class TurnView(Gtk.Box):
         self._try_again = try_again
         self._may_go_back = may_go_back
         self._may_try_again = may_try_again
-        question = Gtk.Label(label=turn.question, xalign=0, wrap=True,
-                             wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True,
-                             halign=Gtk.Align.END)
+        question = Gtk.Label(
+            label=turn.question,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+            selectable=True,
+            halign=Gtk.Align.END,
+        )
         question.add_css_class("harness-question")
         self._turn = turn
-        self._pencil = Gtk.Button(icon_name="document-edit-symbolic",
-                                  valign=Gtk.Align.CENTER, visible=False,
-                                  tooltip_text="Edit this question: it goes back to "
-                                  "before it, with its files and everything said "
-                                  "since")
+        self._pencil = Gtk.Button(
+            icon_name="document-edit-symbolic",
+            valign=Gtk.Align.CENTER,
+            visible=False,
+            tooltip_text="Edit this question: it goes back to "
+            "before it, with its files and everything said "
+            "since",
+        )
         self._pencil.add_css_class("flat")
         self._pencil.add_css_class("harness-quiet")
-        self._pencil.connect("clicked", lambda _b: self._edit and self._edit(self._turn))
+        self._pencil.connect(
+            "clicked", lambda _b: self._edit and self._edit(self._turn)
+        )
         asked = Gtk.Box(spacing=4, halign=Gtk.Align.END)
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
@@ -396,8 +476,9 @@ class TurnView(Gtk.Box):
         self._blocks: list = []
         self._widgets: list[Gtk.Widget] = []
 
-    def update(self, turn: Turn, style: InlineStyle,
-               scheme: GtkSource.StyleScheme | None) -> None:
+    def update(
+        self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
+    ) -> None:
         blocks = parse(turn.answer, style)
         keep = unchanged_prefix(self._blocks, blocks)
         for widget in self._widgets[keep:]:
@@ -410,8 +491,9 @@ class TurnView(Gtk.Box):
         self._blocks = blocks
         self._extras(turn)
 
-    def restyle(self, turn: Turn, style: InlineStyle,
-                scheme: GtkSource.StyleScheme | None) -> None:
+    def restyle(
+        self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
+    ) -> None:
         """Redraw everything, for a Theme switch: inline colours are in markup."""
         self._blocks = []
         self.update(turn, style, scheme)
@@ -420,9 +502,13 @@ class TurnView(Gtk.Box):
         chip = Gtk.Box(spacing=6, halign=Gtk.Align.START)
         chip.add_css_class("harness-chip")
         chip.append(Gtk.Image(icon_name="object-select-symbolic"))
-        chip.append(Gtk.Label(label="  ·  ".join(c.summary for c in turn.changes),
-                              ellipsize=Pango.EllipsizeMode.END,
-                              max_width_chars=48))
+        chip.append(
+            Gtk.Label(
+                label="  ·  ".join(c.summary for c in turn.changes),
+                ellipsize=Pango.EllipsizeMode.END,
+                max_width_chars=48,
+            )
+        )
         return chip
 
     def _meta_line(self, turn: Turn, said: str) -> Gtk.Widget:
@@ -432,12 +518,16 @@ class TurnView(Gtk.Box):
         meta.add_css_class("harness-meta")
         line.append(meta)
         if self._try_again is not None and self._may_try_again(turn):
-            again = Gtk.Button(icon_name="view-refresh-symbolic",
-                               tooltip_text="Try this question again: it goes back "
-                               "to before it, with its files, and is sent again")
+            again = Gtk.Button(
+                icon_name="view-refresh-symbolic",
+                tooltip_text="Try this question again: it goes back "
+                "to before it, with its files, and is sent again",
+            )
             again.add_css_class("flat")
             again.add_css_class("harness-quiet")
-            again.connect("clicked", lambda _b: self._try_again and self._try_again(turn))
+            again.connect(
+                "clicked", lambda _b: self._try_again and self._try_again(turn)
+            )
             line.append(again)
         return line
 
@@ -470,8 +560,12 @@ class TurnView(Gtk.Box):
         if turn.form is not None and self._form_card is not None:
             self.extras.append(self._form_card(turn))
         if turn.state is State.FAILED:
-            error = Gtk.Label(label=turn.error or "The answer failed.", xalign=0,
-                              wrap=True, selectable=True)
+            error = Gtk.Label(
+                label=turn.error or "The answer failed.",
+                xalign=0,
+                wrap=True,
+                selectable=True,
+            )
             error.add_css_class("harness-error")
             self.extras.append(error)
         if turn.state in (State.DONE, State.STOPPED):

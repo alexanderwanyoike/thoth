@@ -7,6 +7,7 @@ main loop; `open_page` opens a sign-in page in the browser and `later` waits
 before checking on a sign-in again. All three are passed in, so tests run the
 page synchronously.
 """
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -39,9 +40,17 @@ class ProvidersPage(Gtk.Box):
     #: Seconds between checks on a sign-in in progress.
     POLL_SECONDS = 2
 
-    def __init__(self, accounts, background, open_page=None, later=None,
-                 default=None, on_model_chosen=None, auto_mode_on=False,
-                 on_auto_mode=None):
+    def __init__(
+        self,
+        accounts,
+        background,
+        open_page=None,
+        later=None,
+        default=None,
+        on_model_chosen=None,
+        auto_mode_on=False,
+        on_auto_mode=None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-providers")
         self._accounts = accounts
@@ -63,15 +72,19 @@ class ProvidersPage(Gtk.Box):
         allow_line = Gtk.Box(spacing=8)
         allow_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
         allow_text.append(Gtk.Label(label="Allow everything", xalign=0))
-        warning = Gtk.Label(label="Allow everything Osiris asks for without a card, "
-                                  "unless one of your rules denies it.",
-                            xalign=0, wrap=True)
+        warning = Gtk.Label(
+            label="Allow everything Osiris asks for without a card, "
+            "unless one of your rules denies it.",
+            xalign=0,
+            wrap=True,
+        )
         warning.add_css_class("harness-meta")
         allow_text.append(warning)
         allow_switch = Gtk.Switch(active=auto_mode_on, valign=Gtk.Align.CENTER)
         if on_auto_mode is not None:
             allow_switch.connect(
-                "notify::active", lambda s, _p: on_auto_mode(s.get_active()))
+                "notify::active", lambda s, _p: on_auto_mode(s.get_active())
+            )
         allow_line.append(allow_text)
         allow_line.append(allow_switch)
         self._search = Gtk.SearchEntry(placeholder_text="Search other providers")
@@ -133,9 +146,13 @@ class ProvidersPage(Gtk.Box):
             if method.kind == "oauth":
                 section.append(self._sign_in_button(provider.id, method))
         if any(m.kind == "key" for m in provider.methods):
-            add_key(section, lambda key: self._background(
-                lambda: self._accounts.connect_key(provider.id, key),
-                lambda _result: self.reload()))
+            add_key(
+                section,
+                lambda key: self._background(
+                    lambda: self._accounts.connect_key(provider.id, key),
+                    lambda _result: self.reload(),
+                ),
+            )
         return section
 
     def _filter(self, *_args) -> None:
@@ -147,9 +164,13 @@ class ProvidersPage(Gtk.Box):
     def _sign_in_button(self, provider: str, method) -> Gtk.Widget:
         button = Gtk.Button(label=method.label, halign=Gtk.Align.START)
         button.add_css_class("harness-sign-in")
-        button.connect("clicked", lambda _b: self._background(
-            lambda: self._accounts.start_sign_in(provider, method.id),
-            self._signing_in))
+        button.connect(
+            "clicked",
+            lambda _b: self._background(
+                lambda: self._accounts.start_sign_in(provider, method.id),
+                self._signing_in,
+            ),
+        )
         return button
 
     def _signing_in(self, sign_in) -> None:
@@ -163,10 +184,15 @@ class ProvidersPage(Gtk.Box):
         instructions = Gtk.Label(label=sign_in.instructions, xalign=0, wrap=True)
         entry = Gtk.Entry(placeholder_text="Code", hexpand=True)
         finish = Gtk.Button(label="Finish")
-        finish.connect("clicked", lambda _b: self._background(
-            lambda: self._accounts.finish_sign_in(
-                sign_in.provider, sign_in.attempt, entry.get_text().strip()),
-            lambda _result: self._check(sign_in)))
+        finish.connect(
+            "clicked",
+            lambda _b: self._background(
+                lambda: self._accounts.finish_sign_in(
+                    sign_in.provider, sign_in.attempt, entry.get_text().strip()
+                ),
+                lambda _result: self._check(sign_in),
+            ),
+        )
         line = Gtk.Box(spacing=6)
         line.append(entry)
         line.append(finish)
@@ -179,14 +205,17 @@ class ProvidersPage(Gtk.Box):
     def _check(self, sign_in) -> None:
         self._background(
             lambda: self._accounts.sign_in_state(sign_in.provider, sign_in.attempt),
-            lambda state: self._checked(sign_in, state))
+            lambda state: self._checked(sign_in, state),
+        )
 
     def _checked(self, sign_in, state) -> None:
         if state.status == "pending":
             self._later(self.POLL_SECONDS, lambda: self._check(sign_in))
             return
-        problems = {"failed": state.message or "Signing in failed.",
-                    "expired": "The sign-in page expired. Try again."}
+        problems = {
+            "failed": state.message or "Signing in failed.",
+            "expired": "The sign-in page expired. Try again.",
+        }
         self._problem.set_text(problems.get(state.status, ""))
         self._problem.set_visible(state.status in problems)
         self.reload()

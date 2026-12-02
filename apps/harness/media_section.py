@@ -1,4 +1,5 @@
 """The Media section of Settings: FAL, connected by a key of the person's."""
+
 from collections.abc import Callable
 
 import gi
@@ -13,9 +14,14 @@ from thoth.media.limit_setting import SUGGESTED_LIMIT  # noqa: E402
 
 
 class MediaSection(Gtk.Box):
-    def __init__(self, connected: Callable[[], bool], save: Callable[[str], None],
-                 remove: Callable[[], None], limit: Callable[[], int | None],
-                 set_limit: Callable[[int | None], None]) -> None:
+    def __init__(
+        self,
+        connected: Callable[[], bool],
+        save: Callable[[str], None],
+        remove: Callable[[], None],
+        limit: Callable[[], int | None],
+        set_limit: Callable[[int | None], None],
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._connected = connected
         self._save = save
@@ -24,8 +30,8 @@ class MediaSection(Gtk.Box):
         self._set_limit = set_limit
         self.append(Gtk.Label(label="Media", xalign=0))
         purpose = Gtk.Label(
-            label="Makes pictures for Themes on your FAL account.",
-            xalign=0, wrap=True)
+            label="Makes pictures for Themes on your FAL account.", xalign=0, wrap=True
+        )
         purpose.add_css_class("harness-meta")
         self.append(purpose)
         self._card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)

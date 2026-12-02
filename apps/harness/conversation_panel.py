@@ -4,6 +4,7 @@ context and its changes, as cards floating on its left.
 What fills the context and how a connector's state is said are decided in
 thoth; this draws them.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -45,13 +46,18 @@ class Card(Gtk.Box):
         heading = Gtk.Label(label=title, xalign=0)
         heading.add_css_class("harness-panel-heading")
         header.append(heading)
-        self.summary = Gtk.Label(xalign=0, hexpand=True, visible=False,
-                                 ellipsize=Pango.EllipsizeMode.END,
-                                 max_width_chars=24)
+        self.summary = Gtk.Label(
+            xalign=0,
+            hexpand=True,
+            visible=False,
+            ellipsize=Pango.EllipsizeMode.END,
+            max_width_chars=24,
+        )
         self.summary.add_css_class("harness-panel-summary")
         header.append(self.summary)
-        self._chevron = Gtk.Image(icon_name="pan-up-symbolic", hexpand=True,
-                                  halign=Gtk.Align.END)
+        self._chevron = Gtk.Image(
+            icon_name="pan-up-symbolic", hexpand=True, halign=Gtk.Align.END
+        )
         self._chevron.add_css_class("harness-panel-chevron")
         header.append(self._chevron)
         click = Gtk.GestureClick()
@@ -70,7 +76,9 @@ class Card(Gtk.Box):
             self.remove_css_class("folded")
         self.body.set_visible(not folded)
         self.summary.set_visible(folded)
-        self._chevron.set_from_icon_name("pan-down-symbolic" if folded else "pan-up-symbolic")
+        self._chevron.set_from_icon_name(
+            "pan-down-symbolic" if folded else "pan-up-symbolic"
+        )
 
 
 def _fact(icon: str, text: str = "") -> Gtk.Box:
@@ -78,8 +86,14 @@ def _fact(icon: str, text: str = "") -> Gtk.Box:
     line.add_css_class("harness-panel-fact")
     line.append(Gtk.Image(icon_name=icon))
     # Cut to the card's width rather than widening it.
-    words = Gtk.Label(label=text, xalign=0, hexpand=True, max_width_chars=1,
-                      ellipsize=Pango.EllipsizeMode.END, tooltip_text=text)
+    words = Gtk.Label(
+        label=text,
+        xalign=0,
+        hexpand=True,
+        max_width_chars=1,
+        ellipsize=Pango.EllipsizeMode.END,
+        tooltip_text=text,
+    )
     line.append(words)
     line.words = words
     return line
@@ -87,9 +101,15 @@ def _fact(icon: str, text: str = "") -> Gtk.Box:
 
 class ConversationPanel(Gtk.Box):
     def __init__(self):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                         halign=Gtk.Align.START, valign=Gtk.Align.START,
-                         margin_top=14, margin_start=14, width_request=CARD)
+        super().__init__(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=10,
+            halign=Gtk.Align.START,
+            valign=Gtk.Align.START,
+            margin_top=14,
+            margin_start=14,
+            width_request=CARD,
+        )
         self.add_css_class("harness-conversation-panel")
         self.cards: dict[str, Card] = {}
         rows = self._card("Where", _icon("folder-open-symbolic"))
@@ -107,8 +127,10 @@ class ConversationPanel(Gtk.Box):
         """The narrowest the cards draw what they hold: their natural width,
         which they take, set to the left as they are. Measured card by card:
         the panel itself measures nothing while hidden."""
-        return max(card.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
-                   for card in self.cards.values())
+        return max(
+            card.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+            for card in self.cards.values()
+        )
 
     def _card(self, title: str, lead: Gtk.Widget) -> Gtk.Box:
         """A new card on the panel, and the box its rows go in."""
@@ -126,17 +148,26 @@ class ConversationPanel(Gtk.Box):
         _clear(self._connectors)
         working = sum(state.status == "connected" for state in states.values())
         self.cards["MCP"].summary.set_text(
-            f"{working} of {len(states)} connected" if states else "None")
+            f"{working} of {len(states)} connected" if states else "None"
+        )
         if not states:
-            none = Gtk.Label(label="None yet. Add a server in Settings, under MCP.",
-                             xalign=0, wrap=True, max_width_chars=30)
+            none = Gtk.Label(
+                label="None yet. Add a server in Settings, under MCP.",
+                xalign=0,
+                wrap=True,
+                max_width_chars=30,
+            )
             none.add_css_class("harness-meta")
             self._connectors.append(none)
         for name, state in sorted(states.items()):
             line = _fact("network-server-symbolic", name)
             words, tone = said_of(state)
-            said = Gtk.Label(label=words, tooltip_text=words, max_width_chars=22,
-                             ellipsize=Pango.EllipsizeMode.END)
+            said = Gtk.Label(
+                label=words,
+                tooltip_text=words,
+                max_width_chars=22,
+                ellipsize=Pango.EllipsizeMode.END,
+            )
             said.set_css_classes(["harness-connector-state", f"harness-{tone}"])
             line.append(said)
             self._connectors.append(line)
@@ -157,43 +188,53 @@ class ConversationPanel(Gtk.Box):
         total.add_css_class("harness-context-total")
         self._context.append(total)
         # Columns share the card's width, so the grid runs edge to edge.
-        squares = Gtk.Grid(row_spacing=3, column_spacing=3, hexpand=True,
-                           column_homogeneous=True)
+        squares = Gtk.Grid(
+            row_spacing=3, column_spacing=3, hexpand=True, column_homogeneous=True
+        )
         squares.add_css_class("harness-context-grid")
         for at, kind in enumerate(grid(shared, SQUARES)):
-            square = Gtk.Box(css_classes=["harness-context-square", kind],
-                             hexpand=True)
+            square = Gtk.Box(css_classes=["harness-context-square", kind], hexpand=True)
             squares.attach(square, at % ACROSS, at // ACROSS, 1, 1)
         self._context.append(squares)
         legend = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for part in shared:
             line = Gtk.Box(spacing=8)
-            line.append(Gtk.Box(css_classes=["harness-context-swatch", part.kind],
-                                valign=Gtk.Align.CENTER))
+            line.append(
+                Gtk.Box(
+                    css_classes=["harness-context-swatch", part.kind],
+                    valign=Gtk.Align.CENTER,
+                )
+            )
             line.append(Gtk.Label(label=NAMES[part.kind], xalign=0, hexpand=True))
             share = Gtk.Label(label=_share(part.tokens, window))
             share.add_css_class("harness-meta")
             line.append(share)
             legend.append(line)
         self._context.append(legend)
-        note = Gtk.Label(label="Approximate: the Engine says how much is in use, "
-                               "not by what, so each share is estimated from the "
-                               "messages it keeps.", xalign=0, wrap=True,
-                         max_width_chars=30)
+        note = Gtk.Label(
+            label="Approximate: the Engine says how much is in use, "
+            "not by what, so each share is estimated from the "
+            "messages it keeps.",
+            xalign=0,
+            wrap=True,
+            max_width_chars=30,
+        )
         note.add_css_class("harness-meta")
         self._context.append(note)
 
     def restyle(self, colours: RingColours) -> None:
         self.ring.restyle(colours)
 
-    def show_changes(self, changed: list[tuple[int, str, int]],
-                     on_open: Callable[[int], None]) -> None:
+    def show_changes(
+        self, changed: list[tuple[int, str, int]], on_open: Callable[[int], None]
+    ) -> None:
         """Each question that changed something, by its place in the
         Conversation, its start and how many changes; choosing one opens them."""
         _clear(self._changes)
         many = len(changed)
         self.cards["Changes"].summary.set_text(
-            f"{many} question{'' if many == 1 else 's'}" if changed else "None")
+            f"{many} question{'' if many == 1 else 's'}" if changed else "None"
+        )
         if not changed:
             none = Gtk.Label(label="Nothing changed yet.", xalign=0)
             none.add_css_class("harness-meta")

@@ -18,6 +18,7 @@ The conversation logic lives in thoth, where it is tested; this file
 only draws it. The Engine's events arrive on a thread and are handed to the
 main loop one at a time.
 """
+
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -176,6 +177,7 @@ DRAWER_PATH = "/dev/osiris/HarnessDrawer"
 class AdminPending:
     """An admin password request waiting on the person: the D-Bus call to
     answer, what it asks, its card and the timer that lets it lapse."""
+
     invocation: Gio.DBusMethodInvocation
     request: admin.Request
     card: AdminCard
@@ -183,9 +185,12 @@ class AdminPending:
     #: The helper's process, checked again before the password leaves.
     caller: int
 
+
 #: What Allow everything does, said where it is switched.
-ALLOW_EVERYTHING = ("Osiris goes ahead without asking, unless one of your rules "
-                    "denies it. A command with sudo still asks for your password.")
+ALLOW_EVERYTHING = (
+    "Osiris goes ahead without asking, unless one of your rules "
+    "denies it. A command with sudo still asks for your password."
+)
 
 
 class Drawer(Gtk.ApplicationWindow):
@@ -196,23 +201,27 @@ class Drawer(Gtk.ApplicationWindow):
         self.set_default_size(WIDTH, 800)
         self.connect("realize", self._realize)
 
-        self.sidebar_toggle = Gtk.ToggleButton(icon_name="sidebar-show-symbolic",
-                                               tooltip_text="Conversations")
+        self.sidebar_toggle = Gtk.ToggleButton(
+            icon_name="sidebar-show-symbolic", tooltip_text="Conversations"
+        )
         self.sidebar_toggle.add_css_class("flat")
         new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New conversation")
         new.add_css_class("flat")
         new.connect("clicked", lambda _b: self.app.new_conversation())
-        self.title = Gtk.Label(label=UNTITLED, xalign=0, hexpand=True,
-                               ellipsize=Pango.EllipsizeMode.END)
+        self.title = Gtk.Label(
+            label=UNTITLED, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
+        )
         self.title.add_css_class("harness-title")
-        providers_button = Gtk.Button(icon_name="open-menu-symbolic",
-                                      tooltip_text="Providers and accounts")
+        providers_button = Gtk.Button(
+            icon_name="open-menu-symbolic", tooltip_text="Providers and accounts"
+        )
         providers_button.add_css_class("flat")
         providers_button.connect("clicked", lambda _b: self.show_providers())
         # Deep agentic work wants the whole screen; the drawer comes back after.
         self.expanded = False
-        self.expand_button = Gtk.Button(icon_name="xsi-go-previous-symbolic",
-                                        tooltip_text="Expand")
+        self.expand_button = Gtk.Button(
+            icon_name="xsi-go-previous-symbolic", tooltip_text="Expand"
+        )
         self.expand_button.add_css_class("flat")
         self.expand_button.connect("clicked", self._toggle_expanded)
         header = self._header = Gtk.Box(spacing=8)
@@ -220,14 +229,19 @@ class Drawer(Gtk.ApplicationWindow):
         header.append(self.sidebar_toggle)
         header.append(new)
         # Shown only where the widgets can be: see _place_widgets.
-        self.panel_toggle = Gtk.ToggleButton(icon_name="view-grid-symbolic",
-                                             tooltip_text="This Conversation",
-                                             visible=False)
+        self.panel_toggle = Gtk.ToggleButton(
+            icon_name="view-grid-symbolic",
+            tooltip_text="This Conversation",
+            visible=False,
+        )
         self.panel_toggle.add_css_class("flat")
         header.append(self.panel_toggle)
         header.append(self.title)
-        self.canvas_toggle = Gtk.ToggleButton(icon_name="sidebar-show-right-symbolic",
-                                              tooltip_text="Canvas", sensitive=False)
+        self.canvas_toggle = Gtk.ToggleButton(
+            icon_name="sidebar-show-right-symbolic",
+            tooltip_text="Canvas",
+            sensitive=False,
+        )
         self.canvas_toggle.add_css_class("flat")
         self.canvas_toggle.connect("toggled", self._canvas_toggled)
         self.canvas_toggle.connect("notify::visible", self._show_canvas_if_toggled)
@@ -235,24 +249,42 @@ class Drawer(Gtk.ApplicationWindow):
         header.append(self.expand_button)
         header.append(providers_button)
 
-        self.turns = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
-                             valign=Gtk.Align.END, vexpand=True,
-                             margin_top=12, margin_bottom=12)
+        self.turns = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=18,
+            valign=Gtk.Align.END,
+            vexpand=True,
+            margin_top=12,
+            margin_bottom=12,
+        )
         self.views: list[TurnView] = []
         # Expanded to the whole screen, lines stay a readable length.
         self.transcript_clamp = Adw.Clamp(maximum_size=READABLE, child=self.turns)
         self.scroller = Gtk.ScrolledWindow(
-            child=self.transcript_clamp, vexpand=True,
-            hscrollbar_policy=Gtk.PolicyType.NEVER)
+            child=self.transcript_clamp,
+            vexpand=True,
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+        )
 
-        self.entry = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False,
-                                  hexpand=True, top_margin=6, bottom_margin=6)
+        self.entry = Gtk.TextView(
+            wrap_mode=Gtk.WrapMode.WORD_CHAR,
+            accepts_tab=False,
+            hexpand=True,
+            top_margin=6,
+            bottom_margin=6,
+        )
         self.entry.add_css_class("harness-input")
-        placeholder = Gtk.Label(label="Ask Osiris", xalign=0, valign=Gtk.Align.START,
-                                margin_top=6, can_target=False)
+        placeholder = Gtk.Label(
+            label="Ask Osiris",
+            xalign=0,
+            valign=Gtk.Align.START,
+            margin_top=6,
+            can_target=False,
+        )
         placeholder.add_css_class("harness-meta")
         self.entry.get_buffer().connect(
-            "changed", lambda b: placeholder.set_visible(b.get_char_count() == 0))
+            "changed", lambda b: placeholder.set_visible(b.get_char_count() == 0)
+        )
         enter = Gtk.EventControllerKey()
         enter.connect("key-pressed", self._composer_key)
         self.entry.add_controller(enter)
@@ -261,31 +293,40 @@ class Drawer(Gtk.ApplicationWindow):
 
         self.model_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.START)
         self.model_label.add_css_class("harness-meta")
-        self.model_list = ModelMenu(on_chosen=self._model_chosen,
-                                    on_providers=self._providers_chosen,
-                                    on_close=lambda: self.model_menu.popdown())
+        self.model_list = ModelMenu(
+            on_chosen=self._model_chosen,
+            on_providers=self._providers_chosen,
+            on_close=lambda: self.model_menu.popdown(),
+        )
         model_face = Gtk.Box(spacing=4)
         model_face.append(Gtk.Image(icon_name="pan-down-symbolic"))
         model_face.append(self.model_label)
         self.model_menu = Gtk.MenuButton(
-            child=model_face, tooltip_text="Model",
-            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END))
+            child=model_face,
+            tooltip_text="Model",
+            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END),
+        )
         self.model_menu.add_css_class("flat")
         self.model_menu.connect("notify::active", self._models_shown)
-        self.send = Gtk.Button(icon_name="go-up-symbolic", tooltip_text="Ask",
-                               valign=Gtk.Align.CENTER)
+        self.send = Gtk.Button(
+            icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
+        )
         self.send.add_css_class("harness-send")
         self.send.connect("clicked", self._send_or_stop)
         self.send_now = Gtk.Button(
-            icon_name="media-skip-forward-symbolic", valign=Gtk.Align.CENTER,
+            icon_name="media-skip-forward-symbolic",
+            valign=Gtk.Align.CENTER,
             visible=False,
-            tooltip_text="Send now: stop what Osiris is doing and take this instead")
+            tooltip_text="Send now: stop what Osiris is doing and take this instead",
+        )
         self.send_now.add_css_class("flat")
         self.send_now.connect("clicked", self._cut_in)
-        self.allow_everything = Gtk.Switch(active=self.app.in_auto_mode,
-                                           valign=Gtk.Align.CENTER)
+        self.allow_everything = Gtk.Switch(
+            active=self.app.in_auto_mode, valign=Gtk.Align.CENTER
+        )
         self._allowing = self.allow_everything.connect(
-            "notify::active", lambda s, _p: self.app.set_auto_mode(s.get_active()))
+            "notify::active", lambda s, _p: self.app.set_auto_mode(s.get_active())
+        )
         allowing = Gtk.Label(label="Allow everything")
         allowing.add_css_class("harness-meta")
         self.allow_line = Gtk.Box(spacing=6, tooltip_text=ALLOW_EVERYTHING)
@@ -301,8 +342,12 @@ class Drawer(Gtk.ApplicationWindow):
         composer.add_css_class("harness-composer")
         composer.append(typed)
         composer.append(controls)
-        self.picker = Picker(self.entry, self.app.offered, anchor=composer,
-                             on_open=lambda _sign: self.app.refresh_offers())
+        self.picker = Picker(
+            self.entry,
+            self.app.offered,
+            anchor=composer,
+            on_open=lambda _sign: self.app.refresh_offers(),
+        )
 
         self.footer = Gtk.Label(xalign=0, wrap=True)
         self.footer.add_css_class("harness-meta")
@@ -334,8 +379,10 @@ class Drawer(Gtk.ApplicationWindow):
         # Told of every change in the Conversation's size, as a Box is not:
         # its layout manager allocates it without a size_allocate to hook.
         sized = Gtk.DrawingArea(can_target=False)
-        sized.connect("resize", lambda _a, _w, _h: GLib.idle_add(
-            lambda: self._place_widgets() or False))
+        sized.connect(
+            "resize",
+            lambda _a, _w, _h: GLib.idle_add(lambda: self._place_widgets() or False),
+        )
         railed.add_overlay(sized)
         self.panel_toggle.connect("toggled", lambda _b: self._place_widgets())
         chat.append(railed)
@@ -344,41 +391,58 @@ class Drawer(Gtk.ApplicationWindow):
         rail_view.connect("changed", lambda _a: self._update_rail())
         self.composer_clamp = Adw.Clamp(maximum_size=READABLE, child=bottom)
         chat.append(self.composer_clamp)
-        self.canvas = Canvas(read=lambda path: path.read_text(errors="replace"),
-                             open_in_code=open_in_code,
-                             on_changes=lambda: self.app.show_all_changes(),
-                             terminal=lambda folder: Terminal(folder, self.app.look.theme),
-                             page=lambda at, on_title: Page(at, on_title),
-                             home=getattr(app, "home", None),
-                             scheme=app.look.scheme if app.look is not None else None)
+        self.canvas = Canvas(
+            read=lambda path: path.read_text(errors="replace"),
+            open_in_code=open_in_code,
+            on_changes=lambda: self.app.show_all_changes(),
+            terminal=lambda folder: Terminal(folder, self.app.look.theme),
+            page=lambda at, on_title: Page(at, on_title),
+            home=getattr(app, "home", None),
+            scheme=app.look.scheme if app.look is not None else None,
+        )
         self.canvas.set_visible(False)
         # The Canvas's toolbar sits at the top bar's right, shown with the
         # Canvas toggle; any of its buttons opens the Canvas.
         self._header.insert_child_after(self.canvas.toolbar, self.title)
-        self.canvas_toggle.bind_property("visible", self.canvas.toolbar, "visible",
-                                         GObject.BindingFlags.SYNC_CREATE)
+        self.canvas_toggle.bind_property(
+            "visible", self.canvas.toolbar, "visible", GObject.BindingFlags.SYNC_CREATE
+        )
         button = self.canvas.toolbar.get_first_child()
         while button is not None:
             button.connect("clicked", lambda _b: self._open_canvas())
             button = button.get_next_sibling()
-        body = Gtk.Paned(start_child=chat, end_child=self.canvas,
-                         shrink_start_child=False, resize_end_child=True,
-                         wide_handle=False, position=480)
-        self.pages = Gtk.Stack(vexpand=True,
-                               transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        body = Gtk.Paned(
+            start_child=chat,
+            end_child=self.canvas,
+            shrink_start_child=False,
+            resize_end_child=True,
+            wide_handle=False,
+            position=480,
+        )
+        self.pages = Gtk.Stack(
+            vexpand=True, transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT
+        )
         self.pages.add_named(body, "chat")
         self.sidebar = Sidebar(
             on_open=lambda session: self._chosen(self.app.open_past, session),
             on_new=lambda: self._chosen(self.app.new_conversation),
             on_new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
             on_archive=lambda session: self.app.archive(session),
-            on_delete=lambda session, title: self.app.ask_to_delete(session, title))
-        self.split = Adw.OverlaySplitView(sidebar=self.sidebar, content=self.pages,
-                                          min_sidebar_width=220,
-                                          max_sidebar_width=280, vexpand=True)
+            on_delete=lambda session, title: self.app.ask_to_delete(session, title),
+        )
+        self.split = Adw.OverlaySplitView(
+            sidebar=self.sidebar,
+            content=self.pages,
+            min_sidebar_width=220,
+            max_sidebar_width=280,
+            vexpand=True,
+        )
         self.sidebar_toggle.bind_property(
-            "active", self.split, "show-sidebar",
-            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+            "active",
+            self.split,
+            "show-sidebar",
+            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
+        )
         self.sidebar_toggle.set_active(True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(header)
@@ -396,16 +460,18 @@ class Drawer(Gtk.ApplicationWindow):
         layout.add_breakpoint(compact)
         # The Skin shapes this surface; the window around it stays transparent,
         # and children are clipped to the surface's rounded corners.
-        surface = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
-                          overflow=Gtk.Overflow.HIDDEN)
+        surface = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN
+        )
         surface.add_css_class("harness-surface")
         layout.set_vexpand(True)
         surface.append(layout)
         surface.set_hexpand(True)
         # The drawer is anchored to the right edge, so its left edge resizes
         # it; the window manager does the dragging.
-        self.resize_handle = Gtk.Box(width_request=8,
-                                     cursor=Gdk.Cursor.new_from_name("ew-resize"))
+        self.resize_handle = Gtk.Box(
+            width_request=8, cursor=Gdk.Cursor.new_from_name("ew-resize")
+        )
         drag = Gtk.GestureClick()
         drag.connect("pressed", self._begin_resize)
         self.resize_handle.add_controller(drag)
@@ -419,7 +485,6 @@ class Drawer(Gtk.ApplicationWindow):
         self.add_controller(keys)
         self.connect("close-request", self._close_request)
 
-
     def draft(self, text: str) -> None:
         """Write a request in the input, for the person to read and send,
         after anything they had typed."""
@@ -427,25 +492,34 @@ class Drawer(Gtk.ApplicationWindow):
         typed = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         buffer.set_text(f"{typed.rstrip()}\n\n{text}" if typed.strip() else text)
         self.entry.grab_focus()
+
     def _begin_resize(self, gesture, _presses, x, y) -> None:
         surface = self.get_surface()
         if surface is None:
             return
         found, point = self.resize_handle.compute_point(
-            self, Graphene.Point().init(x, y))
+            self, Graphene.Point().init(x, y)
+        )
         if not found:
             return
-        surface.begin_resize(Gdk.SurfaceEdge.WEST, gesture.get_current_event_device(),
-                             gesture.get_current_button(), point.x, point.y,
-                             gesture.get_current_event_time())
+        surface.begin_resize(
+            Gdk.SurfaceEdge.WEST,
+            gesture.get_current_event_device(),
+            gesture.get_current_button(),
+            point.x,
+            point.y,
+            gesture.get_current_event_time(),
+        )
 
     def _toggle_expanded(self, _button) -> None:
         self.expanded = not self.expanded
         self.app.expand(self.expanded)
         self.expand_button.set_icon_name(
-            "xsi-go-next-symbolic" if self.expanded else "xsi-go-previous-symbolic")
-        self.expand_button.set_tooltip_text("Back to the drawer" if self.expanded
-                                            else "Expand")
+            "xsi-go-next-symbolic" if self.expanded else "xsi-go-previous-symbolic"
+        )
+        self.expand_button.set_tooltip_text(
+            "Back to the drawer" if self.expanded else "Expand"
+        )
         self._place_widgets()
 
     def _realize(self, _window) -> None:
@@ -483,7 +557,8 @@ class Drawer(Gtk.ApplicationWindow):
     def _composer_key(self, _controller, keyval, _code, state) -> bool:
         # Enter asks; Shift+Enter starts a new line.
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not (
-                state & Gdk.ModifierType.SHIFT_MASK):
+            state & Gdk.ModifierType.SHIFT_MASK
+        ):
             self._ask()
             return True
         return False
@@ -504,8 +579,10 @@ class Drawer(Gtk.ApplicationWindow):
 
     def _hold_back(self) -> None:
         """Messages still waiting go back to the composer, sent to no one."""
-        held = [self.app.unqueue(waiting.message)
-                for waiting in list(self.app.conversation.waiting)]
+        held = [
+            self.app.unqueue(waiting.message)
+            for waiting in list(self.app.conversation.waiting)
+        ]
         if held:
             self.entry.get_buffer().set_text("\n\n".join(held))
         self.refresh()
@@ -526,7 +603,8 @@ class Drawer(Gtk.ApplicationWindow):
 
         self.app.background(
             lambda: (accounts.models(), {p.id: p.name for p in accounts.providers()}),
-            found)
+            found,
+        )
 
     def _model_chosen(self, chosen) -> None:
         self.model_menu.popdown()
@@ -544,9 +622,10 @@ class Drawer(Gtk.ApplicationWindow):
         if old is not None:
             self.pages.remove(old)
         # A button takes an icon or a label, not both; ButtonContent holds both.
-        back = Gtk.Button(child=Adw.ButtonContent(icon_name="go-previous-symbolic",
-                                                  label="Back"),
-                          halign=Gtk.Align.START)
+        back = Gtk.Button(
+            child=Adw.ButtonContent(icon_name="go-previous-symbolic", label="Back"),
+            halign=Gtk.Align.START,
+        )
         back.add_css_class("flat")
         back.connect("clicked", lambda _b: self.pages.set_visible_child_name("chat"))
         page = ProvidersPage(
@@ -554,52 +633,82 @@ class Drawer(Gtk.ApplicationWindow):
             background=self.app.background,
             open_page=self.app.open_page,
             later=lambda seconds, then: GLib.timeout_add_seconds(
-                seconds, lambda: then() or False),
+                seconds, lambda: then() or False
+            ),
             default=self.app.models.default,
             on_model_chosen=self.app.choose_model,
             auto_mode_on=self.app.in_auto_mode,
             on_auto_mode=self.app.set_auto_mode,
         )
-        page.append(MediaSection(self.app.fal_connected, self.app.save_fal_key,
-                                 self.app.remove_fal_key, self.app.picture_limit,
-                                 self.app.set_picture_limit))
+        page.append(
+            MediaSection(
+                self.app.fal_connected,
+                self.app.save_fal_key,
+                self.app.remove_fal_key,
+                self.app.picture_limit,
+                self.app.set_picture_limit,
+            )
+        )
         connectors = ConnectorsPage(
-            read=self.app.read_connectors, save=self.app.save_connector,
-            remove=self.app.remove_connector, states=self.app.connector_states,
+            read=self.app.read_connectors,
+            save=self.app.save_connector,
+            remove=self.app.remove_connector,
+            states=self.app.connector_states,
             background=self.app.background,
             later=lambda seconds, then: GLib.timeout_add_seconds(
-                seconds, lambda: then() or False),
+                seconds, lambda: then() or False
+            ),
             sign_in=self.app.accounts.connector_sign_in,
             sign_in_state=lambda attempt: self.app.accounts.sign_in_state(
-                attempt.provider, attempt.attempt),
-            open_page=self.app.open_page)
+                attempt.provider, attempt.attempt
+            ),
+            open_page=self.app.open_page,
+        )
         tabs = Adw.ViewStack(vhomogeneous=False)
-        tabs.add_titled_with_icon(page, "providers", "Models",
-                                  "preferences-system-symbolic")
-        tabs.add_titled_with_icon(connectors, "connectors", "MCP",
-                                  "network-server-symbolic")
-        skills = SkillsTab(read=self.app.read_skills, choice=self.app.skill_choice,
-                           choose=self.app.choose_skill, origin=self.app.skill_origin,
-                           background=self.app.background)
-        tabs.add_titled_with_icon(skills, "skills", "Skills",
-                                  "applications-science-symbolic")
-        allowed = AllowedTab(read=self.app.read_saved_rules,
-                             remove=self.app.remove_saved_rule,
-                             project_name=lambda path: project_name(path, self.app.home),
-                             background=self.app.background)
-        tabs.add_titled_with_icon(allowed, "allowed", "Allowed",
-                                  "security-high-symbolic")
+        tabs.add_titled_with_icon(
+            page, "providers", "Models", "preferences-system-symbolic"
+        )
+        tabs.add_titled_with_icon(
+            connectors, "connectors", "MCP", "network-server-symbolic"
+        )
+        skills = SkillsTab(
+            read=self.app.read_skills,
+            choice=self.app.skill_choice,
+            choose=self.app.choose_skill,
+            origin=self.app.skill_origin,
+            background=self.app.background,
+        )
+        tabs.add_titled_with_icon(
+            skills, "skills", "Skills", "applications-science-symbolic"
+        )
+        allowed = AllowedTab(
+            read=self.app.read_saved_rules,
+            remove=self.app.remove_saved_rule,
+            project_name=lambda path: project_name(path, self.app.home),
+            background=self.app.background,
+        )
+        tabs.add_titled_with_icon(
+            allowed, "allowed", "Allowed", "security-high-symbolic"
+        )
         switcher = Adw.InlineViewSwitcher(stack=tabs, halign=Gtk.Align.CENTER)
-        holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                         margin_start=16, margin_end=16, margin_top=8)
+        holder = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=10,
+            margin_start=16,
+            margin_end=16,
+            margin_top=8,
+        )
         holder.append(back)
         holder.append(switcher)
         holder.append(tabs)
-        version = Gtk.Label(label=f"Version {__version__}", margin_top=12,
-                            margin_bottom=12)
+        version = Gtk.Label(
+            label=f"Version {__version__}", margin_top=12, margin_bottom=12
+        )
         version.add_css_class("harness-meta")
         holder.append(version)
-        self.pages.add_named(Gtk.ScrolledWindow(child=holder, vexpand=True), "providers")
+        self.pages.add_named(
+            Gtk.ScrolledWindow(child=holder, vexpand=True), "providers"
+        )
         self.pages.set_visible_child_name("providers")
 
     def summon(self) -> None:
@@ -620,8 +729,9 @@ class Drawer(Gtk.ApplicationWindow):
     def open_page(self, at: str) -> None:
         self.canvas.open_page(at)
 
-    def show_changes(self, question: str, files, on_comment,
-                     conversation: str | None = None) -> None:
+    def show_changes(
+        self, question: str, files, on_comment, conversation: str | None = None
+    ) -> None:
         self.canvas.show_changes(question, files, on_comment, conversation)
         self.canvas_toggle.set_sensitive(True)
         self.canvas_toggle.set_active(True)
@@ -653,8 +763,12 @@ class Drawer(Gtk.ApplicationWindow):
         self.canvas.set_visible(toggle.get_visible() and toggle.get_active())
 
     def show_history(self, projects, loose) -> None:
-        self.sidebar.show_history(projects, loose, getattr(self.app, "session", None),
-                                  getattr(self.app, "statuses", {}))
+        self.sidebar.show_history(
+            projects,
+            loose,
+            getattr(self.app, "session", None),
+            getattr(self.app, "statuses", {}),
+        )
 
     def clear(self) -> None:
         for view in self.views:
@@ -685,17 +799,18 @@ class Drawer(Gtk.ApplicationWindow):
             self._restyle_colours()
         fresh = len(self.views)
         while len(self.views) < len(conversation.turns):
-            view = TurnView(conversation.turns[len(self.views)],
-                            program_card=self.app.program_card,
-                            admin_card=self.app.admin_card,
-                            approval_card=self.app.approval_card,
-                            form_card=self.app.form_card,
-                            edit=self.app.ask_to_go_back,
-                            try_again=lambda turn: self.app.ask_to_go_back(turn, True),
-                            may_go_back=lambda turn: self.app.conversation.can_go_back(turn),
-                            may_try_again=lambda turn:
-                                self.app.conversation.can_try_again(turn),
-                            proposal_card=self.app.proposal_card)
+            view = TurnView(
+                conversation.turns[len(self.views)],
+                program_card=self.app.program_card,
+                admin_card=self.app.admin_card,
+                approval_card=self.app.approval_card,
+                form_card=self.app.form_card,
+                edit=self.app.ask_to_go_back,
+                try_again=lambda turn: self.app.ask_to_go_back(turn, True),
+                may_go_back=lambda turn: self.app.conversation.can_go_back(turn),
+                may_try_again=lambda turn: self.app.conversation.can_try_again(turn),
+                proposal_card=self.app.proposal_card,
+            )
             self.views.append(view)
             self.turns.append(view)
         newest = len(self.views) - 1
@@ -708,8 +823,9 @@ class Drawer(Gtk.ApplicationWindow):
                 # waiting message has just ended it.
                 view.update(turn, look.style, look.scheme)
         busy = conversation.busy
-        self.send.set_icon_name("media-playback-stop-symbolic" if busy
-                                else "go-up-symbolic")
+        self.send.set_icon_name(
+            "media-playback-stop-symbolic" if busy else "go-up-symbolic"
+        )
         self.send.set_tooltip_text("Stop" if busy else "Ask")
         self.send_now.set_visible(busy)
         self.title.set_text(conversation.title or UNTITLED)
@@ -723,8 +839,9 @@ class Drawer(Gtk.ApplicationWindow):
         """Float the widgets in the margin the messages leave, move the
         messages over for them, or leave them out, with their button."""
         panel = self.conversation_panel
-        where, card = place(self._chat.get_width(), READABLE, self.expanded,
-                            panel.least())
+        where, card = place(
+            self._chat.get_width(), READABLE, self.expanded, panel.least()
+        )
         panel.set_size_request(card, -1)
         self.panel_toggle.set_visible(where != "hidden")
         shown = self.panel_toggle.get_active() and where != "hidden"
@@ -738,8 +855,9 @@ class Drawer(Gtk.ApplicationWindow):
         # Measured from the content the viewport scrolls, not the viewport,
         # which would give where each is on screen.
         content = self.scroller.get_child().get_child()
-        return [view.compute_point(content, Graphene.Point())[1].y
-                for view in self.views]
+        return [
+            view.compute_point(content, Graphene.Point())[1].y for view in self.views
+        ]
 
     def _update_rail(self) -> None:
         turns = self.app.conversation.turns
@@ -762,11 +880,17 @@ class Drawer(Gtk.ApplicationWindow):
         for message in waiting:
             row = Gtk.Box(spacing=6)
             row.add_css_class("harness-waiting")
-            label = Gtk.Label(label=message.text, xalign=0, hexpand=True,
-                              ellipsize=Pango.EllipsizeMode.END)
+            label = Gtk.Label(
+                label=message.text,
+                xalign=0,
+                hexpand=True,
+                ellipsize=Pango.EllipsizeMode.END,
+            )
             row.append(label)
-            for name, act in (("Edit", self._edit_waiting),
-                              ("Remove", self._remove_waiting)):
+            for name, act in (
+                ("Edit", self._edit_waiting),
+                ("Remove", self._remove_waiting),
+            ):
                 button = Gtk.Button(label=name)
                 button.add_css_class("flat")
                 button.connect("clicked", lambda _b, m=message.message, a=act: a(m))
@@ -784,8 +908,9 @@ class Drawer(Gtk.ApplicationWindow):
     def _follow(self) -> None:
         """Keep the newest text in view, unless the reader has scrolled up."""
         adjustment = self.scroller.get_vadjustment()
-        near_bottom = (adjustment.get_upper() - adjustment.get_page_size()
-                       - adjustment.get_value()) < 80
+        near_bottom = (
+            adjustment.get_upper() - adjustment.get_page_size() - adjustment.get_value()
+        ) < 80
         if near_bottom:
             GLib.idle_add(lambda: adjustment.set_value(adjustment.get_upper()))
 
@@ -844,18 +969,24 @@ class Application(Adw.Application):
         show.connect("activate", lambda *_: self.toggle())
         self.add_action(show)
         opening = Gio.SimpleAction.new("open-conversation", GLib.VariantType.new("s"))
-        opening.connect("activate", lambda _action, session:
-                        self.open_conversation(session.get_string()))
+        opening.connect(
+            "activate",
+            lambda _action, session: self.open_conversation(session.get_string()),
+        )
         self.add_action(opening)
-        starting = Gio.SimpleAction.new("new-conversation-in",
-                                        GLib.VariantType.new("s"))
-        starting.connect("activate", lambda _action, folder:
-                         self.start_in(Path(folder.get_string())))
+        starting = Gio.SimpleAction.new(
+            "new-conversation-in", GLib.VariantType.new("s")
+        )
+        starting.connect(
+            "activate", lambda _action, folder: self.start_in(Path(folder.get_string()))
+        )
         self.add_action(starting)
-        drafting = Gio.SimpleAction.new("new-conversation-in-with",
-                                        GLib.VariantType.new("(ss)"))
-        drafting.connect("activate", lambda _action, given:
-                         self.start_in(Path(given[0]), given[1]))
+        drafting = Gio.SimpleAction.new(
+            "new-conversation-in-with", GLib.VariantType.new("(ss)")
+        )
+        drafting.connect(
+            "activate", lambda _action, given: self.start_in(Path(given[0]), given[1])
+        )
         self.add_action(drafting)
 
     def do_startup(self):
@@ -863,7 +994,9 @@ class Application(Adw.Application):
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
         self.look = Look(SystemIdentity().home, self._restyle)
-        self.user_css = UserCss(SystemIdentity().home / ".config" / "gtk-4.0" / "gtk.css")
+        self.user_css = UserCss(
+            SystemIdentity().home / ".config" / "gtk-4.0" / "gtk.css"
+        )
         # Before the Engine is started, which inherits it, so the agent's sudo
         # asks here.
         os.environ.update(admin.agent_environment(os.environ))
@@ -875,8 +1008,12 @@ class Application(Adw.Application):
     def _restart_if_upgraded(self) -> bool:
         """Quit once Osiris or Thoth is upgraded under it and nothing is under
         way; D-Bus starts the new code on the next Super+A."""
-        in_use = (self.open or self.conversation.busy
-                  or bool(self.backgrounded) or bool(self.program_busy))
+        in_use = (
+            self.open
+            or self.conversation.busy
+            or bool(self.backgrounded)
+            or bool(self.program_busy)
+        )
         if not any(each.restart_due(in_use=in_use) for each in self.upgrades):
             return GLib.SOURCE_CONTINUE
         self.quit()
@@ -890,7 +1027,8 @@ class Application(Adw.Application):
             return False
         interface = Gio.DBusNodeInfo.new_for_xml(admin.INTERFACE_XML).interfaces[0]
         self._admin_object = connection.register_object(
-            admin.OBJECT_PATH, interface, self._admin_call, None, None)
+            admin.OBJECT_PATH, interface, self._admin_call, None, None
+        )
         return True
 
     def do_dbus_unregister(self, connection, object_path):
@@ -899,8 +1037,9 @@ class Application(Adw.Application):
             self._admin_object = 0
         Adw.Application.do_dbus_unregister(self, connection, object_path)
 
-    def _admin_call(self, connection, sender, _path, _interface, _method,
-                    parameters, invocation) -> None:
+    def _admin_call(
+        self, connection, sender, _path, _interface, _method, parameters, invocation
+    ) -> None:
         """The helper asks; who it is comes from the bus, never from what it
         says about itself."""
         command, _prompt = parameters.unpack()
@@ -914,39 +1053,62 @@ class Application(Adw.Application):
             self.admin_asked(pid, command, invocation)
 
         connection.call(
-            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-            "GetConnectionUnixProcessID", GLib.Variant("(s)", (sender,)),
-            GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None, identified)
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            GLib.Variant("(s)", (sender,)),
+            GLib.VariantType("(u)"),
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+            identified,
+        )
 
     def admin_asked(self, caller: int, command, invocation) -> None:
         """Judge a request from the process ``caller``; show its card, or answer
         at once."""
         session = self.harness.running_sudo() if self.harness is not None else None
-        verdict = admin.judge(self.processes, caller, command, uid=self.uid,
-                              engine=self.engine_pid, session=session)
+        verdict = admin.judge(
+            self.processes,
+            caller,
+            command,
+            uid=self.uid,
+            engine=self.engine_pid,
+            session=session,
+        )
         if isinstance(verdict, admin.Refuse):
             invocation.return_dbus_error(admin.REFUSED, verdict.reason)
             return
-        conversation = (self._conversation_of(verdict.session)
-                        if isinstance(verdict, admin.Show) else None)
+        conversation = (
+            self._conversation_of(verdict.session)
+            if isinstance(verdict, admin.Show)
+            else None
+        )
         if conversation is None:
-            invocation.return_dbus_error(admin.NOT_THE_AGENTS,
-                                         "not a command Osiris is running")
+            invocation.return_dbus_error(
+                admin.NOT_THE_AGENTS, "not a command Osiris is running"
+            )
         elif verdict.session in self.admin_pending:
             invocation.return_value(GLib.Variant("(bs)", (False, "")))
         else:
             self._show_admin_card(verdict, conversation, invocation, caller)
 
-    def _show_admin_card(self, shown, conversation: Conversation, invocation,
-                         caller: int) -> None:
+    def _show_admin_card(
+        self, shown, conversation: Conversation, invocation, caller: int
+    ) -> None:
         session, request = shown.session, shown.request
-        card = AdminCard(request,
-                         on_allow=lambda password: self.admin_answer(session, password),
-                         on_deny=lambda: self.admin_answer(session, None))
+        card = AdminCard(
+            request,
+            on_allow=lambda password: self.admin_answer(session, password),
+            on_deny=lambda: self.admin_answer(session, None),
+        )
         lapse = GLib.timeout_add_seconds(
-            admin.HARNESS_GIVES_UP, lambda: self.admin_answer(session, None) or False)
-        self.admin_pending[session] = AdminPending(invocation, request, card, lapse,
-                                                   caller)
+            admin.HARNESS_GIVES_UP, lambda: self.admin_answer(session, None) or False
+        )
+        self.admin_pending[session] = AdminPending(
+            invocation, request, card, lapse, caller
+        )
         conversation.needs_password(request)
         if session != self.session:
             self.open_past(session)
@@ -972,8 +1134,9 @@ class Application(Adw.Application):
         key = (asking.session, asking.request)
         if key not in self.approvals:
             self.approvals[key] = ApprovalCard(
-                held, on_answer=lambda answer, reply: self.answer_card(
-                    asking, answer, reply))
+                held,
+                on_answer=lambda answer, reply: self.answer_card(asking, answer, reply),
+            )
         return self.approvals[key]
 
     def answer_card(self, asking: Asking, answer: Answer, reply: str) -> None:
@@ -989,8 +1152,10 @@ class Application(Adw.Application):
                 self._apply(decision)
             self.load_history()
 
-        self.background(lambda: harness.answer(asking.session, asking.request,
-                                                answer, reply), answered)
+        self.background(
+            lambda: harness.answer(asking.session, asking.request, answer, reply),
+            answered,
+        )
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
         """The card for what the model asks the person, the same one each time
@@ -1000,7 +1165,8 @@ class Application(Adw.Application):
             return Gtk.Box()
         if form.form not in self.forms:
             self.forms[form.form] = FormCard(
-                form, on_answer=lambda answers: self.answer_form(form, answers))
+                form, on_answer=lambda answers: self.answer_form(form, answers)
+            )
         return self.forms[form.form]
 
     def answer_form(self, form: FormAsked, answers: dict[str, FormAnswer]) -> None:
@@ -1023,7 +1189,8 @@ class Application(Adw.Application):
             self.load_history()
 
         self.background(
-            lambda: harness.answer_form(form.session, form.form, answers), sent)
+            lambda: harness.answer_form(form.session, form.form, answers), sent
+        )
 
     def admin_answer(self, session: str, password: str | None) -> None:
         """Answer a waiting request once: with the password, or refused when
@@ -1036,10 +1203,12 @@ class Application(Adw.Application):
         if admin.caller_sudo(self.processes, pending.caller, uid=self.uid) is None:
             password = None
         pending.invocation.return_value(
-            GLib.Variant("(bs)", (password is not None, password or "")))
+            GLib.Variant("(bs)", (password is not None, password or ""))
+        )
         if self.harness is not None:
-            self.harness.admin_answered(session, pending.request,
-                                        approved=password is not None)
+            self.harness.admin_answered(
+                session, pending.request, approved=password is not None
+            )
         conversation = self._conversation_of(session)
         if conversation is not None:
             conversation.password_answered()
@@ -1099,8 +1268,17 @@ class Application(Adw.Application):
             self.drawer.minimize()
             return
         connection.call(
-            DRAWER_BUS, DRAWER_PATH, DRAWER_BUS, "Close", None, None,
-            Gio.DBusCallFlags.NONE, 1000, None, self._closed)
+            DRAWER_BUS,
+            DRAWER_PATH,
+            DRAWER_BUS,
+            "Close",
+            None,
+            None,
+            Gio.DBusCallFlags.NONE,
+            1000,
+            None,
+            self._closed,
+        )
 
     def expand(self, expanded: bool) -> None:
         """Ask the extension to fill the screen above the dock, or to restore
@@ -1110,9 +1288,17 @@ class Application(Adw.Application):
             self._maximise(expanded)
             return
         connection.call(
-            DRAWER_BUS, DRAWER_PATH, DRAWER_BUS, "Expand",
-            GLib.Variant("(b)", (expanded,)), None, Gio.DBusCallFlags.NONE, 1000,
-            None, lambda c, r: self._expanded(c, r, expanded))
+            DRAWER_BUS,
+            DRAWER_PATH,
+            DRAWER_BUS,
+            "Expand",
+            GLib.Variant("(b)", (expanded,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            1000,
+            None,
+            lambda c, r: self._expanded(c, r, expanded),
+        )
 
     def _expanded(self, connection, result, expanded: bool) -> None:
         try:
@@ -1140,6 +1326,7 @@ class Application(Adw.Application):
 
     def background(self, work, done) -> None:
         """Run work off the main loop and hand its result back to it."""
+
         def run():
             try:
                 result = work()
@@ -1148,6 +1335,7 @@ class Application(Adw.Application):
                 GLib.idle_add(self._refresh)
                 return
             GLib.idle_add(lambda: done(result) or False)
+
         threading.Thread(target=run, daemon=True).start()
 
     def open_page(self, url: str) -> None:
@@ -1160,7 +1348,9 @@ class Application(Adw.Application):
             self.background(lambda: self.harness.use_model(model), lambda _r: None)
 
     def programs(self) -> Programs:
-        return Programs(self.files, SubprocessRunner(sink=lambda _line: None), self.home)
+        return Programs(
+            self.files, SubprocessRunner(sink=lambda _line: None), self.home
+        )
 
     def program_card(self, name: str) -> Gtk.Widget:
         found = [p for p in self.programs().programs() if p.manifest.name == name]
@@ -1168,10 +1358,14 @@ class Application(Adw.Application):
             gone = Gtk.Label(label=f"{name} is no longer in ~/Code", xalign=0)
             gone.add_css_class("harness-meta")
             return gone
-        return ProgramCard(found[0], on_try=self.try_program,
-                           on_install=self.install_program, on_fix=self.fix_program,
-                           busy=self.program_busy.get(name),
-                           problem=self.program_problem.get(name))
+        return ProgramCard(
+            found[0],
+            on_try=self.try_program,
+            on_install=self.install_program,
+            on_fix=self.fix_program,
+            busy=self.program_busy.get(name),
+            problem=self.program_problem.get(name),
+        )
 
     def _program_work(self, name: str, waiting: str, work, done) -> None:
         """Run a Program's build or install off the main loop, showing it on
@@ -1209,16 +1403,20 @@ class Application(Adw.Application):
             except GLib.Error as error:
                 self.program_problem[name] = error.message
 
-        self._program_work(name, "Building…",
-                           lambda: self.programs().prepare_try(name), launch)
+        self._program_work(
+            name, "Building…", lambda: self.programs().prepare_try(name), launch
+        )
 
     def install_program(self, name: str) -> None:
         label = self.programs().manifest(name).label
         dialog = Adw.AlertDialog(
             heading=f"Install {label}?",
-            body=(f"{label} will be in the applications menu and the launcher, "
-                  "and can be kept in the dock.\n\nPrograms are not confined yet: "
-                  "it runs as you, with everything you can reach."))
+            body=(
+                f"{label} will be in the applications menu and the launcher, "
+                "and can be kept in the dock.\n\nPrograms are not confined yet: "
+                "it runs as you, with everything you can reach."
+            ),
+        )
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("install", "Install")
         dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
@@ -1226,9 +1424,12 @@ class Application(Adw.Application):
 
         def chosen(_dialog, response: str) -> None:
             if response == "install":
-                self._program_work(name, "Installing…",
-                                   lambda: self.programs().install(name),
-                                   lambda _commit: None)
+                self._program_work(
+                    name,
+                    "Installing…",
+                    lambda: self.programs().install(name),
+                    lambda _commit: None,
+                )
 
         dialog.connect("response", chosen)
         dialog.present(self.drawer)
@@ -1236,8 +1437,10 @@ class Application(Adw.Application):
     def fix_program(self, name: str, problem: str) -> None:
         self.program_problem.pop(name, None)
         label = self.programs().manifest(name).label
-        self.ask(f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"
-                 "Please fix it.")
+        self.ask(
+            f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"
+            "Please fix it."
+        )
 
     @property
     def session(self) -> str | None:
@@ -1258,8 +1461,9 @@ class Application(Adw.Application):
         open_now = [(self.session, self.conversation), *self.backgrounded.items()]
         waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
         found = {
-            session: status_of(session, running=self.running, waiting=waiting,
-                               unread=unread)
+            session: status_of(
+                session, running=self.running, waiting=waiting, unread=unread
+            )
             for session in self.running | unread | waiting
         }
         return {session: status for session, status in found.items() if status}
@@ -1272,8 +1476,9 @@ class Application(Adw.Application):
         def gather():
             pasts = harness.conversations()
             # Conversations from before the Harness moved them itself.
-            moves = misplaced(pasts, log.programs_worked_on() if log else [], home,
-                              files.exists)
+            moves = misplaced(
+                pasts, log.programs_worked_on() if log else [], home, files.exists
+            )
             for session, folder in moves:
                 harness.move(session, folder)
             moved = {session for session, _folder in moves}
@@ -1290,8 +1495,9 @@ class Application(Adw.Application):
 
     def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
         decided = self.log.decided().get(proposal.name) if self.log else None
-        return ProposalCard(proposal, decided, on_keep=self.keep_skill,
-                            on_decline=self.decline_skill)
+        return ProposalCard(
+            proposal, decided, on_keep=self.keep_skill, on_decline=self.decline_skill
+        )
 
     def keep_skill(self, proposal: Proposal) -> None:
         """Write a proposed skill among the person's own, and say so."""
@@ -1315,8 +1521,12 @@ class Application(Adw.Application):
             return
         self.saved.remove_saved_rule(rule.id)
         if self.log is not None:
-            self.log.write("rule-removed", action=rule.action, resource=rule.resource,
-                           project=str(rule.project) if rule.project else None)
+            self.log.write(
+                "rule-removed",
+                action=rule.action,
+                resource=rule.resource,
+                project=str(rule.project) if rule.project else None,
+            )
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
@@ -1367,12 +1577,20 @@ class Application(Adw.Application):
             except ProgramError:
                 # A folder in ~/Code the person made themselves.
                 files = []
-            connected = (offered_servers(servers.connector_states(directory))
-                         + servers.resources(directory)) if servers else []
+            connected = (
+                (
+                    offered_servers(servers.connector_states(directory))
+                    + servers.resources(directory)
+                )
+                if servers
+                else []
+            )
             offered = skills.skills(directory) if skills else []
-            return {"@": project_files(directory, files) + connected,
-                    # One turned off is kept from Osiris, so not offered to pick.
-                    "/": [e for e in offered if self.skill_choice(e.key) != "off"]}
+            return {
+                "@": project_files(directory, files) + connected,
+                # One turned off is kept from Osiris, so not offered to pick.
+                "/": [e for e in offered if self.skill_choice(e.key) != "off"],
+            }
 
         def found(offers: dict[str, list[Entry]]) -> None:
             if self.harness is not None and self.harness.directory == directory:
@@ -1393,19 +1611,29 @@ class Application(Adw.Application):
         turns = conversation.turns
         panel.show_where(project, "")
         panel.show_changes(
-            [(at, title_of(turn.question), len(turn.commits))
-             for at, turn in enumerate(turns) if turn.commits],
-            lambda at: self.show_changes(turns[at]))
+            [
+                (at, title_of(turn.question), len(turn.commits))
+                for at, turn in enumerate(turns)
+                if turn.commits
+            ],
+            lambda at: self.show_changes(turns[at]),
+        )
         servers, contexts, accounts = self.servers, self.contexts, self.accounts
 
         def gather():
             states = servers.connector_states(directory) if servers else {}
             use = contexts.context_use(session) if contexts and session else None
-            window = next((m.context for m in accounts.models() if m.ref == model),
-                          0) if accounts and model and use else 0
-            return (branch(SubprocessRunner(sink=lambda _line: None), directory),
-                    theirs(states),
-                    use, window)
+            window = (
+                next((m.context for m in accounts.models() if m.ref == model), 0)
+                if accounts and model and use
+                else 0
+            )
+            return (
+                branch(SubprocessRunner(sink=lambda _line: None), directory),
+                theirs(states),
+                use,
+                window,
+            )
 
         def found(gathered) -> None:
             if self.session != session:
@@ -1417,7 +1645,9 @@ class Application(Adw.Application):
             panel.show_where(project, checked_out)
             panel.show_connectors(states)
             if use is not None and window:
-                panel.show_context(slices(use.sizes, use.used, window), use.used, window)
+                panel.show_context(
+                    slices(use.sizes, use.used, window), use.used, window
+                )
             else:
                 panel.show_no_context()
 
@@ -1432,17 +1662,25 @@ class Application(Adw.Application):
         self.refresh_offers()
         # What this run changed, and what the Conversation changed before, as
         # the log has it: a reopened Conversation brings its Canvas back.
-        earlier = self.log.programs_of(self.session) if self.log and self.session else []
+        earlier = (
+            self.log.programs_of(self.session) if self.log and self.session else []
+        )
         # A Conversation in a Program's Project is about that Program first.
-        here = project_program(self.harness.directory, self.home) if self.harness else None
-        names = list(dict.fromkeys([*([here] if here else []), *earlier,
-                                    *self.conversation.programs]))
+        here = (
+            project_program(self.harness.directory, self.home) if self.harness else None
+        )
+        names = list(
+            dict.fromkeys(
+                [*([here] if here else []), *earlier, *self.conversation.programs]
+            )
+        )
         programs = self.programs()
 
         def gather():
             known = {p.manifest.name: p for p in programs.programs()}
-            return [(known[name], programs.files(name))
-                    for name in names if name in known]
+            return [
+                (known[name], programs.files(name)) for name in names if name in known
+            ]
 
         # Gathered off the main loop: by the time it is back another
         # Conversation may be on screen, and its Canvas is not this one.
@@ -1468,9 +1706,12 @@ class Application(Adw.Application):
     def ask_to_delete(self, session: str, title: str) -> None:
         dialog = Adw.AlertDialog(
             heading=f"Delete “{title}”?",
-            body=("This erases the conversation from opencode and from Osiris, "
-                  "and cannot be undone. What it did stays done: a Theme "
-                  "applied or a Program made is not removed."))
+            body=(
+                "This erases the conversation from opencode and from Osiris, "
+                "and cannot be undone. What it did stays done: a Theme "
+                "applied or a Program made is not removed."
+            ),
+        )
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("delete", "Delete")
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -1480,8 +1721,10 @@ class Application(Adw.Application):
             if response != "delete" or self.harness is None:
                 return
             harness, on_screen = self.harness, session == self.session
-            self.background(lambda: harness.delete(session),
-                            lambda _r: self._deleted(session, on_screen=on_screen))
+            self.background(
+                lambda: harness.delete(session),
+                lambda _r: self._deleted(session, on_screen=on_screen),
+            )
 
         dialog.connect("response", chosen)
         dialog.present(self.drawer)
@@ -1572,12 +1815,16 @@ class Application(Adw.Application):
         def shown(results: list[tuple[tuple, list[str], bool]]) -> None:
             for turn, (files, gone, replaced) in zip(turns, results, strict=True):
                 if gone and not files:
-                    turn.note = (f"{', '.join(dict.fromkeys(gone))} is gone, so what "
-                                 "this question changed in it cannot be shown.")
+                    turn.note = (
+                        f"{', '.join(dict.fromkeys(gone))} is gone, so what "
+                        "this question changed in it cannot be shown."
+                    )
                     self.drawer.redraw(turn)
                 elif replaced and not files:
-                    turn.note = ("What this question changed was rewritten later, "
-                                 "so it cannot be shown.")
+                    turn.note = (
+                        "What this question changed was rewritten later, "
+                        "so it cannot be shown."
+                    )
                     self.drawer.redraw(turn)
                 else:
                     self.drawer.show_changes(turn.question, files, commented, session)
@@ -1588,8 +1835,10 @@ class Application(Adw.Application):
     def ask_to_go_back(self, turn: Turn, again: bool = False) -> None:
         """Say what going back loses, and go back only on the person's yes."""
         dialog = going_back_dialog(self.conversation.losing(turn), again=again)
-        dialog.connect("response", lambda _d, response: response == "back"
-                       and self.go_back(turn, again))
+        dialog.connect(
+            "response",
+            lambda _d, response: response == "back" and self.go_back(turn, again),
+        )
         dialog.present(self.drawer)
 
     def go_back(self, turn: Turn, again: bool = False) -> None:
@@ -1619,8 +1868,10 @@ class Application(Adw.Application):
             elif revert is None:
                 turn.note = "Osiris is still answering; go back once it is done."
             elif past is None:
-                turn.note = ("Nothing went back: this folder is not a git "
-                             "repository, so its files cannot be put back.")
+                turn.note = (
+                    "Nothing went back: this folder is not a git "
+                    "repository, so its files cannot be put back."
+                )
             else:
                 self.conversation = self._restored(session, past)
                 self.drawer.clear()
@@ -1672,10 +1923,12 @@ class Application(Adw.Application):
         the Engine's history does not carry and the log does."""
         if self.log is None:
             return Conversation.restored(past)
-        return Conversation.restored(past,
-                                     tokens_spent=self.log.tokens_spent(session),
-                                     changes=self.log.changes_by_question(session),
-                                     proposals=self.log.proposals_by_question(session))
+        return Conversation.restored(
+            past,
+            tokens_spent=self.log.tokens_spent(session),
+            changes=self.log.changes_by_question(session),
+            proposals=self.log.proposals_by_question(session),
+        )
 
     def new_conversation(self, folder: Path | None = None) -> bool:
         """A new Conversation, in ``folder``'s Project or in none; False if the
@@ -1711,8 +1964,9 @@ class Application(Adw.Application):
             return
         turn = self.conversation.asked(text)
         self.drawer.refresh()
-        threading.Thread(target=self._send, args=(text, turn, references),
-                         daemon=True).start()
+        threading.Thread(
+            target=self._send, args=(text, turn, references), daemon=True
+        ).start()
 
     def _queue(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         """Sent while busy: it waits in the Engine's inbox and steers the
@@ -1742,16 +1996,21 @@ class Application(Adw.Application):
         """Take a waiting message back from the Engine; its text."""
         text = self.conversation.unqueued(message)
         if text and self.harness is not None:
-            threading.Thread(target=self.harness.withdraw, args=(message,),
-                             daemon=True).start()
+            threading.Thread(
+                target=self.harness.withdraw, args=(message,), daemon=True
+            ).start()
         return text
 
     def stop(self) -> None:
         if self.harness is not None:
             threading.Thread(target=self.harness.stop, daemon=True).start()
 
-    def _send(self, text: str, turn: Turn | None = None,
-              references: tuple[Reference, ...] = ()) -> None:
+    def _send(
+        self,
+        text: str,
+        turn: Turn | None = None,
+        references: tuple[Reference, ...] = (),
+    ) -> None:
         try:
             message = self.harness.ask(text, references)
         except HttpError as error:
@@ -1790,15 +2049,25 @@ class Application(Adw.Application):
                 # A restarted service has a new password, so the Harness is
                 # rebuilt around the new connection; the next question opens
                 # a new session.
-                self.log = HarnessLog(files, me.home / LOG_FILE, records=(
-                    ToolRecord(files, me.home / RECORD_FILE),))
-                self.harness = Harness(engine, self.log, self.models.default,
-                                       directory=me.home,
-                                       tools=((TOOLS, tools_command.command(files, sys.executable, Path(REPO))),
-                                              (HARNESS_TOOLS,
-                                               [sys.executable, HARNESS_TOOL_SERVER])),
-                                       auto_mode=lambda: auto_mode_on(
-                                           self.files, self.home))
+                self.log = HarnessLog(
+                    files,
+                    me.home / LOG_FILE,
+                    records=(ToolRecord(files, me.home / RECORD_FILE),),
+                )
+                self.harness = Harness(
+                    engine,
+                    self.log,
+                    self.models.default,
+                    directory=me.home,
+                    tools=(
+                        (
+                            TOOLS,
+                            tools_command.command(files, sys.executable, Path(REPO)),
+                        ),
+                        (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
+                    ),
+                    auto_mode=lambda: auto_mode_on(self.files, self.home),
+                )
                 self.accounts = OpencodeAccounts(UrllibClient(), service)
                 self.skills = engine
                 self.servers = engine
@@ -1836,9 +2105,12 @@ class Application(Adw.Application):
             conversation.ran(ran[-1] if ran else [])
         if isinstance(event, Asking | FormAsked):
             self._waiting(event.session, conversation)
-        if (isinstance(event, ToolCalled) and event.name == "webfetch"
-                and conversation is self.conversation
-                and isinstance(url := event.input.get("url"), str)):
+        if (
+            isinstance(event, ToolCalled)
+            and event.name == "webfetch"
+            and conversation is self.conversation
+            and isinstance(url := event.input.get("url"), str)
+        ):
             self.drawer.open_page(url)
         if isinstance(event, Finished | Stopped | Failed):
             looking = self.open and conversation is self.conversation
@@ -1864,7 +2136,8 @@ class Application(Adw.Application):
         notification = Gio.Notification.new(notice.title)
         notification.set_body(notice.body)
         notification.set_default_action_and_target(
-            "app.open-conversation", GLib.Variant("s", session))
+            "app.open-conversation", GLib.Variant("s", session)
+        )
         self.send_notification(session, notification)
 
     def _ended(self, session: str, conversation: Conversation) -> None:
@@ -1909,8 +2182,10 @@ class Application(Adw.Application):
             worked_on = [c.program for c in changes if c.program]
             if worked_on and self.harness is not None:
                 harness, folder = self.harness, self.home / CODE_DIR / worked_on[0]
-                self.background(lambda: harness.worked_on(session, folder),
-                                lambda _r: self.load_history())
+                self.background(
+                    lambda: harness.worked_on(session, folder),
+                    lambda _r: self.load_history(),
+                )
             self.update_canvas()
 
     def _refresh(self) -> bool:

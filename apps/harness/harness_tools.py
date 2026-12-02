@@ -4,6 +4,7 @@ The Engine spawns this when the Harness registers it; what the tools do is in
 thoth/apps/harness_tools.py and thoth/apps/picture_tools.py, where it is
 tested.
 """
+
 import os
 import sys
 from datetime import date
@@ -44,9 +45,15 @@ if __name__ == "__main__":
     http = UrllibClient(timeout=120)
     catalog = FalCatalog(http, lambda: fal_key(files, home))
     fal = ConnectedFal(
-        files, home, lambda key, before: FalImages(http, key, catalog.spec, before), date.today)
-    server(HarnessLog(files, home / LOG_FILE),
-           skill_taken=lambda name: files.exists(home / SKILLS / name),
-           auto_mode=auto_mode_on(files, home),
-           store=EngineStore(),
-           pictures=Pictures(fal, files, home, catalog)).run()
+        files,
+        home,
+        lambda key, before: FalImages(http, key, catalog.spec, before),
+        date.today,
+    )
+    server(
+        HarnessLog(files, home / LOG_FILE),
+        skill_taken=lambda name: files.exists(home / SKILLS / name),
+        auto_mode=auto_mode_on(files, home),
+        store=EngineStore(),
+        pictures=Pictures(fal, files, home, catalog),
+    ).run()

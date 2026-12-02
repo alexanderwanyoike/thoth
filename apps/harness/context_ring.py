@@ -2,6 +2,7 @@
 the accent until it nears full and then turning to the danger colour
 (thoth.context says when). It leads the Context card's header, so
 it shows with the card folded."""
+
 import math
 
 import cairo
@@ -21,8 +22,9 @@ LINE = 3
 
 class ContextRing(Gtk.DrawingArea):
     def __init__(self):
-        super().__init__(content_width=SIZE, content_height=SIZE,
-                         valign=Gtk.Align.CENTER)
+        super().__init__(
+            content_width=SIZE, content_height=SIZE, valign=Gtk.Align.CENTER
+        )
         self.add_css_class("harness-context-ring")
         #: How full the window is, and the colour it is drawn in.
         self.share = 0.0

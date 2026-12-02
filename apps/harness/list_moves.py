@@ -1,5 +1,6 @@
 """Moving the lit row of a list with the arrows while the keyboard stays in a
 field above it: the composer picker's and the model menu's."""
+
 import gi
 
 gi.require_version("Gtk", "4.0")

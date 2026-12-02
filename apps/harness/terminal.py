@@ -33,9 +33,18 @@ class Terminal(Vte.Terminal):
         self.add_css_class("harness-terminal")
         self.pid: int | None = None
         self.restyle(theme)
-        self.spawn_async(Vte.PtyFlags.DEFAULT, str(folder), [Vte.get_user_shell()],
-                         None, GLib.SpawnFlags.DEFAULT, None, None, -1, None,
-                         self._spawned)
+        self.spawn_async(
+            Vte.PtyFlags.DEFAULT,
+            str(folder),
+            [Vte.get_user_shell()],
+            None,
+            GLib.SpawnFlags.DEFAULT,
+            None,
+            None,
+            -1,
+            None,
+            self._spawned,
+        )
 
     def _spawned(self, _terminal, pid: int, error, *_data) -> None:
         if error is None:
@@ -46,8 +55,11 @@ class Terminal(Vte.Terminal):
         colours = theme["colors"]
         mono = theme.get("ui", {}).get("mono", "monospace")
         self.set_font(Pango.FontDescription.from_string(f"{mono} {FONT_SIZE}"))
-        self.set_colors(_rgba(colours["foreground"]), _rgba(colours["background"]),
-                        [_rgba(hex_colour) for hex_colour in palette(theme)])
+        self.set_colors(
+            _rgba(colours["foreground"]),
+            _rgba(colours["background"]),
+            [_rgba(hex_colour) for hex_colour in palette(theme)],
+        )
         self.set_color_cursor(_rgba(colours["accent"]))
 
     def close(self) -> None:

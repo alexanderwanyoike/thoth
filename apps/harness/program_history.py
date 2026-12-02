@@ -1,6 +1,7 @@
 """The Programs' history as crediting shell commits reads it (#219): a folder
 gone, or never a Program, has no commits to credit, so one such folder never
 keeps the others from being credited."""
+
 from datetime import datetime
 
 from osiris.platform.process import CommandError
@@ -14,7 +15,7 @@ class ProgramHistory:
     def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]:
         try:
             return self._programs.commits_since(name, since)
-        except (CommandError, ProgramError):
+        except CommandError, ProgramError:
             return []
 
     def label(self, name: str) -> str:

@@ -4,6 +4,7 @@ Try and Install are the person's actions, never the Harness's; what each does
 is in osiris/programs, where it is tested. A failed build is shown here and
 goes back to the Harness only when the person asks.
 """
+
 from collections.abc import Callable
 
 import gi
@@ -16,12 +17,19 @@ from osiris.programs.programs import Program, State  # noqa: E402
 
 
 class ProgramCard(Gtk.Box):
-    def __init__(self, program: Program, *, on_try: Callable[[str], None],
-                 on_install: Callable[[str], None],
-                 on_fix: Callable[[str, str], None],
-                 busy: str | None = None, problem: str | None = None):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6,
-                         halign=Gtk.Align.START)
+    def __init__(
+        self,
+        program: Program,
+        *,
+        on_try: Callable[[str], None],
+        on_install: Callable[[str], None],
+        on_fix: Callable[[str, str], None],
+        busy: str | None = None,
+        problem: str | None = None,
+    ):
+        super().__init__(
+            orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.START
+        )
         self.add_css_class("harness-program")
         name = program.manifest.name
         heading = Gtk.Box(spacing=10)
@@ -35,8 +43,12 @@ class ProgramCard(Gtk.Box):
         title.add_css_class("heading")
         heading.append(title)
         self.append(heading)
-        about = Gtk.Label(label=program.manifest.description, xalign=0, wrap=True,
-                          wrap_mode=Pango.WrapMode.WORD_CHAR)
+        about = Gtk.Label(
+            label=program.manifest.description,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+        )
         about.add_css_class("harness-meta")
         self.append(about)
 
@@ -48,20 +60,27 @@ class ProgramCard(Gtk.Box):
             actions.append(Gtk.Label(label="Installed"))
         else:
             install = Gtk.Button(
-                label="Install" if program.state is State.NOT_INSTALLED else "Update")
+                label="Install" if program.state is State.NOT_INSTALLED else "Update"
+            )
             install.add_css_class("suggested-action")
             install.connect("clicked", lambda _b: on_install(name))
             actions.append(install)
         if busy is not None:
-            for button in (child for child in _children(actions)
-                           if isinstance(child, Gtk.Button)):
+            for button in (
+                child for child in _children(actions) if isinstance(child, Gtk.Button)
+            ):
                 button.set_sensitive(False)
             actions.append(Gtk.Label(label=busy))
         self.append(actions)
 
         if problem is not None:
-            shown = Gtk.Label(label=problem, xalign=0, wrap=True, selectable=True,
-                              wrap_mode=Pango.WrapMode.WORD_CHAR)
+            shown = Gtk.Label(
+                label=problem,
+                xalign=0,
+                wrap=True,
+                selectable=True,
+                wrap_mode=Pango.WrapMode.WORD_CHAR,
+            )
             shown.add_css_class("harness-error")
             shown.add_css_class("monospace")
             self.append(shown)
