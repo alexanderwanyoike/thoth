@@ -25,7 +25,7 @@ at a time, and every PR that moves code updates the table below.
 | `log` | Not yet |
 | `engine` | Not yet |
 | `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; views and presenters are not split yet |
-| `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection and the Harness maker; a reconnect gives the Harness the new Engine. The window builds only Look, which watches the Theme for its restyle |
+| `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection and the Harness maker; a reconnect gives the Harness the new Engine. The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
@@ -115,8 +115,10 @@ says why adapters are at the top.
 - An object per Conversation is made by a factory function that `bootstrap`
   passes in.
 - When the Engine reconnects, the Harness gets the new adapter and keeps its
-  Conversation. It forgets what died with the old service: answers under way,
-  actions held for the person and the tool servers. Nothing is rebuilt.
+  Conversation; nothing is rebuilt. If the service restarted, the Harness
+  forgets what died with it: answers under way, actions held for the person
+  and the tool servers
+  ([Thoth ADR 0004](adr/0004-the-harness-is-told-of-a-reconnect.md)).
 - Until the Engine connects, a not-connected Engine stands in (Null Object,
   under Patterns).
 
