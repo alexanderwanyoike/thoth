@@ -14,7 +14,7 @@ class ConnectedEngine(
     Engine, Skills, Servers, SkillDetails, Contexts, SavedRules, Requests, Protocol
 ):
     """The Engine ports the window uses, other than Accounts, which the
-    connection gives on its own."""
+    connection gives as a separate property."""
 
 
 class Connection(Protocol):
