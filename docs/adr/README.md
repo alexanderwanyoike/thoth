@@ -17,4 +17,5 @@ and 0015 to 0021. Thoth's own records start here, at 0001.
 | [0001](0001-a-modular-monolith-with-layers-in-each-module.md) | A modular monolith, with layers in each module | Accepted |
 | [0002](0002-dependency-injection-by-hand.md) | Dependency injection by hand, with no container | Accepted; its reconnect rule superseded by 0004 |
 | [0003](0003-extension-points-are-typed-registries.md) | Extension points are typed registries, not plugins | Accepted |
-| [0004](0004-the-harness-is-told-of-a-reconnect.md) | The Harness is told of a reconnect | Accepted |
+| [0004](0004-the-harness-is-told-of-a-reconnect.md) | The Harness is told of a reconnect | Accepted; when the Harness is built superseded by 0005 |
+| [0005](0005-the-harness-is-built-before-the-engine-connects.md) | The Harness is built before the Engine connects | Accepted |
