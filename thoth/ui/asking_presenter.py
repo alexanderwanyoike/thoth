@@ -52,10 +52,8 @@ class AskingPresenter:
             case Sent(turn, message):
                 turn.message = message
                 return True
-            case NotSent(error):
-                turns = self._on_screen().turns
-                if turns:
-                    turns[-1].state, turns[-1].error = State.FAILED, error
+            case NotSent(turn, error):
+                turn.state, turn.error = State.FAILED, error
                 return True
             case Queued(conversation, message, text):
                 conversation.queued(message, text)

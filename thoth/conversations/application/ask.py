@@ -17,6 +17,6 @@ class Ask:
         try:
             message = self._harness.ask(text, references)
         except HttpError as error:
-            self._reports.report(NotSent(str(error)))
+            self._reports.report(NotSent(turn, str(error)))
             return
         self._reports.report(Sent(turn, message))

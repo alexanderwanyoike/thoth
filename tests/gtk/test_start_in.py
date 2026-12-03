@@ -91,6 +91,8 @@ def test_a_request_waiting_on_a_question_that_fails_to_send_starts(
     stand_in, _ = app()
     stand_in.conversation.asked("make it calm")
     stand_in.start_in(tmp_path, "Convert this theme")
-    stand_in._asking_changed(NotSent("The Engine is not reachable"))
+    stand_in._asking_changed(
+        NotSent(stand_in.conversation.turns[-1], "The Engine is not reachable")
+    )
     assert stand_in.harness.directory == tmp_path
     assert stand_in.drawer.drafts == ["Convert this theme"]
