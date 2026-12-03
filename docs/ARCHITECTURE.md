@@ -25,11 +25,11 @@ at a time, and every PR that moves code updates the table below.
 | `log` | Not yet |
 | `engine` | Not yet |
 | `ui` (the window) | Not yet |
-| `bootstrap` (the composition root) | Not yet |
+| `bootstrap` (the composition root) | Exists, empty |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
-| Import contracts for modules and layers | Not yet |
+| Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |

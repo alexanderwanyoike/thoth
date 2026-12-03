@@ -1,7 +1,7 @@
 """The Providers page: the person's accounts, and the Default model.
 
 Which Providers exist and how to sign in to each comes from the Engine, behind
-the Accounts port (thoth/accounts.py); this page only draws them.
+the Accounts port (thoth/accounts/); this page only draws them.
 Calls to the Engine run through `background`, so the page never blocks the
 main loop; `open_page` opens a sign-in page in the browser and `later` waits
 before checking on a sign-in again. All three are passed in, so tests run the

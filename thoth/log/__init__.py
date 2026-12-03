@@ -1,4 +1,7 @@
-"""The Harness log: everything sent to a model and everything done, kept.
+"""The log module owns the Thoth log, and the Osiris tools' record read with
+it. Its public API today is everything this file defines.
+
+The log keeps everything sent to a model and everything done.
 
 One JSON object per line, appended and never rewritten, so the person can read
 it with any tool and nothing in it changes after the fact; the one exception is
