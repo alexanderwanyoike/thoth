@@ -1214,3 +1214,31 @@ def test_questions_held_until_the_engine_connects_go_to_one_session() -> None:
 
     assert len(engine.started) == 1
     assert sorted(session for session, _ in engine.sent) == ["ses_1", "ses_1"]
+
+
+def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> None:
+    """The first one names the Conversation and the Engine gets it first.
+    Repeated, as the threads are released together and one order can come
+    by chance."""
+    for _ in range(10):
+        engine = FakeEngine()
+        subject = Harness(
+            FakeEngine(),
+            HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+            GPT,
+            directory=HOME,
+            connected=False,
+        )
+        asking = []
+        for text in ("first", "second"):
+            thread = threading.Thread(target=subject.ask, args=(text,), daemon=True)
+            thread.start()
+            asking.append(thread)
+            time.sleep(0.01)
+
+        subject.reconnect(engine, restarted=True)
+        for thread in asking:
+            thread.join(timeout=5)
+
+        assert engine.renamed == [("ses_1", "first")]
+        assert [text for _, text in engine.sent] == ["first", "second"]
