@@ -75,13 +75,15 @@ def app(sudo_session: str | None = "ses_1", engine: int | None = 50) -> SimpleNa
     state = SimpleNamespace(
         processes=PROCESSES, uid=ME, engine_pid=engine,
         harness=Harness(sudo_session), session="ses_1", conversation=talk,
-        backgrounded={}, admin_pending={}, open=True, log=None,
+        backgrounded={}, admin_pending={}, open=True, log=object(), home=None,
         drawer=SimpleNamespace(refresh=lambda **_kw: None, summon=lambda: None),
     )  # fmt: skip
     for name in ("_conversation_of", "admin_answer", "admin_card", "_show_admin_card"):
         method = getattr(main.Application, name)
         setattr(state, name, lambda *args, _m=method, **kw: _m(state, *args, **kw))
     state.load_history = lambda: None
+    state.programs = lambda: None
+    state.background = lambda _work, _done: None
     return state
 
 

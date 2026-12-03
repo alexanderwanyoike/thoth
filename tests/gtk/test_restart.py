@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem
 
+from thoth.bootstrap.main import watched_upgrades
 from thoth.conversation import Conversation
 from thoth.ui import app as main
 
@@ -23,7 +24,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
         conversation=Conversation(),
         backgrounded={},
         program_busy={},
-        upgrades=main.watched_upgrades(files),
+        upgrades=watched_upgrades(files),
         quits=0,
     )
     app.quit = lambda: setattr(app, "quits", app.quits + 1)

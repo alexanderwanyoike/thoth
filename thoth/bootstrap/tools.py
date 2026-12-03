@@ -1,0 +1,54 @@
+"""Builds Thoth's own tool server, which the Engine spawns on stdio, and runs
+it. The launcher in apps/harness calls main()."""
+
+from datetime import date
+from pathlib import Path
+
+from osiris.apps.session_tools import SessionTools
+from osiris.platform import (
+    FileSystem,
+    HttpClient,
+    RealFileSystem,
+    SystemIdentity,
+    UrllibClient,
+)
+from osiris.themes.store import ThemeStore
+
+from thoth.apps.harness_tools import server
+from thoth.log import LOG_FILE, HarnessLog
+from thoth.media.catalog import FalCatalog
+from thoth.media.connected import ConnectedFal
+from thoth.media.fal import FalImages
+from thoth.media.key import fal_key
+from thoth.media.pictures import Pictures
+from thoth.proposals import SKILLS
+from thoth.trust import auto_mode_on
+
+
+def build(
+    files: FileSystem, home: Path, http: HttpClient, store: ThemeStore
+) -> SessionTools:
+    catalog = FalCatalog(http, lambda: fal_key(files, home))
+    fal = ConnectedFal(
+        files,
+        home,
+        lambda key, before: FalImages(http, key, catalog.spec, before),
+        date.today,
+    )
+    return server(
+        HarnessLog(files, home / LOG_FILE),
+        skill_taken=lambda name: files.exists(home / SKILLS / name),
+        auto_mode=auto_mode_on(files, home),
+        store=store,
+        pictures=Pictures(fal, files, home, catalog),
+    )
+
+
+def main() -> None:
+    # The theme engine's adapter is on the path only once the launcher has
+    # found the Osiris tools, so it is imported here, not at the top.
+    from theme_store import EngineStore
+
+    # A picture takes seconds, and longer when FAL is busy.
+    http = UrllibClient(timeout=120)
+    build(RealFileSystem(), SystemIdentity().home, http, EngineStore()).run()

@@ -1,0 +1,32 @@
+"""What the composition root gives the window, besides its Engine connection.
+
+One object, because the window needs a dozen things that all come from the
+same place and change together."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from osiris.apps.user_css import UserCss
+from osiris.platform import CommandRunner, FileSystem
+from osiris.platform.processes import Processes
+from osiris.provision.upgrade import Upgrade
+
+from thoth.log import HarnessLog
+from thoth.settings import Models
+from thoth.unread import Unread
+
+
+@dataclass(frozen=True)
+class Given:
+    files: FileSystem
+    home: Path
+    runner: CommandRunner
+    processes: Processes
+    uid: int
+    #: The Default and Fallback models as saved when Thoth started.
+    models: Models
+    unread: Unread
+    #: What the window restarts after (see thoth/upgrade.py).
+    upgrades: tuple[Upgrade, ...]
+    log: HarnessLog
+    user_css: UserCss
