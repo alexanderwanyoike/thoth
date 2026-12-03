@@ -1137,7 +1137,7 @@ class Application(Adw.Application):
         if conversation is not None:
             conversation.form_answered()
             self.drawer.refresh()
-        harness = self.harness
+        form_answer = self.permission_jobs.form
 
         def sent(why: str | None) -> None:
             if why is None:
@@ -1147,9 +1147,7 @@ class Application(Adw.Application):
                 self.drawer.refresh()
             self.load_history()
 
-        self.background(
-            lambda: harness.answer_form(form.session, form.form, answers), sent
-        )
+        self.background(lambda: form_answer.answer(form, answers), sent)
 
     def admin_answer(self, session: str, password: str | None) -> None:
         """Answer a waiting request once: with the password, or refused when
