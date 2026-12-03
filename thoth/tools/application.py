@@ -25,7 +25,8 @@ from thoth.tools.ports import (
 
 
 class SkillJobs:
-    """Reading, choosing, keeping and declining skills."""
+    """Reading, choosing, keeping and declining skills, and the skills the
+    picker offers."""
 
     def __init__(
         self,
@@ -53,7 +54,7 @@ class SkillJobs:
         return self._config.edit(lambda config: bool(chosen(config, skill, choice)))
 
     def offered(self, engine: Skills, directory: Path) -> list[Entry]:
-        """The skills the picker offers. One turned off is kept from Osiris."""
+        """The skills the picker offers. A skill turned off is not offered."""
         return [e for e in engine.skills(directory) if self.choice(e.key) != "off"]
 
     def origin(self, path: str, directory: Path) -> str:
@@ -71,7 +72,8 @@ class SkillJobs:
 
 
 class ConnectorJobs:
-    """Reading, saving and removing the person's MCP servers."""
+    """Reading, saving and removing the person's MCP servers, and the servers
+    the picker offers."""
 
     def __init__(self, config: ConfigFile) -> None:
         self._config = config
@@ -92,8 +94,8 @@ class ConnectorJobs:
         return theirs(engine.connector_states(directory))
 
     def offered(self, engine: Servers, directory: Path) -> list[Entry]:
-        """The servers the picker offers, the person's that work now, and
-        their resources."""
+        """The servers the picker offers, with their resources. It offers only
+        the person's servers that work now."""
         return offered_servers(engine.connector_states(directory)) + engine.resources(
             directory
         )
