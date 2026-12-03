@@ -3,9 +3,9 @@ drawer, and says when it does not answer."""
 
 from __future__ import annotations
 
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
-from thoth.ui.cinnamon_extension import BUS, PATH, CinnamonExtension
+from thoth.ui.cinnamon_extension import BUS, PATH, CinnamonExtension, session_bus
 
 
 class Connection:
@@ -62,15 +62,12 @@ def test_with_no_session_bus_the_call_has_failed_at_once() -> None:
 
 
 def test_the_session_bus_is_the_one_the_window_registers_on() -> None:
-    """GApplication registers on the shared session bus connection, so the
-    adapter can be built before the window; with no session bus, none."""
-    from gi.repository import Gio
+    """So the composition root can build the adapter before the window; with
+    no session bus, both are none."""
+    application = Gio.Application(
+        application_id="dev.osiris.HarnessBusTest",
+        flags=Gio.ApplicationFlags.NON_UNIQUE,
+    )
+    application.register(None)
 
-    from thoth.ui.cinnamon_extension import session_bus
-
-    try:
-        expected = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    except GLib.Error:
-        expected = None
-
-    assert session_bus() is expected
+    assert application.get_dbus_connection() is session_bus()
