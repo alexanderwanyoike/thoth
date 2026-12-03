@@ -10,3 +10,4 @@ build/
 .complexipy_cache/
 .pyscn/
 coverage.xml
+.coverage.*

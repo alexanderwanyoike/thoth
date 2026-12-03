@@ -126,6 +126,9 @@ markers = [
 
 [tool.coverage.run]
 source = ["thoth"]
+# The check and gtk jobs run in different folders; relative paths let their
+# data be combined.
+relative_files = true
 omit = ["thoth/apps/*"]
 
 # Coverage's own floor for the whole package, beside diff-cover's gate on

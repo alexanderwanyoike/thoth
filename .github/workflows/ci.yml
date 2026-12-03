@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # diff-cover and wily compare the PR with its base branch.
+          # wily compares the PR with its base branch.
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -77,14 +77,19 @@ jobs:
           name: pyscn-report
           path: .pyscn/reports/
 
+      # The coverage gates run in the coverage job, on this job's data joined
+      # with the gtk job's.
       - name: Tests
-        run: pytest --cov --cov-report=term-missing --cov-report=xml
+        env:
+          COVERAGE_FILE: .coverage.check
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=0
 
-      - name: Coverage of the changed lines
-        if: github.event_name == 'pull_request'
-        run: >-
-          diff-cover coverage.xml
-          --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-check
+          path: .coverage.check
+          include-hidden-files: true
+          if-no-files-found: error
 
       # For reading, not a gate.
       - name: Maintainability of the changed files
@@ -165,8 +170,10 @@ jobs:
           WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/osiris-checkout/shell/themes"
+          export COVERAGE_FILE=.coverage.gtk
           dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" \
-            /opt/venv/bin/pytest -rs --junitxml=gtk-results.xml tests/gtk
+            /opt/venv/bin/pytest -rs --junitxml=gtk-results.xml \
+            --cov --cov-report= --cov-fail-under=0 tests/gtk
 
       # A missing GTK stack or display makes the GTK tests skip, which pytest
       # reports as success; here it fails the job.
@@ -179,3 +186,48 @@ jobs:
           print(f"{ran} GTK tests, {skipped} skipped")
           raise SystemExit(ran == 0 or skipped > 0)
           PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-gtk
+          path: .coverage.gtk
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    # The floor and the gate on changed lines need both jobs' coverage: the
+    # window's tests run only in the gtk job.
+    needs: [check, gtk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Total coverage
+        run: |
+          coverage combine .coverage.check .coverage.gtk
+          coverage report
+          coverage xml
+
+      - name: Coverage of the changed lines
+        if: github.event_name == 'pull_request'
+        run: >-
+          diff-cover coverage.xml
+          --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+
