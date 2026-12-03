@@ -2,14 +2,11 @@
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gtk
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
-
-from thoth.media.limit_setting import SUGGESTED_LIMIT  # noqa: E402
-from thoth.ui.badge import badge  # noqa: E402
-from thoth.ui.provider_parts import add_key, connected_chip  # noqa: E402
+from thoth.media.limit_setting import SUGGESTED_LIMIT
+from thoth.ui.badge import badge
+from thoth.ui.provider_parts import add_key, connected_chip
 
 
 class MediaSection(Gtk.Box):

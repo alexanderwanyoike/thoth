@@ -8,14 +8,9 @@ pointed at and its neighbours, shows its card, and passes on a click.
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gdk, Graphene, Gsk, Gtk
 
-gi.require_version("Gdk", "4.0")
-gi.require_version("Gsk", "4.0")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Graphene, Gsk, Gtk  # noqa: E402
-
-from thoth.rail import Tick, column  # noqa: E402
+from thoth.rail import Tick, column
 
 #: The strip's width, which is each tick's reach for the pointer (WCAG 2.5.8
 #: asks 24px of a target).

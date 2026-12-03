@@ -11,15 +11,11 @@ is all a live retint needs.
 import sys
 from pathlib import Path
 
-import gi
+from gi.repository import Gdk, Gio, Gtk, GtkSource
+from osiris.apps.theme_scheme import ThemeScheme
+from osiris.apps.user_css import UserCss
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("GtkSource", "5")
-from gi.repository import Gdk, Gio, Gtk, GtkSource  # noqa: E402
-from osiris.apps.theme_scheme import ThemeScheme  # noqa: E402
-from osiris.apps.user_css import UserCss  # noqa: E402
-
-from thoth.style import (  # noqa: E402
+from thoth.style import (
     HELD_CSS,
     SCHEME_FILE,
     SCHEME_ID,
@@ -38,7 +34,7 @@ for candidate in (REPO / "shell" / "themes", Path("/usr/share/osiris/themes")):
         sys.path.insert(0, str(candidate))
         break
 
-import engine  # noqa: E402
+import engine  # noqa: E402 - Osiris's theme engine is on the path only now
 
 FALLBACK_THEME = "osiris-obsidian"
 

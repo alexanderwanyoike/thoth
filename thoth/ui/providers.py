@@ -8,14 +8,11 @@ before checking on a sign-in again. All three are passed in, so tests run the
 page synchronously.
 """
 
-import gi
+from gi.repository import Gtk
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
-
-from thoth.accounts import FEATURED  # noqa: E402
-from thoth.ui.badge import badge  # noqa: E402
-from thoth.ui.provider_parts import add_key, connected_chip  # noqa: E402
+from thoth.accounts import FEATURED
+from thoth.ui.badge import badge
+from thoth.ui.provider_parts import add_key, connected_chip
 
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {

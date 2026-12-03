@@ -8,15 +8,11 @@ The grouping is decided in thoth/history.py, where it is tested.
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-import gi
+from gi.repository import Gtk, Pango
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Gtk, Pango  # noqa: E402
-
-from thoth.engine import Past  # noqa: E402
-from thoth.history import Project  # noqa: E402
-from thoth.status import Status  # noqa: E402
+from thoth.engine import Past
+from thoth.history import Project
+from thoth.status import Status
 
 #: How far a Conversation is set in under its Project.
 INDENT = 26

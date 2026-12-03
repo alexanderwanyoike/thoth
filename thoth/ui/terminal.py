@@ -10,12 +10,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-gi.require_version("Vte", "3.91")
-from gi.repository import Gdk, GLib, Pango, Vte  # noqa: E402
-from osiris.themes.terminal import palette  # noqa: E402
+from gi.repository import Gdk, GLib, Pango, Vte
+from osiris.themes.terminal import palette
 
 #: The terminal's size, as ghostty's own.
 FONT_SIZE = 11

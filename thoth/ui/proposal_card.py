@@ -3,12 +3,9 @@ it: read in full, then kept among the person's skills or not."""
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gtk
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
-
-from thoth.proposals import Proposal  # noqa: E402
+from thoth.proposals import Proposal
 
 #: The tallest the skill's text stands before it scrolls, in pixels.
 TALLEST = 260

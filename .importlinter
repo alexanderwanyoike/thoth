@@ -61,6 +61,7 @@ forbidden_modules =
     gi
 # The window draws with GTK, itself and through Osiris's GTK helpers.
 ignore_imports =
+    thoth.ui -> gi
     thoth.ui.* -> gi
     thoth.ui.app -> osiris.apps.user_css
     thoth.ui.look -> osiris.apps.theme_scheme

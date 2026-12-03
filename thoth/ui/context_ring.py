@@ -6,14 +6,10 @@ it shows with the card folded."""
 import math
 
 import cairo
-import gi
+from gi.repository import Gdk, Gtk
 
-gi.require_version("Gdk", "4.0")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk  # noqa: E402
-
-from thoth.context import alarm, filled  # noqa: E402
-from thoth.style import RingColours  # noqa: E402
+from thoth.context import alarm, filled
+from thoth.style import RingColours
 
 #: The size of the header's icons, which it stands among.
 SIZE = 16

@@ -26,20 +26,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-gi.require_version("GdkX11", "4.0")
-gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
-
-# The repository, or /usr/share/thoth/lib on a machine.
-REPO = Path(__file__).resolve().parents[2]
-
-from osiris.apps import tools_command  # noqa: E402
-from osiris.apps.user_css import UserCss  # noqa: E402
-from osiris.platform import (  # noqa: E402
+from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango
+from osiris.apps import tools_command
+from osiris.apps.user_css import UserCss
+from osiris.platform import (
     CommandError,
     FileSystem,
     HttpError,
@@ -49,16 +39,16 @@ from osiris.platform import (  # noqa: E402
     SystemIdentity,
     UrllibClient,
 )
-from osiris.programs.programs import ProgramError, Programs  # noqa: E402
-from osiris.provision.upgrade import Upgrade  # noqa: E402
-from osiris.records.tools import RECORD_FILE, ToolRecord  # noqa: E402
+from osiris.programs.programs import ProgramError, Programs
+from osiris.provision.upgrade import Upgrade
+from osiris.records.tools import RECORD_FILE, ToolRecord
 
-from thoth import (  # noqa: E402
+from thoth import (
     __version__,
     admin,
 )
-from thoth.changes import credit_shell_commits, file_changes  # noqa: E402
-from thoth.connectors import (  # noqa: E402
+from thoth.changes import credit_shell_commits, file_changes
+from thoth.connectors import (
     HARNESS_TOOLS,
     OWN_TOOLS as TOOLS,
     Connector,
@@ -70,9 +60,9 @@ from thoth.connectors import (  # noqa: E402
     save_connector,
     theirs,
 )
-from thoth.context import slices  # noqa: E402
-from thoth.conversation import Conversation, State, Turn  # noqa: E402
-from thoth.engine import (  # noqa: E402
+from thoth.context import slices
+from thoth.conversation import Conversation, State, Turn
+from thoth.engine import (
     Failed,
     Finished,
     FormAnswer,
@@ -82,62 +72,62 @@ from thoth.engine import (  # noqa: E402
     ToolCalled,
     ToolFinished,
 )
-from thoth.harness import Answer, Asking, Harness  # noqa: E402
-from thoth.history import (  # noqa: E402
+from thoth.harness import Answer, Asking, Harness
+from thoth.history import (
     CODE_DIR,
     group,
     misplaced,
     project_program,
 )
-from thoth.log import LOG_FILE, HarnessLog  # noqa: E402
-from thoth.media.key import fal_key, remove_fal_key, save_fal_key  # noqa: E402
-from thoth.media.limit_setting import daily_limit, set_daily_limit  # noqa: E402
-from thoth.notice import notice_of  # noqa: E402
-from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate  # noqa: E402
-from thoth.picker import Entry, Reference, Skills, project_files  # noqa: E402
-from thoth.proposals import Proposal, skill_file, skill_path  # noqa: E402
-from thoth.rail import ticks  # noqa: E402
-from thoth.review import comment  # noqa: E402
-from thoth.reviewer import write_reviewer  # noqa: E402
-from thoth.rules import switch_on_task_list, write_starting_rules  # noqa: E402
-from thoth.saved_rules import SavedRule  # noqa: E402
-from thoth.settings import Models, load_models, save_models  # noqa: E402
-from thoth.skill_rules import (  # noqa: E402
+from thoth.log import LOG_FILE, HarnessLog
+from thoth.media.key import fal_key, remove_fal_key, save_fal_key
+from thoth.media.limit_setting import daily_limit, set_daily_limit
+from thoth.notice import notice_of
+from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate
+from thoth.picker import Entry, Reference, Skills, project_files
+from thoth.proposals import Proposal, skill_file, skill_path
+from thoth.rail import ticks
+from thoth.review import comment
+from thoth.reviewer import write_reviewer
+from thoth.rules import switch_on_task_list, write_starting_rules
+from thoth.saved_rules import SavedRule
+from thoth.settings import Models, load_models, save_models
+from thoth.skill_rules import (
     SkillInfo,
     choose_skill,
     origin_of,
     skill_choice,
 )
-from thoth.status import Status, status_of  # noqa: E402
-from thoth.style import ring_colours, token_colours  # noqa: E402
-from thoth.titles import title_of  # noqa: E402
-from thoth.trust import auto_mode_on, turn_auto_mode  # noqa: E402
-from thoth.ui.admin_card import AdminCard  # noqa: E402
-from thoth.ui.allowed_tab import AllowedTab  # noqa: E402
-from thoth.ui.approval_card import ApprovalCard  # noqa: E402
-from thoth.ui.browser import Page  # noqa: E402
-from thoth.ui.canvas import Canvas, open_in_code  # noqa: E402
-from thoth.ui.composer_picker import Picker  # noqa: E402
-from thoth.ui.connectors_page import ConnectorsPage  # noqa: E402
-from thoth.ui.conversation_panel import ConversationPanel  # noqa: E402
-from thoth.ui.form_card import FormCard  # noqa: E402
-from thoth.ui.going_back import going_back_dialog  # noqa: E402
-from thoth.ui.look import Look  # noqa: E402
-from thoth.ui.media_section import MediaSection  # noqa: E402
-from thoth.ui.model_menu import ModelMenu  # noqa: E402
-from thoth.ui.program_card import ProgramCard  # noqa: E402
-from thoth.ui.program_history import ProgramHistory  # noqa: E402
-from thoth.ui.proposal_card import ProposalCard  # noqa: E402
-from thoth.ui.providers import ProvidersPage  # noqa: E402
-from thoth.ui.rail import Rail  # noqa: E402
-from thoth.ui.render import TurnView  # noqa: E402
-from thoth.ui.sidebar import Sidebar  # noqa: E402
-from thoth.ui.skills_tab import SkillsTab  # noqa: E402
-from thoth.ui.terminal import Terminal  # noqa: E402
-from thoth.unread import Unread  # noqa: E402
-from thoth.upgrade import MARKER as THOTH_MARKER  # noqa: E402
-from thoth.where import branch, project_name  # noqa: E402
-from thoth.widgets_place import GAP, place  # noqa: E402
+from thoth.status import Status, status_of
+from thoth.style import ring_colours, token_colours
+from thoth.titles import title_of
+from thoth.trust import auto_mode_on, turn_auto_mode
+from thoth.ui.admin_card import AdminCard
+from thoth.ui.allowed_tab import AllowedTab
+from thoth.ui.approval_card import ApprovalCard
+from thoth.ui.browser import Page
+from thoth.ui.canvas import Canvas, open_in_code
+from thoth.ui.composer_picker import Picker
+from thoth.ui.connectors_page import ConnectorsPage
+from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.form_card import FormCard
+from thoth.ui.going_back import going_back_dialog
+from thoth.ui.look import Look
+from thoth.ui.media_section import MediaSection
+from thoth.ui.model_menu import ModelMenu
+from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_history import ProgramHistory
+from thoth.ui.proposal_card import ProposalCard
+from thoth.ui.providers import ProvidersPage
+from thoth.ui.rail import Rail
+from thoth.ui.render import TurnView
+from thoth.ui.sidebar import Sidebar
+from thoth.ui.skills_tab import SkillsTab
+from thoth.ui.terminal import Terminal
+from thoth.unread import Unread
+from thoth.upgrade import MARKER as THOTH_MARKER
+from thoth.where import branch, project_name
+from thoth.widgets_place import GAP, place
 
 APP_ID = "dev.osiris.Harness"
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
@@ -158,6 +148,8 @@ NO_CANVAS_BELOW = "max-width: 1100sp"
 UNTITLED = "New conversation"
 
 #: Run by the Engine for every session; it acts through the theme engine.
+# The repository, or /usr/share/thoth/lib on a machine.
+REPO = Path(__file__).resolve().parents[2]
 # Thoth's own tool server is a script beside the window's launcher, in the
 # repository's apps/harness or in /usr/share/osiris/harness on a machine.
 _TOOL_SERVER_IN_REPO = REPO / "apps" / "harness" / "harness_tools.py"

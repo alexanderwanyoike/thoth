@@ -1,10 +1,7 @@
 """Moving the lit row of a list with the arrows while the keyboard stays in a
 field above it: the composer picker's and the model menu's."""
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-from gi.repository import Graphene, Gtk  # noqa: E402
+from gi.repository import Graphene, Gtk
 
 
 def move(rows: Gtk.ListBox, card: Gtk.ScrolledWindow, step: int) -> None:

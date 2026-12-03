@@ -5,16 +5,13 @@ thoth/model_menu.py; this draws it."""
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gdk, Gtk, Pango
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk, Pango  # noqa: E402
-
-from thoth.accounts import ModelInfo  # noqa: E402
-from thoth.engine import ModelRef  # noqa: E402
-from thoth.model_menu import in_menu_order, maker_of, narrowed  # noqa: E402
-from thoth.ui.badge import badge  # noqa: E402
-from thoth.ui.list_moves import move  # noqa: E402
+from thoth.accounts import ModelInfo
+from thoth.engine import ModelRef
+from thoth.model_menu import in_menu_order, maker_of, narrowed
+from thoth.ui.badge import badge
+from thoth.ui.list_moves import move
 
 #: Rows shown before the list scrolls.
 ROWS = 8

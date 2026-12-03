@@ -14,16 +14,11 @@ is tested; this file only asks and draws.
 import os
 import sys
 
-import gi
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from osiris.platform import ProcFs
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
-from osiris.platform import ProcFs  # noqa: E402
-
-from thoth import admin  # noqa: E402
-from thoth.ui.admin_card import AdminCard  # noqa: E402
+from thoth import admin
+from thoth.ui.admin_card import AdminCard
 
 
 class AdminDialog(Gtk.Window):
