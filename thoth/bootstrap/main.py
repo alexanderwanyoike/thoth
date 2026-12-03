@@ -159,7 +159,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
             stop=Stop(the_harness),
         ),
         history_jobs=HistoryJobs(
-            load=LoadHistory(the_harness, log, files, home),
+            load=LoadHistory(the_harness, log, files.exists, home),
             open=OpenPast(the_harness, unread),
             archive=Archive(the_harness, unread),
             delete=Delete(the_harness, unread),

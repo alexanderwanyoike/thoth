@@ -168,7 +168,7 @@ def app() -> tuple[App, FakeEngine]:
         delete=lambda session: stand_in.harness.delete(session),
     )
     stand_in.history_jobs = HistoryJobs(
-        load=LoadHistory(harness_then, log, files, HOME),
+        load=LoadHistory(harness_then, log, files.exists, HOME),
         open=OpenPast(harness_then, stand_in.unread),
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),

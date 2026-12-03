@@ -114,7 +114,7 @@ def given(
         ),
         history_jobs=history_jobs
         or HistoryJobs(
-            load=LoadHistory(harness, log, files, HOME),
+            load=LoadHistory(harness, log, files.exists, HOME),
             open=OpenPast(harness, unread),
             archive=Archive(harness, unread),
             delete=Delete(harness, unread),
