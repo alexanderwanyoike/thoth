@@ -546,12 +546,16 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
     assert deleted == ["ses_1"]
 
 
-def test_turning_auto_mode_goes_through_the_use_case_it_is_given() -> None:
+def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
+    """Kept on the main loop, so two quick clicks land in the order made."""
     allowed = Allowed("ses_2", "edit", ("a.txt",))
-    turned: list[bool] = []
+    done: list[str] = []
 
-    def turn(*, on: bool) -> list[Allowed]:
-        turned.append(on)
+    def keep(*, on: bool) -> None:
+        done.append(f"kept {on}")
+
+    def apply() -> list[Allowed]:
+        done.append("applied")
         return [allowed]
 
     reports = SimpleNamespace(delivered=[])
@@ -559,12 +563,16 @@ def test_turning_auto_mode_goes_through_the_use_case_it_is_given() -> None:
     reports.subscribe = lambda *_subscribers: None
     app = main.Application(
         FakeConnection(),
-        given(turn_auto_mode=SimpleNamespace(turn=turn), reports=reports),
+        given(turn_auto_mode=SimpleNamespace(keep=keep, apply=apply), reports=reports),
     )
-    app.background = lambda work, then: then(work())
+    later: list[tuple[object, object]] = []
+    app.background = lambda work, then: later.append((work, then))
     app.drawer = Drawer()
 
     app.set_auto_mode(True)
+    assert done == ["kept True"]
 
-    assert turned == [True]
+    for work, then in later:
+        then(work())
+    assert done == ["kept True", "applied"]
     assert reports.delivered == [allowed]
