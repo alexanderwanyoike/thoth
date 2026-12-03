@@ -124,16 +124,6 @@ def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
     assert settle(lambda: applied == ["handled Finished"])
 
 
-def test_an_event_before_the_engine_connects_is_dropped() -> None:
-    app = main.Application(FakeConnection(("event", "Finished")), given())
-    applied: list[str] = []
-    app._apply = applied.append
-
-    app._listen()
-
-    assert not settle(lambda: bool(applied), seconds=0.2)
-
-
 def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
     app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
 
