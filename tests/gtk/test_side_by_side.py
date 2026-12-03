@@ -7,7 +7,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
-from osiris.platform import FakeFileSystem
+from osiris.platform import FakeFileSystem, FakeRunner
 
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.conversation import Conversation
@@ -94,6 +94,7 @@ def app() -> tuple[App, FakeEngine]:
         saved=None,
         requests=None,
         files=files,
+        runner=FakeRunner(),
     )
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)
@@ -292,7 +293,6 @@ def test_trying_again_goes_back_then_sends_the_question_again() -> None:
 def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth() -> (
     None
 ):
-    from osiris.platform import FakeRunner
     from osiris.platform.process import Result
     from osiris.programs.programs import Programs
 

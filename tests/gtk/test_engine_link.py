@@ -6,13 +6,38 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from osiris.platform import FakeFileSystem, FakeIdentity
+from osiris.apps.user_css import UserCss
+from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
+from osiris.platform.processes import FakeProcesses
 
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
+from thoth.log import HarnessLog
+from thoth.settings import Models
 from thoth.ui import app as main
+from thoth.ui.given import Given
+from thoth.unread import Unread
 
 from .conftest import settle
+
+HOME = Path("/home/tester")
+
+
+def given() -> Given:
+    """What the composition root gives the window, with fakes."""
+    files = FakeFileSystem()
+    return Given(
+        files=files,
+        home=HOME,
+        runner=FakeRunner(),
+        processes=FakeProcesses({}),
+        uid=1000,
+        models=Models(default=None, fallback=None),
+        unread=Unread(files, HOME),
+        upgrades=(),
+        log=HarnessLog(files, HOME / "log.jsonl"),
+        user_css=UserCss(HOME / "gtk.css"),
+    )
 
 
 class FakeConnection:
@@ -40,7 +65,7 @@ def recording(app: main.Application, *names: str) -> list[str]:
 
 def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
     app = main.Application(
-        FakeConnection(("problem", "The Engine is not reachable: refused"))
+        FakeConnection(("problem", "The Engine is not reachable: refused")), given()
     )
     called = recording(app, "_refresh")
 
@@ -55,7 +80,8 @@ def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
     app = main.Application(
         FakeConnection(
             ("connected", Connected(engine=object(), accounts=accounts, pid=7))
-        )
+        ),
+        given(),
     )
     called = recording(
         app, "_refresh", "refresh_offers", "start_waiting", "load_history"
@@ -80,7 +106,7 @@ def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
         def handle(self, event: str) -> str:
             return f"handled {event}"
 
-    app = main.Application(FakeConnection(("event", "Finished")))
+    app = main.Application(FakeConnection(("event", "Finished")), given())
     app.harness = FakeHarness()
     applied: list[str] = []
     app._apply = lambda event: applied.append(event) or False
@@ -91,7 +117,7 @@ def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
 
 
 def test_an_event_before_the_engine_connects_is_dropped() -> None:
-    app = main.Application(FakeConnection(("event", "Finished")))
+    app = main.Application(FakeConnection(("event", "Finished")), given())
     applied: list[str] = []
     app._apply = applied.append
 

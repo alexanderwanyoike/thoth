@@ -8,9 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 from osiris.platform import FakeFileSystem
+from osiris.provision.upgrade import Upgrade
 
 from thoth.conversation import Conversation
 from thoth.ui import app as main
+from thoth.upgrade import MARKER
 
 OSIRIS = Path("/usr/share/osiris/setup-ran")
 THOTH = Path("/usr/share/thoth/setup-ran")
@@ -23,7 +25,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
         conversation=Conversation(),
         backgrounded={},
         program_busy={},
-        upgrades=main.watched_upgrades(files),
+        upgrades=(Upgrade(files), Upgrade(files, MARKER)),
         quits=0,
     )
     app.quit = lambda: setattr(app, "quits", app.quits + 1)

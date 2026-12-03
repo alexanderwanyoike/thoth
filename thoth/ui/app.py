@@ -27,19 +27,11 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango
 from osiris.apps import tools_command
-from osiris.apps.user_css import UserCss
 from osiris.platform import (
     CommandError,
-    FileSystem,
     HttpError,
-    ProcFs,
-    RealFileSystem,
-    SubprocessRunner,
-    SystemIdentity,
 )
 from osiris.programs.programs import ProgramError, Programs
-from osiris.provision.upgrade import Upgrade
-from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth import (
     __version__,
@@ -79,7 +71,6 @@ from thoth.history import (
     misplaced,
     project_program,
 )
-from thoth.log import LOG_FILE, HarnessLog
 from thoth.media.key import fal_key, remove_fal_key, save_fal_key
 from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
@@ -89,7 +80,7 @@ from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
 from thoth.saved_rules import SavedRule
-from thoth.settings import Models, load_models, save_models
+from thoth.settings import Models, save_models
 from thoth.skill_rules import (
     SkillInfo,
     choose_skill,
@@ -110,6 +101,7 @@ from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.form_card import FormCard
+from thoth.ui.given import Given
 from thoth.ui.going_back import going_back_dialog
 from thoth.ui.look import Look
 from thoth.ui.media_section import MediaSection
@@ -123,8 +115,6 @@ from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
-from thoth.unread import Unread
-from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 
@@ -906,13 +896,8 @@ class Drawer(Gtk.ApplicationWindow):
             GLib.idle_add(lambda: adjustment.set_value(adjustment.get_upper()))
 
 
-def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
-    """What the window restarts after (see thoth/upgrade.py)."""
-    return Upgrade(files), Upgrade(files, THOTH_MARKER)
-
-
 class Application(Adw.Application):
-    def __init__(self, connection: EngineLink):
+    def __init__(self, connection: EngineLink, given: Given):
         super().__init__(application_id=APP_ID)
         self.connection = connection
         self.drawer: Drawer | None = None
@@ -921,7 +906,7 @@ class Application(Adw.Application):
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
         self.harness: Harness | None = None
-        self.log: HarnessLog | None = None
+        self.log = given.log
         #: The past Conversations the sidebar shows, newest first.
         self.pasts: list = []
         self.look: Look | None = None
@@ -934,18 +919,20 @@ class Application(Adw.Application):
         self.requests: OpencodeEngine | None = None
         #: What the message box's picker lists, by the sign that opens it.
         self.offers: dict[str, list[Entry]] = {}
-        self.files = RealFileSystem()
-        self.home = SystemIdentity().home
-        self.models: Models = load_models(self.files, self.home)
-        self.unread = Unread(self.files, self.home)
+        self.files = given.files
+        self.home = given.home
+        self.runner = given.runner
+        self.models: Models = given.models
+        self.unread = given.unread
+        self.user_css = given.user_css
         self.problem = "Starting the Engine..."
         #: What each Program's card is waiting on, or what went wrong, by name.
         self.program_busy: dict[str, str] = {}
         self.program_problem: dict[str, str] = {}
         self.open = False
-        self.upgrades = watched_upgrades(self.files)
-        self.processes = ProcFs()
-        self.uid = os.getuid()
+        self.upgrades = given.upgrades
+        self.processes = given.processes
+        self.uid = given.uid
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
         #: Admin password requests waiting on the person, by session.
@@ -985,10 +972,7 @@ class Application(Adw.Application):
         Adw.Application.do_startup(self)
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
-        self.look = Look(SystemIdentity().home, self._restyle)
-        self.user_css = UserCss(
-            SystemIdentity().home / ".config" / "gtk-4.0" / "gtk.css"
-        )
+        self.look = Look(self.home, self._restyle)
         # Before the Engine is started, which inherits it, so the agent's sudo
         # asks here.
         os.environ.update(admin.agent_environment(os.environ))
@@ -1340,9 +1324,7 @@ class Application(Adw.Application):
             self.background(lambda: self.harness.use_model(model), lambda _r: None)
 
     def programs(self) -> Programs:
-        return Programs(
-            self.files, SubprocessRunner(sink=lambda _line: None), self.home
-        )
+        return Programs(self.files, self.runner, self.home)
 
     def program_card(self, name: str) -> Gtk.Widget:
         found = [p for p in self.programs().programs() if p.manifest.name == name]
@@ -1621,7 +1603,7 @@ class Application(Adw.Application):
                 else 0
             )
             return (
-                branch(SubprocessRunner(sink=lambda _line: None), directory),
+                branch(self.runner, directory),
                 theirs(states),
                 use,
                 window,
@@ -1913,8 +1895,6 @@ class Application(Adw.Application):
     def _restored(self, session: str, past) -> Conversation:
         """A past Conversation with its tokens and Program cards, which
         the Engine's history does not carry and the log does."""
-        if self.log is None:
-            return Conversation.restored(past)
         return Conversation.restored(
             past,
             tokens_spent=self.log.tokens_spent(session),
@@ -2026,25 +2006,19 @@ class Application(Adw.Application):
         self.connection.run(self)
 
     def engine_connected(self, connected: Connection) -> None:
-        files, me = RealFileSystem(), SystemIdentity()
         self.engine_pid = connected.pid
         engine = connected.engine
         # A restarted service has a new password, so the Harness is rebuilt
         # around the new connection; the next question opens a new session.
-        self.log = HarnessLog(
-            files,
-            me.home / LOG_FILE,
-            records=(ToolRecord(files, me.home / RECORD_FILE),),
-        )
         self.harness = Harness(
             engine,
             self.log,
             self.models.default,
-            directory=me.home,
+            directory=self.home,
             tools=(
                 (
                     TOOLS,
-                    tools_command.command(files, sys.executable, Path(REPO)),
+                    tools_command.command(self.files, sys.executable, Path(REPO)),
                 ),
                 (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
             ),
@@ -2130,9 +2104,6 @@ class Application(Adw.Application):
         history to show; the changes and the Canvas are the screen's."""
         self.admin_answer(session, None)
         self.backgrounded.pop(session, None)
-        if self.log is None:
-            self.load_history()
-            return
         log, harness, home = self.log, self.harness, self.home
         history = ProgramHistory(self.programs())
 
