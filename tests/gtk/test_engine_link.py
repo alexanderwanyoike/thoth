@@ -38,6 +38,7 @@ from thoth.log import HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
 from thoth.settings import Models
@@ -84,6 +85,7 @@ def given(
         uid=1000,
         models=Models(default=None, fallback=None),
         unread=unread,
+        auto_mode_setting=AutoModeFile(files, HOME),
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),

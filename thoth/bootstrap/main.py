@@ -143,6 +143,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         uid=identity.uid,
         models=models,
         unread=unread,
+        auto_mode_setting=AutoModeFile(files, home),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),

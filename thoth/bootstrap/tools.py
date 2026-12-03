@@ -25,8 +25,8 @@ from thoth.media.adapters.key import fal_key
 from thoth.media.adapters.limit import todays_limit
 from thoth.media.adapters.pictures import Pictures
 from thoth.media.domain.model_spec import ModelSpec
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.proposals import SKILLS
-from thoth.trust import auto_mode_on
 
 
 def connected_fal(
@@ -51,7 +51,7 @@ def build(
     return server(
         HarnessLog(files, home / LOG_FILE),
         skill_taken=lambda name: files.exists(home / SKILLS / name),
-        auto_mode=auto_mode_on(files, home),
+        auto_mode=AutoModeFile(files, home).auto_mode(),
         store=store,
         pictures=Pictures(fal, files, home, catalog),
     )

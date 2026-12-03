@@ -34,6 +34,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ShowChanges
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -113,6 +114,7 @@ def app() -> tuple[App, FakeEngine]:
         histories=0,
         canvases=0,
         unread=Unread(UnreadFile(files, HOME)),
+        auto_mode_setting=AutoModeFile(files, HOME),
         sent=[],
         withdrawn=[],
         waiting=None,
