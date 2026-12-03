@@ -221,9 +221,12 @@ today.
   - complexipy fails CI on a function over cognitive complexity 15 that is
     new or got worse. Today's are in `complexipy-snapshot.json`.
   - diff-cover fails a PR whose changed lines are under 90 percent covered.
-    It sees only what coverage measures, which is `thoth/` except
-    `thoth/apps/` today; the window joins when it becomes a package.
-  - coverage itself fails under 98 percent for `thoth/` except `thoth/apps/`.
+    It sees what coverage measures, which is `thoth/` except `thoth/apps/`,
+    and git's copy detection lets it see a moved file as moved.
+  - coverage itself fails under 98 percent for `thoth/` except `thoth/apps/`
+    and the window. The window, `thoth/ui/`, has its own floor of 88 percent,
+    its level when it became a package, and it goes up as the window's logic
+    moves into tested presenters.
   - wily shows each changed file's maintainability index, complexity and
     Halstead effort before and after a PR, for reading in review.
 - **Not used:** limits on lines per file or public methods per class. Line
