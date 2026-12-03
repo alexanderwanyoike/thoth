@@ -119,10 +119,10 @@ def app() -> tuple[App, FakeEngine]:
 
 
 def heard(stand_in: App, event: Event) -> None:
-    """An event from the Engine, through the Harness to the main loop."""
-    handled = stand_in.harness.handle(event)
-    if handled is not None:
-        stand_in.reports.deliver(handled)
+    """An event from the Engine, through the use case to the window's jobs.
+    Built here, as some tests put another Harness in place first."""
+    at_once = SimpleNamespace(report=stand_in.reports.deliver)
+    Hearing(stand_in.harness, at_once).heard(event)
 
 
 def asked(stand_in: App, text: str) -> Conversation:
