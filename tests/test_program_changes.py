@@ -1,0 +1,97 @@
+"""Showing what a question changed and going back to before it are use cases
+in the programs module, with a fake Program history and a fake Engine."""
+
+from osiris.platform import CommandError, HttpError
+
+from thoth.engine import Revert
+from thoth.programs import (
+    BackOutcome,
+    ChangesRead,
+    GoBack,
+    ShowChanges,
+    WentBack,
+)
+
+PATCH = (
+    "diff --git a/main.py b/main.py\n--- a/main.py\n+++ b/main.py\n"
+    "@@ -1 +1 @@\n-old\n+new\n"
+)
+
+
+class History:
+    def __init__(self, held: set[str], gone: set[str] = frozenset()) -> None:
+        self._held = held
+        self._gone = gone
+
+    def held(self, name: str, commits: list[str]) -> list[str]:
+        if name in self._gone:
+            raise CommandError(["git"], 128, "not a git repository")
+        return [commit for commit in commits if commit in self._held]
+
+    def patch(self, name: str, commit: str) -> str:
+        return PATCH
+
+
+def test_a_commit_still_held_shows_its_files() -> None:
+    read = ShowChanges(History({"abc"})).read((("timer", "abc"),))
+
+    assert [change.path for change in read.files] == ["timer/main.py"]
+    assert (read.gone, read.replaced) == ((), False)
+
+
+def test_a_commit_rewritten_later_cannot_be_shown() -> None:
+    read = ShowChanges(History(set())).read((("timer", "abc"),))
+
+    assert read == ChangesRead(files=(), gone=(), replaced=True)
+
+
+def test_a_program_that_is_gone_cannot_be_shown() -> None:
+    read = ShowChanges(History(set(), gone={"timer"})).read((("timer", "abc"),))
+
+    assert read == ChangesRead(files=(), gone=("timer",), replaced=False)
+
+
+class Harness:
+    def __init__(self, revert: Revert | HttpError | None) -> None:
+        self._revert = revert
+        self.resumed: list[str] = []
+
+    def go_back(self, session: str, message: str, questions: int) -> Revert | None:
+        if isinstance(self._revert, HttpError):
+            raise self._revert
+        return self._revert
+
+    def resume(self, session: str) -> list[str]:
+        self.resumed.append(session)
+        return ["the Conversation before the question"]
+
+
+def test_going_back_brings_back_the_conversation_before_the_question() -> None:
+    harness = Harness(Revert((), restorable=True))
+
+    went = GoBack(harness).go_back("ses_1", "msg_1", 1)
+
+    assert went == WentBack(
+        BackOutcome.WENT_BACK, past=["the Conversation before the question"]
+    )
+
+
+def test_a_folder_that_cannot_be_put_back_changes_nothing() -> None:
+    harness = Harness(Revert((), restorable=False))
+
+    went = GoBack(harness).go_back("ses_1", "msg_1", 1)
+
+    assert went == WentBack(BackOutcome.NOT_RESTORABLE)
+    assert harness.resumed == []
+
+
+def test_an_answer_still_running_cannot_be_gone_back_from() -> None:
+    went = GoBack(Harness(None)).go_back("ses_1", "msg_1", 1)
+
+    assert went == WentBack(BackOutcome.STILL_ANSWERING)
+
+
+def test_an_engine_error_is_told() -> None:
+    went = GoBack(Harness(HttpError(500, "no"))).go_back("ses_1", "msg_1", 1)
+
+    assert went == WentBack(BackOutcome.FAILED, error=str(HttpError(500, "no")))
