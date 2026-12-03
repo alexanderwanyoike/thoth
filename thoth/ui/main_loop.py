@@ -1,23 +1,19 @@
-"""The GLib adapter for the report port. It is the only code that passes the
-Engine's events to GTK's main loop."""
+"""The GLib adapter for the report ports. It is the only code that passes the
+use cases' reports to GTK's main loop."""
 
 from collections.abc import Callable
 
 from gi.repository import GLib
 
-from thoth.conversations import Change
 
-Subscriber = Callable[[Change], None]
-
-
-class MainLoopReports:
+class MainLoopReports[Change]:
     """Passes each change to every subscriber, in the order they subscribed,
     on the main loop."""
 
     def __init__(self) -> None:
-        self._subscribers: list[Subscriber] = []
+        self._subscribers: list[Callable[[Change], None]] = []
 
-    def subscribe(self, *subscribers: Subscriber) -> None:
+    def subscribe(self, *subscribers: Callable[[Change], None]) -> None:
         self._subscribers.extend(subscribers)
 
     def report(self, change: Change) -> None:

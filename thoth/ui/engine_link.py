@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from thoth.accounts import Accounts
-from thoth.conversations import Change, Contexts
+from thoth.conversations import Contexts
 from thoth.engine import Engine, Event
 from thoth.permissions import Requests, SavedRules
 from thoth.tools import Servers, SkillDetails, Skills
@@ -51,9 +51,9 @@ class Hears(Protocol):
         ...
 
 
-class Subscriptions(Protocol):
-    def subscribe(self, *subscribers: Callable[[Change], None]) -> None: ...
+class Subscriptions[Reported](Protocol):
+    def subscribe(self, *subscribers: Callable[[Reported], None]) -> None: ...
 
-    def deliver(self, change: Change) -> None:
+    def deliver(self, change: Reported) -> None:
         """Pass a change to the subscribers now, from the main loop."""
         ...

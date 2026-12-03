@@ -21,7 +21,7 @@ from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
-from thoth.conversations import Hearing
+from thoth.conversations import Change, Hearing
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -91,7 +91,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     models = load_models(files, home)
     not_connected = NotConnected()
     the_harness = harness(files, home, log, not_connected.engine, models.default)
-    reports = MainLoopReports()
+    reports = MainLoopReports[Change]()
     given = Given(
         files=files,
         home=home,
