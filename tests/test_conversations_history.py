@@ -8,8 +8,8 @@ from pathlib import Path
 
 from osiris.platform import FakeFileSystem
 
-from thoth.conversations import HistoryRead, LoadHistory
-from thoth.engine import Past
+from thoth.conversations import HistoryRead, LoadHistory, OpenPast, Unread
+from thoth.engine import Past, PastTurn
 
 HOME = Path("/home/tester")
 TIMER = HOME / "Code" / "timer"
@@ -19,16 +19,32 @@ class Engine:
     def __init__(self, *pasts: Past) -> None:
         self.pasts = list(pasts)
         self.read = 0
+        self.resumed = ""
 
     def conversations(self) -> list[Past]:
         self.read += 1
         return list(self.pasts)
+
+    def resume(self, session: str) -> list[PastTurn]:
+        self.resumed = session
+        return [PastTurn("Make a timer", "Made it.", None)]
 
     def move(self, session: str, folder: Path) -> None:
         self.pasts = [
             Past(p.session, p.title, folder, p.updated) if p.session == session else p
             for p in self.pasts
         ]
+
+
+class Kept:
+    def __init__(self, *sessions: str) -> None:
+        self.kept = frozenset(sessions)
+
+    def sessions(self) -> frozenset[str]:
+        return self.kept
+
+    def keep(self, sessions: frozenset[str]) -> None:
+        self.kept = sessions
 
 
 class Log:
@@ -59,3 +75,13 @@ def test_with_nothing_to_move_the_history_is_read_once() -> None:
 
     assert read == HistoryRead([Past("ses_1", "Make a theme", HOME, 10)], frozenset())
     assert engine.read == 1
+
+
+def test_opening_a_past_conversation_resumes_it_and_marks_it_read() -> None:
+    engine, record = Engine(), Kept("ses_1", "ses_2")
+
+    turns = OpenPast(engine, Unread(record)).open("ses_1")
+
+    assert turns == [PastTurn("Make a timer", "Made it.", None)]
+    assert engine.resumed == "ses_1"
+    assert record.kept == frozenset({"ses_2"})
