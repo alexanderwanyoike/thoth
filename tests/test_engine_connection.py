@@ -16,6 +16,20 @@ class FakeEngine:
         yield from self._events
 
 
+class Listener:
+    def __init__(self) -> None:
+        self.seen: list[tuple[str, object]] = []
+
+    def engine_connected(self, connected: Connected) -> None:
+        self.seen.append(("connected", connected.pid))
+
+    def engine_event(self, event: object) -> None:
+        self.seen.append(("event", event))
+
+    def engine_unreachable(self, message: str) -> None:
+        self.seen.append(("problem", message))
+
+
 def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
     engine = FakeEngine("first event")
     attempts: list[Exception | Connected] = [
@@ -29,16 +43,12 @@ def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
             raise attempt
         return attempt
 
-    seen: list[tuple[str, object]] = []
+    listener = Listener()
     connection = EngineConnection(connect, wait=lambda: None)
     for _ in range(2):
-        connection.run_once(
-            on_connected=lambda connected: seen.append(("connected", connected.pid)),
-            on_event=lambda event: seen.append(("event", event)),
-            on_problem=lambda message: seen.append(("problem", message)),
-        )
+        connection.run_once(listener)
 
-    assert seen == [
+    assert listener.seen == [
         ("problem", "The Engine is not reachable: refused"),
         ("connected", 42),
         ("event", "first event"),
@@ -65,6 +75,6 @@ def test_it_connects_again_each_time_the_engine_goes_away() -> None:
 
     connection = EngineConnection(connect, wait=wait)
     with pytest.raises(Stopped):
-        connection.run(lambda _c: None, lambda _e: None, lambda _m: None)
+        connection.run(Listener())
 
     assert connects == [0, 1, 2]

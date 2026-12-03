@@ -11,6 +11,8 @@ from thoth.bootstrap.opencode import opencode_connector
 from thoth.engine_config import ENGINE_CONFIG
 from thoth.opencode import SERVICE_FILE
 
+from .test_engine_connection import Listener
+
 URL = "http://127.0.0.1:4096"
 
 
@@ -54,13 +56,13 @@ def test_a_config_that_cannot_be_written_is_shown_as_the_engine_problem() -> Non
     files = FakeFileSystem()
     files.write(home / ENGINE_CONFIG, json.dumps({"experimental": None}))
     runner = FakeRunner()
-    problems: list[str] = []
     connection = EngineConnection(
         opencode_connector(files, FakeIdentity(home=home), runner, FakeHttpClient()),
         wait=lambda: None,
     )
 
-    connection.run_once(lambda _c: None, lambda _e: None, problems.append)
+    connection.run_once(listener := Listener())
 
-    assert problems[0].startswith("The Engine is not reachable: ")
+    assert listener.seen[0][0] == "problem"
+    assert str(listener.seen[0][1]).startswith("The Engine is not reachable: ")
     assert runner.commands == []

@@ -21,10 +21,14 @@ class FakeConnection:
     def __init__(self, *steps: tuple[str, object]) -> None:
         self._steps = steps
 
-    def run(self, on_connected, on_event, on_problem) -> None:
-        handlers = {"connected": on_connected, "event": on_event}
+    def run(self, listener) -> None:
+        handlers = {
+            "connected": listener.engine_connected,
+            "event": listener.engine_event,
+            "problem": listener.engine_unreachable,
+        }
         for kind, value in self._steps:
-            handlers.get(kind, on_problem)(value)
+            handlers[kind](value)
 
 
 def recording(app: main.Application, *names: str) -> list[str]:

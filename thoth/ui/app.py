@@ -46,7 +46,6 @@ from thoth import (
     admin,
 )
 from thoth.accounts import Accounts
-from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
     HARNESS_TOOLS,
@@ -109,6 +108,7 @@ from thoth.ui.canvas import Canvas, open_in_code
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.form_card import FormCard
 from thoth.ui.going_back import going_back_dialog
 from thoth.ui.look import Look
@@ -912,7 +912,7 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
 
 
 class Application(Adw.Application):
-    def __init__(self, connection: EngineConnection):
+    def __init__(self, connection: EngineLink):
         super().__init__(application_id=APP_ID)
         self.connection = connection
         self.drawer: Drawer | None = None
@@ -2023,9 +2023,9 @@ class Application(Adw.Application):
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        self.connection.run(self._connected, self._engine_event, self._unreachable)
+        self.connection.run(self)
 
-    def _connected(self, connected: Connected) -> None:
+    def engine_connected(self, connected: Connection) -> None:
         files, me = RealFileSystem(), SystemIdentity()
         self.engine_pid = connected.pid
         engine = connected.engine
@@ -2062,14 +2062,14 @@ class Application(Adw.Application):
         GLib.idle_add(self.start_waiting)
         GLib.idle_add(lambda: self.load_history() or False)
 
-    def _engine_event(self, event: Event) -> None:
+    def engine_event(self, event: Event) -> None:
         if self.harness is None:
             return
         handled = self.harness.handle(event)
         if handled is not None:
             GLib.idle_add(self._apply, handled)
 
-    def _unreachable(self, message: str) -> None:
+    def engine_unreachable(self, message: str) -> None:
         self.problem = message
         GLib.idle_add(self._refresh)
 

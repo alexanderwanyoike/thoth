@@ -3,18 +3,20 @@ connects again when the Engine goes away."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from thoth.accounts import Accounts
-from thoth.engine import Event
 from thoth.opencode import OpencodeEngine
+
+if TYPE_CHECKING:
+    # Only for the type checker: importing the window's package loads GTK.
+    from thoth.ui.engine_link import EngineListener
 
 
 @dataclass(frozen=True)
 class Connected:
     """What one connection to the Engine gives."""
 
-    # The window uses the adapter's Skills, servers and context too, until
-    # those have ports of their own.
     engine: OpencodeEngine
     accounts: Accounts
     #: The Engine's process, which the agent's commands descend from.
@@ -28,12 +30,7 @@ class EngineConnection:
         self._connect = connect
         self._wait = wait
 
-    def run_once(
-        self,
-        on_connected: Callable[[Connected], None],
-        on_event: Callable[[Event], None],
-        on_problem: Callable[[str], None],
-    ) -> None:
+    def run_once(self, listener: EngineListener) -> None:
         """Connect, pass on every event until the stream ends, then wait.
 
         The service can restart underneath us; the stream then ends or
@@ -41,19 +38,14 @@ class EngineConnection:
         """
         try:
             connected = self._connect()
-            on_connected(connected)
+            listener.engine_connected(connected)
             for event in connected.engine.events():
-                on_event(event)
+                listener.engine_event(event)
         except Exception as error:  # Any error is shown, then retried.
-            on_problem(f"The Engine is not reachable: {error}")
+            listener.engine_unreachable(f"The Engine is not reachable: {error}")
         self._wait()
 
-    def run(
-        self,
-        on_connected: Callable[[Connected], None],
-        on_event: Callable[[Event], None],
-        on_problem: Callable[[str], None],
-    ) -> None:
+    def run(self, listener: EngineListener) -> None:
         """For as long as Thoth runs."""
         while True:
-            self.run_once(on_connected, on_event, on_problem)
+            self.run_once(listener)
