@@ -125,7 +125,6 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.withdraw_notification = stand_in.withdrawn.append
     stand_in.reports = MainLoopReports()
     stand_in.reports.subscribe(*stand_in._subscribers())
-    # The tests run no main loop, so what is heard is delivered at once.
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
@@ -148,6 +147,7 @@ def app() -> tuple[App, FakeEngine]:
         lambda: stand_in.conversation,
     )
     asking_reports.subscribe(stand_in._asking_changed)
+    # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
         harness, SimpleNamespace(report=stand_in.reports.deliver)
     )
