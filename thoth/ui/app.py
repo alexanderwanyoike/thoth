@@ -900,7 +900,7 @@ class Application(Adw.Application):
         self.skills: Skills | None = None
         self.servers: Servers | None = None
         self.contexts: Contexts | None = None
-        self.skill_list: SkillDetails | None = None
+        self.skill_details: SkillDetails | None = None
         self.saved: SavedRules | None = None
         self.requests: Requests | None = None
         #: What the message box's picker lists, by the sign that opens it.
@@ -1487,9 +1487,9 @@ class Application(Adw.Application):
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
-        if self.skill_list is None or self.harness is None:
+        if self.skill_details is None or self.harness is None:
             return []
-        return self.skill_list.skill_details(self.harness.directory)
+        return self.skill_details.skill_details(self.harness.directory)
 
     def skill_choice(self, skill: str) -> str:
         return skill_choice(self.files, self.home, skill)
@@ -1997,7 +1997,7 @@ class Application(Adw.Application):
         self.skills = engine
         self.servers = engine
         self.contexts = engine
-        self.skill_list = engine
+        self.skill_details = engine
         self.saved = engine
         self.requests = engine
         GLib.idle_add(self._refresh)
