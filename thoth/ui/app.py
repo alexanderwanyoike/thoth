@@ -84,7 +84,12 @@ from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas, open_in_code
-from thoth.ui.changes_presenter import changes_note, questions_dropped, went_back_note
+from thoth.ui.changes_presenter import (
+    changes_note,
+    going_back_view,
+    questions_dropped,
+    went_back_note,
+)
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
@@ -1623,7 +1628,9 @@ class Application(Adw.Application):
 
     def ask_to_go_back(self, turn: Turn, again: bool = False) -> None:
         """Say what going back loses, and go back only on the person's yes."""
-        dialog = going_back_dialog(self.conversation.losing(turn), again=again)
+        dialog = going_back_dialog(
+            going_back_view(self.conversation.turns, turn, again=again)
+        )
         dialog.connect(
             "response",
             lambda _d, response: response == "back" and self.go_back(turn, again),
