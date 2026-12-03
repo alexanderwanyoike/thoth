@@ -22,6 +22,7 @@ from thoth.conversations import (
     Delete,
     Hearing,
     HistoryJobs,
+    HistoryRead,
     LoadHistory,
     OpenPast,
     Queue,
@@ -436,3 +437,27 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
 
     assert gone_back == [("ses_1", "msg_1", 1)]
     assert turn.note == "Osiris is still answering; go back once it is done."
+
+
+def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
+    done: list[tuple[str, str]] = []
+
+    class History(Drawer):
+        def show_history(self, _view: object) -> None:
+            done.append(("shown", ""))
+
+    def load() -> HistoryRead:
+        done.append(("loaded", ""))
+        return HistoryRead([], frozenset())
+
+    jobs = SimpleNamespace(
+        load=SimpleNamespace(load=load),
+        archive=SimpleNamespace(archive=lambda s: done.append(("archived", s))),
+    )
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = History()
+
+    app.archive("ses_1")
+
+    assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
