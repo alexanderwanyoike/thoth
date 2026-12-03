@@ -57,3 +57,24 @@ def sidebar_view(
         ),
         tuple(row(past) for past in loose),
     )
+
+
+@dataclass(frozen=True)
+class DeletingView:
+    """What the dialog asks before a Conversation is deleted."""
+
+    heading: str
+    body: str
+    confirm: str
+
+
+def deleting_view(title: str) -> DeletingView:
+    return DeletingView(
+        heading=f"Delete “{title}”?",
+        body=(
+            "This erases the conversation from opencode and from Osiris, "
+            "and cannot be undone. What it did stays done: a Theme "
+            "applied or a Program made is not removed."
+        ),
+        confirm="Delete",
+    )
