@@ -11,6 +11,14 @@ PATH = "/dev/osiris/HarnessDrawer"
 TIMEOUT = 1000
 
 
+def session_bus() -> Gio.DBusConnection | None:
+    """The session bus connection the window registers on, or none."""
+    try:
+        return Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    except GLib.Error:
+        return None
+
+
 class CinnamonExtension:
     def __init__(self, connection: Callable[[], Gio.DBusConnection | None]) -> None:
         self._connection = connection
