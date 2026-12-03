@@ -14,9 +14,9 @@ def opencode_connector(
     files: FileSystem, identity: Identity, runner: CommandRunner, http: HttpClient
 ) -> Callable[[], Connected]:
     """Each connect finds the service again and builds adapters for it. The
-    config is written first,
-    on each connect: the Engine reloads it when it changes, and a config that
-    cannot be written is then the Engine problem the window shows."""
+    config is written first, on each connect: the Engine reloads it when it
+    changes, and a config that cannot be written is then the Engine problem
+    the window shows. ADR 0004 says how it tells a restart."""
 
     last: Service | None = None
 
@@ -26,7 +26,6 @@ def opencode_connector(
         switch_on_task_list(files, identity.home)
         write_reviewer(files, identity.home)
         service = locate(files, identity, runner)
-        # A restart keeps the address and password; the process is new.
         restarted = service != last
         last = service
         return Connected(
