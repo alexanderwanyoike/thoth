@@ -1695,17 +1695,13 @@ class Application(Adw.Application):
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
         on, which a restart of the drawer lost while the Engine kept them."""
-        requests, harness = self.requests, self.harness
+        requests, hearing = self.requests, self.hearing
 
-        def handled() -> list:
-            found = (harness.handle(event) for event in requests.waiting(session))
-            return [result for result in found if result is not None]
+        def heard() -> None:
+            for event in requests.waiting(session):
+                hearing.heard(event)
 
-        def shown(results: list) -> None:
-            for result in results:
-                self.reports.deliver(result)
-
-        self.background(handled, shown)
+        self.background(heard, lambda _result: None)
 
     def show_all_changes(self) -> None:
         """Every question's changes that made commits, in the order asked, read
