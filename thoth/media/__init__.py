@@ -4,6 +4,8 @@ before the layers are still used directly.
 """
 
 from thoth.media.application import LimitedMaker
+from thoth.media.domain import NotSpent
 from thoth.media.error import MediaError
+from thoth.media.ports import Limit
 
-__all__ = ["LimitedMaker", "MediaError"]
+__all__ = ["Limit", "LimitedMaker", "MediaError", "NotSpent"]

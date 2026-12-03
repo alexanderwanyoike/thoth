@@ -1,21 +1,26 @@
 from collections.abc import Callable
 
+from thoth.media.domain import NotSpent
 from thoth.media.maker import ImageMaker
+from thoth.media.ports import Limit
 
 
 class LimitedMaker:
     """Any image maker, held to the daily limit the person chose. ``limit``
-    gives the limit's counter at each picture, as the person can change it at
-    any time, or nothing when they chose none."""
+    gives the limit at each picture, as the person can change it at any
+    time, or nothing when they chose none."""
 
-    def __init__(
-        self, maker: ImageMaker, limit: Callable[[], Callable[[], None] | None]
-    ) -> None:
+    def __init__(self, maker: ImageMaker, limit: Callable[[], Limit | None]) -> None:
         self._maker = maker
         self._limit = limit
 
     def make(self, description: str, model: str) -> bytes:
-        take = self._limit()
-        if take is not None:
-            take()
-        return self._maker.make(description, model)
+        limit = self._limit()
+        if limit is not None:
+            limit.take()
+        try:
+            return self._maker.make(description, model)
+        except NotSpent:
+            if limit is not None:
+                limit.give_back()
+            raise
