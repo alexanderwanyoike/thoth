@@ -1,0 +1,54 @@
+"""Asking, as the window does it today: a question sent, one queued while an
+answer runs, one sent now to cut in, a queued one taken back, and stop."""
+
+from __future__ import annotations
+
+from .conftest import settle
+from .test_side_by_side import app, asked
+
+
+def test_a_question_asked_is_shown_and_sent_to_the_engine() -> None:
+    stand_in, engine = app()
+
+    stand_in.ask("make it calm")
+
+    assert stand_in.conversation.turns[-1].question == "make it calm"
+    assert settle(lambda: engine.sent == [("ses_1", "make it calm")])
+
+
+def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "make it calm")
+
+    stand_in.ask("and darker")
+
+    assert engine.sent[-1] == ("ses_1", "and darker")
+    assert [waiting.text for waiting in stand_in.conversation.waiting] == ["and darker"]
+
+
+def test_a_question_sent_now_cuts_in_on_the_answer() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "make it calm")
+
+    stand_in.send_now("stop, count to ten")
+
+    assert engine.cut == ["ses_1"]
+
+
+def test_a_queued_question_taken_back_is_withdrawn_from_the_engine() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "make it calm")
+    stand_in.ask("and darker")
+    message = stand_in.conversation.waiting[-1].message
+
+    assert stand_in.unqueue(message) == "and darker"
+    assert settle(lambda: engine.withdrawn == [("ses_1", message)])
+
+
+def test_stop_stops_the_answer_under_way() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "make it calm")
+
+    stand_in.stop()
+
+    assert settle(lambda: engine.stopped == ["ses_1"])

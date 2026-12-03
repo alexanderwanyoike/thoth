@@ -22,7 +22,17 @@ from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
-from thoth.conversations import Change, Hearing
+from thoth.conversations import (
+    Ask,
+    AskingChange,
+    AskingJobs,
+    Change,
+    Hearing,
+    Queue,
+    SendNow,
+    Stop,
+    TakeBack,
+)
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -101,6 +111,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     engine_config = EngineConfigFile(files, home)
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
+    asking_reports = MainLoopReports[AskingChange]()
     given = Given(
         files=files,
         home=home,
@@ -124,6 +135,14 @@ def build(files: FileSystem, identity: Identity) -> Application:
             Programs(files, runner, home), GioLauncher(), program_reports
         ),
         program_reports=program_reports,
+        asking_jobs=AskingJobs(
+            ask=Ask(the_harness, asking_reports),
+            queue=Queue(the_harness, asking_reports),
+            send_now=SendNow(the_harness, asking_reports),
+            take_back=TakeBack(the_harness),
+            stop=Stop(the_harness),
+        ),
+        asking_reports=asking_reports,
     )
     return Application(connection, given)
 

@@ -11,7 +11,7 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
-from thoth.conversations import Change
+from thoth.conversations import AskingChange, AskingJobs, Change
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
@@ -45,6 +45,10 @@ class Given:
     reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
+    #: Ask, queue, send now, take back and stop.
+    asking_jobs: AskingJobs
+    #: Where the window hears what asking did.
+    asking_reports: Subscriptions[AskingChange]
     #: Reads, chooses, keeps and declines skills.
     skill_jobs: SkillWork
     #: Reads, saves and removes the person's MCP servers.
