@@ -66,7 +66,7 @@ from thoth.history import (
     project_program,
 )
 from thoth.notice import notice_of
-from thoth.permissions import Answer, Asking, Requests, SavedRules
+from thoth.permissions import Answer, Asking, Decision, Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
 from thoth.programs import ChangesRead, ProgramChange, WentBack
 from thoth.proposals import Proposal
@@ -900,6 +900,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self.auto_mode_setting = given.auto_mode_setting
+        self.turn_auto_mode = given.turn_auto_mode
         self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
@@ -1652,18 +1653,15 @@ class Application(Adw.Application):
         return self.auto_mode_setting.auto_mode()
 
     def set_auto_mode(self, on: bool) -> None:
-        """Keep the person's choice; the Harness's own tools tell the model when
-        they start, so the tool servers are restarted."""
-        self.auto_mode_setting.turn(on=on)
-        if self.drawer is not None:
-            self.drawer.refresh()
-        self.background(self.harness.restart_tools_once_idle, lambda _r: None)
-        if on:
-            self.background(self.harness.allow_waiting, self._allowed_waiting)
+        turn = self.turn_auto_mode
 
-    def _allowed_waiting(self, decisions) -> None:
-        for decision in decisions:
-            self.reports.deliver(decision)
+        def turned(decisions: list[Decision]) -> None:
+            if self.drawer is not None:
+                self.drawer.refresh()
+            for decision in decisions:
+                self.reports.deliver(decision)
+
+        self.background(lambda: turn.turn(on=on), turned)
 
     def _restored(self, session: str, past) -> Conversation:
         """A past Conversation with its tokens and Program cards, which
