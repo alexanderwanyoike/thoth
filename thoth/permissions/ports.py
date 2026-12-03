@@ -4,7 +4,7 @@ answering them, and the log a policy writes to."""
 from typing import Protocol
 
 from thoth.engine import FormAsked, ToolRequested
-from thoth.permissions.domain import Decision
+from thoth.permissions.domain import Answer, Decision
 from thoth.saved_rules import SavedRule
 
 
@@ -27,6 +27,14 @@ class Allows(Protocol):
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, what already waits on a card."""
+        ...
+
+
+class AnswersRequests(Protocol):
+    def answer(
+        self, session: str, request: str, answer: Answer, reply: str = ""
+    ) -> Decision | None:
+        """Answer a card; None when nothing is waiting under it."""
         ...
 
 
