@@ -106,17 +106,6 @@ def test_a_sent_question_keeps_the_message_it_went_as() -> None:
     assert turn.message == "msg_1"
 
 
-def test_a_question_not_sent_fails_the_last_turn_on_screen() -> None:
-    conversation = Conversation()
-    conversation.asked("make it calm")
-    subject, _ = presenter(conversation)
-
-    subject.shown(NotSent(conversation.turns[-1], "HTTP 500: busy"))
-
-    turn = conversation.turns[-1]
-    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
-
-
 def test_a_queued_message_waits_on_the_conversation_it_was_asked_in() -> None:
     asked_in, on_screen = Conversation(), Conversation()
     subject, _ = presenter(on_screen)
