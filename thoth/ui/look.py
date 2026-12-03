@@ -8,9 +8,9 @@ current Theme in a file, and the Skin is named in another, so watching both
 is all a live retint needs.
 """
 
-import sys
 from pathlib import Path
 
+import engine
 from gi.repository import Gdk, Gio, Gtk, GtkSource
 from osiris.apps.theme_scheme import ThemeScheme
 from osiris.apps.user_css import UserCss
@@ -29,12 +29,6 @@ from thoth.style import (
 
 # The repository, or /usr/share/thoth/lib on a machine.
 REPO = Path(__file__).resolve().parents[2]
-for candidate in (REPO / "shell" / "themes", Path("/usr/share/osiris/themes")):
-    if candidate.is_dir():
-        sys.path.insert(0, str(candidate))
-        break
-
-import engine  # noqa: E402 - Osiris's theme engine is on the path only now
 
 FALLBACK_THEME = "osiris-obsidian"
 
