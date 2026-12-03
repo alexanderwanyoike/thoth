@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from osiris.apps import tools_command
@@ -88,15 +89,10 @@ def harness(
     log: HarnessLog,
     engine: Engine,
     model: ModelRef | None,
+    policy: Callable[[], RequestPolicy],
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
-
-    # Auto mode allows through the Harness, so the policies are built after
-    # it; the Harness reaches them only once a request comes.
-    def policy() -> RequestPolicy:
-        return policies.current()
-
-    the_harness = Harness(
+    return Harness(
         engine,
         log,
         model,
@@ -108,10 +104,6 @@ def harness(
         policy=policy,
         connected=False,
     )
-    policies = Policies(
-        AutoModeFile(files, home), AutoMode(the_harness, log), AskThePerson(log)
-    )
-    return the_harness
 
 
 def build(files: FileSystem, identity: Identity) -> Application:
@@ -128,7 +120,18 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     models = load_models(files, home)
     not_connected = NotConnected()
-    the_harness = harness(files, home, log, not_connected.engine, models.default)
+
+    # Auto mode allows through the Harness, so the policies are built after
+    # it; the Harness reaches them only once a request comes.
+    def policy() -> RequestPolicy:
+        return policies.current()
+
+    the_harness = harness(
+        files, home, log, not_connected.engine, models.default, policy
+    )
+    policies = Policies(
+        AutoModeFile(files, home), AutoMode(the_harness, log), AskThePerson(log)
+    )
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
     reports = MainLoopReports[Change]()
