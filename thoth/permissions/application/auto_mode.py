@@ -23,5 +23,5 @@ class AutoMode:
             requested.session, requested.action, requested.resources, requested.call
         )
 
-    def turned_on(self) -> list[Decision]:
+    def came_into_force(self) -> list[Decision]:
         return self._harness.allow_waiting()

@@ -39,6 +39,10 @@ class RequestPolicy(Protocol):
         """Answer a request at once, or hold it for the person."""
         ...
 
+    def came_into_force(self) -> list[Decision]:
+        """Answer what already waits, now this policy is the one in force."""
+        ...
+
 
 class AutoModeSetting(Protocol):
     def auto_mode(self) -> bool:

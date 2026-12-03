@@ -17,4 +17,4 @@ class TurnAutoMode:
         Auto mode is on, so the tool servers start again."""
         self._setting.turn(on=on)
         self._harness.restart_tools_once_idle()
-        return self._policies.current().turned_on()
+        return self._policies.current().came_into_force()

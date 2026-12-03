@@ -25,6 +25,6 @@ class AskThePerson:
             requested.patterns,
         )
 
-    def turned_on(self) -> list[Decision]:
+    def came_into_force(self) -> list[Decision]:
         """What waits stays with the person."""
         return []
