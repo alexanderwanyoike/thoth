@@ -9,6 +9,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
@@ -32,16 +33,18 @@ from thoth.engine import (
     ToolCalled,
     ToolRequested,
 )
-from thoth.harness import (
-    DENIED,
-    REFUSED,
+from thoth.harness import DENIED, REFUSED, Harness
+from thoth.log import LOG_FILE, HarnessLog
+from thoth.permissions import (
     Allowed,
     Answer,
     Asking,
-    Harness,
+    AskThePerson,
+    AutoMode,
+    Decision,
+    Policies,
     Refused,
 )
-from thoth.log import LOG_FILE, HarnessLog
 from thoth.picker import Entry, Reference
 
 HOME = Path("/home/tester")
@@ -173,8 +176,10 @@ def harness(
         model,
         directory=HOME,
         tools=(("osiris", ["python3", "tool_server.py"]),),
-        auto_mode=lambda: bool(allowed and allowed[0]),
+        policy=lambda: policies.current(),
     )
+    setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
+    policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
 
 
@@ -1241,3 +1246,31 @@ def not_yet_connected() -> Harness:
         directory=HOME,
         connected=False,
     )
+
+
+def test_a_request_is_answered_by_the_policy_in_force() -> None:
+    engine, files = FakeEngine(), FakeFileSystem()
+    decided = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    asked: list[ToolRequested] = []
+
+    class Policy:
+        def request(self, requested: ToolRequested) -> Allowed:
+            asked.append(requested)
+            return decided
+
+        def came_into_force(self) -> list[Decision]:
+            return []
+
+    policy = Policy()
+    subject = Harness(
+        engine,
+        HarnessLog(files, HOME / LOG_FILE),
+        GPT,
+        directory=HOME,
+        policy=lambda: policy,
+    )
+    subject.ask("hello")
+    requested = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+
+    assert subject.handle(requested) is decided
+    assert asked == [requested]

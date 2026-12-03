@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from osiris.apps import tools_command
@@ -46,13 +47,20 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import (
+    AskThePerson,
+    AutoMode,
+    Policies,
+    RequestPolicy,
+    TurnAutoMode,
+)
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
-from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
@@ -87,6 +95,7 @@ def harness(
     log: HarnessLog,
     engine: Engine,
     model: ModelRef | None,
+    policy: Callable[[], RequestPolicy],
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
     return Harness(
@@ -98,7 +107,7 @@ def harness(
             (TOOLS, tools_command.command(files, sys.executable, REPO)),
             (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
         ),
-        auto_mode=lambda: auto_mode_on(files, home),
+        policy=policy,
         connected=False,
     )
 
@@ -117,7 +126,17 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     models = load_models(files, home)
     not_connected = NotConnected()
-    the_harness = harness(files, home, log, not_connected.engine, models.default)
+
+    # Auto mode allows through the Harness, so the policies are built after
+    # it; the Harness reaches them only once a request comes.
+    def policy() -> RequestPolicy:
+        return policies.current()
+
+    the_harness = harness(
+        files, home, log, not_connected.engine, models.default, policy
+    )
+    auto_mode = AutoModeFile(files, home)
+    policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
     reports = MainLoopReports[Change]()
@@ -132,6 +151,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         uid=identity.uid,
         models=models,
         unread=unread,
+        auto_mode_setting=auto_mode,
+        turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),

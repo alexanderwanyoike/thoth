@@ -5,6 +5,38 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.permissions.ports import Requests, SavedRules
+from thoth.permissions.application import (
+    AskThePerson,
+    AutoMode,
+    Policies,
+    TurnAutoMode,
+)
+from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
+from thoth.permissions.ports import (
+    Allows,
+    AutoModeSetting,
+    Logs,
+    RequestPolicy,
+    Requests,
+    RestartsTools,
+    SavedRules,
+)
 
-__all__ = ["Requests", "SavedRules"]
+__all__ = [
+    "Allowed",
+    "Allows",
+    "Answer",
+    "AskThePerson",
+    "Asking",
+    "AutoMode",
+    "AutoModeSetting",
+    "Decision",
+    "Logs",
+    "Policies",
+    "Refused",
+    "RequestPolicy",
+    "Requests",
+    "RestartsTools",
+    "SavedRules",
+    "TurnAutoMode",
+]

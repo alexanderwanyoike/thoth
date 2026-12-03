@@ -60,13 +60,13 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.harness import Answer, Asking, Harness
+from thoth.harness import Harness
 from thoth.history import (
     CODE_DIR,
     project_program,
 )
 from thoth.notice import notice_of
-from thoth.permissions import Requests, SavedRules
+from thoth.permissions import Answer, Asking, Decision, Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
 from thoth.programs import ChangesRead, ProgramChange, WentBack
 from thoth.proposals import Proposal
@@ -79,7 +79,6 @@ from thoth.status import Status, status_of
 from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
-from thoth.trust import auto_mode_on, turn_auto_mode
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
@@ -900,6 +899,8 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
+        self.auto_mode_setting = given.auto_mode_setting
+        self.turn_auto_mode = given.turn_auto_mode
         self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
@@ -1649,19 +1650,16 @@ class Application(Adw.Application):
 
     @property
     def in_auto_mode(self) -> bool:
-        return auto_mode_on(self.files, self.home)
+        return self.auto_mode_setting.auto_mode()
 
     def set_auto_mode(self, on: bool) -> None:
-        """Keep the person's choice; the Harness's own tools tell the model when
-        they start, so the tool servers are restarted."""
-        turn_auto_mode(self.files, self.home, on=on)
+        self.turn_auto_mode.keep(on=on)
         if self.drawer is not None:
             self.drawer.refresh()
-        self.background(self.harness.restart_tools_once_idle, lambda _r: None)
-        if on:
-            self.background(self.harness.allow_waiting, self._allowed_waiting)
+        self.background(self.turn_auto_mode.free, self._freed)
+        self.background(self.turn_auto_mode.restart, lambda _r: None)
 
-    def _allowed_waiting(self, decisions) -> None:
+    def _freed(self, decisions: list[Decision]) -> None:
         for decision in decisions:
             self.reports.deliver(decision)
 

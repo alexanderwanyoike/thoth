@@ -38,6 +38,14 @@ from thoth.log import HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import (
+    Allowed,
+    AskThePerson,
+    AutoMode,
+    Policies,
+    TurnAutoMode,
+)
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
 from thoth.settings import Models
@@ -65,6 +73,7 @@ def given(
     asking_reports: object | None = None,
     going_back: object | None = None,
     history_jobs: object | None = None,
+    turn_auto_mode: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -76,6 +85,7 @@ def given(
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()
     unread = Unread(UnreadFile(files, HOME))
+    setting = AutoModeFile(files, HOME)
     return Given(
         files=files,
         home=HOME,
@@ -84,6 +94,13 @@ def given(
         uid=1000,
         models=Models(default=None, fallback=None),
         unread=unread,
+        auto_mode_setting=setting,
+        turn_auto_mode=turn_auto_mode
+        or TurnAutoMode(
+            setting,
+            harness,
+            Policies(setting, AutoMode(harness, log), AskThePerson(log)),
+        ),
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
@@ -527,3 +544,43 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
     chosen[0](None, "delete")
 
     assert deleted == ["ses_1"]
+
+
+def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
+    """Kept on the main loop, so two quick clicks land in the order made;
+    freeing and restarting are jobs of their own, so one failing cannot
+    stop the other."""
+    allowed = Allowed("ses_2", "edit", ("a.txt",))
+    done: list[str] = []
+
+    def keep(*, on: bool) -> None:
+        done.append(f"kept {on}")
+
+    def free() -> list[Allowed]:
+        done.append("freed")
+        return [allowed]
+
+    class Redrawn(Drawer):
+        def refresh(self) -> None:
+            done.append("redrawn")
+
+    reports = SimpleNamespace(delivered=[])
+    reports.deliver = reports.delivered.append
+    reports.subscribe = lambda *_subscribers: None
+    use_case = SimpleNamespace(
+        keep=keep, free=free, restart=lambda: done.append("restarted")
+    )
+    app = main.Application(
+        FakeConnection(), given(turn_auto_mode=use_case, reports=reports)
+    )
+    later: list[tuple[object, object]] = []
+    app.background = lambda work, then: later.append((work, then))
+    app.drawer = Redrawn()
+
+    app.set_auto_mode(True)
+    assert (done, len(later)) == (["kept True", "redrawn"], 2)
+
+    for work, then in later:
+        then(work())
+    assert sorted(done[2:]) == ["freed", "restarted"]
+    assert reports.delivered == [allowed]

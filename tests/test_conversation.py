@@ -24,8 +24,8 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.harness import Allowed, Asking, Refused
 from thoth.log import Change
+from thoth.permissions import Allowed, Asking, Refused
 from thoth.tasks import Progress, Task
 
 S = "ses_1"

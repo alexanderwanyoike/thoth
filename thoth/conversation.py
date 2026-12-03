@@ -24,9 +24,9 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.harness import Allowed, Asking, Decision, Refused
 from thoth.log import Change
 from thoth.markdown import next_step
+from thoth.permissions import Allowed, Asking, Decision, Refused
 from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, Task, tasks_of

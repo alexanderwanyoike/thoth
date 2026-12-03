@@ -6,8 +6,7 @@ import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
-from enum import Enum
+from dataclasses import asdict
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -30,6 +29,15 @@ from thoth.engine import (
     ToolRequested,
 )
 from thoth.log import HarnessLog
+from thoth.permissions import (
+    Allowed,
+    Answer,
+    Asking,
+    AskThePerson,
+    Decision,
+    Refused,
+    RequestPolicy,
+)
 from thoth.picker import Reference
 from thoth.titles import title_of
 
@@ -41,58 +49,14 @@ REFUSED = (
 )
 
 
-@dataclass(frozen=True)
-class Allowed:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-
-
-@dataclass(frozen=True)
-class Refused:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    reason: str = ""
-
-
 #: The Engine's tool for running a command: opencode 2.0 names it shell, and
 #: 1.x named it bash.
 COMMAND_ACTIONS = frozenset({"shell", "bash"})
 _SUDO = re.compile(r"\bsudo\b")
 
 
-@dataclass(frozen=True)
-class Asking:
-    """An action the Engine's rules ask about, held until the person answers its
-    card."""
-
-    session: str
-    request: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    #: Patterns that would allow it again without asking, as the Engine suggests.
-    patterns: tuple[str, ...] = ()
-
-
-class Answer(Enum):
-    """The person's answer to a card."""
-
-    ONCE = "once"
-    #: Left to the Engine, which keeps allowing it in the Project.
-    ALWAYS = "always"
-    DENY = "deny"
-
-
 #: The rule a step the person denied shows.
 DENIED = "You said no"
-
-
-#: What the Harness decided about a ``ToolRequested``, passed on in its place.
-Decision = Allowed | Refused | Asking
 
 
 class Harness:
@@ -104,7 +68,7 @@ class Harness:
         *,
         directory: Path,
         tools: Sequence[tuple[str, list[str]]] = (),
-        auto_mode: Callable[[], bool] = lambda: False,
+        policy: Callable[[], RequestPolicy] | None = None,
         connected: bool = True,
     ) -> None:
         """``directory`` is where a Conversation with no Project runs. A
@@ -134,7 +98,9 @@ class Harness:
         #: Sessions working on a question, served whichever one is on screen,
         #: and the folder each runs in.
         self._running: dict[str, Path] = {}
-        self._auto_mode = auto_mode
+        asking = AskThePerson(log)
+        #: How a request is answered now: Auto mode or asking the person.
+        self._policy = policy or (lambda: asking)
         #: Each session's latest command: when it was noted, counted across
         #: sessions, and whether it runs sudo.
         self._last_command: dict[str, tuple[int, bool]] = {}
@@ -434,6 +400,21 @@ class Harness:
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
 
+    def _requested(self, requested: ToolRequested) -> Decision:
+        """Answered by the policy in force; one held for the person waits for
+        their card."""
+        decision = self._policy().request(requested)
+        if isinstance(decision, Asking):
+            self._waiting[(decision.session, decision.request)] = decision
+        return decision
+
+    def allow_once(self, requested: ToolRequested) -> None:
+        """Tell the Engine to run it once; a command is noted first, so its
+        sudo finds its session as soon as it starts."""
+        if requested.action in COMMAND_ACTIONS:
+            self._noted_command(requested.session, requested.resources)
+        self._reply(requested.session, requested.request, Reply.ONCE, "")
+
     def _ended(self, event: Event) -> None:
         """A session that ends is no longer running, unless it was cut in on:
         the Engine goes on with the message at once."""
@@ -469,30 +450,8 @@ class Harness:
                 )
             case ToolCalled():
                 self._called(event)
-            case ToolRequested(session, request, action, resources, call) if (
-                self._auto_mode()
-            ):
-                if action in COMMAND_ACTIONS:
-                    self._noted_command(session, resources)
-                self._reply(session, request, Reply.ONCE, "")
-                self._log.write(
-                    "allowed",
-                    session=session,
-                    action=action,
-                    resources=list(resources),
-                    by="auto mode",
-                )
-                return Allowed(session, action, resources, call)
-            case ToolRequested(session, request, action, resources, call, patterns):
-                asking = Asking(session, request, action, resources, call, patterns)
-                self._waiting[(session, request)] = asking
-                self._log.write(
-                    "asked",
-                    session=session,
-                    action=action,
-                    resources=list(resources),
-                )
-                return asking
+            case ToolRequested():
+                return self._requested(event)
             case Failed(session, message):
                 self._log.write("failed", session=session, message=message)
             case Stopped(session):

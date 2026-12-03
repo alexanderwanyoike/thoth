@@ -14,6 +14,7 @@ from osiris.provision.upgrade import Upgrade
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.permissions import AutoModeSetting, TurnAutoMode
 from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
@@ -34,6 +35,10 @@ class Given:
     #: The Default and Fallback models as saved when Thoth started.
     models: Models
     unread: Unread
+    #: Whether the person has turned Auto mode on.
+    auto_mode_setting: AutoModeSetting
+    #: Turns Auto mode on or off and says what that freed.
+    turn_auto_mode: TurnAutoMode
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgrade, ...]
     log: HarnessLog
