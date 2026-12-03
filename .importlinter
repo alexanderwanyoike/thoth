@@ -93,7 +93,6 @@ containers =
     thoth.permissions
     thoth.tools
     thoth.accounts
-    thoth.media
     thoth.log
     thoth.engine
 layers =
@@ -102,8 +101,20 @@ layers =
     (ports)
     (domain)
 exhaustive = true
-# media's files from before the layers. They leave this list as the media
-# card moves them into layers.
+
+[importlinter:contract:layers-in-media]
+name = media's layers import only the layers below them
+type = layers
+containers =
+    thoth.media
+layers =
+    (adapters)
+    (application)
+    (ports)
+    (domain)
+exhaustive = true
+# media's files from before the layers, in a contract of its own so the
+# names stay exempt in media only. They leave as the media card moves them.
 exhaustive_ignores =
     catalog
     connected
@@ -207,3 +218,23 @@ protected_modules =
 allowed_importers =
     thoth.engine
     thoth.bootstrap
+
+# A module's own __init__ is open to every module, so it must not import its
+# adapters either; otherwise it could pass them on past the protected
+# contracts above.
+[importlinter:contract:only-bootstrap-builds-adapters]
+name = Only the composition root imports adapters
+type = forbidden
+source_modules =
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
+forbidden_modules =
+    thoth.*.adapters
+    thoth.*.adapters.**
+as_packages = False
