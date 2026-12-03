@@ -39,6 +39,16 @@ class DailyLimit:
         if self._used(day) > self._images:
             raise self._reached()
 
+    def give_back(self) -> None:
+        """Uncount today's last picture, which was not spent."""
+        day = self._today().isoformat()
+        lines = self._files.read(self._usage).splitlines()
+        if day in lines:
+            lines.reverse()
+            lines.remove(day)
+            lines.reverse()
+            self._files.write(self._usage, "".join(f"{line}\n" for line in lines))
+
     def _reached(self) -> MediaError:
         pictures = "picture" if self._images == 1 else "pictures"
         return MediaError(
