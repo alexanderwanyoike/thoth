@@ -194,6 +194,20 @@ class Harness:
                 self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
 
+    def reconnect(self, engine: Engine) -> None:
+        """Go on with a restarted Engine service. It keeps its sessions, so the
+        Conversation goes on; what the old service held is gone with it: the
+        answers it was running, the actions held for the person, and its tool
+        servers."""
+        with self._attaching:
+            self._engine = engine
+            self._tools_in.clear()
+        self._running.clear()
+        self._waiting.clear()
+        self._cutting_in.clear()
+        self._last_command.clear()
+        self._restart_when_idle = False
+
     def restart_tools(self) -> None:
         """Attach every tool server again where it runs now; other folders get
         fresh ones when next used."""
