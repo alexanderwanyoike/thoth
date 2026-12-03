@@ -12,6 +12,10 @@ class ProgramState:
     busy: str | None = None
     problem: str | None = None
 
+    def __post_init__(self) -> None:
+        if self.busy is not None and self.problem is not None:
+            raise ValueError("A Program is busy or failed, not both")
+
     def started(self, reason: str) -> ProgramState:
         if self.busy is not None:
             raise ProgramBusy(self.busy)
@@ -26,7 +30,9 @@ class ProgramState:
         return ProgramState(problem=problem)
 
     def fixed(self) -> ProgramState:
-        return ProgramState(busy=self.busy)
+        if self.problem is None:
+            raise ValueError("Only a failed Program can be fixed")
+        return ProgramState()
 
     def _must_be_busy(self) -> None:
         if self.busy is None:
