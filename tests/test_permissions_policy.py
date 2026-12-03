@@ -4,7 +4,7 @@ and otherwise the person is asked."""
 from __future__ import annotations
 
 from thoth.engine import Reply, ToolRequested
-from thoth.permissions import Allowed, Asking, AskThePerson, AutoMode
+from thoth.permissions import Allowed, Asking, AskThePerson, AutoMode, Policies
 
 REQUEST = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1", ("ls *",))
 
@@ -56,3 +56,21 @@ def test_asking_the_person_holds_the_request_for_them_and_logs_it() -> None:
     assert log.lines == [
         ("asked", {"session": "ses_1", "action": "shell", "resources": ["ls /etc"]})
     ]
+
+
+class Setting:
+    def __init__(self, on: bool) -> None:
+        self.on = on
+
+    def auto_mode(self) -> bool:
+        return self.on
+
+
+def test_the_policy_in_force_is_auto_mode_only_while_it_is_turned_on() -> None:
+    auto, ask = AutoMode(Engine(), Log()), AskThePerson(Log())
+    setting = Setting(on=True)
+    policies = Policies(setting, auto, ask)
+
+    assert policies.current() is auto
+    setting.on = False
+    assert policies.current() is ask
