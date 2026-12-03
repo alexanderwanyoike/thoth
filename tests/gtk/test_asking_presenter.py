@@ -5,10 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from thoth.ui.asking_presenter import AskingPresenter
-
 from thoth.conversation import Conversation, State
 from thoth.conversations import AskingJobs, NotSent, Queued, Sent
+from thoth.ui.asking_presenter import AskingPresenter
 
 
 class Jobs:
@@ -126,3 +125,15 @@ def test_a_queued_message_waits_on_the_conversation_it_was_asked_in() -> None:
 
     assert [w.text for w in asked_in.waiting] == ["and darker"]
     assert on_screen.waiting == []
+
+
+def test_a_question_sent_or_refused_is_settled_and_a_queued_one_is_not() -> None:
+    """The window brings back its sidebar and Entry point once a question is
+    settled."""
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
+    subject, _ = presenter(conversation)
+
+    assert subject.shown(Sent(turn, "msg_1")) is True
+    assert subject.shown(NotSent("HTTP 500: busy")) is True
+    assert subject.shown(Queued(conversation, "msg_2", "and darker")) is False
