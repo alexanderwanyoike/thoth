@@ -47,7 +47,13 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.permissions import AskThePerson, AutoMode, Policies, RequestPolicy
+from thoth.permissions import (
+    AskThePerson,
+    AutoMode,
+    Policies,
+    RequestPolicy,
+    TurnAutoMode,
+)
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
 from thoth.settings import load_models
@@ -129,9 +135,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
     the_harness = harness(
         files, home, log, not_connected.engine, models.default, policy
     )
-    policies = Policies(
-        AutoModeFile(files, home), AutoMode(the_harness, log), AskThePerson(log)
-    )
+    auto_mode = AutoModeFile(files, home)
+    policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
     reports = MainLoopReports[Change]()
@@ -146,7 +151,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         uid=identity.uid,
         models=models,
         unread=unread,
-        auto_mode_setting=AutoModeFile(files, home),
+        auto_mode_setting=auto_mode,
+        turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),

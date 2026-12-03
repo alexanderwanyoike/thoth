@@ -38,6 +38,7 @@ from thoth.log import HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import AskThePerson, AutoMode, Policies, TurnAutoMode
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
@@ -66,6 +67,7 @@ def given(
     asking_reports: object | None = None,
     going_back: object | None = None,
     history_jobs: object | None = None,
+    turn_auto_mode: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -77,6 +79,7 @@ def given(
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()
     unread = Unread(UnreadFile(files, HOME))
+    setting = AutoModeFile(files, HOME)
     return Given(
         files=files,
         home=HOME,
@@ -85,7 +88,13 @@ def given(
         uid=1000,
         models=Models(default=None, fallback=None),
         unread=unread,
-        auto_mode_setting=AutoModeFile(files, HOME),
+        auto_mode_setting=setting,
+        turn_auto_mode=turn_auto_mode
+        or TurnAutoMode(
+            setting,
+            harness,
+            Policies(setting, AutoMode(harness, log), AskThePerson(log)),
+        ),
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
