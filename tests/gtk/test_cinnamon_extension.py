@@ -4,6 +4,7 @@ drawer, and says when it does not answer."""
 from __future__ import annotations
 
 from gi.repository import GLib
+
 from thoth.ui.cinnamon_extension import BUS, PATH, CinnamonExtension
 
 
