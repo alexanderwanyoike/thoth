@@ -1361,17 +1361,10 @@ class Application(Adw.Application):
         self._refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
-        return self.saved.saved_rules()
+        return self.permission_jobs.saved_rules.rules(self.saved)
 
     def remove_saved_rule(self, rule: SavedRule) -> None:
-        """Take back what Always allow here saved: the Engine asks again."""
-        self.saved.remove_saved_rule(rule.id)
-        self.log.write(
-            "rule-removed",
-            action=rule.action,
-            resource=rule.resource,
-            project=str(rule.project) if rule.project else None,
-        )
+        self.permission_jobs.saved_rules.remove(self.saved, rule)
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
