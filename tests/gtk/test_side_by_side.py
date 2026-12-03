@@ -13,14 +13,21 @@ from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
 from thoth.conversations import (
+    Archive,
     Ask,
     AskingJobs,
+    Delete,
     Hearing,
+    HistoryJobs,
+    LoadHistory,
+    OpenPast,
     Queue,
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
+from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -37,7 +44,6 @@ from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.placement import Placement
-from thoth.unread import Unread
 
 from .conftest import now
 
@@ -106,7 +112,7 @@ def app() -> tuple[App, FakeEngine]:
         background=now,
         histories=0,
         canvases=0,
-        unread=Unread(files, HOME),
+        unread=Unread(UnreadFile(files, HOME)),
         sent=[],
         withdrawn=[],
         waiting=None,
@@ -153,6 +159,19 @@ def app() -> tuple[App, FakeEngine]:
             ),
             resume=lambda session: stand_in.harness.resume(session),
         )
+    )
+    harness_then = SimpleNamespace(
+        conversations=lambda: stand_in.harness.conversations(),
+        move=lambda session, folder: stand_in.harness.move(session, folder),
+        resume=lambda session: stand_in.harness.resume(session),
+        archive=lambda session: stand_in.harness.archive(session),
+        delete=lambda session: stand_in.harness.delete(session),
+    )
+    stand_in.history_jobs = HistoryJobs(
+        load=LoadHistory(harness_then, log, files.exists, HOME),
+        open=OpenPast(harness_then, stand_in.unread),
+        archive=Archive(harness_then, stand_in.unread),
+        delete=Delete(harness_then, stand_in.unread),
     )
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.

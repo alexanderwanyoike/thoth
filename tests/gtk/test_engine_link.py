@@ -16,14 +16,23 @@ from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
+    Archive,
     Ask,
     AskingJobs,
+    Delete,
     Hearing,
+    HistoryJobs,
+    HistoryRead,
+    LoadHistory,
+    OpenPast,
     Queue,
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
+from thoth.conversations.adapters.unread_file import UnreadFile
+from thoth.engine import PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -40,7 +49,6 @@ from thoth.ui import app as main
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
-from thoth.unread import Unread
 
 from .conftest import settle
 
@@ -56,6 +64,7 @@ def given(
     extension: object | None = None,
     asking_reports: object | None = None,
     going_back: object | None = None,
+    history_jobs: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -66,6 +75,7 @@ def given(
     )
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()
+    unread = Unread(UnreadFile(files, HOME))
     return Given(
         files=files,
         home=HOME,
@@ -73,7 +83,7 @@ def given(
         processes=FakeProcesses({}),
         uid=1000,
         models=Models(default=None, fallback=None),
-        unread=Unread(files, HOME),
+        unread=unread,
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
@@ -101,6 +111,13 @@ def given(
             send_now=SendNow(harness, asking),
             take_back=TakeBack(harness),
             stop=Stop(harness),
+        ),
+        history_jobs=history_jobs
+        or HistoryJobs(
+            load=LoadHistory(harness, log, files.exists, HOME),
+            open=OpenPast(harness, unread),
+            archive=Archive(harness, unread),
+            delete=Delete(harness, unread),
         ),
         asking_reports=asking,
         changes=ShowChanges(
@@ -421,3 +438,92 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
 
     assert gone_back == [("ses_1", "msg_1", 1)]
     assert turn.note == "Osiris is still answering; go back once it is done."
+
+
+def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
+    done: list[tuple[str, str]] = []
+
+    class History(Drawer):
+        def show_history(self, _view: object) -> None:
+            done.append(("shown", ""))
+
+    def load() -> HistoryRead:
+        done.append(("loaded", ""))
+        return HistoryRead([], frozenset())
+
+    jobs = SimpleNamespace(
+        load=SimpleNamespace(load=load),
+        archive=SimpleNamespace(archive=lambda s: done.append(("archived", s))),
+    )
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = History()
+
+    app.archive("ses_1")
+
+    assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
+
+
+class QuietDrawer(Drawer):
+    def clear(self) -> None:
+        pass
+
+    def show_history(self, _view: object) -> None:
+        pass
+
+
+def history_window(jobs: object) -> main.Application:
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = QuietDrawer()
+    app.withdraw_notification = lambda _session: None
+    app.update_canvas = lambda: None
+    app.restore_waiting = lambda _session: None
+    return app
+
+
+def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> None:
+    opened: list[str] = []
+
+    def open_past(session: str) -> list[PastTurn]:
+        opened.append(session)
+        return [PastTurn("Make a timer", "Made it.", None)]
+
+    app = history_window(
+        SimpleNamespace(
+            open=SimpleNamespace(open=open_past),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.open_past("ses_1")
+
+    assert opened == ["ses_1"]
+    assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
+
+
+def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen: list[object] = []
+
+    class Dialog:
+        def connect(self, _signal: str, handler: object) -> None:
+            chosen.append(handler)
+
+        def present(self, _parent: object) -> None:
+            pass
+
+    monkeypatch.setattr(main, "deleting_dialog", lambda _view: Dialog())
+    deleted: list[str] = []
+    app = history_window(
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=deleted.append),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, "delete")
+
+    assert deleted == ["ses_1"]

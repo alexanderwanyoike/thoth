@@ -42,7 +42,13 @@ from thoth.connectors import (
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, Turn
-from thoth.conversations import AskingChange, Change, Contexts
+from thoth.conversations import (
+    AskingChange,
+    Change,
+    Contexts,
+    HistoryRead,
+    becomes_unread,
+)
 from thoth.engine import (
     Event,
     Failed,
@@ -57,8 +63,6 @@ from thoth.engine import (
 from thoth.harness import Answer, Asking, Harness
 from thoth.history import (
     CODE_DIR,
-    group,
-    misplaced,
     project_program,
 )
 from thoth.notice import notice_of
@@ -91,10 +95,12 @@ from thoth.ui.changes_presenter import (
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.form_card import FormCard
 from thoth.ui.given import Given
 from thoth.ui.going_back import going_back_dialog
+from thoth.ui.history_presenter import SidebarView, deleting_view, sidebar_view
 from thoth.ui.look import Look
 from thoth.ui.media_section import MediaSection
 from thoth.ui.model_menu import ModelMenu
@@ -109,7 +115,6 @@ from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
-from thoth.unread import becomes_unread
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 
@@ -717,13 +722,8 @@ class Drawer(Gtk.ApplicationWindow):
         toggle = self.canvas_toggle
         self.canvas.set_visible(toggle.get_visible() and toggle.get_active())
 
-    def show_history(self, projects, loose) -> None:
-        self.sidebar.show_history(
-            projects,
-            loose,
-            getattr(self.app, "session", None),
-            getattr(self.app, "statuses", {}),
-        )
+    def show_history(self, view: SidebarView) -> None:
+        self.sidebar.show_history(view)
 
     def clear(self) -> None:
         for view in self.views:
@@ -900,6 +900,7 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
+        self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
         self.reports.subscribe(*self._subscribers())
@@ -1334,25 +1335,19 @@ class Application(Adw.Application):
         return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
-        harness, log, home, files = self.harness, self.log, self.home, self.files
+        load = self.history_jobs.load
 
-        def gather():
-            pasts = harness.conversations()
-            # Conversations from before the Harness moved them itself.
-            moves = misplaced(pasts, log.programs_worked_on(), home, files.exists)
-            for session, folder in moves:
-                harness.move(session, folder)
-            moved = {session for session, _folder in moves}
-            return (harness.conversations() if moves else pasts), moved
-
-        def show(found) -> None:
-            pasts, moved = found
-            self.pasts = pasts
-            self.drawer.show_history(*group(pasts, home))
-            if self.session in moved:
+        def show(read: HistoryRead) -> None:
+            self.pasts = read.pasts
+            self.drawer.show_history(
+                sidebar_view(
+                    read.pasts, self.home, current=self.session, statuses=self.statuses
+                )
+            )
+            if self.session in read.moved:
                 self.update_panel()
 
-        self.background(gather, show)
+        self.background(load.load, show)
 
     def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
         decided = self.skill_jobs.decided(proposal.name)
@@ -1513,34 +1508,23 @@ class Application(Adw.Application):
         self.background(gather, show)
 
     def archive(self, session: str) -> None:
-        harness = self.harness
+        archive = self.history_jobs.archive
 
-        def archived(_result) -> None:
-            self._mark_read(session)
+        def archived(_result: None) -> None:
+            self.withdraw_notification(session)
             self.load_history()
 
-        self.background(lambda: harness.archive(session), archived)
+        self.background(lambda: archive.archive(session), archived)
 
     def ask_to_delete(self, session: str, title: str) -> None:
-        dialog = Adw.AlertDialog(
-            heading=f"Delete “{title}”?",
-            body=(
-                "This erases the conversation from opencode and from Osiris, "
-                "and cannot be undone. What it did stays done: a Theme "
-                "applied or a Program made is not removed."
-            ),
-        )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("delete", "Delete")
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_close_response("cancel")
+        dialog = deleting_dialog(deleting_view(title))
 
         def chosen(_dialog, response: str) -> None:
             if response != "delete":
                 return
-            harness, on_screen = self.harness, session == self.session
+            delete, on_screen = self.history_jobs.delete, session == self.session
             self.background(
-                lambda: harness.delete(session),
+                lambda: delete.delete(session),
                 lambda _r: self._deleted(session, on_screen=on_screen),
             )
 
@@ -1549,7 +1533,7 @@ class Application(Adw.Application):
 
     def _deleted(self, session: str, *, on_screen: bool) -> None:
         self.backgrounded.pop(session, None)
-        self._mark_read(session)
+        self.withdraw_notification(session)
         if on_screen:
             self.conversation = Conversation()
             self.drawer.clear()
@@ -1560,8 +1544,8 @@ class Application(Adw.Application):
     def open_past(self, session: str) -> None:
         if session == self.session or not self._leave():
             return
-        self._mark_read(session)
-        harness = self.harness
+        self.withdraw_notification(session)
+        past_open = self.history_jobs.open
         # Shown at once and kept by its session until the Harness has made it
         # current, so its events reach it while resume is under way.
         live = self.backgrounded.get(session)
@@ -1581,7 +1565,7 @@ class Application(Adw.Application):
             self.update_canvas()
             self.restore_waiting(session)
 
-        self.background(lambda: harness.resume(session), opened)
+        self.background(lambda: past_open.open(session), opened)
 
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
