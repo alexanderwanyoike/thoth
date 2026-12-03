@@ -8,6 +8,7 @@ from gi.repository import Gtk
 from thoth.activity import Step
 from thoth.permissions import Answer
 from thoth.ui.approval_card import ApprovalCard
+from thoth.ui.approval_presenter import approval_view
 
 from .conftest import texts, widgets
 
@@ -17,7 +18,8 @@ HELD = Step("shell", ("ls /etc",), call="call_1", input={"command": "ls -la /etc
 def card() -> tuple[ApprovalCard, list[tuple[Answer, str]]]:
     answers: list[tuple[Answer, str]] = []
     return ApprovalCard(
-        HELD, on_answer=lambda answer, reply: answers.append((answer, reply))
+        approval_view(HELD),
+        on_answer=lambda answer, reply: answers.append((answer, reply)),
     ), answers
 
 
@@ -73,7 +75,7 @@ def test_a_long_unbroken_line_never_widens_the_card() -> None:
     long = Step("osiris_create_theme", ("x",), call="c", input={"code": unbroken})
 
     def narrowest(held: Step) -> int:
-        widget = ApprovalCard(held, on_answer=lambda *_: None)
+        widget = ApprovalCard(approval_view(held), on_answer=lambda *_: None)
         return widget.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
 
     assert narrowest(long) == narrowest(short)
