@@ -1,5 +1,5 @@
-"""The GLib adapter for the report port: the only code that crosses from the
-Engine's thread to GTK's main loop."""
+"""The GLib adapter for the report port. It is the only code that passes the
+Engine's events to GTK's main loop."""
 
 from collections.abc import Callable
 
