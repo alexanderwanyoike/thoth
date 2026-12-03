@@ -370,7 +370,7 @@ def test_open_terminals_follow_a_theme_change() -> None:
     restyled: list[object] = []
     widget, made = with_terminals()
     toolbar_button(widget, "utilities-terminal-symbolic").emit("clicked")
-    made[0].restyle = restyled.append  # type: ignore[attr-defined]
+    made[0].restyle = restyled.append
     widget.restyle(None, {"colors": {}})
     assert restyled == [{"colors": {}}]
 

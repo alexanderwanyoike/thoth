@@ -134,6 +134,7 @@ def _markup(token: Token, style: InlineStyle) -> str:
     return _inline(token.children or [], style)
 
 
+# Why: over ruff's complexity limit of 10 today, until parse is split.
 def parse(text: str, style: InlineStyle) -> list[Block]:  # noqa: C901
     tokens = _PARSER.parse(text)
     blocks: list[Block] = []

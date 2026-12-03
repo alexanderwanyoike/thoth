@@ -33,6 +33,8 @@ dev = [
     # Capped below the next major version, which may change the snapshot
     # format or the default thresholds these gates rely on.
     "complexipy>=9.0,<10",
+    # Capped: a major release may change the rule codes or the settings.
+    "noqaexplain>=2.0,<3",
     "pyscn>=1.33,<2",
     "diff-cover>=11.0,<12",
     # A 0.x release may change its format, so the cap is the next minor.
@@ -86,6 +88,19 @@ max-returns = 6
 # The setup runs as root at install and has no tests over its file work, so
 # its os.path calls move to pathlib only once tests cover them.
 "provision/harness.py" = ["PTH"]
+# These scripts put Osiris and Thoth on the path before they can import them.
+"apps/harness/{main,askpass,harness_tools}.py" = ["E402"]
+"packaging/build.py" = ["E402"]
+
+# The rule is in docs/ARCHITECTURE.md, under "No switched-off check without
+# a reason".
+[tool.noqaexplain]
+explain_noqa_pattern = "# Why:"
+
+# The tool finds waivers by exact, case-sensitive text. Fragments this short
+# match every spacing ruff, mypy and coverage obey, and nothing else here.
+[tool.noqaexplain.extend_mapping_suffix]
+".py" = ["noqa", "NOQA", "Noqa", "NoQA", "# mypy:", "type:", "pragma", "PRAGMA"]
 
 # Functions over the limit today are in complexipy-snapshot.json, so only new
 # or worse ones fail.
