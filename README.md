@@ -44,7 +44,7 @@ front of you and asks before anything it should not do alone.
 
 Thoth owns what it may do, how it shows its work and what it keeps. It rents
 model access and the agent loop from the Engine, opencode, behind a port in
-`thoth/engine.py`. It gives the model two tool servers: the Osiris tools,
+`thoth/engine/`. It gives the model two tool servers: the Osiris tools,
 which Osiris ships and which change Themes, Skins, wallpapers and Programs,
 and its own, which propose skills, paint pictures and say what Allow
 everything lets run. `docs/HARNESS.md` describes it in full.
