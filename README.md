@@ -80,6 +80,7 @@ pip install -e ".[dev]"
 ruff check . && ruff format --check . && lint-imports && vulture && pytest
 mypy | mypy-baseline filter
 complexipy && pyscn check --select deadcode,deps --max-cycles 0 thoth apps provision packaging
+noqaexplain check thoth apps provision packaging tests
 ```
 
 The GTK tests need a display, the GTK stack, and Osiris's theme engine. The

@@ -32,7 +32,7 @@ at a time, and every PR that moves code updates the table below.
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
 | Size limits | Partly: complexity 10 over every folder |
-| No switched-off check without a reason | Not yet |
+| No switched-off check without a reason | Done: noqaexplain in CI |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
 | No copied code | Reported by pyscn (1.5 percent duplicated on 2026-12-02), not a gate yet |
 
@@ -210,8 +210,10 @@ today.
   pytest with coverage. No folder is excluded.
 - **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
   returns 6 per function, in ruff.
-- **No switched-off check without a reason:** every `noqa` and `type: ignore`
-  says why on the same line. Reviews check it.
+- **No switched-off check without a reason:** every `noqa`, `type: ignore`
+  and `pragma: no cover` has its reason on the line above, after `# Why:`.
+  noqaexplain fails CI on one without. A rule that does not apply to a whole
+  file goes in ruff's per-file exceptions, with the reason beside it.
 - **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
   so reviews hold the line until the copies are gone.
 - **Code analysis** by maintained tools, never a script of our own:
