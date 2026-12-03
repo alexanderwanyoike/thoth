@@ -114,7 +114,7 @@ def test_a_program_that_cannot_start_keeps_why_on_the_card() -> None:
 
 
 def test_fixing_clears_the_problem_and_says_what_to_ask_osiris() -> None:
-    """The request names the problem the card holds, not one passed in."""
+    """The request names the problem the card holds."""
     subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
     subject.try_program("timer")
 
@@ -138,3 +138,12 @@ def test_any_busy_says_whether_a_job_runs() -> None:
 
     assert seen == [True]
     assert subject.any_busy() is False
+
+
+def test_fixing_a_program_that_is_not_failed_asks_nothing() -> None:
+    """A Fix button drawn before the card's last change can be clicked once
+    the problem is gone."""
+    subject, reports = jobs()
+
+    assert subject.fix("timer", "Timer") is None
+    assert reports.reported == []
