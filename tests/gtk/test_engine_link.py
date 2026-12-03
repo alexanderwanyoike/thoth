@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from osiris.apps.user_css import UserCss
 from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
@@ -151,7 +152,7 @@ def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
     reconnected: list[object] = []
 
     class FakeHarness:
-        def reconnect(self, engine: object) -> None:
+        def reconnect(self, engine: object, *, restarted: bool) -> None:
             reconnected.append(engine)
 
     def make(engine: object, _model: object) -> FakeHarness:
@@ -181,3 +182,32 @@ def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> N
 
     assert isinstance(harness, Harness)
     assert harness.directory == HOME
+
+
+@pytest.mark.parametrize(("second_pid", "restarted"), [(1, False), (2, True)])
+def test_a_reconnect_says_whether_the_engines_service_restarted(
+    second_pid: int, restarted: bool
+) -> None:
+    """A new process means the old one took its answers with it; the same one
+    means only the event stream was cut."""
+    seen: list[bool] = []
+
+    class FakeHarness:
+        def reconnect(self, _engine: object, *, restarted: bool) -> None:
+            seen.append(restarted)
+
+    app = main.Application(
+        FakeConnection(
+            ("connected", Connected(engine=object(), accounts=object(), pid=1)),
+            (
+                "connected",
+                Connected(engine=object(), accounts=object(), pid=second_pid),
+            ),
+        ),
+        given(harness=lambda _engine, _model: FakeHarness()),
+    )
+    recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
+
+    app._listen()
+
+    assert seen == [restarted]
