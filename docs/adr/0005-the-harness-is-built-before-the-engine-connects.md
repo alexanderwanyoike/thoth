@@ -26,8 +26,9 @@ not-connected Engine stands in until the real one connects.
   for the later ones.
 - A Harness built before the Engine connects holds a question until the
   first reconnect, then sends it. The window asks off its main loop, so the
-  wait does not stop the window. Held questions are let go together, and only
-  one of them opens the session.
+  wait does not stop the window. Questions take turns in the order they were
+  asked, so the first one opens and names the Conversation and reaches the
+  Engine first.
 
 ## Consequences
 
@@ -35,13 +36,16 @@ not-connected Engine stands in until the real one connects.
 - A question asked before the Engine connects is sent once it connects.
   Before, it was dropped.
 - An Entry point given before the Engine connects starts at once.
-- Before the Engine connects, the Providers page opens with no Providers.
+- Before the Engine connects, the settings page opens, with no Providers.
   Before, it did not open. A page opened then keeps the stand-in Accounts
-  after the Engine connects, until it is opened again. The model menu opens
-  with an empty list, as before.
+  after the Engine connects, so a sign-in there fails with no message until
+  the page is opened again. The model menu opens with an empty list, as
+  before.
 - Before the Engine connects, the @ picker, the Conversation panel and the
   Canvas fill from the stand-in, where before they waited. A notification
-  clicked then marks its Conversation read and opens nothing.
+  clicked then marks its Conversation read and opens nothing, and the footer
+  says "The Engine has not connected yet." in place of "Starting the
+  Engine...".
 - Stop does not take back a question asked before the Engine connects. It
   is sent once the Engine connects, and if the Engine never connects, it
   stays shown as waiting.
