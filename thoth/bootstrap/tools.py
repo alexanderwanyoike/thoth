@@ -31,9 +31,12 @@ def build(
     files: FileSystem, home: Path, http: HttpClient, store: ThemeStore
 ) -> SessionTools:
     catalog = FalCatalog(http, lambda: fal_key(files, home))
-    fal = LimitedMaker(
-        ConnectedFal(files, home, lambda key: FalImages(http, key, catalog.spec)),
-        todays_limit(files, home, date.today),
+    limit = todays_limit(files, home, date.today)
+    # The key first, so a person with none is told so even at the limit.
+    fal = ConnectedFal(
+        files,
+        home,
+        lambda key: LimitedMaker(FalImages(http, key, catalog.spec), limit),
     )
     return server(
         HarnessLog(files, home / LOG_FILE),

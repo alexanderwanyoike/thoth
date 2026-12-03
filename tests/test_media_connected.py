@@ -37,11 +37,12 @@ def connected(
     files: FakeFileSystem,
     http: FakeHttpClient,
     spec: Callable[[str], ModelSpec] = any_model,
-) -> LimitedMaker:
-    """FAL as the composition root builds it, held to the daily limit."""
-    return LimitedMaker(
-        ConnectedFal(files, HOME, lambda key: FalImages(http, key, spec)),
-        todays_limit(files, HOME, lambda: MONDAY),
+) -> ConnectedFal:
+    """FAL as the composition root builds it: the key first, then FAL's
+    maker held to the daily limit."""
+    limit = todays_limit(files, HOME, lambda: MONDAY)
+    return ConnectedFal(
+        files, HOME, lambda key: LimitedMaker(FalImages(http, key, spec), limit)
     )
 
 
