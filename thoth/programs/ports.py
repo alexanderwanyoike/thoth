@@ -4,6 +4,7 @@ start one, and where its card's status is reported."""
 from pathlib import Path
 from typing import Protocol
 
+from thoth.engine import Revert
 from thoth.programs.domain.change import ProgramChange
 
 
@@ -25,3 +26,23 @@ class Launcher(Protocol):
 
 class ProgramReports(Protocol):
     def report(self, change: ProgramChange) -> None: ...
+
+
+class ProgramHistory(Protocol):
+    """Osiris's Programs, as their git history."""
+
+    def held(self, name: str, commits: list[str]) -> list[str]:
+        """Those of ``commits`` a branch holds."""
+        ...
+
+    def patch(self, name: str, commit: str) -> str: ...
+
+
+class GoesBack(Protocol):
+    """The Harness, as going back uses it."""
+
+    def go_back(self, session: str, message: str, questions: int) -> Revert | None:
+        """None while the session is still answering."""
+        ...
+
+    def resume(self, session: str) -> object: ...

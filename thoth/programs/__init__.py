@@ -5,20 +5,36 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.programs.application import ProgramJobs
+from thoth.programs.application import GoBack, ProgramJobs, ShowChanges
+from thoth.programs.domain.back_outcome import BackOutcome
 from thoth.programs.domain.busy import ProgramBusy
 from thoth.programs.domain.change import ProgramChange
+from thoth.programs.domain.changes_read import ChangesRead
 from thoth.programs.domain.launch_failed import LaunchFailed
 from thoth.programs.domain.state import ProgramState
-from thoth.programs.ports import Builds, Launcher, ProgramReports
+from thoth.programs.domain.went_back import WentBack
+from thoth.programs.ports import (
+    Builds,
+    GoesBack,
+    Launcher,
+    ProgramHistory,
+    ProgramReports,
+)
 
 __all__ = [
+    "BackOutcome",
     "Builds",
+    "ChangesRead",
+    "GoBack",
+    "GoesBack",
     "LaunchFailed",
     "Launcher",
     "ProgramBusy",
     "ProgramChange",
+    "ProgramHistory",
     "ProgramJobs",
     "ProgramReports",
     "ProgramState",
+    "ShowChanges",
+    "WentBack",
 ]
