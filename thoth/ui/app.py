@@ -1984,14 +1984,16 @@ class Application(Adw.Application):
         return self.conversation if session == self.session else None
 
     def _subscribers(self) -> tuple[Callable[[Change], None], ...]:
-        """The jobs that react to a change, in the order they hear it: the
-        Conversation takes it first, and the log's part ends the answer."""
+        """The jobs that react to a change, in the order they hear it. Drawing
+        comes first, as the others read the Conversation it changes. Ending the
+        answer comes last, as it lets go of a Conversation off screen."""
         return (
             self._draw,
             self._open_web_page,
             self._mark_unread,
             self._notify_change,
             self._log_steps,
+            self._end_answer,
         )
 
     def _looking_at(self, conversation: Conversation) -> bool:
@@ -2031,16 +2033,18 @@ class Application(Adw.Application):
             self._notify(change.session, conversation)
 
     def _log_steps(self, change: Change) -> None:
-        """The commands each question ran, from the log; at an answer's end,
-        the commits it made are credited to it there."""
+        """The commands each question ran, as the log has them."""
         conversation = self._conversation_of(change.session)
-        if conversation is None:
-            return
-        if isinstance(change, ToolFinished | Finished | Stopped | Failed):
+        if conversation is not None and isinstance(
+            change, ToolFinished | Finished | Stopped | Failed
+        ):
             ran = self.log.ran_by_question(change.session)
             conversation.ran(ran[-1] if ran else [])
             self._refresh()
-        if isinstance(change, Finished | Stopped | Failed):
+
+    def _end_answer(self, change: Change) -> None:
+        conversation = self._conversation_of(change.session)
+        if conversation is not None and isinstance(change, Finished | Stopped | Failed):
             self._ended(change.session, conversation)
 
     def _mark_read(self, session: str) -> None:
