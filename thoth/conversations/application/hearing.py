@@ -1,4 +1,4 @@
-"""The conversations module's use cases."""
+"""Hears the Engine."""
 
 from thoth.conversations.ports import Handles, Reports
 from thoth.engine import Event
