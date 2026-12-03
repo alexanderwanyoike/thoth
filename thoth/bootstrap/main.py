@@ -75,7 +75,7 @@ def harness_maker(
 
 def build(files: FileSystem, identity: Identity) -> Application:
     # Osiris's user_css asks only for Gtk 4.0 before it imports Gdk, so it is
-    # imported once thoth.ui, above, has set the versions of the rest.
+    # imported here, after thoth.ui has set the Gdk version.
     from osiris.apps.user_css import UserCss
 
     home = identity.home
