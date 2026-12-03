@@ -139,9 +139,8 @@ def test_each_event_is_heard_through_the_use_case() -> None:
 
 
 def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
-    """Drawing, the web page, unread, notices and the log each hear a change
-    on their own. Ending an answer lets go of a Conversation left working off
-    screen, so it comes after every job that looks that Conversation up."""
+    """Each job hears a change on its own, in the order docs/ARCHITECTURE.md
+    gives."""
 
     class FakeReports:
         def __init__(self) -> None:

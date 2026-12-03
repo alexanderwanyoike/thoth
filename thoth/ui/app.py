@@ -1980,9 +1980,9 @@ class Application(Adw.Application):
         return self.conversation if session == self.session else None
 
     def _subscribers(self) -> tuple[Callable[[Change], None], ...]:
-        """The jobs that react to a change, in the order they hear it. Drawing
-        comes first, as the others read the Conversation it changes. Ending the
-        answer comes last, as it lets go of a Conversation off screen."""
+        """The jobs that react to a change, in the order they hear it. Why the
+        order matters is in docs/ARCHITECTURE.md, under "How the window hears
+        about changes"."""
         return (
             self._draw,
             self._open_web_page,
