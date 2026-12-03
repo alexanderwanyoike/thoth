@@ -1,8 +1,9 @@
-"""The Engine ports for saved rules and the requests a session waits on."""
+"""The Engine ports for saved rules, the requests a session waits on and
+answering them, and the log a policy writes to."""
 
 from typing import Protocol
 
-from thoth.engine import FormAsked, ToolRequested
+from thoth.engine import FormAsked, Reply, ToolRequested
 from thoth.saved_rules import SavedRule
 
 
@@ -16,3 +17,13 @@ class Requests(Protocol):
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
         ...
+
+
+class Replies(Protocol):
+    def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
+        """Answer a request at the Engine."""
+        ...
+
+
+class Logs(Protocol):
+    def write(self, kind: str, **fields: object) -> None: ...
