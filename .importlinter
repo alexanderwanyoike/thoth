@@ -257,7 +257,6 @@ allowed_importers =
 ignore_imports =
     thoth.apps.harness_tools -> thoth.media.pictures
     thoth.apps.picture_tools -> thoth.media.pictures
-    thoth.ui.media_section -> thoth.media.limit_setting
 
 [importlinter:contract:log-is-used-through-its-api]
 name = Only log itself and the composition root reach into log
