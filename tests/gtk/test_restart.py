@@ -76,3 +76,25 @@ def test_a_harness_not_upgraded_keeps_running() -> None:
     app = harness(upgraded=False)
     main.Application._restart_if_upgraded(app)
     assert app.quits == 0
+
+
+@pytest.mark.parametrize(
+    ("request", "asked"), [(None, []), ("Please fix it.", ["Please fix it."])]
+)
+def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
+    request: str | None, asked: list[str]
+) -> None:
+    """A stale Fix button reaches a Program with no problem, and then the use
+    case gives no request."""
+    sent: list[str] = []
+    app = SimpleNamespace(
+        programs=lambda: SimpleNamespace(
+            manifest=lambda _name: SimpleNamespace(label="Timer")
+        ),
+        program_jobs=SimpleNamespace(fix=lambda _name, _label: request),
+        ask=sent.append,
+    )
+
+    main.Application.fix_program(app, "timer")
+
+    assert sent == asked
