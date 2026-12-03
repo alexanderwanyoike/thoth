@@ -1,4 +1,9 @@
 """The media module owns Media providers, Image models, pictures and the daily
-limit (CONTEXT.md). Its public API is what this file exports, and it has none
-yet. Its files are used directly until the media card moves them into layers.
+limit (CONTEXT.md). Its public API is what this file exports. Its files from
+before the layers are still used directly.
 """
+
+from thoth.media.application import LimitedMaker
+from thoth.media.error import MediaError
+
+__all__ = ["LimitedMaker", "MediaError"]
