@@ -1,6 +1,7 @@
 """Builds Thoth's own tool server, which the Engine spawns on stdio, and runs
 it. The launcher in apps/harness calls main()."""
 
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -23,21 +24,30 @@ from thoth.media.adapters.fal import FalImages
 from thoth.media.adapters.key import fal_key
 from thoth.media.adapters.limit import todays_limit
 from thoth.media.adapters.pictures import Pictures
+from thoth.media.domain.model_spec import ModelSpec
 from thoth.proposals import SKILLS
 from thoth.trust import auto_mode_on
+
+
+def connected_fal(
+    files: FileSystem,
+    home: Path,
+    http: HttpClient,
+    spec: Callable[[str], ModelSpec],
+    today: Callable[[], date],
+) -> ConnectedFal:
+    limit = todays_limit(files, home, today)
+    # The key first, so a person with none is told so even at the limit.
+    return ConnectedFal(
+        files, home, lambda key: LimitedMaker(FalImages(http, key, spec), limit)
+    )
 
 
 def build(
     files: FileSystem, home: Path, http: HttpClient, store: ThemeStore
 ) -> SessionTools:
     catalog = FalCatalog(http, lambda: fal_key(files, home))
-    limit = todays_limit(files, home, date.today)
-    # The key first, so a person with none is told so even at the limit.
-    fal = ConnectedFal(
-        files,
-        home,
-        lambda key: LimitedMaker(FalImages(http, key, catalog.spec), limit),
-    )
+    fal = connected_fal(files, home, http, catalog.spec, date.today)
     return server(
         HarnessLog(files, home / LOG_FILE),
         skill_taken=lambda name: files.exists(home / SKILLS / name),
