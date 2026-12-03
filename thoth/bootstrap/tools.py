@@ -1,6 +1,5 @@
 """Builds Thoth's own tool server, which the Engine spawns on stdio, and runs
-it. The launcher in apps/harness calls main() once the theme engine's adapter
-is on the path."""
+it. The launcher in apps/harness calls main()."""
 
 from datetime import date
 from pathlib import Path

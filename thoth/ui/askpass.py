@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The askpass helper: sudo, run with -A, asks here for the password (ADR 0018).
 
 Installed as /usr/lib/osiris/askpass, which runs thoth.bootstrap.askpass. It

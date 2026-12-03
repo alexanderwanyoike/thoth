@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The askpass helper sudo runs with -A (ADR 0018), in the thoth.ui package.
+"""Starts the askpass helper sudo runs with -A (ADR 0018), from thoth.bootstrap.
 
 /usr/lib/osiris/askpass runs this file from /usr/share/osiris/harness.
 """
