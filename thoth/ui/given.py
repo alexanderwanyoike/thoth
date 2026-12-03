@@ -11,12 +11,10 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
-from thoth.conversations import Hearing
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
-from thoth.ui.engine_link import Connection
-from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.engine_link import Connection, Hears, Subscriptions
 from thoth.unread import Unread
 
 
@@ -39,6 +37,6 @@ class Given:
     #: What the window uses until the Engine connects.
     not_connected: Connection
     #: Where the window's jobs hear of each change, on the main loop.
-    reports: MainLoopReports
+    reports: Subscriptions
     #: Hears each Engine event and reports what it changes.
-    hearing: Hearing
+    hearing: Hears
