@@ -17,17 +17,17 @@ at a time, and every PR that moves code updates the table below.
 | Part | State |
 |---|---|
 | `conversations` | Partly: its Engine port for the context window, and the Hearing use case with its report port |
-| `programs` | Not yet |
+| `programs` | Partly: Try, Install and Fix are use cases, a Program card's status is a state machine, and the use cases report it through a report port; changes, Go back and review are still in the window |
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
 | `tools` | Partly: its Engine ports for Skills, their details and the MCP servers |
 | `accounts` | Not yet |
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; views and presenters are not split yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card has a presenter with no GTK, which a contract holds; the other views and presenters are not split yet |
 | `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection, the stand-in connection and the Harness, on the stand-in Engine until the Engine connects; each connect gives the Harness the new Engine ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
-| The report ports | Partly: the Engine's events reach the window through the conversations module's report port and the GLib adapter, to the window's jobs; other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
+| The report ports | Partly: the Engine's events reach the window through the conversations module's report port, and a Program's status through the programs module's, each by the GLib adapter; the other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
