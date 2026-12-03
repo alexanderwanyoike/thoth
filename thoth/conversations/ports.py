@@ -48,6 +48,10 @@ class PastConversations(Protocol):
     def move(self, session: str, folder: Path) -> None: ...
 
 
+class Archives(Protocol):
+    def archive(self, session: str) -> None: ...
+
+
 class Resumes(Protocol):
     def resume(self, session: str) -> list[PastTurn]:
         """Continue a past Conversation; returns what was said."""
