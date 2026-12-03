@@ -24,6 +24,7 @@ from thoth.conversations import (
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.programs import GoBack, ShowChanges
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
@@ -131,6 +132,22 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
     stand_in.reports.subscribe(*stand_in._subscribers())
+    # Through the Programs and Harness in place when each job runs, as some
+    # tests put others in first.
+    stand_in.changes = ShowChanges(
+        SimpleNamespace(
+            held=lambda name, commits: stand_in.programs().held(name, commits),
+            patch=lambda name, commit: stand_in.programs().patch(name, commit),
+        )
+    )
+    stand_in.going_back = GoBack(
+        SimpleNamespace(
+            go_back=lambda session, message, questions: stand_in.harness.go_back(
+                session, message, questions
+            ),
+            resume=lambda session: stand_in.harness.resume(session),
+        )
+    )
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(

@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from osiris.platform import CommandError
 
 from thoth.changes import file_changes
@@ -12,7 +14,7 @@ class ShowChanges:
     def __init__(self, history: ProgramHistory) -> None:
         self._history = history
 
-    def read(self, commits: tuple[tuple[str, str], ...]) -> ChangesRead:
+    def read(self, commits: Sequence[tuple[str, str]]) -> ChangesRead:
         files: list[FileChange] = []
         gone: list[str] = []
         replaced = False

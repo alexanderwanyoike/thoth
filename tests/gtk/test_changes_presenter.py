@@ -3,10 +3,9 @@ decided without GTK."""
 
 from __future__ import annotations
 
-from thoth.ui.changes_presenter import changes_note, questions_dropped, went_back_note
-
 from thoth.conversation import Conversation
 from thoth.programs import BackOutcome, ChangesRead, WentBack
+from thoth.ui.changes_presenter import changes_note, questions_dropped, went_back_note
 
 
 def test_changes_that_can_be_shown_need_no_note() -> None:

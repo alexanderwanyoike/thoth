@@ -18,15 +18,5 @@
         "complexity": 46
       }
     ]
-  },
-  {
-    "path": "thoth/ui/app.py",
-    "file_name": "app.py",
-    "functions": [
-      {
-        "name": "Application::_show_changes",
-        "complexity": 18
-      }
-    ]
   }
 ]
