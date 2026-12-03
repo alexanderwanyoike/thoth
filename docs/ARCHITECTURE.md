@@ -182,7 +182,7 @@ planned feature brings.
 | Observer | The report ports | The ports are the seam for D-Bus. |
 | State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
 | Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
-| Command | Ask, Stop, Go back, Answer an approval | Each use case is one command with one method. Queued messages are a command queue. |
+| Command | Ask, Stop, Go back, Answer an approval | Each use case is a command. Commands that share one state, such as Try, Install and Fix on a Program's card, are methods of one object that holds it. Queued messages are a command queue. |
 | Null Object | No Engine yet | A not-connected Engine and Accounts list nothing, do nothing and refuse what needs a service until the real ones connect, so no code checks for `None`. |
 
 **Domain and application**
@@ -193,7 +193,7 @@ planned feature brings.
 | Domain events | Engine events, after translation | The application layer reacts to them, and the report ports carry the result out. |
 | Repository | Thoth's own small files: settings, saved rules, unread, titles, archive | One port per kind of file, a file adapter, and an in-memory fake for tests. |
 | Registry and Factory | Engines, objects per Conversation | Engines register by name. A factory makes what each Conversation needs. |
-| Presentation Model | Presenters in `ui` | The presenter is plain Python, and the GTK view only binds to it, so the window's logic is tested without a display. |
+| Presentation Model | Presenters in `ui` | The presenter is plain Python, and the GTK view only binds to it, so the window's logic is tested without drawing. While the `thoth.ui` package sets the GTK versions, a presenter's test runs with the GTK tests. |
 
 **Not used**
 
