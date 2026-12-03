@@ -24,6 +24,9 @@ from thoth.conversations import (
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.media import MediaSettings
+from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.programs import GoBack, ShowChanges
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -120,6 +123,9 @@ def app() -> tuple[App, FakeEngine]:
             HOME,
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
+        media_settings=MediaSettings(
+            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+        ),
     )
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)

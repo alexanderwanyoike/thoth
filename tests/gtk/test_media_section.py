@@ -8,7 +8,7 @@ import pytest
 from gi.repository import GLib, Gtk
 
 from tests.gtk.conftest import find, shown, widgets
-from thoth.media.limit_setting import SUGGESTED_LIMIT
+from thoth.media import SUGGESTED_LIMIT
 from thoth.ui.media_section import MediaSection
 
 

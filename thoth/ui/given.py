@@ -17,6 +17,7 @@ from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
+from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
 from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
@@ -62,5 +63,7 @@ class Given:
     changes: ChangesWork
     #: Going back to before a question.
     going_back: BackWork
+    #: The FAL key and the daily picture limit.
+    media_settings: MediaWork
     #: The Cinnamon extension, which places the window.
     extension: Extension

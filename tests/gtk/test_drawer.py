@@ -22,6 +22,13 @@ class FakeApp(Adw.Application):
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
         )
+        self.media_settings = SimpleNamespace(
+            connected=lambda: False,
+            save_key=lambda _key: None,
+            remove_key=lambda: None,
+            limit=lambda: None,
+            set_limit=lambda _images: None,
+        )
         self.skill_jobs = SimpleNamespace(
             choice=lambda _skill: "on", choose=lambda _skill, _choice: True
         )
@@ -127,21 +134,6 @@ class FakeApp(Adw.Application):
 
     def footer_line(self) -> str:
         return ""
-
-    def fal_connected(self) -> bool:
-        return False
-
-    def save_fal_key(self, _key: str) -> None:
-        pass
-
-    def remove_fal_key(self) -> None:
-        pass
-
-    def picture_limit(self) -> int | None:
-        return None
-
-    def set_picture_limit(self, _images: int | None) -> None:
-        pass
 
 
 def drawer():

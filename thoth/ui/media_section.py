@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from gi.repository import Gtk
 
-from thoth.media.limit_setting import SUGGESTED_LIMIT
+from thoth.media import SUGGESTED_LIMIT
 from thoth.ui.badge import badge
 from thoth.ui.provider_parts import add_key, connected_chip
 

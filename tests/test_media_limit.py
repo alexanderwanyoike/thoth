@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem
 
-from thoth.media.error import MediaError
-from thoth.media.limit import DailyLimit
+from thoth.media.adapters.limit import DailyLimit
+from thoth.media.domain.error import MediaError
 
 USAGE = Path("/home/tester/.config/osiris/media/images")
 MONDAY = date(2026, 11, 23)
@@ -56,3 +56,31 @@ def test_two_tool_servers_at_the_last_picture_cannot_both_spend_it() -> None:
 
     with pytest.raises(MediaError, match="limit of 1 picture"):
         limited(Racing(), images=1).take()
+
+
+def test_a_picture_given_back_frees_its_place_today() -> None:
+    files = FakeFileSystem()
+    limit = limited(files)
+    limit.take()
+    limit.take()
+
+    limit.give_back()
+
+    assert files.read(USAGE).splitlines() == ["2026-11-23"]
+    limit.take()
+
+
+def test_a_picture_given_back_after_midnight_frees_the_day_it_was_taken() -> None:
+    """A picture taken before midnight and refused after it gives back a
+    count from the day it was taken, not one another tool server spent
+    today."""
+    files = FakeFileSystem()
+    days = [MONDAY]
+    limit = DailyLimit(files, USAGE, lambda: days[0], images=2)
+    limit.take()
+    days[0] = TUESDAY
+    files.append(USAGE, "2026-11-24\n")
+
+    limit.give_back()
+
+    assert files.read(USAGE).splitlines() == ["2026-11-24"]

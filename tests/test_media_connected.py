@@ -1,4 +1,4 @@
-"""FAL as the tool server reaches it: through the saved key and the daily limit."""
+"""FAL as the tool server reaches it, through the saved key and the daily limit."""
 
 from __future__ import annotations
 
@@ -10,13 +10,15 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
-from thoth.media.connected import USAGE_FILE, ConnectedFal
-from thoth.media.error import MediaError
-from thoth.media.fal import RUN, FalImages
-from thoth.media.key import save_fal_key
-from thoth.media.limit_setting import set_daily_limit
-from thoth.media.model_setting import DEFAULT_IMAGE_MODEL
-from thoth.media.model_spec import ModelSpec
+from thoth.bootstrap.tools import connected_fal
+from thoth.media.adapters.connected import ConnectedFal
+from thoth.media.adapters.fal import RUN
+from thoth.media.adapters.key import save_fal_key
+from thoth.media.adapters.limit import USAGE_FILE
+from thoth.media.adapters.limit_setting import set_daily_limit
+from thoth.media.adapters.model_setting import DEFAULT_IMAGE_MODEL
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.model_spec import ModelSpec
 
 HOME = Path("/home/tester")
 MONDAY = date(2026, 11, 23)
@@ -36,12 +38,7 @@ def connected(
     http: FakeHttpClient,
     spec: Callable[[str], ModelSpec] = any_model,
 ) -> ConnectedFal:
-    return ConnectedFal(
-        files,
-        HOME,
-        lambda key, before: FalImages(http, key, spec, before),
-        lambda: MONDAY,
-    )
+    return connected_fal(files, HOME, http, spec, lambda: MONDAY)
 
 
 def test_without_a_key_nothing_is_sent_or_counted() -> None:
@@ -51,6 +48,24 @@ def test_without_a_key_nothing_is_sent_or_counted() -> None:
         connected(files, http).make("A forest", DEFAULT_IMAGE_MODEL)
 
     assert http.requests == []
+    assert not files.exists(HOME / USAGE_FILE)
+
+
+def test_without_a_key_the_person_is_told_so_even_at_the_limit() -> None:
+    files, http = FakeFileSystem(), FakeHttpClient()
+    set_daily_limit(files, HOME, 0)
+
+    with pytest.raises(MediaError, match="not connected"):
+        connected(files, http).make("A forest", DEFAULT_IMAGE_MODEL)
+
+
+def test_without_a_key_nothing_is_counted_against_a_limit() -> None:
+    files, http = FakeFileSystem(), FakeHttpClient()
+    set_daily_limit(files, HOME, 1)
+
+    with pytest.raises(MediaError, match="not connected"):
+        connected(files, http).make("A forest", DEFAULT_IMAGE_MODEL)
+
     assert not files.exists(HOME / USAGE_FILE)
 
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from tests.gtk.conftest import now, texts
 from tests.gtk.test_providers_page import FakeAccounts
 from tests.test_harness import HOME
-from thoth.media.key import fal_key
-from thoth.media.limit_setting import daily_limit
+from thoth.media.adapters.key import fal_key
+from thoth.media.adapters.limit_setting import daily_limit
 
 from .test_drawer import drawer
 from .test_side_by_side import app
@@ -15,24 +15,27 @@ from .test_side_by_side import app
 def test_the_app_keeps_the_key_where_the_tool_server_reads_it() -> None:
     stand_in, _engine = app()
 
-    stand_in.save_fal_key("a-key")
+    media = stand_in.media_settings
 
-    assert stand_in.fal_connected()
+    media.save_key("a-key")
+
+    assert media.connected()
     assert fal_key(stand_in.files, HOME) == "a-key"
 
-    stand_in.remove_fal_key()
+    media.remove_key()
 
-    assert not stand_in.fal_connected()
+    assert not media.connected()
 
 
 def test_the_app_keeps_the_limit_where_the_tool_server_reads_it() -> None:
     stand_in, _engine = app()
-    assert stand_in.picture_limit() is None
+    media = stand_in.media_settings
+    assert media.limit() is None
 
-    stand_in.set_picture_limit(30)
+    media.set_limit(30)
     assert daily_limit(stand_in.files, HOME) == 30
 
-    stand_in.set_picture_limit(None)
+    media.set_limit(None)
     assert daily_limit(stand_in.files, HOME) is None
 
 

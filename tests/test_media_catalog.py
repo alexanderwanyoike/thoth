@@ -8,9 +8,9 @@ import pytest
 from osiris.platform import FakeHttpClient, HttpError
 from osiris.platform.http import Body
 
-from thoth.media.catalog import CATALOG, FalCatalog
-from thoth.media.error import MediaError
-from thoth.media.image_model import ImageModel
+from thoth.media.adapters.catalog import CATALOG, FalCatalog
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.image_model import ImageModel
 
 SEARCH = f"{CATALOG}?category=text-to-image&status=active&limit=12&q=flat+anime"
 DETAILS = f"{CATALOG}?endpoint_id=fal-ai%2Fone&expand=openapi-3.0"

@@ -8,10 +8,10 @@ from urllib.parse import urlencode
 
 from osiris.platform import HttpClient, HttpError
 
-from thoth.media.error import MediaError
-from thoth.media.image_model import ImageModel
-from thoth.media.model_spec import ModelSpec
-from thoth.media.wide_size import wide_size
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.image_model import ImageModel
+from thoth.media.domain.model_spec import ModelSpec
+from thoth.media.domain.wide_size import wide_size
 
 CATALOG = "https://api.fal.ai/v1/models"
 _UNREADABLE = "Osiris could not read FAL's list of image models; check the connection."
