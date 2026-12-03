@@ -1,4 +1,8 @@
-"""The Engine port: what the Harness rents for model access and the agent loop.
+"""The engine module owns the Engine port and its events, models, the Engine
+router and the Engine adapters. Its public API today is everything this file
+defines; it splits into layers when the Engine card moves its code.
+
+The Engine port is what the Harness rents for model access and the agent loop.
 
 The shape follows what opencode exposes (ADR 0015): sessions, prompts, a
 stream of events, tool requests the client answers, and an interrupt. Another
