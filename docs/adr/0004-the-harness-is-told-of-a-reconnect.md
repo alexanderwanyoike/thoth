@@ -17,7 +17,9 @@ Harness would wait on answers that never end and hold cards nothing can
 answer.
 
 The Engine connection also connects again when its event stream ends or a
-handler fails while the service runs on. Then that state is still live.
+handler fails while the service runs on. Then that state is still live,
+except for what happened in the seconds before the next connect, as the
+stream does not replay missed events.
 
 ## Decision
 
@@ -37,5 +39,19 @@ handler fails while the service runs on. Then that state is still live.
 - The window keeps its own state across a restart. It does not yet end a
   turn that was under way when the service died, or take back a card the
   Harness forgot; that is a follow-up.
+- After a cut stream, an answer that ended in the seconds before the next
+  connect stays marked as running until its Conversation is asked again.
+  Asking the Engine which sessions are busy would close that gap; it waits
+  for the Engine's ports.
 - The Harness has one method that knows about connections. The other use
   cases still keep their references and do not change.
+
+Not chosen, checked on 2026-12-03:
+
+- **Swap the adapter where the Harness cannot see it** (ADR 0002's rule): it
+  keeps the state that died with a restarted service.
+- **Rebuild the Harness on each connect and give it the old session:** it
+  also loses the live state of a service that ran on.
+- **Tell a restart by the service's address or password,** which change with
+  each start: the process id says the same where opencode records it, and an
+  unknown one is taken as a restart.
