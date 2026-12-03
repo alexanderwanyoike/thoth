@@ -79,10 +79,10 @@ def test_a_harness_not_upgraded_keeps_running() -> None:
 
 
 @pytest.mark.parametrize(
-    ("request", "asked"), [(None, []), ("Please fix it.", ["Please fix it."])]
+    ("fix_request", "asked"), [(None, []), ("Please fix it.", ["Please fix it."])]
 )
 def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
-    request: str | None, asked: list[str]
+    fix_request: str | None, asked: list[str]
 ) -> None:
     """A stale Fix button reaches a Program with no problem, and then the use
     case gives no request."""
@@ -91,7 +91,7 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
         programs=lambda: SimpleNamespace(
             manifest=lambda _name: SimpleNamespace(label="Timer")
         ),
-        program_jobs=SimpleNamespace(fix=lambda _name, _label: request),
+        program_jobs=SimpleNamespace(fix=lambda _name, _label: fix_request),
         ask=sent.append,
     )
 
