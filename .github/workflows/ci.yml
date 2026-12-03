@@ -82,7 +82,7 @@ jobs:
       - name: Tests
         env:
           COVERAGE_FILE: .coverage.check
-        run: pytest --cov --cov-report=term-missing --cov-fail-under=0
+        run: pytest --cov --cov-report= --cov-fail-under=0
 
       - uses: actions/upload-artifact@v4
         with:
@@ -168,9 +168,9 @@ jobs:
           NO_AT_BRIDGE: "1"
           # WebKit's bubblewrap sandbox cannot start inside the container.
           WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+          COVERAGE_FILE: .coverage.gtk
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/osiris-checkout/shell/themes"
-          export COVERAGE_FILE=.coverage.gtk
           dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" \
             /opt/venv/bin/pytest -rs --junitxml=gtk-results.xml \
             --cov --cov-report= --cov-fail-under=0 tests/gtk
@@ -230,4 +230,3 @@ jobs:
         run: >-
           diff-cover coverage.xml
           --compare-branch=origin/${{ github.base_ref }} --fail-under=90
-
