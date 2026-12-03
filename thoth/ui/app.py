@@ -556,8 +556,6 @@ class Drawer(Gtk.ApplicationWindow):
             return
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
-        if self.app.accounts is None:
-            return
         accounts = self.app.accounts
         in_use = self.app.conversation.model or self.app.models.default
 
@@ -580,8 +578,6 @@ class Drawer(Gtk.ApplicationWindow):
         self.show_providers()
 
     def show_providers(self) -> None:
-        if self.app.accounts is None:
-            return
         old = self.pages.get_child_by_name("providers")
         if old is not None:
             self.pages.remove(old)
@@ -896,13 +892,6 @@ class Application(Adw.Application):
         #: The past Conversations the sidebar shows, newest first.
         self.pasts: list = []
         self.look: Look | None = None
-        self.accounts: Accounts | None = None
-        self.skills: Skills | None = None
-        self.servers: Servers | None = None
-        self.contexts: Contexts | None = None
-        self.skill_details: SkillDetails | None = None
-        self.saved: SavedRules | None = None
-        self.requests: Requests | None = None
         #: What the message box's picker lists, by the sign that opens it.
         self.offers: dict[str, list[Entry]] = {}
         self.files = given.files
@@ -1466,12 +1455,10 @@ class Application(Adw.Application):
         self.drawer.refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
-        return self.saved.saved_rules() if self.saved is not None else []
+        return self.saved.saved_rules()
 
     def remove_saved_rule(self, rule: SavedRule) -> None:
         """Take back what Always allow here saved: the Engine asks again."""
-        if self.saved is None:
-            return
         self.saved.remove_saved_rule(rule.id)
         self.log.write(
             "rule-removed",
@@ -1482,8 +1469,6 @@ class Application(Adw.Application):
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
-        if self.skill_details is None:
-            return []
         return self.skill_details.skill_details(self.harness.directory)
 
     def skill_choice(self, skill: str) -> str:
@@ -1507,8 +1492,6 @@ class Application(Adw.Application):
 
     def connector_states(self) -> dict[str, ConnectorState]:
         """As the Engine finds each server for the Conversation on screen."""
-        if self.servers is None:
-            return {}
         return self.servers.connector_states(self.harness.directory)
 
     def offered(self, sign: str) -> list[Entry]:
@@ -1527,15 +1510,10 @@ class Application(Adw.Application):
             except ProgramError:
                 # A folder in ~/Code the person made themselves.
                 files = []
-            connected = (
-                (
-                    offered_servers(servers.connector_states(directory))
-                    + servers.resources(directory)
-                )
-                if servers
-                else []
-            )
-            offered = skills.skills(directory) if skills else []
+            connected = offered_servers(
+                servers.connector_states(directory)
+            ) + servers.resources(directory)
+            offered = skills.skills(directory)
             return {
                 "@": project_files(directory, files) + connected,
                 # One turned off is kept from Osiris, so not offered to pick.
@@ -1571,11 +1549,11 @@ class Application(Adw.Application):
         servers, contexts, accounts = self.servers, self.contexts, self.accounts
 
         def gather():
-            states = servers.connector_states(directory) if servers else {}
-            use = contexts.context_use(session) if contexts and session else None
+            states = servers.connector_states(directory)
+            use = contexts.context_use(session) if session else None
             window = (
                 next((m.context for m in accounts.models() if m.ref == model), 0)
-                if accounts and model and use
+                if model and use
                 else 0
             )
             return (
@@ -1712,8 +1690,6 @@ class Application(Adw.Application):
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
         on, which a restart of the drawer lost while the Engine kept them."""
-        if self.requests is None:
-            return
         requests, harness = self.requests, self.harness
 
         def handled() -> list:
@@ -1980,13 +1956,13 @@ class Application(Adw.Application):
 
     def _use(self, connection: Connection) -> None:
         engine = connection.engine
-        self.accounts = connection.accounts
-        self.skills = engine
-        self.servers = engine
-        self.contexts = engine
-        self.skill_details = engine
-        self.saved = engine
-        self.requests = engine
+        self.accounts: Accounts = connection.accounts
+        self.skills: Skills = engine
+        self.servers: Servers = engine
+        self.contexts: Contexts = engine
+        self.skill_details: SkillDetails = engine
+        self.saved: SavedRules = engine
+        self.requests: Requests = engine
 
     def engine_event(self, event: Event) -> None:
         handled = self.harness.handle(event)
