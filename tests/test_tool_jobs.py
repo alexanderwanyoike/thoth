@@ -7,12 +7,16 @@ from pathlib import Path
 from typing import Any
 
 from thoth.connectors import Connector, State
+from thoth.picker import Entry
 from thoth.proposals import Proposal
 from thoth.skill_rules import SkillInfo
 from thoth.tools import ConnectorJobs, SkillJobs
 
 HOME = Path("/home/tester")
 REVIEW = Proposal("review", "Reviews a change", "Read the diff.")
+HOME_PAGE = Entry("resource", "wiki://home", "Home", "wiki")
+REVIEW_ENTRY = Entry("skill", "review", "review", "Reviews a change")
+REPORT_ENTRY = Entry("skill", "report", "report", "Writes a report")
 
 
 class Config:
@@ -57,10 +61,19 @@ class Details:
 
 class Servers:
     def connector_states(self, directory: Path) -> dict[str, State]:
-        return {"wiki": State("connected"), "osiris": State("connected")}
+        return {
+            "wiki": State("connected"),
+            "notes": State("failed"),
+            "osiris": State("connected"),
+        }
 
-    def resources(self, directory: Path) -> list[object]:
-        return []
+    def resources(self, directory: Path) -> list[Entry]:
+        return [HOME_PAGE]
+
+
+class Offered:
+    def skills(self, directory: Path) -> list[Entry]:
+        return [REVIEW_ENTRY, REPORT_ENTRY]
 
 
 def skills(config: Config | None = None) -> tuple[SkillJobs, Shelf, Decisions]:
@@ -146,4 +159,17 @@ def test_the_states_shown_are_the_persons_servers_only() -> None:
     """The servers Osiris attaches for itself are not the person's."""
     states = ConnectorJobs(Config()).states(Servers(), HOME)
 
-    assert list(states) == ["wiki"]
+    assert list(states) == ["wiki", "notes"]
+
+
+def test_the_picker_offers_no_skill_turned_off() -> None:
+    subject, _, _ = skills()
+    subject.choose("report", "off")
+
+    assert subject.offered(Offered(), HOME) == [REVIEW_ENTRY]
+
+
+def test_the_picker_offers_the_persons_working_servers_and_their_resources() -> None:
+    offered = ConnectorJobs(Config()).offered(Servers(), HOME)
+
+    assert offered == [Entry("connector", "wiki", "wiki", "MCP server"), HOME_PAGE]
