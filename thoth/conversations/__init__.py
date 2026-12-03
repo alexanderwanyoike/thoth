@@ -13,9 +13,24 @@ from thoth.conversations.application import (
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
-from thoth.conversations.domain import AskingChange, Change, NotSent, Queued, Sent
-from thoth.conversations.ports import AskingReports, Asks, Contexts, Handles, Reports
+from thoth.conversations.domain import (
+    AskingChange,
+    Change,
+    NotSent,
+    Queued,
+    Sent,
+    becomes_unread,
+)
+from thoth.conversations.ports import (
+    AskingReports,
+    Asks,
+    Contexts,
+    Handles,
+    Reports,
+    UnreadRecord,
+)
 
 __all__ = [
     "Ask",
@@ -35,4 +50,7 @@ __all__ = [
     "Sent",
     "Stop",
     "TakeBack",
+    "Unread",
+    "UnreadRecord",
+    "becomes_unread",
 ]

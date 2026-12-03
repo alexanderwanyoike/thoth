@@ -1,5 +1,5 @@
-"""The Engine port for the context window, and the ports that hear the
-Engine and report what changed."""
+"""The Engine port for the context window, the ports that hear the Engine
+and report what changed, and the record of unread Conversations."""
 
 from typing import Protocol
 
@@ -36,6 +36,14 @@ class Asks(Protocol):
     def withdraw(self, message: str) -> None: ...
 
     def stop(self) -> None: ...
+
+
+class UnreadRecord(Protocol):
+    """Where the unread Conversations are kept between runs."""
+
+    def sessions(self) -> frozenset[str]: ...
+
+    def keep(self, sessions: frozenset[str]) -> None: ...
 
 
 class AskingReports(Protocol):
