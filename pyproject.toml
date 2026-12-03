@@ -97,14 +97,10 @@ max-returns = 6
 [tool.noqaexplain]
 explain_noqa_pattern = "# Why:"
 
-# The tool finds waivers by exact, case-sensitive text, so these fragments
-# cover the spellings ruff, mypy and coverage obey, whatever the spaces.
+# The tool finds waivers by exact, case-sensitive text. Fragments this short
+# match every spacing ruff, mypy and coverage obey, and nothing else here.
 [tool.noqaexplain.extend_mapping_suffix]
-".py" = [
-    "noqa", "NOQA", "Noqa", "NoQA", "# mypy:",
-    "type:ignore", "type: ignore", "type:  ignore",
-    "pragma: no", "pragma:no", "pragma no", "PRAGMA",
-]
+".py" = ["noqa", "NOQA", "Noqa", "NoQA", "# mypy:", "type:", "pragma", "PRAGMA"]
 
 # Functions over the limit today are in complexipy-snapshot.json, so only new
 # or worse ones fail.
