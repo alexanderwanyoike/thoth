@@ -3,7 +3,6 @@
 One object, because the window needs a dozen things that all come from the
 same place and change together."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,10 +11,10 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
-from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
+from thoth.ui.engine_link import Connection
 from thoth.unread import Unread
 
 
@@ -33,5 +32,7 @@ class Given:
     upgrades: tuple[Upgrade, ...]
     log: HarnessLog
     user_css: UserCss
-    #: Makes the Harness on the first connect, with the model chosen by then.
-    make_harness: Callable[[Engine, ModelRef | None], Harness]
+    #: Built before the Engine connects; each connect gives it the Engine.
+    harness: Harness
+    #: What the window uses until the Engine connects.
+    not_connected: Connection
