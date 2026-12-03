@@ -100,7 +100,9 @@ def remove_stale_scripts(source: str, target: str) -> None:
     shipped = set(os.listdir(source))
     for name in sorted(os.listdir(target)):
         if name.endswith(".py") and name not in shipped:
-            os.remove(os.path.join(target, name))
+            path = os.path.join(target, name)
+            os.remove(path)
+            print(f"  removed {path}")
 
 
 def main() -> None:
