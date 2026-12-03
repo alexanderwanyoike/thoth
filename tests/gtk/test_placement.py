@@ -98,7 +98,7 @@ def test_without_the_extension_closing_minimises_the_window() -> None:
 
 
 def test_before_the_window_is_built_there_is_nothing_to_place() -> None:
-    """GTK builds the drawer only when the application activates."""
+    """GTK builds the drawer when the application starts up."""
     subject = Placement(lambda: None, Extension(there=False))
 
     subject.summon()
