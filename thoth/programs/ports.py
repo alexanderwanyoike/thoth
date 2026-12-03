@@ -4,7 +4,7 @@ start one, and where its card's status is reported."""
 from pathlib import Path
 from typing import Protocol
 
-from thoth.engine import Revert
+from thoth.engine import PastTurn, Revert
 from thoth.programs.domain.change import ProgramChange
 
 
@@ -45,4 +45,4 @@ class GoesBack(Protocol):
         """None while the session is still answering."""
         ...
 
-    def resume(self, session: str) -> object: ...
+    def resume(self, session: str) -> list[PastTurn]: ...

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from thoth.engine import PastTurn
 from thoth.programs.domain.back_outcome import BackOutcome
 
 
@@ -9,5 +10,5 @@ class WentBack:
     not."""
 
     outcome: BackOutcome
-    past: object = None
+    past: list[PastTurn] | None = None
     error: str = ""
