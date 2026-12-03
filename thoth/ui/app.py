@@ -27,7 +27,6 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango
 from osiris.platform import (
-    CommandError,
     HttpError,
 )
 from osiris.programs.programs import ProgramError, Programs
@@ -37,7 +36,7 @@ from thoth import (
     admin,
 )
 from thoth.accounts import Accounts
-from thoth.changes import credit_shell_commits, file_changes
+from thoth.changes import credit_shell_commits
 from thoth.connectors import (
     State as ConnectorState,
 )
@@ -65,7 +64,7 @@ from thoth.history import (
 from thoth.notice import notice_of
 from thoth.permissions import Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
-from thoth.programs import ProgramChange
+from thoth.programs import ChangesRead, ProgramChange, WentBack
 from thoth.proposals import Proposal
 from thoth.rail import ticks
 from thoth.review import comment
@@ -83,6 +82,12 @@ from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas, open_in_code
+from thoth.ui.changes_presenter import (
+    changes_note,
+    going_back_view,
+    questions_dropped,
+    went_back_note,
+)
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
@@ -877,6 +882,8 @@ class Application(Adw.Application):
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
         self.harness: Harness = given.harness
+        self.changes = given.changes
+        self.going_back = given.going_back
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
@@ -1599,46 +1606,29 @@ class Application(Adw.Application):
         def commented(path: str, lines: tuple[int, int], text: str) -> None:
             self.ask(comment(path, lines, text))
 
-        programs = self.programs()
-
-        def read(turn: Turn) -> tuple[tuple, list[str], bool]:
-            found, gone, replaced = [], [], False
-            for name, commit in turn.commits:
-                try:
-                    if programs.held(name, [commit]):
-                        found += file_changes(name, programs.patch(name, commit))
-                    else:
-                        replaced = True
-                except CommandError:
-                    gone.append(name)
-            return tuple(found), gone, replaced
-
+        changes = self.changes
         # Read off the main loop: another Conversation may be on screen by then.
         session = self.session
 
-        def shown(results: list[tuple[tuple, list[str], bool]]) -> None:
-            for turn, (files, gone, replaced) in zip(turns, results, strict=True):
-                if gone and not files:
-                    turn.note = (
-                        f"{', '.join(dict.fromkeys(gone))} is gone, so what "
-                        "this question changed in it cannot be shown."
-                    )
-                    self.drawer.redraw(turn)
-                elif replaced and not files:
-                    turn.note = (
-                        "What this question changed was rewritten later, "
-                        "so it cannot be shown."
-                    )
+        def shown(reads: list[ChangesRead]) -> None:
+            for turn, read in zip(turns, reads, strict=True):
+                note = changes_note(read)
+                if note is not None:
+                    turn.note = note
                     self.drawer.redraw(turn)
                 else:
-                    self.drawer.show_changes(turn.question, files, commented, session)
+                    self.drawer.show_changes(
+                        turn.question, read.files, commented, session
+                    )
             self.drawer.refresh()
 
-        self.background(lambda: [read(turn) for turn in turns], shown)
+        self.background(lambda: [changes.read(turn.commits) for turn in turns], shown)
 
     def ask_to_go_back(self, turn: Turn, again: bool = False) -> None:
         """Say what going back loses, and go back only on the person's yes."""
-        dialog = going_back_dialog(self.conversation.losing(turn), again=again)
+        dialog = going_back_dialog(
+            going_back_view(self.conversation.turns, turn, again=again)
+        )
         dialog.connect(
             "response",
             lambda _d, response: response == "back" and self.go_back(turn, again),
@@ -1651,33 +1641,15 @@ class Application(Adw.Application):
         the composer to be changed."""
         if self.session is None:
             return
-        harness, session = self.harness, self.session
-        turns = self.conversation.turns
-        # By identity: two questions may read the same.
-        place = next((i for i, t in enumerate(turns) if t is turn), len(turns) - 1)
-        dropped = len(turns) - place
+        going_back, session = self.going_back, self.session
+        questions = questions_dropped(self.conversation.turns, turn)
 
-        def work():
-            try:
-                revert = harness.go_back(session, turn.message, dropped)
-            except HttpError as error:
-                return error, None
-            kept = revert is not None and revert.restorable
-            return revert, harness.resume(session) if kept else None
-
-        def went(result) -> None:
-            revert, past = result
-            if isinstance(revert, HttpError):
-                turn.note = f"Osiris could not go back: {revert}"
-            elif revert is None:
-                turn.note = "Osiris is still answering; go back once it is done."
-            elif past is None:
-                turn.note = (
-                    "Nothing went back: this folder is not a git "
-                    "repository, so its files cannot be put back."
-                )
+        def went(result: WentBack) -> None:
+            note = went_back_note(result)
+            if note is not None:
+                turn.note = note
             else:
-                self.conversation = self._restored(session, past)
+                self.conversation = self._restored(session, result.past)
                 self.drawer.clear()
                 self.update_canvas()
                 if again:
@@ -1686,7 +1658,9 @@ class Application(Adw.Application):
                     self.drawer.draft(turn.question)
             self.drawer.refresh()
 
-        self.background(work, went)
+        self.background(
+            lambda: going_back.go_back(session, turn.message, questions), went
+        )
 
     @property
     def in_auto_mode(self) -> bool:

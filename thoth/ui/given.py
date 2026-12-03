@@ -19,7 +19,7 @@ from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
-from thoth.ui.program_work import ProgramWork
+from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 
@@ -58,6 +58,10 @@ class Given:
     program_jobs: ProgramWork
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
+    #: Reads the files a question changed, for the changes view.
+    changes: ChangesWork
+    #: Going back to before a question.
+    going_back: BackWork
     #: The FAL key and the daily picture limit.
     media_settings: MediaWork
     #: The Cinnamon extension, which places the window.
