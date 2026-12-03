@@ -38,10 +38,16 @@ class ProgramJobs:
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))
 
-    def fix(self, name: str, label: str) -> str:
-        """Clear the problem; what to ask Osiris to fix it."""
-        problem = self.state(name).problem
-        self._move(name, lambda state: state.fixed())
+    def fix(self, name: str, label: str) -> str | None:
+        """Clear the problem; what to ask Osiris to fix it. None when the
+        Program has no problem, so there is nothing to ask."""
+        with self._lock:
+            state = self._states.get(name, ProgramState())
+            problem = state.problem
+            if problem is None:
+                return None
+            fixed = self._states[name] = state.fixed()
+        self._reports.report(ProgramChange(name, fixed))
         return (
             f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"
             "Please fix it."

@@ -14,6 +14,6 @@ class ProgramWork(Protocol):
 
     def install(self, name: str) -> None: ...
 
-    def fix(self, name: str, label: str) -> str:
-        """Clear the problem; what to ask Osiris to fix it."""
+    def fix(self, name: str, label: str) -> str | None:
+        """Clear the problem; what to ask Osiris to fix it, if it had one."""
         ...

@@ -1350,7 +1350,9 @@ class Application(Adw.Application):
         """The card hands its problem too; the use case asks about the one it
         holds."""
         label = self.programs().manifest(name).label
-        self.ask(self.program_jobs.fix(name, label))
+        request = self.program_jobs.fix(name, label)
+        if request is not None:
+            self.ask(request)
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.drawer.refresh(restyle=True)
