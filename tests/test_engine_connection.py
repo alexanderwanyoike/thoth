@@ -3,6 +3,8 @@ again, so the window never builds or finds an Engine itself."""
 
 from collections.abc import Iterator
 
+import pytest
+
 from thoth.bootstrap.connection import Connected, EngineConnection
 
 
@@ -41,3 +43,28 @@ def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
         ("connected", 42),
         ("event", "first event"),
     ]
+
+
+def test_it_connects_again_each_time_the_engine_goes_away() -> None:
+    """A restarted service ends the event stream; the next connect finds it."""
+
+    class Stopped(Exception):
+        pass
+
+    connects: list[int] = []
+
+    def connect() -> Connected:
+        connects.append(len(connects))
+        return Connected(engine=FakeEngine(), accounts=object(), pid=len(connects))
+
+    waits = iter([None, None, Stopped()])
+
+    def wait() -> None:
+        if isinstance(stop := next(waits), Exception):
+            raise stop
+
+    connection = EngineConnection(connect, wait=wait)
+    with pytest.raises(Stopped):
+        connection.run(lambda _c: None, lambda _e: None, lambda _m: None)
+
+    assert connects == [0, 1, 2]
