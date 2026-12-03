@@ -4,6 +4,7 @@ decided without GTK."""
 from __future__ import annotations
 
 from thoth.conversation import Conversation
+from thoth.engine import FileChange
 from thoth.programs import BackOutcome, ChangesRead, WentBack
 from thoth.ui.changes_presenter import (
     GoingBackView,
@@ -15,7 +16,9 @@ from thoth.ui.changes_presenter import (
 
 
 def test_changes_that_can_be_shown_need_no_note() -> None:
-    assert changes_note(ChangesRead(files=(object(),), gone=(), replaced=False)) is None
+    shown = FileChange("timer/main.py", "modified", 1, 1, "")
+
+    assert changes_note(ChangesRead(files=(shown,), gone=(), replaced=False)) is None
 
 
 def test_a_program_that_is_gone_is_named_once() -> None:

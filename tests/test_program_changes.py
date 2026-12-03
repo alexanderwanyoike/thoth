@@ -3,7 +3,7 @@ in the programs module, with a fake Program history and a fake Engine."""
 
 from osiris.platform import CommandError, HttpError
 
-from thoth.engine import Revert
+from thoth.engine import PastTurn, Revert
 from thoth.programs import (
     BackOutcome,
     ChangesRead,
@@ -16,10 +16,11 @@ PATCH = (
     "diff --git a/main.py b/main.py\n--- a/main.py\n+++ b/main.py\n"
     "@@ -1 +1 @@\n-old\n+new\n"
 )
+BEFORE = [PastTurn("Make a timer", "Made it.", None)]
 
 
 class History:
-    def __init__(self, held: set[str], gone: set[str] = frozenset()) -> None:
+    def __init__(self, held: set[str], gone: frozenset[str] = frozenset()) -> None:
         self._held = held
         self._gone = gone
 
@@ -46,7 +47,9 @@ def test_a_commit_rewritten_later_cannot_be_shown() -> None:
 
 
 def test_a_program_that_is_gone_cannot_be_shown() -> None:
-    read = ShowChanges(History(set(), gone={"timer"})).read((("timer", "abc"),))
+    history = History(set(), gone=frozenset({"timer"}))
+
+    read = ShowChanges(history).read((("timer", "abc"),))
 
     assert read == ChangesRead(files=(), gone=("timer",), replaced=False)
 
@@ -61,9 +64,9 @@ class Harness:
             raise self._revert
         return self._revert
 
-    def resume(self, session: str) -> list[str]:
+    def resume(self, session: str) -> list[PastTurn]:
         self.resumed.append(session)
-        return ["the Conversation before the question"]
+        return BEFORE
 
 
 def test_going_back_brings_back_the_conversation_before_the_question() -> None:
@@ -71,9 +74,7 @@ def test_going_back_brings_back_the_conversation_before_the_question() -> None:
 
     went = GoBack(harness).go_back("ses_1", "msg_1", 1)
 
-    assert went == WentBack(
-        BackOutcome.WENT_BACK, past=["the Conversation before the question"]
-    )
+    assert went == WentBack(BackOutcome.WENT_BACK, past=BEFORE)
 
 
 def test_a_folder_that_cannot_be_put_back_changes_nothing() -> None:
