@@ -39,7 +39,6 @@ from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
     Connector,
-    Servers,
     State as ConnectorState,
     offered_servers,
     read_connectors,
@@ -49,6 +48,7 @@ from thoth.connectors import (
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, State, Turn
+from thoth.conversations import Contexts
 from thoth.engine import (
     Event,
     Failed,
@@ -70,8 +70,8 @@ from thoth.history import (
 from thoth.media.key import fal_key, remove_fal_key, save_fal_key
 from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
-from thoth.opencode import OpencodeEngine
-from thoth.picker import Entry, Reference, Skills, project_files
+from thoth.permissions import Requests, SavedRules
+from thoth.picker import Entry, Reference, project_files
 from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
@@ -86,6 +86,7 @@ from thoth.skill_rules import (
 from thoth.status import Status, status_of
 from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
+from thoth.tools import Servers, SkillDetails, Skills
 from thoth.trust import auto_mode_on, turn_auto_mode
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
@@ -898,10 +899,10 @@ class Application(Adw.Application):
         self.accounts: Accounts | None = None
         self.skills: Skills | None = None
         self.servers: Servers | None = None
-        self.contexts: OpencodeEngine | None = None
-        self.skill_list: OpencodeEngine | None = None
-        self.saved: OpencodeEngine | None = None
-        self.requests: OpencodeEngine | None = None
+        self.contexts: Contexts | None = None
+        self.skill_details: SkillDetails | None = None
+        self.saved: SavedRules | None = None
+        self.requests: Requests | None = None
         #: What the message box's picker lists, by the sign that opens it.
         self.offers: dict[str, list[Entry]] = {}
         self.files = given.files
@@ -1486,9 +1487,9 @@ class Application(Adw.Application):
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
-        if self.skill_list is None or self.harness is None:
+        if self.skill_details is None or self.harness is None:
             return []
-        return self.skill_list.skill_details(self.harness.directory)
+        return self.skill_details.skill_details(self.harness.directory)
 
     def skill_choice(self, skill: str) -> str:
         return skill_choice(self.files, self.home, skill)
@@ -1996,7 +1997,7 @@ class Application(Adw.Application):
         self.skills = engine
         self.servers = engine
         self.contexts = engine
-        self.skill_list = engine
+        self.skill_details = engine
         self.saved = engine
         self.requests = engine
         GLib.idle_add(self._refresh)
