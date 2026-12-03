@@ -9,5 +9,5 @@ class Limit(Protocol):
         ...
 
     def give_back(self) -> None:
-        """Uncount the last picture, which was not spent."""
+        """Take back the count of the last picture, which was not spent."""
         ...

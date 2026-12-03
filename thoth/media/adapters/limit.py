@@ -30,21 +30,26 @@ class DailyLimit:
         self._usage = usage
         self._today = today
         self._images = images
+        #: The day of the last picture taken, for giving it back.
+        self._taken: str | None = None
 
     def take(self) -> None:
-        """Count one picture, or refuse it; called just before a paid request."""
+        """Count one picture, or refuse it."""
         day = self._today().isoformat()
         if self._used(day) >= self._images:
             raise self._reached()
         self._files.append(self._usage, f"{day}\n")
+        self._taken = day
         # Counted again after writing: two servers racing for the last picture
         # may both stop, but can never both spend it.
         if self._used(day) > self._images:
             raise self._reached()
 
     def give_back(self) -> None:
-        """Uncount today's last picture, which was not spent."""
-        day = self._today().isoformat()
+        """Take back the count of the last picture taken, which was not spent."""
+        day, self._taken = self._taken, None
+        if day is None:
+            return
         lines = self._files.read(self._usage).splitlines()
         if day in lines:
             lines.reverse()
