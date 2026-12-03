@@ -21,7 +21,9 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
+from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.placement import Placement
 from thoth.unread import Unread
 
 from .conftest import now
@@ -91,7 +93,6 @@ def app() -> tuple[App, FakeEngine]:
         background=now,
         histories=0,
         canvases=0,
-        open=True,
         unread=Unread(files, HOME),
         sent=[],
         withdrawn=[],
@@ -114,6 +115,13 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    # No session bus by default, so placement falls back on the window.
+    stand_in.get_dbus_connection = lambda: None
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer,
+        CinnamonExtension(lambda: stand_in.get_dbus_connection()),
+    )
+    stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
     stand_in.reports.subscribe(*stand_in._subscribers())
     # The tests run no main loop, so what is heard is delivered at once.

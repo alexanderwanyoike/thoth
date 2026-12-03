@@ -94,6 +94,7 @@ from thoth.ui.going_back import going_back_dialog
 from thoth.ui.look import Look
 from thoth.ui.media_section import MediaSection
 from thoth.ui.model_menu import ModelMenu
+from thoth.ui.placement import Placement
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
 from thoth.ui.program_history import ProgramHistory
@@ -124,10 +125,6 @@ COMPACT_BELOW = "max-width: 760sp"
 NO_CANVAS_BELOW = "max-width: 1100sp"
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
-
-
-DRAWER_BUS = "dev.osiris.HarnessDrawer"
-DRAWER_PATH = "/dev/osiris/HarnessDrawer"
 
 
 @dataclass
@@ -906,7 +903,9 @@ class Application(Adw.Application):
         #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
-        self.open = False
+        self.placement = Placement(
+            lambda: self.drawer, given.extension(self.get_dbus_connection)
+        )
         self.upgrades = given.upgrades
         self.processes = given.processes
         self.uid = given.uid
@@ -1200,71 +1199,21 @@ class Application(Adw.Application):
             self.drawer.draft(draft)
         return False
 
+    @property
+    def open(self) -> bool:
+        return self.placement.open
+
     def summon(self) -> None:
-        self.open = True
-        self.drawer.summon()
+        self.placement.summon()
         if self.session in self.unread_sessions:
             self._mark_read(self.session)
             self.load_history()
 
     def close_drawer(self) -> None:
-        """Ask the extension to slide the drawer away; minimise if it cannot."""
-        self.open = False
-        self.drawer.hidden()
-        connection = self.get_dbus_connection()
-        if connection is None:
-            self.drawer.minimize()
-            return
-        connection.call(
-            DRAWER_BUS,
-            DRAWER_PATH,
-            DRAWER_BUS,
-            "Close",
-            None,
-            None,
-            Gio.DBusCallFlags.NONE,
-            1000,
-            None,
-            self._closed,
-        )
+        self.placement.close()
 
     def expand(self, expanded: bool) -> None:
-        """Ask the extension to fill the screen above the dock, or to restore
-        the drawer; maximise instead if it is not there."""
-        connection = self.get_dbus_connection()
-        if connection is None:
-            self._maximise(expanded)
-            return
-        connection.call(
-            DRAWER_BUS,
-            DRAWER_PATH,
-            DRAWER_BUS,
-            "Expand",
-            GLib.Variant("(b)", (expanded,)),
-            None,
-            Gio.DBusCallFlags.NONE,
-            1000,
-            None,
-            lambda c, r: self._expanded(c, r, expanded),
-        )
-
-    def _expanded(self, connection, result, expanded: bool) -> None:
-        try:
-            connection.call_finish(result)
-        except GLib.Error:
-            self._maximise(expanded)
-
-    def _maximise(self, expanded: bool) -> None:
-        if expanded:
-            self.drawer.maximize()
-        else:
-            self.drawer.unmaximize()
-
-    def _closed(self, connection, result) -> None:
-        try:
-            connection.call_finish(result)
-        except GLib.Error:
-            self.drawer.minimize()
+        self.placement.expand(expanded)
 
     def footer_line(self) -> str:
         if not self.engine_reached:

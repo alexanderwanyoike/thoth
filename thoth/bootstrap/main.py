@@ -34,6 +34,7 @@ from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
+from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.main_loop import MainLoopReports
@@ -124,6 +125,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
             Programs(files, runner, home), GioLauncher(), program_reports
         ),
         program_reports=program_reports,
+        extension=CinnamonExtension,
     )
     return Application(connection, given)
 

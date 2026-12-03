@@ -21,7 +21,7 @@ MOOD = FormAsked(
 def test_a_form_asked_unseen_is_told_on_the_desktop() -> None:
     stand_in, _ = app()
     asked(stand_in, "make it lavender at dusk")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, MOOD)
     assert [session for session, _ in stand_in.sent] == ["ses_1"]
 

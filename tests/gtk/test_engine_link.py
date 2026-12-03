@@ -349,10 +349,11 @@ def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
         def __init__(self, _connection: object) -> None:
             pass
 
-        def expand(self, expanded: bool, _failed: object) -> None:
+        def expand(self, expanded: bool, failed: object) -> None:
             asked.append(expanded)
 
     app = main.Application(FakeConnection(), given(extension=FakeExtension))
+    app.drawer = SimpleNamespace(maximize=lambda: None, unmaximize=lambda: None)
 
     app.expand(True)
 
