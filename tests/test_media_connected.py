@@ -10,10 +10,12 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
-from thoth.media.connected import USAGE_FILE, ConnectedFal
+from thoth.media import LimitedMaker
+from thoth.media.connected import ConnectedFal
 from thoth.media.error import MediaError
 from thoth.media.fal import RUN, FalImages
 from thoth.media.key import save_fal_key
+from thoth.media.limit import USAGE_FILE, todays_limit
 from thoth.media.limit_setting import set_daily_limit
 from thoth.media.model_setting import DEFAULT_IMAGE_MODEL
 from thoth.media.model_spec import ModelSpec
@@ -35,12 +37,11 @@ def connected(
     files: FakeFileSystem,
     http: FakeHttpClient,
     spec: Callable[[str], ModelSpec] = any_model,
-) -> ConnectedFal:
-    return ConnectedFal(
-        files,
-        HOME,
-        lambda key, before: FalImages(http, key, spec, before),
-        lambda: MONDAY,
+) -> LimitedMaker:
+    """FAL as the composition root builds it, held to the daily limit."""
+    return LimitedMaker(
+        ConnectedFal(files, HOME, lambda key: FalImages(http, key, spec)),
+        todays_limit(files, HOME, lambda: MONDAY),
     )
 
 
