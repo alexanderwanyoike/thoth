@@ -113,6 +113,7 @@ from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
+from thoth.unread import becomes_unread
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 
@@ -2026,9 +2027,7 @@ class Application(Adw.Application):
             return
         if isinstance(change, Asking | FormAsked):
             self._waiting(change.session, conversation)
-        elif isinstance(change, Finished | Failed) and not self._looking_at(
-            conversation
-        ):
+        elif becomes_unread(change, looking=self._looking_at(conversation)):
             self._notify(change.session, conversation)
 
     def _log_steps(self, change: Change) -> None:

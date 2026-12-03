@@ -15,6 +15,11 @@ from thoth.engine import Event, Failed, Finished
 UNREAD_FILE = ".local/state/osiris/harness/unread"
 
 
+def becomes_unread(change: object, *, looking: bool) -> bool:
+    """An answer that ended while the person was not looking at it."""
+    return not looking and isinstance(change, Finished | Failed)
+
+
 class Unread:
     def __init__(self, files: FileSystem, home: Path) -> None:
         self._files = files
@@ -28,7 +33,7 @@ class Unread:
     def ended(self, event: Event, *, looking: bool) -> bool:
         """An answer is over; unread unless the person was looking at it.
         True when it became unread."""
-        if looking or not isinstance(event, Finished | Failed):
+        if not becomes_unread(event, looking=looking):
             return False
         self._keep(self.sessions() | {event.session})
         return True
