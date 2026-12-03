@@ -54,6 +54,7 @@ from thoth.permissions import (
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
+from thoth.saved_rules import SavedRule
 from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -636,3 +637,20 @@ def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
     app.answer_form(form, {"color": "blue"})
 
     assert answered == [(form, {"color": "blue"})]
+
+
+def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
+    rule = SavedRule("rul_1", "edit", "*.css", None)
+    done: list[tuple[str, object, object]] = []
+    jobs = SimpleNamespace(
+        saved_rules=SimpleNamespace(
+            rules=lambda saved: done.append(("read", saved, None)) or [rule],
+            remove=lambda saved, taken: done.append(("removed", saved, taken)),
+        )
+    )
+    app, _ = answering_window(jobs)
+
+    assert app.read_saved_rules() == [rule]
+    app.remove_saved_rule(rule)
+
+    assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
