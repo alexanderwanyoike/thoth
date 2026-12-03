@@ -93,7 +93,7 @@ max-complexity-allowed = 15
 python_version = "3.14"
 # The window's files are scripts beside each other, not a package yet, so
 # mypy finds their imports of each other through mypy_path.
-files = ["thoth", "apps/harness", "provision"]
+files = ["thoth", "apps/harness", "provision", "packaging"]
 mypy_path = "apps/harness"
 strict = true
 warn_unreachable = true
@@ -131,7 +131,7 @@ omit = ["thoth/apps/*"]
 fail_under = 98
 
 [tool.vulture]
-paths = ["thoth", "apps", "provision"]
+paths = ["thoth", "apps", "provision", "packaging"]
 min_confidence = 80
 # Arguments of Protocol methods whose implementations are in Osiris, which
 # vulture does not read here.
