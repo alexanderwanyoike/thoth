@@ -47,8 +47,8 @@ stream does not replay missed events.
   Asking the Engine which sessions are busy would close that gap; it waits
   for the Engine's ports.
 - If opencode does not record its process id, a restart looks like a cut
-  stream. The Harness then keeps the answers it was running and the actions
-  it held for the person, which died with the old service.
+  stream. The Harness then keeps the answers it was running, the actions it
+  held for the person and the cut-ins, which died with the old service.
 - The Harness has one method that knows about connections. The other use
   cases still keep their references and do not change.
 
