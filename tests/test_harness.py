@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1155,3 +1157,87 @@ def test_a_reconnect_to_the_same_service_keeps_what_it_still_runs() -> None:
     assert subject.running == {"ses_1"}
     subject.answer("ses_1", "per_1", Answer.ONCE)
     assert same.replies == [("ses_1", "per_1", Reply.ONCE, "")]
+
+
+def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> None:
+    """The window asks off its main loop, so the question can wait for the
+    Engine, then go to it once it connects."""
+    stand_in, engine = FakeEngine(), FakeEngine()
+    subject = Harness(
+        stand_in,
+        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+        GPT,
+        directory=HOME,
+        connected=False,
+    )
+    asking = threading.Thread(target=subject.ask, args=("hello",), daemon=True)
+
+    asking.start()
+    asking.join(timeout=0.2)
+    waited = asking.is_alive()
+    subject.reconnect(engine, restarted=True)
+    asking.join(timeout=5)
+
+    assert waited
+    assert stand_in.sent == []
+    assert engine.sent == [("ses_1", "hello")]
+
+
+def test_questions_held_until_the_engine_connects_go_to_one_session() -> None:
+    """A second question asked while the first waits goes on its own
+    thread; both are let go at once, and only one may open the session."""
+    engine = FakeEngine()
+    subject = not_yet_connected()
+    original_start = engine.start
+
+    def slow_start(*args: object, **kwargs: object) -> str:
+        time.sleep(0.05)
+        return original_start(*args, **kwargs)
+
+    engine.start = slow_start
+    asking = [
+        threading.Thread(target=subject.ask, args=(text,), daemon=True)
+        for text in ("first", "second")
+    ]
+    for thread in asking:
+        thread.start()
+
+    subject.reconnect(engine, restarted=True)
+    for thread in asking:
+        thread.join(timeout=5)
+
+    assert len(engine.started) == 1
+    assert sorted(session for session, _ in engine.sent) == ["ses_1", "ses_1"]
+
+
+def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> None:
+    """The first one names the Conversation and the Engine gets it first.
+    Repeated, as the threads are released together and one order can come
+    by chance."""
+    for _ in range(10):
+        engine = FakeEngine()
+        subject = not_yet_connected()
+        asking = []
+        for text in ("first", "second"):
+            thread = threading.Thread(target=subject.ask, args=(text,), daemon=True)
+            thread.start()
+            asking.append(thread)
+            time.sleep(0.01)
+
+        subject.reconnect(engine, restarted=True)
+        for thread in asking:
+            thread.join(timeout=5)
+
+        assert engine.renamed == [("ses_1", "first")]
+        assert [text for _, text in engine.sent] == ["first", "second"]
+
+
+def not_yet_connected() -> Harness:
+    """A Harness built before the Engine connects, on a stand-in Engine."""
+    return Harness(
+        FakeEngine(),
+        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+        GPT,
+        directory=HOME,
+        connected=False,
+    )

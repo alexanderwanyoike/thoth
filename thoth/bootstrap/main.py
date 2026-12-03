@@ -2,7 +2,6 @@
 
 import sys
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 from osiris.apps import tools_command
@@ -19,6 +18,7 @@ from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth.bootstrap.connection import EngineConnection
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.engine import Engine, ModelRef
@@ -52,25 +52,26 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
     return Upgrade(files), Upgrade(files, THOTH_MARKER)
 
 
-def harness_maker(
-    files: FileSystem, home: Path, log: HarnessLog
-) -> Callable[[Engine, ModelRef | None], Harness]:
-    tools = (
-        (TOOLS, tools_command.command(files, sys.executable, REPO)),
-        (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
+def harness(
+    files: FileSystem,
+    home: Path,
+    log: HarnessLog,
+    engine: Engine,
+    model: ModelRef | None,
+) -> Harness:
+    """The Harness, built on the stand-in before the Engine connects."""
+    return Harness(
+        engine,
+        log,
+        model,
+        directory=home,
+        tools=(
+            (TOOLS, tools_command.command(files, sys.executable, REPO)),
+            (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
+        ),
+        auto_mode=lambda: auto_mode_on(files, home),
+        connected=False,
     )
-
-    def make(engine: Engine, model: ModelRef | None) -> Harness:
-        return Harness(
-            engine,
-            log,
-            model,
-            directory=home,
-            tools=tools,
-            auto_mode=lambda: auto_mode_on(files, home),
-        )
-
-    return make
 
 
 def build(files: FileSystem, identity: Identity) -> Application:
@@ -85,18 +86,21 @@ def build(files: FileSystem, identity: Identity) -> Application:
     log = HarnessLog(
         files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
     )
+    models = load_models(files, home)
+    not_connected = NotConnected()
     given = Given(
         files=files,
         home=home,
         runner=runner,
         processes=ProcFs(),
         uid=identity.uid,
-        models=load_models(files, home),
+        models=models,
         unread=Unread(files, home),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
-        make_harness=harness_maker(files, home, log),
+        harness=harness(files, home, log, not_connected.engine, models.default),
+        not_connected=not_connected,
     )
     return Application(connection, given)
 

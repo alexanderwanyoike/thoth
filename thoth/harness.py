@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
@@ -104,9 +105,19 @@ class Harness:
         directory: Path,
         tools: Sequence[tuple[str, list[str]]] = (),
         auto_mode: Callable[[], bool] = lambda: False,
+        connected: bool = True,
     ) -> None:
-        """``directory`` is where a Conversation with no Project runs."""
+        """``directory`` is where a Conversation with no Project runs. A
+        Harness built before the Engine connects holds questions until the
+        first reconnect."""
         self._engine = engine
+        self._connected = threading.Event()
+        #: Questions take turns in the order asked (Thoth ADR 0005).
+        self._turns = threading.Condition()
+        self._asked = 0
+        self._serving = 0
+        if connected:
+            self._connected.set()
         self._log = log
         self._model = model
         self._directory = directory
@@ -136,14 +147,30 @@ class Harness:
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str:
         """Send a question; while the session works it waits and steers the
         model at its next step. Answers where it waits."""
-        directory, session = self._directory, self._session
-        self._ready(directory)
-        if session is None:
-            session = self._session = self._engine.start(self._model, directory)
-            self._engine.rename(session, title_of(text))
-        self._running[session] = directory
-        self._log.write("sent", session=session, text=text)
-        return self._engine.send(session, text, references)
+        with self._turns:
+            turn = self._asked
+            self._asked += 1
+        self._connected.wait()
+        with self._in_turn(turn):
+            directory, session = self._directory, self._session
+            self._ready(directory)
+            if session is None:
+                session = self._session = self._engine.start(self._model, directory)
+                self._engine.rename(session, title_of(text))
+            self._running[session] = directory
+            self._log.write("sent", session=session, text=text)
+            return self._engine.send(session, text, references)
+
+    @contextmanager
+    def _in_turn(self, turn: int) -> Iterator[None]:
+        with self._turns:
+            self._turns.wait_for(lambda: self._serving == turn)
+        try:
+            yield
+        finally:
+            with self._turns:
+                self._serving += 1
+                self._turns.notify_all()
 
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str:
         """Send while the session works, stopping its step at once so the
@@ -203,13 +230,14 @@ class Harness:
             self._engine = engine
             if restarted:
                 self._tools_in.clear()
-        if not restarted:
-            return
-        self._running.clear()
-        self._waiting.clear()
-        self._cutting_in.clear()
-        self._last_command.clear()
-        self._restart_when_idle = False
+        if restarted:
+            self._running.clear()
+            self._waiting.clear()
+            self._cutting_in.clear()
+            self._last_command.clear()
+            self._restart_when_idle = False
+        # Only now, so a question held until the first connect is not cleared.
+        self._connected.set()
 
     def restart_tools(self) -> None:
         """Attach every tool server again where it runs now; other folders get

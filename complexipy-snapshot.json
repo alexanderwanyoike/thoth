@@ -24,14 +24,6 @@
     "file_name": "app.py",
     "functions": [
       {
-        "name": "Application::go_back",
-        "complexity": 16
-      },
-      {
-        "name": "Application::update_panel",
-        "complexity": 17
-      },
-      {
         "name": "Application::_show_changes",
         "complexity": 18
       }

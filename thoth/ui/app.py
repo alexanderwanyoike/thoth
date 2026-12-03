@@ -556,8 +556,6 @@ class Drawer(Gtk.ApplicationWindow):
             return
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
-        if self.app.accounts is None:
-            return
         accounts = self.app.accounts
         in_use = self.app.conversation.model or self.app.models.default
 
@@ -580,8 +578,6 @@ class Drawer(Gtk.ApplicationWindow):
         self.show_providers()
 
     def show_providers(self) -> None:
-        if self.app.accounts is None:
-            return
         old = self.pages.get_child_by_name("providers")
         if old is not None:
             self.pages.remove(old)
@@ -891,18 +887,11 @@ class Application(Adw.Application):
         #: Conversations still being answered while another is on screen,
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
-        self.harness: Harness | None = None
+        self.harness: Harness = given.harness
         self.log = given.log
         #: The past Conversations the sidebar shows, newest first.
         self.pasts: list = []
         self.look: Look | None = None
-        self.accounts: Accounts | None = None
-        self.skills: Skills | None = None
-        self.servers: Servers | None = None
-        self.contexts: Contexts | None = None
-        self.skill_details: SkillDetails | None = None
-        self.saved: SavedRules | None = None
-        self.requests: Requests | None = None
         #: What the message box's picker lists, by the sign that opens it.
         self.offers: dict[str, list[Entry]] = {}
         self.files = given.files
@@ -911,7 +900,10 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self.user_css = given.user_css
-        self.make_harness = given.make_harness
+        self._use(given.not_connected)
+        #: Whether the Engine has connected once; until then the footer says
+        #: what holds it up.
+        self.engine_reached = False
         self.problem = "Starting the Engine..."
         #: What each Program's card is waiting on, or what went wrong, by name.
         self.program_busy: dict[str, str] = {}
@@ -1031,7 +1023,7 @@ class Application(Adw.Application):
     def admin_asked(self, caller: int, command, invocation) -> None:
         """Judge a request from the process ``caller``; show its card, or answer
         at once."""
-        session = self.harness.running_sudo() if self.harness is not None else None
+        session = self.harness.running_sudo()
         verdict = admin.judge(
             self.processes,
             caller,
@@ -1107,8 +1099,6 @@ class Application(Adw.Application):
         to the Conversation like any other."""
         self.approvals.pop((asking.session, asking.request), None)
         harness = self.harness
-        if harness is None:
-            return
 
         def answered(decision) -> None:
             if decision is not None:
@@ -1140,8 +1130,6 @@ class Application(Adw.Application):
             conversation.form_answered()
             self.drawer.refresh()
         harness = self.harness
-        if harness is None:
-            return
 
         def sent(why: str | None) -> None:
             if why is None:
@@ -1168,10 +1156,9 @@ class Application(Adw.Application):
         pending.invocation.return_value(
             GLib.Variant("(bs)", (password is not None, password or ""))
         )
-        if self.harness is not None:
-            self.harness.admin_answered(
-                session, pending.request, approved=password is not None
-            )
+        self.harness.admin_answered(
+            session, pending.request, approved=password is not None
+        )
         conversation = self._conversation_of(session)
         if conversation is not None:
             conversation.password_answered()
@@ -1203,9 +1190,9 @@ class Application(Adw.Application):
         self.start_waiting()
 
     def start_waiting(self) -> bool:
-        """Start the Entry point given, once there is a Harness to start it in
-        and the Conversation on screen can be left."""
-        if self.waiting is None or self.harness is None:
+        """Start the Entry point given, once the Conversation on screen can be
+        left."""
+        if self.waiting is None:
             return False
         folder, draft = self.waiting
         if not self.new_conversation(folder):
@@ -1282,7 +1269,7 @@ class Application(Adw.Application):
             self.drawer.minimize()
 
     def footer_line(self) -> str:
-        if self.harness is None:
+        if not self.engine_reached:
             return self.problem
         spent = self.conversation.tokens_spent
         return f"{spent:,} tokens  ·  allowance not reported"
@@ -1307,8 +1294,7 @@ class Application(Adw.Application):
     def choose_model(self, model: ModelRef) -> None:
         self.models = Models(default=model, fallback=self.models.fallback)
         save_models(self.files, self.home, self.models)
-        if self.harness is not None:
-            self.background(lambda: self.harness.use_model(model), lambda _r: None)
+        self.background(lambda: self.harness.use_model(model), lambda _r: None)
 
     def programs(self) -> Programs:
         return Programs(self.files, self.runner, self.home)
@@ -1405,11 +1391,11 @@ class Application(Adw.Application):
 
     @property
     def session(self) -> str | None:
-        return self.harness.session if self.harness is not None else None
+        return self.harness.session
 
     @property
     def running(self) -> frozenset[str]:
-        return self.harness.running if self.harness is not None else frozenset()
+        return self.harness.running
 
     @property
     def unread_sessions(self) -> frozenset[str]:
@@ -1430,8 +1416,6 @@ class Application(Adw.Application):
         return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
-        if self.harness is None:
-            return
         harness, log, home, files = self.harness, self.log, self.home, self.files
 
         def gather():
@@ -1471,12 +1455,10 @@ class Application(Adw.Application):
         self.drawer.refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
-        return self.saved.saved_rules() if self.saved is not None else []
+        return self.saved.saved_rules()
 
     def remove_saved_rule(self, rule: SavedRule) -> None:
         """Take back what Always allow here saved: the Engine asks again."""
-        if self.saved is None:
-            return
         self.saved.remove_saved_rule(rule.id)
         self.log.write(
             "rule-removed",
@@ -1487,8 +1469,6 @@ class Application(Adw.Application):
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
-        if self.skill_details is None or self.harness is None:
-            return []
         return self.skill_details.skill_details(self.harness.directory)
 
     def skill_choice(self, skill: str) -> str:
@@ -1498,7 +1478,7 @@ class Application(Adw.Application):
         return choose_skill(self.files, self.home, skill, choice)
 
     def skill_origin(self, path: str) -> str:
-        directory = self.harness.directory if self.harness else self.home
+        directory = self.harness.directory
         return origin_of(path, self.home, directory)
 
     def read_connectors(self) -> list[Connector]:
@@ -1512,8 +1492,6 @@ class Application(Adw.Application):
 
     def connector_states(self) -> dict[str, ConnectorState]:
         """As the Engine finds each server for the Conversation on screen."""
-        if self.servers is None or self.harness is None:
-            return {}
         return self.servers.connector_states(self.harness.directory)
 
     def offered(self, sign: str) -> list[Entry]:
@@ -1522,8 +1500,6 @@ class Application(Adw.Application):
     def refresh_offers(self) -> None:
         """Gather what the picker lists for where the Conversation runs: the
         Project's files, and the skills a session there can load."""
-        if self.harness is None:
-            return
         directory = self.harness.directory
         here = project_program(directory, self.home)
         programs, skills, servers = self.programs(), self.skills, self.servers
@@ -1534,15 +1510,10 @@ class Application(Adw.Application):
             except ProgramError:
                 # A folder in ~/Code the person made themselves.
                 files = []
-            connected = (
-                (
-                    offered_servers(servers.connector_states(directory))
-                    + servers.resources(directory)
-                )
-                if servers
-                else []
-            )
-            offered = skills.skills(directory) if skills else []
+            connected = offered_servers(
+                servers.connector_states(directory)
+            ) + servers.resources(directory)
+            offered = skills.skills(directory)
             return {
                 "@": project_files(directory, files) + connected,
                 # One turned off is kept from Osiris, so not offered to pick.
@@ -1550,7 +1521,7 @@ class Application(Adw.Application):
             }
 
         def found(offers: dict[str, list[Entry]]) -> None:
-            if self.harness is not None and self.harness.directory == directory:
+            if self.harness.directory == directory:
                 self.offers = offers
                 self.drawer.picker.refresh()
 
@@ -1559,7 +1530,7 @@ class Application(Adw.Application):
     def update_panel(self) -> None:
         """Fill the Conversation panel: what is known at once now, what needs
         the Engine or git when it comes back."""
-        if self.harness is None or self.drawer is None:
+        if self.drawer is None:
             return
         panel, conversation = self.drawer.conversation_panel, self.conversation
         directory, session = self.harness.directory, self.session
@@ -1578,11 +1549,11 @@ class Application(Adw.Application):
         servers, contexts, accounts = self.servers, self.contexts, self.accounts
 
         def gather():
-            states = servers.connector_states(directory) if servers else {}
-            use = contexts.context_use(session) if contexts and session else None
+            states = servers.connector_states(directory)
+            use = contexts.context_use(session) if session else None
             window = (
                 next((m.context for m in accounts.models() if m.ref == model), 0)
-                if accounts and model and use
+                if model and use
                 else 0
             )
             return (
@@ -1621,9 +1592,7 @@ class Application(Adw.Application):
         # the log has it: a reopened Conversation brings its Canvas back.
         earlier = self.log.programs_of(self.session) if self.session else []
         # A Conversation in a Program's Project is about that Program first.
-        here = (
-            project_program(self.harness.directory, self.home) if self.harness else None
-        )
+        here = project_program(self.harness.directory, self.home)
         names = list(
             dict.fromkeys(
                 [*([here] if here else []), *earlier, *self.conversation.programs]
@@ -1648,8 +1617,6 @@ class Application(Adw.Application):
         self.background(gather, show)
 
     def archive(self, session: str) -> None:
-        if self.harness is None:
-            return
         harness = self.harness
 
         def archived(_result) -> None:
@@ -1673,7 +1640,7 @@ class Application(Adw.Application):
         dialog.set_close_response("cancel")
 
         def chosen(_dialog, response: str) -> None:
-            if response != "delete" or self.harness is None:
+            if response != "delete":
                 return
             harness, on_screen = self.harness, session == self.session
             self.background(
@@ -1695,7 +1662,7 @@ class Application(Adw.Application):
         self.load_history()
 
     def open_past(self, session: str) -> None:
-        if self.harness is None or session == self.session or not self._leave():
+        if session == self.session or not self._leave():
             return
         self._mark_read(session)
         harness = self.harness
@@ -1723,8 +1690,6 @@ class Application(Adw.Application):
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
         on, which a restart of the drawer lost while the Engine kept them."""
-        if self.requests is None or self.harness is None:
-            return
         requests, harness = self.requests, self.harness
 
         def handled() -> list:
@@ -1800,7 +1765,7 @@ class Application(Adw.Application):
         """Go back to before a question: the Engine puts its files back and
         drops what came after; the question is sent ``again``, or returns to
         the composer to be changed."""
-        if self.harness is None or self.session is None:
+        if self.session is None:
             return
         harness, session = self.harness, self.session
         turns = self.conversation.turns
@@ -1864,10 +1829,9 @@ class Application(Adw.Application):
         turn_auto_mode(self.files, self.home, on=on)
         if self.drawer is not None:
             self.drawer.refresh()
-        if self.harness is not None:
-            self.background(self.harness.restart_tools_once_idle, lambda _r: None)
-            if on:
-                self.background(self.harness.allow_waiting, self._allowed_waiting)
+        self.background(self.harness.restart_tools_once_idle, lambda _r: None)
+        if on:
+            self.background(self.harness.allow_waiting, self._allowed_waiting)
 
     def _allowed_waiting(self, decisions) -> None:
         for decision in decisions:
@@ -1889,8 +1853,7 @@ class Application(Adw.Application):
         if not self._leave():
             return False
         self.conversation = Conversation()
-        if self.harness is not None:
-            self.harness.new_conversation(folder)
+        self.harness.new_conversation(folder)
         self.drawer.clear()
         self.drawer.refresh()
         self.drawer.entry.grab_focus()
@@ -1910,8 +1873,6 @@ class Application(Adw.Application):
         return True
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        if self.harness is None:
-            return
         if self.conversation.busy:
             self._queue(text, references)
             return
@@ -1935,8 +1896,6 @@ class Application(Adw.Application):
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         """Sent while busy, cutting in: it waits shown until the Engine,
         having stopped the step under way, takes it next."""
-        if self.harness is None:
-            return
         harness, conversation = self.harness, self.conversation
 
         def sent(message: str) -> None:
@@ -1948,15 +1907,14 @@ class Application(Adw.Application):
     def unqueue(self, message: str) -> str:
         """Take a waiting message back from the Engine; its text."""
         text = self.conversation.unqueued(message)
-        if text and self.harness is not None:
+        if text:
             threading.Thread(
                 target=self.harness.withdraw, args=(message,), daemon=True
             ).start()
         return text
 
     def stop(self) -> None:
-        if self.harness is not None:
-            threading.Thread(target=self.harness.stop, daemon=True).start()
+        threading.Thread(target=self.harness.stop, daemon=True).start()
 
     def _send(
         self,
@@ -1987,27 +1945,26 @@ class Application(Adw.Application):
         self.connection.run(self)
 
     def engine_connected(self, connected: Connection) -> None:
+        self.engine_reached = True
         self.engine_pid = connected.pid
-        engine = connected.engine
-        if self.harness is None:
-            self.harness = self.make_harness(engine, self.models.default)
-        else:
-            self.harness.reconnect(engine, restarted=connected.restarted)
-        self.accounts = connected.accounts
-        self.skills = engine
-        self.servers = engine
-        self.contexts = engine
-        self.skill_details = engine
-        self.saved = engine
-        self.requests = engine
+        self.harness.reconnect(connected.engine, restarted=connected.restarted)
+        self._use(connected)
         GLib.idle_add(self._refresh)
         GLib.idle_add(lambda: self.refresh_offers() or False)
         GLib.idle_add(self.start_waiting)
         GLib.idle_add(lambda: self.load_history() or False)
 
+    def _use(self, connection: Connection) -> None:
+        engine = connection.engine
+        self.accounts: Accounts = connection.accounts
+        self.skills: Skills = engine
+        self.servers: Servers = engine
+        self.contexts: Contexts = engine
+        self.skill_details: SkillDetails = engine
+        self.saved: SavedRules = engine
+        self.requests: Requests = engine
+
     def engine_event(self, event: Event) -> None:
-        if self.harness is None:
-            return
         handled = self.harness.handle(event)
         if handled is not None:
             GLib.idle_add(self._apply, handled)
@@ -2078,7 +2035,7 @@ class Application(Adw.Application):
 
         def credit() -> None:
             try:
-                folder = harness.folder_of(session) if harness is not None else None
+                folder = harness.folder_of(session)
             except HttpError:
                 folder = None  # Deleted meanwhile: nothing of its own to credit.
             project = project_program(folder, home) if folder is not None else None
@@ -2104,7 +2061,7 @@ class Application(Adw.Application):
         proposed = self.log.proposals_by_question(session)
         conversation.proposed(proposed[-1] if proposed else [])
         worked_on = [c.program for c in changes if c.program]
-        if worked_on and self.harness is not None:
+        if worked_on:
             harness, folder = self.harness, self.home / CODE_DIR / worked_on[0]
             self.background(
                 lambda: harness.worked_on(session, folder),

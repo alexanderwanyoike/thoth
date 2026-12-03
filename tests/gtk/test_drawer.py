@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
 from thoth.settings import Models
 
@@ -15,7 +16,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
-        self.accounts = None
+        self.accounts = NotConnected().accounts
         self.models = Models(None, None)
         self.in_auto_mode = False
 

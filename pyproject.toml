@@ -91,6 +91,9 @@ max-returns = 6
 # These scripts put Osiris and Thoth on the path before they can import them.
 "apps/harness/{main,askpass,harness_tools}.py" = ["E402"]
 "packaging/build.py" = ["E402"]
+# The stand-ins for the Engine take the arguments its ports name and use
+# none of them, as they have no service to pass them to.
+"thoth/bootstrap/not_connected/{engine,accounts}.py" = ["ARG002"]
 
 # The rule is in docs/ARCHITECTURE.md, under "No switched-off check without
 # a reason".

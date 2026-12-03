@@ -4,7 +4,6 @@ each event to the Harness. The composition root builds that connection."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -14,6 +13,7 @@ from osiris.platform.processes import FakeProcesses
 
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
@@ -26,12 +26,11 @@ from .conftest import settle
 HOME = Path("/home/tester")
 
 
-def given(
-    make_harness: Callable[[object, object], object] | None = None,
-) -> Given:
+def given(harness: object | None = None) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / "log.jsonl")
+    not_connected = NotConnected()
     return Given(
         files=files,
         home=HOME,
@@ -43,8 +42,9 @@ def given(
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
-        make_harness=make_harness
-        or (lambda engine, model: Harness(engine, log, model, directory=HOME)),
+        harness=harness
+        or Harness(not_connected.engine, log, directory=HOME, connected=False),
+        not_connected=not_connected,
     )
 
 
@@ -124,16 +124,6 @@ def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
     assert settle(lambda: applied == ["handled Finished"])
 
 
-def test_an_event_before_the_engine_connects_is_dropped() -> None:
-    app = main.Application(FakeConnection(("event", "Finished")), given())
-    applied: list[str] = []
-    app._apply = applied.append
-
-    app._listen()
-
-    assert not settle(lambda: bool(applied), seconds=0.2)
-
-
 def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
     app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
 
@@ -148,18 +138,15 @@ def test_the_window_acts_for_the_user_the_identity_names() -> None:
     assert app.uid == 4321
 
 
-def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
-    """The Conversation goes on after the Engine's service restarts."""
-    made: list[object] = []
+def test_each_connect_gives_the_same_harness_the_new_engine() -> None:
+    """The composition root builds the Harness before the Engine connects,
+    so the first connect is a reconnect too, and the Conversation goes on
+    after the Engine's service restarts."""
     reconnected: list[object] = []
 
     class FakeHarness:
         def reconnect(self, engine: object, *, restarted: bool) -> None:
             reconnected.append(engine)
-
-    def make(engine: object, _model: object) -> FakeHarness:
-        made.append(engine)
-        return FakeHarness()
 
     first, second = object(), object()
     app = main.Application(
@@ -167,23 +154,20 @@ def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
             ("connected", Connected(engine=first, accounts=object(), pid=1)),
             ("connected", Connected(engine=second, accounts=object(), pid=2)),
         ),
-        given(make_harness=make),
+        given(harness=FakeHarness()),
     )
     recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
 
     app._listen()
 
-    assert made == [first]
-    assert reconnected == [second]
+    assert reconnected == [first, second]
 
 
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
     app = build(FakeFileSystem(), FakeIdentity(home=HOME))
 
-    harness = app.make_harness(object(), None)
-
-    assert isinstance(harness, Harness)
-    assert harness.directory == HOME
+    assert isinstance(app.harness, Harness)
+    assert app.harness.directory == HOME
 
 
 @pytest.mark.parametrize("restarted", [False, True])
@@ -208,10 +192,58 @@ def test_a_reconnect_tells_the_harness_what_the_connection_says(
                 ),
             ),
         ),
-        given(make_harness=lambda _engine, _model: FakeHarness()),
+        given(harness=FakeHarness()),
     )
     recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
 
     app._listen()
 
-    assert seen == [restarted]
+    assert seen == [True, restarted]
+
+
+def test_before_the_engine_connects_the_window_says_it_is_starting() -> None:
+    app = main.Application(FakeConnection(), given())
+
+    assert app.footer_line() == "Starting the Engine..."
+
+
+def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> None:
+    engine = Engine()
+    app = main.Application(
+        FakeConnection(
+            ("connected", Connected(engine=engine, accounts=object(), pid=1))
+        ),
+        given(),
+    )
+    recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
+    app.drawer = Drawer()
+
+    app.ask("hello")
+    app._listen()
+
+    assert settle(lambda: engine.sent == ["hello"])
+
+
+class Engine:
+    """Enough of an Engine for the Harness to ask it a question."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def has_tools(self, _name: str, _directory: Path) -> bool:
+        return True
+
+    def start(self, _model: object, _directory: Path) -> str:
+        return "ses_1"
+
+    def rename(self, _session: str, _title: str) -> None:
+        pass
+
+    def send(self, _session: str, text: str, _references: object) -> str:
+        self.sent.append(text)
+        return "msg_1"
+
+
+class Drawer:
+    def refresh(self) -> None:
+        pass

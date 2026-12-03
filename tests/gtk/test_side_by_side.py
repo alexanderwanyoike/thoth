@@ -10,6 +10,7 @@ from typing import Any
 from osiris.platform import FakeFileSystem, FakeRunner
 
 from tests.test_harness import GPT, HOME, FakeEngine
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
@@ -90,9 +91,9 @@ def app() -> tuple[App, FakeEngine]:
         withdrawn=[],
         waiting=None,
         problem=None,
-        servers=None,
-        saved=None,
-        requests=None,
+        servers=NotConnected().engine,
+        saved=NotConnected().engine,
+        requests=NotConnected().engine,
         files=files,
         runner=FakeRunner(),
     )
