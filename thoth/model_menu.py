@@ -1,5 +1,5 @@
 """What the model menu lists, in what order, and whose icon each model wears
-(#222). The menu in apps/harness only draws it."""
+(#222). The menu in thoth.ui only draws it."""
 
 from __future__ import annotations
 

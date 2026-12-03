@@ -289,7 +289,7 @@ commands find a sudo of Osiris's first on their PATH:
 
 ```
 /usr/lib/osiris/agent-bin/sudo    runs /usr/bin/sudo -k -A, every command asking
-/usr/lib/osiris/askpass           the helper sudo runs (apps/harness/askpass.py)
+/usr/lib/osiris/askpass           the helper sudo runs (thoth/ui/askpass.py)
 ```
 
 The Harness puts `agent-bin` first on PATH and sets `SUDO_ASKPASS` before it

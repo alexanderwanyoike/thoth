@@ -24,11 +24,11 @@ at a time, and every PR that moves code updates the table below.
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Not yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and no module imports it; views and presenters are not split yet |
 | `bootstrap` (the composition root) | Exists, empty |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
-| Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
+| Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
 | Size limits | Partly: complexity 10 over every folder |

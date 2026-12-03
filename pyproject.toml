@@ -132,8 +132,9 @@ source = ["thoth"]
 relative_files = true
 omit = ["thoth/apps/*"]
 
-# Coverage's own floor for the whole package, beside diff-cover's gate on
-# the lines a PR changes. It was 98.7 percent on 2026-12-02.
+# Coverage's own floor for the package outside the window, beside
+# diff-cover's gate on the lines a PR changes; CI gives the window its own.
+# It was 98.7 percent on 2026-12-02.
 [tool.coverage.report]
 show_missing = true
 fail_under = 98
