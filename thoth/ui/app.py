@@ -147,12 +147,12 @@ NO_CANVAS_BELOW = "max-width: 1100sp"
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
 
-#: Run by the Engine for every session; it acts through the theme engine.
 # The repository, or /usr/share/thoth/lib on a machine.
 REPO = Path(__file__).resolve().parents[2]
 # Thoth's own tool server is a script beside the window's launcher, in the
 # repository's apps/harness or in /usr/share/osiris/harness on a machine.
 _TOOL_SERVER_IN_REPO = REPO / "apps" / "harness" / "harness_tools.py"
+#: Run by the Engine for every session; it acts through the theme engine.
 HARNESS_TOOL_SERVER = str(
     _TOOL_SERVER_IN_REPO
     if _TOOL_SERVER_IN_REPO.exists()
