@@ -14,11 +14,6 @@ class TurnAutoMode:
     def keep(self, *, on: bool) -> None:
         self._setting.turn(on=on)
 
-    def apply(self) -> list[Decision]:
-        freed = self.free()
-        self.restart()
-        return freed
-
     def free(self) -> list[Decision]:
         """What waits, answered by the policy now in force."""
         return self._policies.current().came_into_force()
