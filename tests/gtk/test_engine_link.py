@@ -16,9 +16,14 @@ from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
+    Archive,
     Ask,
     AskingJobs,
+    Delete,
     Hearing,
+    HistoryJobs,
+    LoadHistory,
+    OpenPast,
     Queue,
     SendNow,
     Stop,
@@ -57,6 +62,7 @@ def given(
     extension: object | None = None,
     asking_reports: object | None = None,
     going_back: object | None = None,
+    history_jobs: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -67,6 +73,7 @@ def given(
     )
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()
+    unread = Unread(UnreadFile(files, HOME))
     return Given(
         files=files,
         home=HOME,
@@ -74,7 +81,7 @@ def given(
         processes=FakeProcesses({}),
         uid=1000,
         models=Models(default=None, fallback=None),
-        unread=Unread(UnreadFile(files, HOME)),
+        unread=unread,
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
@@ -102,6 +109,13 @@ def given(
             send_now=SendNow(harness, asking),
             take_back=TakeBack(harness),
             stop=Stop(harness),
+        ),
+        history_jobs=history_jobs
+        or HistoryJobs(
+            load=LoadHistory(harness, log, files, HOME),
+            open=OpenPast(harness, unread),
+            archive=Archive(harness, unread),
+            delete=Delete(harness, unread),
         ),
         asking_reports=asking,
         changes=ShowChanges(

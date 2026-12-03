@@ -11,7 +11,7 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
-from thoth.conversations import AskingChange, AskingJobs, Change, Unread
+from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
@@ -48,6 +48,8 @@ class Given:
     hearing: Hears
     #: Ask, queue, send now, take back and stop.
     asking_jobs: AskingJobs
+    #: Load the history, open a past Conversation, archive and delete.
+    history_jobs: HistoryJobs
     #: Where the window hears what asking did.
     asking_reports: Subscriptions[AskingChange]
     #: Reads, chooses, keeps and declines skills.

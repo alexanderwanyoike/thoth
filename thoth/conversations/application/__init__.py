@@ -5,6 +5,7 @@ from thoth.conversations.application.ask import Ask
 from thoth.conversations.application.asking_jobs import AskingJobs
 from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
+from thoth.conversations.application.history_jobs import HistoryJobs
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.open_past import OpenPast
 from thoth.conversations.application.queue import Queue
@@ -19,6 +20,7 @@ __all__ = [
     "AskingJobs",
     "Delete",
     "Hearing",
+    "HistoryJobs",
     "LoadHistory",
     "OpenPast",
     "Queue",

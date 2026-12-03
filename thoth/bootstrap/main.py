@@ -23,11 +23,16 @@ from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
+    Archive,
     Ask,
     AskingChange,
     AskingJobs,
     Change,
+    Delete,
     Hearing,
+    HistoryJobs,
+    LoadHistory,
+    OpenPast,
     Queue,
     SendNow,
     Stop,
@@ -118,6 +123,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
+    unread = Unread(UnreadFile(files, home))
     given = Given(
         files=files,
         home=home,
@@ -125,7 +131,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         processes=ProcFs(),
         uid=identity.uid,
         models=models,
-        unread=Unread(UnreadFile(files, home)),
+        unread=unread,
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
@@ -151,6 +157,12 @@ def build(files: FileSystem, identity: Identity) -> Application:
             send_now=SendNow(the_harness, asking_reports),
             take_back=TakeBack(the_harness),
             stop=Stop(the_harness),
+        ),
+        history_jobs=HistoryJobs(
+            load=LoadHistory(the_harness, log, files, home),
+            open=OpenPast(the_harness, unread),
+            archive=Archive(the_harness, unread),
+            delete=Delete(the_harness, unread),
         ),
         asking_reports=asking_reports,
     )
