@@ -72,6 +72,7 @@ class Slow(Kept):
         self.kept = frozenset(sessions)
         self.reading = threading.Event()
         self.go_on = threading.Event()
+        self.wrote = threading.Event()
         self._first = True
 
     def sessions(self) -> frozenset[str]:
@@ -81,6 +82,10 @@ class Slow(Kept):
             self.reading.set()
             self.go_on.wait(timeout=2)
         return kept
+
+    def keep(self, sessions: frozenset[str]) -> None:
+        super().keep(sessions)
+        self.wrote.set()
 
 
 def test_marking_read_on_a_job_loses_no_answer_that_ends_meanwhile() -> None:
@@ -96,7 +101,8 @@ def test_marking_read_on_a_job_loses_no_answer_that_ends_meanwhile() -> None:
         target=unread.ended, args=(Finished("ses_2"),), kwargs={"looking": False}
     )
     ending.start()
-    ending.join(timeout=0.2)
+    # Unguarded, the ending writes now; guarded, it waits out this timeout.
+    record.wrote.wait(timeout=0.5)
     record.go_on.set()
     reading.join(timeout=2)
     ending.join(timeout=2)
