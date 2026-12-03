@@ -10,7 +10,7 @@ from osiris.platform import FileSystem
 
 from thoth.media.domain import NotSpent
 from thoth.media.key import fal_key
-from thoth.media.maker import ImageMaker
+from thoth.media.ports.image_maker import ImageMaker
 
 
 class ConnectedFal:

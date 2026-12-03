@@ -186,8 +186,6 @@ exhaustive_ignores =
     key
     limit
     limit_setting
-    maker
-    model_catalog
     model_setting
     pictures
 

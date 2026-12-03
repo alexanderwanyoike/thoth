@@ -1,8 +1,8 @@
 from collections.abc import Callable
 
 from thoth.media.domain import NotSpent
-from thoth.media.maker import ImageMaker
 from thoth.media.ports import Limit
+from thoth.media.ports.image_maker import ImageMaker
 
 
 class LimitedMaker:
