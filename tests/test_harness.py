@@ -1234,3 +1234,28 @@ def not_yet_connected() -> Harness:
         directory=HOME,
         connected=False,
     )
+
+
+def test_a_request_is_answered_by_the_policy_in_force() -> None:
+    engine, files = FakeEngine(), FakeFileSystem()
+    decided = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    asked: list[ToolRequested] = []
+
+    class Policy:
+        def request(self, requested: ToolRequested) -> Allowed:
+            asked.append(requested)
+            return decided
+
+    policy = Policy()
+    subject = Harness(
+        engine,
+        HarnessLog(files, HOME / LOG_FILE),
+        GPT,
+        directory=HOME,
+        policy=lambda: policy,
+    )
+    subject.ask("hello")
+    requested = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+
+    assert subject.handle(requested) is decided
+    assert asked == [requested]
