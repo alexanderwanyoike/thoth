@@ -184,9 +184,11 @@ def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> N
     assert harness.directory == HOME
 
 
-@pytest.mark.parametrize(("second_pid", "restarted"), [(1, False), (2, True)])
+@pytest.mark.parametrize(
+    ("second_pid", "restarted"), [(1, False), (2, True), (None, True)]
+)
 def test_a_reconnect_says_whether_the_engines_service_restarted(
-    second_pid: int, restarted: bool
+    second_pid: int | None, restarted: bool
 ) -> None:
     """A new process means the old one took its answers with it; the same one
     means only the event stream was cut."""
