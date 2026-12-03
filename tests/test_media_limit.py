@@ -71,8 +71,9 @@ def test_a_picture_given_back_frees_its_place_today() -> None:
 
 
 def test_a_picture_given_back_after_midnight_frees_the_day_it_was_taken() -> None:
-    """Taken before midnight, refused after it: the count given back is the
-    day it was taken, not a picture another tool server spent today."""
+    """A picture taken before midnight and refused after it gives back a
+    count from the day it was taken, not one another tool server spent
+    today."""
     files = FakeFileSystem()
     days = [MONDAY]
     limit = DailyLimit(files, USAGE, lambda: days[0], images=2)

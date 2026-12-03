@@ -1,4 +1,4 @@
-"""FAL as the tool server reaches it: through the saved key and the daily limit."""
+"""FAL as the tool server reaches it, through the saved key and the daily limit."""
 
 from __future__ import annotations
 
