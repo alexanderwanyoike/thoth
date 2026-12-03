@@ -114,10 +114,11 @@ def test_a_program_that_cannot_start_keeps_why_on_the_card() -> None:
 
 
 def test_fixing_clears_the_problem_and_says_what_to_ask_osiris() -> None:
+    """The request names the problem the card holds, not one passed in."""
     subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
     subject.try_program("timer")
 
-    request = subject.fix("timer", "Timer", "cargo: not found")
+    request = subject.fix("timer", "Timer")
 
     assert subject.state("timer") == ProgramState()
     assert reports.reported[-1] == ("timer", ProgramState())
