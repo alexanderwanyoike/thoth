@@ -30,3 +30,18 @@ def test_a_report_reaches_each_subscriber_once_on_the_main_loop() -> None:
 
     assert settle(lambda: len(heard) == 2)
     assert heard == [("draw", finished, True), ("log", finished, True)]
+
+
+def test_a_change_delivered_on_the_main_loop_reaches_each_subscriber_at_once() -> None:
+    """The window's own decisions, made on the main loop, need no hop."""
+    reports = MainLoopReports()
+    heard: list[tuple[str, object]] = []
+    reports.subscribe(
+        lambda change: heard.append(("draw", change)),
+        lambda change: heard.append(("log", change)),
+    )
+    finished = Finished("ses_1")
+
+    reports.deliver(finished)
+
+    assert heard == [("draw", finished), ("log", finished)]
