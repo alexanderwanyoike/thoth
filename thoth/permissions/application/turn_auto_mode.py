@@ -11,10 +11,6 @@ class TurnAutoMode:
         self._harness = harness
         self._policies = policies
 
-    def turn(self, *, on: bool) -> list[Decision]:
-        self.keep(on=on)
-        return self.apply()
-
     def keep(self, *, on: bool) -> None:
         """Keep the person's choice; quick, so it can be kept in the order
         chosen."""

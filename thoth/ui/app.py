@@ -1653,15 +1653,14 @@ class Application(Adw.Application):
         return self.auto_mode_setting.auto_mode()
 
     def set_auto_mode(self, on: bool) -> None:
-        turn = self.turn_auto_mode
+        self.turn_auto_mode.keep(on=on)
+        if self.drawer is not None:
+            self.drawer.refresh()
+        self.background(self.turn_auto_mode.apply, self._freed)
 
-        def turned(decisions: list[Decision]) -> None:
-            if self.drawer is not None:
-                self.drawer.refresh()
-            for decision in decisions:
-                self.reports.deliver(decision)
-
-        self.background(lambda: turn.turn(on=on), turned)
+    def _freed(self, decisions: list[Decision]) -> None:
+        for decision in decisions:
+            self.reports.deliver(decision)
 
     def _restored(self, session: str, past) -> Conversation:
         """A past Conversation with its tokens and Program cards, which
