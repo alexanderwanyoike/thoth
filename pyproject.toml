@@ -89,7 +89,7 @@ max-returns = 6
 # its os.path calls move to pathlib only once tests cover them.
 "provision/harness.py" = ["PTH"]
 # These scripts put Osiris and Thoth on the path before they can import them.
-"apps/harness/*.py" = ["E402"]
+"apps/harness/{main,askpass,harness_tools}.py" = ["E402"]
 "packaging/build.py" = ["E402"]
 
 # Every noqa, type: ignore and pragma: no cover has its reason on the line
