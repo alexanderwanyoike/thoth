@@ -5,7 +5,18 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
+from thoth.programs.application import ProgramJobs
 from thoth.programs.domain.busy import ProgramBusy
+from thoth.programs.domain.launch_failed import LaunchFailed
 from thoth.programs.domain.state import ProgramState
+from thoth.programs.ports import Builds, Launcher, ProgramReports
 
-__all__ = ["ProgramBusy", "ProgramState"]
+__all__ = [
+    "Builds",
+    "LaunchFailed",
+    "Launcher",
+    "ProgramBusy",
+    "ProgramJobs",
+    "ProgramReports",
+    "ProgramState",
+]
