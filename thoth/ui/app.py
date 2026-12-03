@@ -1468,7 +1468,7 @@ class Application(Adw.Application):
         self.background(gather, show)
 
     def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
-        decided = self.log.decided().get(proposal.name) if self.log else None
+        decided = self.log.decided().get(proposal.name)
         return ProposalCard(
             proposal, decided, on_keep=self.keep_skill, on_decline=self.decline_skill
         )
@@ -1482,8 +1482,7 @@ class Application(Adw.Application):
         self._decided(proposal, kept=False)
 
     def _decided(self, proposal: Proposal, *, kept: bool) -> None:
-        if self.log is not None:
-            self.log.write("skill-decided", name=proposal.name, kept=kept)
+        self.log.write("skill-decided", name=proposal.name, kept=kept)
         self.drawer.refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
@@ -1494,13 +1493,12 @@ class Application(Adw.Application):
         if self.saved is None:
             return
         self.saved.remove_saved_rule(rule.id)
-        if self.log is not None:
-            self.log.write(
-                "rule-removed",
-                action=rule.action,
-                resource=rule.resource,
-                project=str(rule.project) if rule.project else None,
-            )
+        self.log.write(
+            "rule-removed",
+            action=rule.action,
+            resource=rule.resource,
+            project=str(rule.project) if rule.project else None,
+        )
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
@@ -1636,9 +1634,7 @@ class Application(Adw.Application):
         self.refresh_offers()
         # What this run changed, and what the Conversation changed before, as
         # the log has it: a reopened Conversation brings its Canvas back.
-        earlier = (
-            self.log.programs_of(self.session) if self.log and self.session else []
-        )
+        earlier = self.log.programs_of(self.session) if self.session else []
         # A Conversation in a Program's Project is about that Program first.
         here = (
             project_program(self.harness.directory, self.home) if self.harness else None
@@ -2059,7 +2055,7 @@ class Application(Adw.Application):
         if conversation is None:
             return False
         conversation.apply(event)
-        if isinstance(event, ToolFinished | Finished | Stopped | Failed) and self.log:
+        if isinstance(event, ToolFinished | Finished | Stopped | Failed):
             ran = self.log.ran_by_question(event.session)
             conversation.ran(ran[-1] if ran else [])
         if isinstance(event, Asking | FormAsked):
@@ -2129,20 +2125,19 @@ class Application(Adw.Application):
 
     def _changed(self, session: str, conversation: Conversation) -> None:
         """Put what the answer on screen changed and proposed under it."""
-        if self.log is not None:
-            asked = self.log.changes_by_question(session)
-            changes = asked[-1] if asked else []
-            conversation.changed(changes)
-            proposed = self.log.proposals_by_question(session)
-            conversation.proposed(proposed[-1] if proposed else [])
-            worked_on = [c.program for c in changes if c.program]
-            if worked_on and self.harness is not None:
-                harness, folder = self.harness, self.home / CODE_DIR / worked_on[0]
-                self.background(
-                    lambda: harness.worked_on(session, folder),
-                    lambda _r: self.load_history(),
-                )
-            self.update_canvas()
+        asked = self.log.changes_by_question(session)
+        changes = asked[-1] if asked else []
+        conversation.changed(changes)
+        proposed = self.log.proposals_by_question(session)
+        conversation.proposed(proposed[-1] if proposed else [])
+        worked_on = [c.program for c in changes if c.program]
+        if worked_on and self.harness is not None:
+            harness, folder = self.harness, self.home / CODE_DIR / worked_on[0]
+            self.background(
+                lambda: harness.worked_on(session, folder),
+                lambda _r: self.load_history(),
+            )
+        self.update_canvas()
 
     def _refresh(self) -> bool:
         self.drawer.refresh()
