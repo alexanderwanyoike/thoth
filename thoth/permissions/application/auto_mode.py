@@ -1,23 +1,24 @@
-from thoth.engine import Reply, ToolRequested
+from thoth.engine import ToolRequested
 from thoth.permissions.domain import Allowed
-from thoth.permissions.ports import Logs, Replies
+from thoth.permissions.ports import AllowsOnce, Logs
 
 
 class AutoMode:
     """Allows each request once, without asking (CONTEXT.md)."""
 
-    def __init__(self, replies: Replies, log: Logs) -> None:
-        self._replies = replies
+    def __init__(self, harness: AllowsOnce, log: Logs) -> None:
+        self._harness = harness
         self._log = log
 
     def request(self, requested: ToolRequested) -> Allowed:
-        session = requested.session
-        self._replies.reply(session, requested.request, Reply.ONCE, "")
+        self._harness.allow_once(requested)
         self._log.write(
             "allowed",
-            session=session,
+            session=requested.session,
             action=requested.action,
             resources=list(requested.resources),
             by="auto mode",
         )
-        return Allowed(session, requested.action, requested.resources, requested.call)
+        return Allowed(
+            requested.session, requested.action, requested.resources, requested.call
+        )

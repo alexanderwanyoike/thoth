@@ -3,18 +3,18 @@ and otherwise the person is asked."""
 
 from __future__ import annotations
 
-from thoth.engine import Reply, ToolRequested
+from thoth.engine import ToolRequested
 from thoth.permissions import Allowed, Asking, AskThePerson, AutoMode, Policies
 
 REQUEST = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1", ("ls *",))
 
 
-class Engine:
+class Harness:
     def __init__(self) -> None:
-        self.replies: list[tuple[str, str, Reply, str]] = []
+        self.allowed: list[ToolRequested] = []
 
-    def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        self.replies.append((session, request, answer, message))
+    def allow_once(self, requested: ToolRequested) -> None:
+        self.allowed.append(requested)
 
 
 class Log:
@@ -26,12 +26,12 @@ class Log:
 
 
 def test_auto_mode_allows_a_request_once_and_logs_it() -> None:
-    engine, log = Engine(), Log()
+    harness, log = Harness(), Log()
 
-    decision = AutoMode(engine, log).request(REQUEST)
+    decision = AutoMode(harness, log).request(REQUEST)
 
     assert decision == Allowed("ses_1", "shell", ("ls /etc",), "call_1")
-    assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
+    assert harness.allowed == [REQUEST]
     assert log.lines == [
         (
             "allowed",
@@ -67,7 +67,7 @@ class Setting:
 
 
 def test_the_policy_in_force_is_auto_mode_only_while_it_is_turned_on() -> None:
-    auto, ask = AutoMode(Engine(), Log()), AskThePerson(Log())
+    auto, ask = AutoMode(Harness(), Log()), AskThePerson(Log())
     setting = Setting(on=True)
     policies = Policies(setting, auto, ask)
 

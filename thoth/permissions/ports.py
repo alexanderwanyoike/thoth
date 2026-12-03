@@ -3,7 +3,7 @@ answering them, and the log a policy writes to."""
 
 from typing import Protocol
 
-from thoth.engine import FormAsked, Reply, ToolRequested
+from thoth.engine import FormAsked, ToolRequested
 from thoth.saved_rules import SavedRule
 
 
@@ -19,9 +19,9 @@ class Requests(Protocol):
         ...
 
 
-class Replies(Protocol):
-    def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        """Answer a request at the Engine."""
+class AllowsOnce(Protocol):
+    def allow_once(self, requested: ToolRequested) -> None:
+        """Tell the Engine to run it this once."""
         ...
 
 
