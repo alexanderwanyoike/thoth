@@ -62,8 +62,6 @@ from thoth.history import (
     misplaced,
     project_program,
 )
-from thoth.media.key import fal_key, remove_fal_key, save_fal_key
-from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
 from thoth.permissions import Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
@@ -596,11 +594,11 @@ class Drawer(Gtk.ApplicationWindow):
         )
         page.append(
             MediaSection(
-                self.app.fal_connected,
-                self.app.save_fal_key,
-                self.app.remove_fal_key,
-                self.app.picture_limit,
-                self.app.set_picture_limit,
+                self.app.media_settings.connected,
+                self.app.media_settings.save_key,
+                self.app.media_settings.remove_key,
+                self.app.media_settings.limit,
+                self.app.media_settings.set_limit,
             )
         )
         connector_jobs = self.app.connector_jobs
@@ -902,6 +900,7 @@ class Application(Adw.Application):
         self._use(given.not_connected)
         self.reports.subscribe(*self._subscribers())
         self.program_jobs = given.program_jobs
+        self.media_settings = given.media_settings
         self.asking = AskingPresenter(
             given.asking_jobs,
             lambda work: self.background(work, lambda _result: None),
@@ -1746,21 +1745,6 @@ class Application(Adw.Application):
     @property
     def in_auto_mode(self) -> bool:
         return auto_mode_on(self.files, self.home)
-
-    def fal_connected(self) -> bool:
-        return fal_key(self.files, self.home) is not None
-
-    def save_fal_key(self, key: str) -> None:
-        save_fal_key(self.files, self.home, key)
-
-    def remove_fal_key(self) -> None:
-        remove_fal_key(self.files, self.home)
-
-    def picture_limit(self) -> int | None:
-        return daily_limit(self.files, self.home)
-
-    def set_picture_limit(self, images: int | None) -> None:
-        set_daily_limit(self.files, self.home, images)
 
     def set_auto_mode(self, on: bool) -> None:
         """Keep the person's choice; the Harness's own tools tell the model when
