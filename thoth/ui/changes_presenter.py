@@ -32,9 +32,11 @@ def changes_note(read: ChangesRead) -> str | None:
 
 def went_back_note(went: WentBack) -> str | None:
     """Why going back did not happen; nothing when it did."""
+    if went.outcome is BackOutcome.WENT_BACK:
+        return None
     if went.outcome is BackOutcome.FAILED:
         return f"Osiris could not go back: {went.error}"
-    return _WHY_NOT_BACK.get(went.outcome)
+    return _WHY_NOT_BACK[went.outcome]
 
 
 def questions_dropped(turns: Sequence[Turn], turn: Turn) -> int:
