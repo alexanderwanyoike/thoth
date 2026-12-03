@@ -914,7 +914,6 @@ class Application(Adw.Application):
         #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
-        #: What each Program's card is waiting on, or what went wrong, by name.
         self.open = False
         self.upgrades = given.upgrades
         self.processes = given.processes
