@@ -1,8 +1,8 @@
 # 5. The Harness is built before the Engine connects
 
-**Status:** Accepted; supersedes the rule in
-[0004](0004-the-harness-is-told-of-a-reconnect.md) on when the Harness is
-built
+**Status:** Accepted; supersedes two rules in
+[0004](0004-the-harness-is-told-of-a-reconnect.md), on when the Harness is
+built and that only later connects reconnect
 
 ## Context
 
@@ -26,9 +26,9 @@ not-connected Engine stands in until the real one connects.
   for the later ones.
 - A Harness built before the Engine connects holds a question until the
   first reconnect, then sends it. The window asks off its main loop, so the
-  wait does not stop the window. Questions take turns in the order they were
-  asked, so the first one opens and names the Conversation and reaches the
-  Engine first.
+  wait does not stop the window. Questions take turns in the order they
+  reach the Harness, so the first one opens and names the Conversation and
+  reaches the Engine first.
 
 ## Consequences
 
@@ -36,6 +36,9 @@ not-connected Engine stands in until the real one connects.
 - A question asked before the Engine connects is sent once it connects.
   Before, it was dropped.
 - An Entry point given before the Engine connects starts at once.
+- Questions are sent one at a time, also after the Engine connects. A
+  question, or a cut-in, waits until the Engine has taken the one before
+  it, which is one short request.
 - Before the Engine connects, the settings page opens, with no Providers.
   Before, it did not open. A page opened then keeps the stand-in Accounts
   after the Engine connects, so a sign-in there fails with no message until
