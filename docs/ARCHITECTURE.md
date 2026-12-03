@@ -29,7 +29,7 @@ at a time, and every PR that moves code updates the table below.
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
-| Import contracts for modules and layers | Not yet |
+| Import contracts for modules and layers | Done: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff and ruff format over every folder |
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |
