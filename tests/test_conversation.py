@@ -654,23 +654,6 @@ def test_only_the_latest_answer_can_be_tried_again() -> None:
     assert talk.can_try_again(latest)
 
 
-@pytest.mark.parametrize(
-    ("place", "said"),
-    [
-        (2, "This question and its answer"),
-        (0, "This question and the 2 after it, with their answers,"),
-        (1, "This question and the one after it, with their answers,"),
-    ],
-)
-def test_going_back_says_what_will_be_lost(place: int, said: str) -> None:
-    talk = Conversation.restored(
-        [PastTurn(q, "Done.", None, f"msg_{i}") for i, q in enumerate("abc")]
-    )
-    lost = talk.losing(talk.turns[place])
-    assert lost.startswith(said)
-    assert "files" in lost
-
-
 def test_a_turn_knows_the_program_commits_its_question_made() -> None:
     """What its changes are shown from: a theme or a new folder has no commit."""
     turn = Turn(

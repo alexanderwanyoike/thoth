@@ -1,4 +1,4 @@
-"""The programs module's use cases."""
+"""Trying, installing and fixing a Program."""
 
 import threading
 from collections.abc import Callable

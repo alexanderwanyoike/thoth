@@ -39,7 +39,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.programs import ProgramChange, ProgramJobs
+from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -113,6 +113,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     not_connected = NotConnected()
     the_harness = harness(files, home, log, not_connected.engine, models.default)
     engine_config = EngineConfigFile(files, home)
+    programs = Programs(files, runner, home)
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
@@ -135,9 +136,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
             engine_config, FileSkillShelf(files, home), LogDecisions(log), home
         ),
         connector_jobs=ConnectorJobs(engine_config),
-        program_jobs=ProgramJobs(
-            Programs(files, runner, home), GioLauncher(), program_reports
-        ),
+        program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
+        changes=ShowChanges(programs),
+        going_back=GoBack(the_harness),
         program_reports=program_reports,
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)
