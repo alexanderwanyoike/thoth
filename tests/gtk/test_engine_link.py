@@ -26,7 +26,9 @@ from .conftest import settle
 HOME = Path("/home/tester")
 
 
-def given(harness: Callable[[object, object], object] | None = None) -> Given:
+def given(
+    make_harness: Callable[[object, object], object] | None = None,
+) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / "log.jsonl")
@@ -41,7 +43,7 @@ def given(harness: Callable[[object, object], object] | None = None) -> Given:
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
-        harness=harness
+        make_harness=make_harness
         or (lambda engine, model: Harness(engine, log, model, directory=HOME)),
     )
 
@@ -165,7 +167,7 @@ def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
             ("connected", Connected(engine=first, accounts=object(), pid=1)),
             ("connected", Connected(engine=second, accounts=object(), pid=2)),
         ),
-        given(harness=make),
+        given(make_harness=make),
     )
     recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
 
@@ -206,7 +208,7 @@ def test_a_reconnect_says_whether_the_engines_service_restarted(
                 Connected(engine=object(), accounts=object(), pid=second_pid),
             ),
         ),
-        given(harness=lambda _engine, _model: FakeHarness()),
+        given(make_harness=lambda _engine, _model: FakeHarness()),
     )
     recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
 

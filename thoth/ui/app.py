@@ -910,7 +910,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self.user_css = given.user_css
-        self.make_harness = given.harness
+        self.make_harness = given.make_harness
         self.problem = "Starting the Engine..."
         #: What each Program's card is waiting on, or what went wrong, by name.
         self.program_busy: dict[str, str] = {}

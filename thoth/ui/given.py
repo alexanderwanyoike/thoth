@@ -34,4 +34,4 @@ class Given:
     log: HarnessLog
     user_css: UserCss
     #: Makes the Harness on the first connect, with the model chosen by then.
-    harness: Callable[[Engine, ModelRef | None], Harness]
+    make_harness: Callable[[Engine, ModelRef | None], Harness]

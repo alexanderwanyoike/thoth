@@ -93,7 +93,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
-        harness=harness_maker(files, home, log),
+        make_harness=harness_maker(files, home, log),
     )
     return Application(connection, given)
 
