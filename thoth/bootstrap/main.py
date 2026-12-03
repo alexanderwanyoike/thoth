@@ -26,6 +26,10 @@ from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.settings import load_models
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.given import Given
@@ -107,6 +111,13 @@ def build(files: FileSystem, identity: Identity) -> Application:
         not_connected=not_connected,
         reports=reports,
         hearing=Hearing(the_harness, reports),
+        skill_jobs=SkillJobs(
+            EngineConfigFile(files, home),
+            FileSkillShelf(files, home),
+            LogDecisions(log),
+            home,
+        ),
+        connector_jobs=ConnectorJobs(EngineConfigFile(files, home)),
     )
     return Application(connection, given)
 

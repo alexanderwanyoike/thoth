@@ -15,6 +15,7 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears, Subscriptions
+from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.unread import Unread
 
 
@@ -40,3 +41,7 @@ class Given:
     reports: Subscriptions
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
+    #: Reads, chooses, keeps and declines skills.
+    skill_jobs: SkillWork
+    #: Reads, saves and removes the person's MCP servers.
+    connector_jobs: ConnectorWork

@@ -39,13 +39,8 @@ from thoth import (
 from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
-    Connector,
     State as ConnectorState,
     offered_servers,
-    read_connectors,
-    remove_connector,
-    save_connector,
-    theirs,
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, State, Turn
@@ -73,17 +68,12 @@ from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
 from thoth.permissions import Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
-from thoth.proposals import Proposal, skill_file, skill_path
+from thoth.proposals import Proposal
 from thoth.rail import ticks
 from thoth.review import comment
 from thoth.saved_rules import SavedRule
 from thoth.settings import Models, save_models
-from thoth.skill_rules import (
-    SkillInfo,
-    choose_skill,
-    origin_of,
-    skill_choice,
-)
+from thoth.skill_rules import SkillInfo
 from thoth.status import Status, status_of
 from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
@@ -611,10 +601,11 @@ class Drawer(Gtk.ApplicationWindow):
                 self.app.set_picture_limit,
             )
         )
+        connector_jobs = self.app.connector_jobs
         connectors = ConnectorsPage(
-            read=self.app.read_connectors,
-            save=self.app.save_connector,
-            remove=self.app.remove_connector,
+            read=connector_jobs.read,
+            save=connector_jobs.save,
+            remove=connector_jobs.remove,
             states=self.app.connector_states,
             background=self.app.background,
             later=lambda seconds, then: GLib.timeout_add_seconds(
@@ -635,8 +626,8 @@ class Drawer(Gtk.ApplicationWindow):
         )
         skills = SkillsTab(
             read=self.app.read_skills,
-            choice=self.app.skill_choice,
-            choose=self.app.choose_skill,
+            choice=self.app.skill_jobs.choice,
+            choose=self.app.skill_jobs.choose,
             origin=self.app.skill_origin,
             background=self.app.background,
         )
@@ -890,6 +881,8 @@ class Application(Adw.Application):
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
         self.harness: Harness = given.harness
+        self.skill_jobs = given.skill_jobs
+        self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
         self.reports = given.reports
         self.log = given.log
@@ -1442,22 +1435,18 @@ class Application(Adw.Application):
         self.background(gather, show)
 
     def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
-        decided = self.log.decided().get(proposal.name)
+        decided = self.skill_jobs.decided(proposal.name)
         return ProposalCard(
             proposal, decided, on_keep=self.keep_skill, on_decline=self.decline_skill
         )
 
     def keep_skill(self, proposal: Proposal) -> None:
-        """Write a proposed skill among the person's own, and say so."""
-        self.files.write(skill_path(self.home, proposal), skill_file(proposal))
-        self._decided(proposal, kept=True)
+        self.skill_jobs.keep(proposal)
+        self._refresh()
 
     def decline_skill(self, proposal: Proposal) -> None:
-        self._decided(proposal, kept=False)
-
-    def _decided(self, proposal: Proposal, *, kept: bool) -> None:
-        self.log.write("skill-decided", name=proposal.name, kept=kept)
-        self.drawer.refresh()
+        self.skill_jobs.decline(proposal)
+        self._refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
         return self.saved.saved_rules()
@@ -1474,30 +1463,14 @@ class Application(Adw.Application):
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
-        return self.skill_details.skill_details(self.harness.directory)
-
-    def skill_choice(self, skill: str) -> str:
-        return skill_choice(self.files, self.home, skill)
-
-    def choose_skill(self, skill: str, choice: str) -> bool:
-        return choose_skill(self.files, self.home, skill, choice)
+        return self.skill_jobs.skills(self.skill_details, self.harness.directory)
 
     def skill_origin(self, path: str) -> str:
-        directory = self.harness.directory
-        return origin_of(path, self.home, directory)
-
-    def read_connectors(self) -> list[Connector]:
-        return read_connectors(self.files, self.home)
-
-    def save_connector(self, connector: Connector) -> bool:
-        return save_connector(self.files, self.home, connector)
-
-    def remove_connector(self, name: str) -> bool:
-        return remove_connector(self.files, self.home, name)
+        return self.skill_jobs.origin(path, self.harness.directory)
 
     def connector_states(self) -> dict[str, ConnectorState]:
         """As the Engine finds each server for the Conversation on screen."""
-        return self.servers.connector_states(self.harness.directory)
+        return self.connector_jobs.states(self.servers, self.harness.directory)
 
     def offered(self, sign: str) -> list[Entry]:
         return self.offers.get(sign, [])
@@ -1522,7 +1495,7 @@ class Application(Adw.Application):
             return {
                 "@": project_files(directory, files) + connected,
                 # One turned off is kept from Osiris, so not offered to pick.
-                "/": [e for e in offered if self.skill_choice(e.key) != "off"],
+                "/": [e for e in offered if self.skill_jobs.choice(e.key) != "off"],
             }
 
         def found(offers: dict[str, list[Entry]]) -> None:
@@ -1552,9 +1525,10 @@ class Application(Adw.Application):
             lambda at: self.show_changes(turns[at]),
         )
         servers, contexts, accounts = self.servers, self.contexts, self.accounts
+        connector_jobs = self.connector_jobs
 
         def gather():
-            states = servers.connector_states(directory)
+            states = connector_jobs.states(servers, directory)
             use = contexts.context_use(session) if session else None
             window = (
                 next((m.context for m in accounts.models() if m.ref == model), 0)
@@ -1563,7 +1537,7 @@ class Application(Adw.Application):
             )
             return (
                 branch(self.runner, directory),
-                theirs(states),
+                states,
                 use,
                 window,
             )

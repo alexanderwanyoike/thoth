@@ -16,6 +16,10 @@ from thoth.conversations import Hearing
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
 from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
@@ -98,6 +102,13 @@ def app() -> tuple[App, FakeEngine]:
         requests=NotConnected().engine,
         files=files,
         runner=FakeRunner(),
+        skill_jobs=SkillJobs(
+            EngineConfigFile(files, HOME),
+            FileSkillShelf(files, HOME),
+            LogDecisions(log),
+            HOME,
+        ),
+        connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
     )
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)

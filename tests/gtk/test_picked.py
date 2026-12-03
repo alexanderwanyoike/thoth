@@ -140,12 +140,12 @@ def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -
         connector_states=lambda d: asked_in.append(d) or {"wiki": State("connected")}
     )
     wiki = Connector("wiki", url="https://w.example/mcp")
-    assert stand_in.save_connector(wiki)
-    assert stand_in.read_connectors() == [wiki]
+    assert stand_in.connector_jobs.save(wiki)
+    assert stand_in.connector_jobs.read() == [wiki]
     assert stand_in.connector_states() == {"wiki": State("connected")}
     assert asked_in == [project]
-    assert stand_in.remove_connector("wiki")
-    assert stand_in.read_connectors() == []
+    assert stand_in.connector_jobs.remove("wiki")
+    assert stand_in.connector_jobs.read() == []
 
 
 def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
@@ -159,6 +159,6 @@ def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
     review = Entry("skill", "review", "review", "Review a change")
     report = Entry("skill", "report", "report", "Report a bug")
     stand_in.skills = SimpleNamespace(skills=lambda _d: [review, report])
-    assert stand_in.choose_skill("report", "off")
+    assert stand_in.skill_jobs.choose("report", "off")
     stand_in.refresh_offers()
     assert stand_in.offered("/") == [review]
