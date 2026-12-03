@@ -41,3 +41,13 @@ def test_only_a_busy_program_can_finish_or_fail() -> None:
         ProgramState().finished()
     with pytest.raises(ValueError):
         ProgramState().failed("cargo: not found")
+
+
+def test_a_program_cannot_be_busy_and_failed_at_once() -> None:
+    with pytest.raises(ValueError):
+        ProgramState(busy="Building…", problem="cargo: not found")
+
+
+def test_only_a_failed_program_can_be_fixed() -> None:
+    with pytest.raises(ValueError):
+        ProgramState().fixed()
