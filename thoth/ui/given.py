@@ -16,8 +16,9 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
 from thoth.settings import Models
-from thoth.ui.engine_link import Connection, Hears, Subscriptions
+from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.program_work import ProgramWork
+from thoth.ui.subscriptions import Subscriptions
 from thoth.unread import Unread
 
 

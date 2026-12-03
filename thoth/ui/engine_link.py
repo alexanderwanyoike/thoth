@@ -1,7 +1,6 @@
 """What the window needs from its Engine connection. The composition root
 builds the connection; these are the window's own terms for it."""
 
-from collections.abc import Callable
 from typing import Protocol
 
 from thoth.accounts import Accounts
@@ -48,12 +47,4 @@ class EngineLink(Protocol):
 class Hears(Protocol):
     def heard(self, event: Event) -> None:
         """Take an event from the Engine and report what it changes."""
-        ...
-
-
-class Subscriptions[Reported](Protocol):
-    def subscribe(self, *subscribers: Callable[[Reported], None]) -> None: ...
-
-    def deliver(self, change: Reported) -> None:
-        """Pass a change to the subscribers now, from the main loop."""
         ...
