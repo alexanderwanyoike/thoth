@@ -147,3 +147,21 @@ def test_fixing_a_program_that_is_not_failed_asks_nothing() -> None:
 
     assert subject.fix("timer", "Timer") is None
     assert reports.reported == []
+
+
+def test_fixing_a_busy_program_asks_nothing() -> None:
+    """A Try started after the card was drawn makes the Program busy, with no
+    problem left to fix."""
+    builds = Builds()
+    subject, _ = jobs(builds)
+    answers: list[str | None] = []
+
+    def fix_while_building(_name: str) -> tuple[list[str], Path]:
+        answers.append(subject.fix("timer", "Timer"))
+        return ["./timer"], TIMER
+
+    builds.prepare_try = fix_while_building
+
+    subject.try_program("timer")
+
+    assert answers == [None]
