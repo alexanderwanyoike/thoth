@@ -182,18 +182,14 @@ exhaustive = true
 exhaustive_ignores =
     catalog
     connected
-    error
     fal
-    image_model
     key
     limit
     limit_setting
     maker
     model_catalog
     model_setting
-    model_spec
     pictures
-    wide_size
 
 [importlinter:contract:module-order]
 name = Each module uses only the modules below it
@@ -262,7 +258,6 @@ allowed_importers =
 # They go through media's API once the tools and media cards move them.
 ignore_imports =
     thoth.apps.harness_tools -> thoth.media.pictures
-    thoth.apps.picture_tools -> thoth.media.error
     thoth.apps.picture_tools -> thoth.media.pictures
     thoth.ui.media_section -> thoth.media.limit_setting
 

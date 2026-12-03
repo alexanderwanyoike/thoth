@@ -12,13 +12,13 @@ from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
 from thoth.media import LimitedMaker
 from thoth.media.connected import ConnectedFal
-from thoth.media.error import MediaError
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.model_spec import ModelSpec
 from thoth.media.fal import RUN, FalImages
 from thoth.media.key import save_fal_key
 from thoth.media.limit import USAGE_FILE, todays_limit
 from thoth.media.limit_setting import set_daily_limit
 from thoth.media.model_setting import DEFAULT_IMAGE_MODEL
-from thoth.media.model_spec import ModelSpec
 
 HOME = Path("/home/tester")
 MONDAY = date(2026, 11, 23)

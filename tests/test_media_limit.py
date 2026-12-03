@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem
 
-from thoth.media.error import MediaError
+from thoth.media.domain.error import MediaError
 from thoth.media.limit import DailyLimit
 
 USAGE = Path("/home/tester/.config/osiris/media/images")

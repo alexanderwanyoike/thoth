@@ -1,4 +1,4 @@
-from thoth.media.error import MediaError
+from thoth.media.domain.error import MediaError
 
 
 class NotSpent(MediaError):

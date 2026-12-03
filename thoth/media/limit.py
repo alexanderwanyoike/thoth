@@ -11,7 +11,7 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
-from thoth.media.error import MediaError
+from thoth.media.domain.error import MediaError
 from thoth.media.limit_setting import daily_limit
 
 USAGE_FILE = ".config/osiris/media/images"

@@ -10,8 +10,8 @@ from urllib.parse import urlsplit
 from osiris.platform import HttpClient, HttpError
 
 from thoth.media.domain import NotSpent
-from thoth.media.error import MediaError
-from thoth.media.model_spec import ModelSpec
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.model_spec import ModelSpec
 
 RUN = "https://fal.run"
 _CHARGED = (

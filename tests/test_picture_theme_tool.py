@@ -16,10 +16,10 @@ from PIL import Image
 
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, Change, HarnessLog
-from thoth.media.error import MediaError
-from thoth.media.image_model import ImageModel
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.image_model import ImageModel
+from thoth.media.domain.model_spec import ModelSpec
 from thoth.media.model_setting import DEFAULT_IMAGE_MODEL, saved_model
-from thoth.media.model_spec import ModelSpec
 from thoth.media.pictures import Pictures
 
 HOME = Path("/home/tester")

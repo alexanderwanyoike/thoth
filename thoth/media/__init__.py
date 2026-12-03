@@ -5,7 +5,7 @@ before the layers are still used directly.
 
 from thoth.media.application import LimitedMaker, MediaSettings
 from thoth.media.domain import NotSpent
-from thoth.media.error import MediaError
+from thoth.media.domain.error import MediaError
 from thoth.media.ports import FalKey, Limit, LimitSetting
 
 __all__ = [

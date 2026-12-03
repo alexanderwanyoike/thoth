@@ -7,7 +7,7 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
-from thoth.media.image_model import ImageModel
+from thoth.media.domain.image_model import ImageModel
 from thoth.media.maker import ImageMaker
 from thoth.media.model_catalog import ModelCatalog
 from thoth.media.model_setting import (
