@@ -21,12 +21,15 @@ forbidden_modules =
     osiris.programs
 ignore_imports =
     # Thoth's own tool servers share Osiris's session-aware server, and the
-    # picture tools change Themes as the Osiris tools do.
+    # picture tools change Themes as the Osiris tools do; the composition
+    # root builds that server.
     thoth.apps.harness_tools -> osiris.apps.session_tools
     thoth.apps.harness_tools -> osiris.themes.store
     thoth.apps.picture_tools -> osiris.apps.session_tools
     thoth.apps.picture_tools -> osiris.themes.actions
     thoth.apps.picture_tools -> osiris.themes.store
+    thoth.bootstrap.tools -> osiris.apps.session_tools
+    thoth.bootstrap.tools -> osiris.themes.store
     # The window shows Programs, uses Osiris's GTK helpers and the Theme's
     # terminal colours, and restarts after an upgrade, as it did in Osiris;
     # the composition root builds the helper and the upgrade checks for it.
