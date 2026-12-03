@@ -9,19 +9,20 @@ from collections.abc import Callable
 
 from gi.repository import Gtk, Pango
 from osiris.programs.manifest import GENERIC_ICON
-from osiris.programs.programs import Program, State
+from osiris.programs.programs import Program
+
+from thoth.ui.program_card_view import ProgramCardView
 
 
 class ProgramCard(Gtk.Box):
     def __init__(
         self,
         program: Program,
+        view: ProgramCardView,
         *,
         on_try: Callable[[str], None],
         on_install: Callable[[str], None],
-        on_fix: Callable[[str, str], None],
-        busy: str | None = None,
-        problem: str | None = None,
+        on_fix: Callable[[str], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.START
@@ -52,23 +53,23 @@ class ProgramCard(Gtk.Box):
         try_it = Gtk.Button(label="Try")
         try_it.connect("clicked", lambda _b: on_try(name))
         actions.append(try_it)
-        if program.state is State.UP_TO_DATE:
+        if view.install is None:
             actions.append(Gtk.Label(label="Installed"))
         else:
-            install = Gtk.Button(
-                label="Install" if program.state is State.NOT_INSTALLED else "Update"
-            )
+            install = Gtk.Button(label=view.install)
             install.add_css_class("suggested-action")
             install.connect("clicked", lambda _b: on_install(name))
             actions.append(install)
-        if busy is not None:
+        if not view.actions_on:
             for button in (
                 child for child in _children(actions) if isinstance(child, Gtk.Button)
             ):
                 button.set_sensitive(False)
-            actions.append(Gtk.Label(label=busy))
+        if view.busy is not None:
+            actions.append(Gtk.Label(label=view.busy))
         self.append(actions)
 
+        problem = view.problem
         if problem is not None:
             shown = Gtk.Label(
                 label=problem,
@@ -81,7 +82,7 @@ class ProgramCard(Gtk.Box):
             shown.add_css_class("monospace")
             self.append(shown)
             fix = Gtk.Button(label="Fix it", halign=Gtk.Align.START)
-            fix.connect("clicked", lambda _b: on_fix(name, problem))
+            fix.connect("clicked", lambda _b: on_fix(name))
             self.append(fix)
 
 

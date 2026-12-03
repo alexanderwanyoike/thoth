@@ -5,6 +5,7 @@ each event to the Harness. The composition root builds that connection."""
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from osiris.apps.user_css import UserCss
@@ -32,6 +33,7 @@ def given(
     harness: object | None = None,
     hearing: object | None = None,
     reports: object | None = None,
+    program_reports: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -56,6 +58,8 @@ def given(
         not_connected=not_connected,
         reports=reports,
         hearing=hearing or Hearing(harness, reports),
+        program_jobs=SimpleNamespace(any_busy=lambda: False),
+        program_reports=program_reports or MainLoopReports(),
     )
 
 
@@ -286,3 +290,18 @@ class Engine:
 class Drawer:
     def refresh(self) -> None:
         pass
+
+
+def test_the_window_redraws_when_a_programs_status_changes() -> None:
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    program_reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(program_reports=program_reports))
+
+    assert program_reports.subscribers == [app._program_changed]

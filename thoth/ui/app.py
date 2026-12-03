@@ -73,6 +73,7 @@ from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
 from thoth.permissions import Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
+from thoth.programs import ProgramChange
 from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
@@ -105,6 +106,7 @@ from thoth.ui.look import Look
 from thoth.ui.media_section import MediaSection
 from thoth.ui.model_menu import ModelMenu
 from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_card_view import card_view
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_card import ProposalCard
 from thoth.ui.providers import ProvidersPage
@@ -906,13 +908,12 @@ class Application(Adw.Application):
         self.user_css = given.user_css
         self._use(given.not_connected)
         self.reports.subscribe(*self._subscribers())
+        self.program_jobs = given.program_jobs
+        given.program_reports.subscribe(self._program_changed)
         #: Whether the Engine has connected once; until then the footer says
         #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
-        #: What each Program's card is waiting on, or what went wrong, by name.
-        self.program_busy: dict[str, str] = {}
-        self.program_problem: dict[str, str] = {}
         self.open = False
         self.upgrades = given.upgrades
         self.processes = given.processes
@@ -972,7 +973,7 @@ class Application(Adw.Application):
             self.open
             or self.conversation.busy
             or bool(self.backgrounded)
-            or bool(self.program_busy)
+            or self.program_jobs.any_busy()
         )
         if not any(each.restart_due(in_use=in_use) for each in self.upgrades):
             return GLib.SOURCE_CONTINUE
@@ -1312,52 +1313,15 @@ class Application(Adw.Application):
             return gone
         return ProgramCard(
             found[0],
+            card_view(found[0].state, self.program_jobs.state(name)),
             on_try=self.try_program,
             on_install=self.install_program,
             on_fix=self.fix_program,
-            busy=self.program_busy.get(name),
-            problem=self.program_problem.get(name),
         )
-
-    def _program_work(self, name: str, waiting: str, work, done) -> None:
-        """Run a Program's build or install off the main loop, showing it on
-        its card and keeping what went wrong there."""
-        self.program_busy[name] = waiting
-        self.program_problem.pop(name, None)
-        self.drawer.refresh(restyle=True)
-
-        def run():
-            try:
-                result = work()
-            except Exception as error:  # Any error is shown on the card.
-                GLib.idle_add(finish, None, str(error))
-                return
-            GLib.idle_add(finish, result, None)
-
-        def finish(result, problem):
-            self.program_busy.pop(name, None)
-            if problem is not None:
-                self.program_problem[name] = problem
-            else:
-                done(result)
-            self.drawer.refresh(restyle=True)
-            return False
-
-        threading.Thread(target=run, daemon=True).start()
 
     def try_program(self, name: str) -> None:
-        def launch(prepared) -> None:
-            argv, folder = prepared
-            launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.NONE)
-            launcher.set_cwd(str(folder))
-            try:
-                launcher.spawnv(argv)
-            except GLib.Error as error:
-                self.program_problem[name] = error.message
-
-        self._program_work(
-            name, "Building…", lambda: self.programs().prepare_try(name), launch
-        )
+        jobs = self.program_jobs
+        self.background(lambda: jobs.try_program(name), lambda _result: None)
 
     def install_program(self, name: str) -> None:
         label = self.programs().manifest(name).label
@@ -1376,23 +1340,20 @@ class Application(Adw.Application):
 
         def chosen(_dialog, response: str) -> None:
             if response == "install":
-                self._program_work(
-                    name,
-                    "Installing…",
-                    lambda: self.programs().install(name),
-                    lambda _commit: None,
-                )
+                jobs = self.program_jobs
+                self.background(lambda: jobs.install(name), lambda _result: None)
 
         dialog.connect("response", chosen)
         dialog.present(self.drawer)
 
-    def fix_program(self, name: str, problem: str) -> None:
-        self.program_problem.pop(name, None)
+    def fix_program(self, name: str) -> None:
         label = self.programs().manifest(name).label
-        self.ask(
-            f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"
-            "Please fix it."
-        )
+        request = self.program_jobs.fix(name, label)
+        if request is not None:
+            self.ask(request)
+
+    def _program_changed(self, _change: ProgramChange) -> None:
+        self.drawer.refresh(restyle=True)
 
     @property
     def session(self) -> str | None:

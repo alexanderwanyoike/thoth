@@ -40,12 +40,14 @@ ignore_imports =
     thoth.ui.look -> osiris.apps.user_css
     thoth.ui.program_card -> osiris.programs.manifest
     thoth.ui.program_card -> osiris.programs.programs
+    thoth.ui.program_card_view -> osiris.programs.programs
     thoth.ui.program_history -> osiris.programs.programs
     thoth.ui.terminal -> osiris.themes.terminal
-    # The composition root builds Osiris's GTK helper and upgrade checks for
-    # the window, and finds Osiris's tool server command for the Harness.
+    # The composition root builds Osiris's GTK helper, upgrade checks and
+    # Programs, and finds Osiris's tool server command for the Harness.
     thoth.bootstrap.main -> osiris.apps.tools_command
     thoth.bootstrap.main -> osiris.apps.user_css
+    thoth.bootstrap.main -> osiris.programs.programs
     thoth.bootstrap.main -> osiris.provision.upgrade
 
 [importlinter:contract:subprocess-is-confined]
@@ -75,6 +77,16 @@ ignore_imports =
     thoth.bootstrap.main -> osiris.apps.user_css
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
+
+# A presenter decides what a view shows, in plain Python, so it is tested
+# without drawing.
+[importlinter:contract:presenters-have-no-gtk]
+name = The window's presenters do not use GTK
+type = forbidden
+source_modules =
+    thoth.ui.program_card_view
+forbidden_modules =
+    gi
 
 [importlinter:contract:nothing-uses-the-window]
 name = Only the composition root uses the window
