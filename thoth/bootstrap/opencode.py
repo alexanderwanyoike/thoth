@@ -13,8 +13,8 @@ from thoth.rules import switch_on_task_list, write_starting_rules
 def opencode_connector(
     files: FileSystem, identity: Identity, runner: CommandRunner, http: HttpClient
 ) -> Callable[[], Connected]:
-    """A restarted service has a new address and password, so each connect
-    finds it again and builds adapters for it. The config is written first,
+    """Each connect finds the service again and builds adapters for it. The
+    config is written first,
     on each connect: the Engine reloads it when it changes, and a config that
     cannot be written is then the Engine problem the window shows."""
 
@@ -26,7 +26,7 @@ def opencode_connector(
         switch_on_task_list(files, identity.home)
         write_reviewer(files, identity.home)
         service = locate(files, identity, runner)
-        # Each start of the service gives it a new address and password.
+        # A restart keeps the address and password; the process is new.
         restarted = service != last
         last = service
         return Connected(

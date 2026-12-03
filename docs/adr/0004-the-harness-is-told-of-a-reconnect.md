@@ -27,8 +27,9 @@ stream does not replay missed events.
   window, on the first connect.
 - On each later connect the window calls `Harness.reconnect(engine,
   restarted=...)`. The connection says whether the service is a new one: the
-  opencode connector compares the address and password it finds with the
-  last ones, as each start of the service gives it new ones.
+  opencode connector compares the service it finds (address, password and
+  process id) with the last one. On the VM on 2026-12-03, a restart kept the
+  address and password and changed the process id.
 - On a restart the Harness forgets what died with the old service and keeps
   the session, its folder, the model and the log, as opencode keeps its
   sessions on disk. On a cut stream it only takes the new adapter.
@@ -45,6 +46,9 @@ stream does not replay missed events.
   ends.
   Asking the Engine which sessions are busy would close that gap; it waits
   for the Engine's ports.
+- If opencode does not record its process id, a restart looks like a cut
+  stream. The Harness then keeps the state of the old service and does not
+  attach its tool servers to the new one.
 - The Harness has one method that knows about connections. The other use
   cases still keep their references and do not change.
 
@@ -54,6 +58,7 @@ Not chosen, checked on 2026-12-03:
   keeps the state that died with a restarted service.
 - **Rebuild the Harness on each connect** (with the old session): it also
   loses the live state of a service that ran on.
-- **Tell a restart by the Engine's process id** (a new one is a restart):
-  opencode may not record it. Then each cut stream must count as a restart,
-  and the live answers of a service that ran on are lost.
+- **Count a connect with no process id as a restart**: then each cut
+  stream counts as a restart, and the live answers of a service that ran on
+  are lost.
+- **Tell a restart by a new address or password**: a restart keeps both.
