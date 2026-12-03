@@ -1096,3 +1096,38 @@ def test_sending_now_with_nothing_running_does_not_cut_in() -> None:
     subject.handle(Finished("ses_1"))
     subject.send_now("and to ten")
     assert engine.cut == []
+
+
+def test_after_a_reconnect_the_next_question_continues_on_the_new_engine() -> None:
+    """The Engine keeps its sessions when its service restarts, so the
+    Conversation goes on; only the connection is new."""
+    subject, _, _ = harness()
+    subject.ask("hello")
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted)
+    subject.ask("and again")
+
+    assert restarted.started == []
+    assert restarted.sent == [("ses_1", "and again")]
+
+
+def test_a_reconnect_forgets_the_answers_the_old_service_was_running() -> None:
+    subject, _, _ = harness()
+    subject.ask("hello")
+    assert subject.running == {"ses_1"}
+
+    subject.reconnect(FakeEngine())
+
+    assert subject.running == frozenset()
+
+
+def test_a_reconnect_attaches_the_tool_servers_to_the_new_service() -> None:
+    subject, _, _ = harness()
+    subject.ask("hello")
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted)
+    subject.ask("and again")
+
+    assert ("osiris", HOME) in restarted.attached
