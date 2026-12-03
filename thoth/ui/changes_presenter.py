@@ -2,6 +2,7 @@
 decided without GTK."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from thoth.conversation import Turn
 from thoth.programs import BackOutcome, ChangesRead, WentBack
@@ -41,3 +42,32 @@ def questions_dropped(turns: Sequence[Turn], turn: Turn) -> int:
     may read the same."""
     place = next((i for i, t in enumerate(turns) if t is turn), len(turns) - 1)
     return len(turns) - place
+
+
+@dataclass(frozen=True)
+class GoingBackView:
+    """What the Go back dialog asks."""
+
+    heading: str
+    lost: str
+    confirm: str
+
+
+def going_back_view(turns: Sequence[Turn], turn: Turn, *, again: bool) -> GoingBackView:
+    """The dialog before going back to before ``turn``, to edit it or to try
+    it again."""
+    after = questions_dropped(turns, turn) - 1
+    if after == 0:
+        dropped = "This question and its answer"
+    elif after == 1:
+        dropped = "This question and the one after it, with their answers,"
+    else:
+        dropped = f"This question and the {after} after it, with their answers,"
+    return GoingBackView(
+        heading="Try this question again?" if again else "Edit this question?",
+        lost=(
+            f"{dropped} leave the Conversation, and the files they changed in "
+            "this Project go back to how they were."
+        ),
+        confirm="Go back and try again" if again else "Go back and edit",
+    )
