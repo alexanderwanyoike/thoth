@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.picker import Entry, Reference
 
 from .test_side_by_side import app, asked
@@ -79,7 +80,7 @@ def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
         engine, stand_in.log, GPT, directory=HOME / "Code" / "notes"
     )
     stand_in.programs = lambda: SimpleNamespace(files=no_program)
-    stand_in.skills = None
+    stand_in.skills = NotConnected().engine
     stand_in.refresh_offers()
     assert stand_in.offered("@") == []
     assert stand_in.problem is None
@@ -107,7 +108,7 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     stand_in, engine = app()
     stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
-    stand_in.skills = None
+    stand_in.skills = NotConnected().engine
     home = Entry("resource", "wiki://home", "Home", "wiki")
     stand_in.servers = SimpleNamespace(
         connector_states=lambda _d: {"wiki": State("connected")},
