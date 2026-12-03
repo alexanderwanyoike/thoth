@@ -19,10 +19,13 @@ THEMES = Path("/usr/share/osiris/themes")
 
 
 def library_folders(repo: Path, installed: Mapping[str, Path]) -> list[Path]:
+    """The checkout comes first, so a developer runs the code they edit. An
+    installed launcher's repository is /usr/share, which has osiris and thoth
+    folders that are not the packages, hence the __init__.py."""
     found = []
     for name, folder in installed.items():
-        for candidate in (folder, repo):
-            if (candidate / name).is_dir():
+        for candidate in (repo, folder):
+            if (candidate / name / "__init__.py").is_file():
                 found.append(candidate)
                 break
     return found
