@@ -16,7 +16,7 @@ def opencode_connector(
     """Each connect finds the service again and builds adapters for it. The
     config is written first, on each connect: the Engine reloads it when it
     changes, and a config that cannot be written is then the Engine problem
-    the window shows. ADR 0004 says how it tells a restart."""
+    the window shows. Thoth ADR 0004 says how it tells a restart."""
 
     last: Service | None = None
 

@@ -94,9 +94,8 @@ def test_a_connect_says_whether_the_service_is_a_new_one() -> None:
 
 
 def test_a_service_with_no_process_id_is_taken_as_the_same_one() -> None:
-    """With no process id a restart cannot be told from a cut stream. Taking
-    each one as a restart would drop the answers of a service that runs on
-    (ADR 0004, Not chosen)."""
+    """With no process id a restart cannot be told from a cut stream (Thoth
+    ADR 0004)."""
     home = Path("/home/tester")
     files = FakeFileSystem()
     files.write(
