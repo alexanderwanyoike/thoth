@@ -7,20 +7,29 @@ Osiris's library is then in /usr/share/osiris/lib, Thoth's in
 """
 
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+INSTALLED = {
+    "osiris": Path("/usr/share/osiris/lib"),
+    "thoth": Path("/usr/share/thoth/lib"),
+}
+THEMES = Path("/usr/share/osiris/themes")
+
+
+def library_folders(repo: Path, installed: Mapping[str, Path]) -> list[Path]:
+    found = []
+    for name, folder in installed.items():
+        for candidate in (folder, repo):
+            if (candidate / name).is_dir():
+                found.append(candidate)
+                break
+    return found
 
 
 def put_on_path() -> None:
-    for name, installed in (
-        ("osiris", Path("/usr/share/osiris/lib")),
-        ("thoth", Path("/usr/share/thoth/lib")),
-    ):
-        for candidate in (installed, REPO):
-            if (candidate / name).is_dir():
-                sys.path.insert(0, str(candidate))
-                break
-    themes = Path("/usr/share/osiris/themes")
-    if themes.is_dir():
-        sys.path.insert(0, str(themes))
+    for folder in library_folders(REPO, INSTALLED):
+        sys.path.insert(0, str(folder))
+    if THEMES.is_dir():
+        sys.path.insert(0, str(THEMES))
