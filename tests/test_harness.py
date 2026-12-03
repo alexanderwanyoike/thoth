@@ -41,6 +41,7 @@ from thoth.permissions import (
     Asking,
     AskThePerson,
     AutoMode,
+    Decision,
     Policies,
     Refused,
 )
@@ -1256,6 +1257,9 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
         def request(self, requested: ToolRequested) -> Allowed:
             asked.append(requested)
             return decided
+
+        def came_into_force(self) -> list[Decision]:
+            return []
 
     policy = Policy()
     subject = Harness(
