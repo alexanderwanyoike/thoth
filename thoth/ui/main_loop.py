@@ -6,24 +6,24 @@ from collections.abc import Callable
 from gi.repository import GLib
 
 
-class MainLoopReports[Change]:
+class MainLoopReports[Reported]:
     """Passes each change to every subscriber, in the order they subscribed,
     on the main loop."""
 
     def __init__(self) -> None:
-        self._subscribers: list[Callable[[Change], None]] = []
+        self._subscribers: list[Callable[[Reported], None]] = []
 
-    def subscribe(self, *subscribers: Callable[[Change], None]) -> None:
+    def subscribe(self, *subscribers: Callable[[Reported], None]) -> None:
         self._subscribers.extend(subscribers)
 
-    def report(self, change: Change) -> None:
+    def report(self, change: Reported) -> None:
         GLib.idle_add(self._on_main_loop, change)
 
-    def deliver(self, change: Change) -> None:
+    def deliver(self, change: Reported) -> None:
         """Pass the change on now, from the main loop."""
         for subscriber in self._subscribers:
             subscriber(change)
 
-    def _on_main_loop(self, change: Change) -> bool:
+    def _on_main_loop(self, change: Reported) -> bool:
         self.deliver(change)
         return False
