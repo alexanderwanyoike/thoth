@@ -97,6 +97,11 @@ max-returns = 6
 [tool.noqaexplain]
 explain_noqa_pattern = "# Why:"
 
+# The tool looks for exact text. These spellings still switch off a check in
+# ruff or mypy, and a bare noqa switches off every rule on its line.
+[tool.noqaexplain.extend_mapping_suffix]
+".py" = ["# noqa", "#noqa", "# NOQA", "#  noqa", "# type:ignore", "# mypy:"]
+
 # Functions over the limit today are in complexipy-snapshot.json, so only new
 # or worse ones fail.
 [tool.complexipy]
