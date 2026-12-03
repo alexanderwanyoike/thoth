@@ -157,7 +157,6 @@ thoth/ui/app.py:0: error: Function is missing a type annotation for one or more 
 thoth/ui/app.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "show_canvas"  [union-attr]
 thoth/ui/app.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
-thoth/ui/app.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "clear"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "clear"  [union-attr]

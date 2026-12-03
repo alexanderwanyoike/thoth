@@ -57,7 +57,6 @@ from thoth.engine import (
 from thoth.harness import Answer, Asking, Harness
 from thoth.history import (
     CODE_DIR,
-    group,
     misplaced,
     project_program,
 )
@@ -95,6 +94,7 @@ from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.form_card import FormCard
 from thoth.ui.given import Given
 from thoth.ui.going_back import going_back_dialog
+from thoth.ui.history_presenter import SidebarView, sidebar_view
 from thoth.ui.look import Look
 from thoth.ui.media_section import MediaSection
 from thoth.ui.model_menu import ModelMenu
@@ -716,13 +716,8 @@ class Drawer(Gtk.ApplicationWindow):
         toggle = self.canvas_toggle
         self.canvas.set_visible(toggle.get_visible() and toggle.get_active())
 
-    def show_history(self, projects, loose) -> None:
-        self.sidebar.show_history(
-            projects,
-            loose,
-            getattr(self.app, "session", None),
-            getattr(self.app, "statuses", {}),
-        )
+    def show_history(self, view: SidebarView) -> None:
+        self.sidebar.show_history(view)
 
     def clear(self) -> None:
         for view in self.views:
@@ -1347,7 +1342,9 @@ class Application(Adw.Application):
         def show(found) -> None:
             pasts, moved = found
             self.pasts = pasts
-            self.drawer.show_history(*group(pasts, home))
+            self.drawer.show_history(
+                sidebar_view(pasts, home, current=self.session, statuses=self.statuses)
+            )
             if self.session in moved:
                 self.update_panel()
 
