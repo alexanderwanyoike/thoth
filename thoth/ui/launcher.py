@@ -1,5 +1,5 @@
-"""Starts a tried Program through GIO, as the window did before the use
-case."""
+"""Starts a tried Program through GIO, for the programs module's Launcher
+port."""
 
 from pathlib import Path
 
