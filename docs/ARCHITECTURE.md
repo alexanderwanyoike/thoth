@@ -17,17 +17,17 @@ at a time, and every PR that moves code updates the table below.
 | Part | State |
 |---|---|
 | `conversations` | Partly: its Engine port for the context window, and the Hearing use case with its report port |
-| `programs` | Not yet |
+| `programs` | Partly: Try, Install and Fix are use cases, a Program card's status is a state machine, and the use cases report it through a report port; changes, Go back and review are still in the window |
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
 | `tools` | Partly: reading, choosing, keeping and declining skills, and reading, saving and removing connectors, are use cases with repository ports, which also give the picker its offers, for the Engine's config, the person's skill files and the decisions in the log; Thoth's own tool servers are still in `thoth/apps` |
 | `accounts` | Not yet |
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; views and presenters are not split yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card has a presenter whose module imports no GTK, which a contract holds, but the package's `__init__` sets the GTK versions, so its test runs with the GTK tests; the other views and presenters are not split yet |
 | `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection, the stand-in connection and the Harness, on the stand-in Engine until the Engine connects; each connect gives the Harness the new Engine ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
-| The report ports | Partly: the Engine's events reach the window through the conversations module's report port and the GLib adapter, to the window's jobs; other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
+| The report ports | Partly: the Engine's events reach the window through the conversations module's report port, and a Program's status through the programs module's, each by the GLib adapter; the other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
@@ -130,9 +130,10 @@ to look again.
 ## How the window hears about changes
 
 - Each module has a report port. A use case reports changes through it, and
-  never calls the window. Today the conversations module has one. Its
-  Hearing use case takes each Engine event through the Harness and reports
-  what the Harness makes of it.
+  never calls the window. Today the conversations and programs modules have
+  one. The Hearing use case takes each Engine event through the Harness and
+  reports what the Harness makes of it, and ProgramJobs reports each change
+  of a Program card's status.
 - Each job that reacts to a change is its own subscriber. In the window
   they are drawing, the web page, unread, notices and the log, in that
   order, and then ending the answer. Drawing comes first, as the others
@@ -181,7 +182,7 @@ planned feature brings.
 | Observer | The report ports | The ports are the seam for D-Bus. |
 | State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
 | Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
-| Command | Ask, Stop, Go back, Answer an approval | Each use case is one command with one method. Queued messages are a command queue. |
+| Command | Ask, Stop, Go back, Answer an approval | Each use case is a command. Commands that share one state, such as Try, Install and Fix on a Program's card, are methods of one object that holds it. Queued messages are a command queue. |
 | Null Object | No Engine yet | A not-connected Engine and Accounts list nothing, do nothing and refuse what needs a service until the real ones connect, so no code checks for `None`. |
 
 **Domain and application**
@@ -192,7 +193,7 @@ planned feature brings.
 | Domain events | Engine events, after translation | The application layer reacts to them, and the report ports carry the result out. |
 | Repository | Thoth's own small files: settings, saved rules, unread, titles, archive | One port per kind of file, a file adapter, and an in-memory fake for tests. |
 | Registry and Factory | Engines, objects per Conversation | Engines register by name. A factory makes what each Conversation needs. |
-| Presentation Model | Presenters in `ui` | The presenter is plain Python, and the GTK view only binds to it, so the window's logic is tested without a display. |
+| Presentation Model | Presenters in `ui` | The presenter is plain Python, and the GTK view only binds to it, so the window's logic is tested without drawing. While the `thoth.ui` package sets the GTK versions, a presenter's test runs with the GTK tests. |
 
 **Not used**
 

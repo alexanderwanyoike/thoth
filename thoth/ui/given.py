@@ -11,10 +11,14 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
+from thoth.conversations import Change
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.programs import ProgramChange
 from thoth.settings import Models
-from thoth.ui.engine_link import Connection, Hears, Subscriptions
+from thoth.ui.engine_link import Connection, Hears
+from thoth.ui.program_work import ProgramWork
+from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.unread import Unread
 
@@ -38,10 +42,14 @@ class Given:
     #: What the window uses until the Engine connects.
     not_connected: Connection
     #: Where the window's jobs hear of each change, on the main loop.
-    reports: Subscriptions
+    reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
     #: Reads, chooses, keeps and declines skills.
     skill_jobs: SkillWork
     #: Reads, saves and removes the person's MCP servers.
     connector_jobs: ConnectorWork
+    #: Tries, installs and fixes Programs, and holds each card's status.
+    program_jobs: ProgramWork
+    #: Where the window hears that a Program's card has a new status.
+    program_reports: Subscriptions[ProgramChange]

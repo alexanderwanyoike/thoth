@@ -23,7 +23,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
         open=False,
         conversation=Conversation(),
         backgrounded={},
-        program_busy={},
+        program_jobs=SimpleNamespace(any_busy=lambda: False),
         upgrades=watched_upgrades(files),
         quits=0,
     )
@@ -67,7 +67,7 @@ def test_an_upgraded_harness_waits_while_a_conversation_off_screen_is_answered()
 
 
 def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
-    app = harness(upgraded=True, program_busy={"pomodoro": "Installing"})
+    app = harness(upgraded=True, program_jobs=SimpleNamespace(any_busy=lambda: True))
     main.Application._restart_if_upgraded(app)
     assert app.quits == 0
 
@@ -76,3 +76,25 @@ def test_a_harness_not_upgraded_keeps_running() -> None:
     app = harness(upgraded=False)
     main.Application._restart_if_upgraded(app)
     assert app.quits == 0
+
+
+@pytest.mark.parametrize(
+    ("fix_request", "asked"), [(None, []), ("Please fix it.", ["Please fix it."])]
+)
+def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
+    fix_request: str | None, asked: list[str]
+) -> None:
+    """A stale Fix button reaches a Program with no problem, and then the use
+    case gives no request."""
+    sent: list[str] = []
+    app = SimpleNamespace(
+        programs=lambda: SimpleNamespace(
+            manifest=lambda _name: SimpleNamespace(label="Timer")
+        ),
+        program_jobs=SimpleNamespace(fix=lambda _name, _label: fix_request),
+        ask=sent.append,
+    )
+
+    main.Application.fix_program(app, "timer")
+
+    assert sent == asked
