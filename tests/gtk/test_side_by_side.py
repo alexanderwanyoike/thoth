@@ -115,11 +115,9 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
-    # No session bus by default, so placement falls back on the window.
-    stand_in.get_dbus_connection = lambda: None
+    # No session bus, so placement falls back on the window.
     stand_in.placement = Placement(
-        lambda: stand_in.drawer,
-        CinnamonExtension(lambda: stand_in.get_dbus_connection()),
+        lambda: stand_in.drawer, CinnamonExtension(lambda: None)
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
@@ -558,7 +556,6 @@ def test_putting_the_drawer_away_puts_away_what_floats_beside_it() -> None:
     put_away: list[str] = []
     stand_in.drawer.hidden = lambda: put_away.append("hidden")
     stand_in.drawer.minimize = lambda: put_away.append("minimized")
-    stand_in.get_dbus_connection = lambda: None
     stand_in.close_drawer()
     assert put_away == ["hidden", "minimized"]
 
