@@ -21,6 +21,7 @@ from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
+from thoth.conversations import Hearing
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -28,6 +29,7 @@ from thoth.settings import load_models
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.given import Given
+from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
 from thoth.upgrade import MARKER as THOTH_MARKER
 
@@ -88,6 +90,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     models = load_models(files, home)
     not_connected = NotConnected()
+    the_harness = harness(files, home, log, not_connected.engine, models.default)
+    reports = MainLoopReports()
     given = Given(
         files=files,
         home=home,
@@ -99,8 +103,10 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
-        harness=harness(files, home, log, not_connected.engine, models.default),
+        harness=the_harness,
         not_connected=not_connected,
+        reports=reports,
+        hearing=Hearing(the_harness, reports),
     )
     return Application(connection, given)
 

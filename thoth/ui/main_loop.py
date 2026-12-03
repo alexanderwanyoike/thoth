@@ -21,9 +21,13 @@ class MainLoopReports:
         self._subscribers.extend(subscribers)
 
     def report(self, change: Change) -> None:
-        GLib.idle_add(self._deliver, change)
+        GLib.idle_add(self._on_main_loop, change)
 
-    def _deliver(self, change: Change) -> bool:
+    def deliver(self, change: Change) -> None:
+        """Pass the change on now, from the main loop."""
         for subscriber in self._subscribers:
             subscriber(change)
+
+    def _on_main_loop(self, change: Change) -> bool:
+        self.deliver(change)
         return False

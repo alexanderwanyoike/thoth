@@ -16,6 +16,7 @@ from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.ui import app as main
+from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
 
 from .conftest import now
@@ -101,6 +102,8 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    stand_in.reports = MainLoopReports()
+    stand_in.reports.subscribe(*stand_in._subscribers())
     stand_in.load_history = lambda: setattr(
         stand_in, "histories", stand_in.histories + 1
     )
@@ -114,7 +117,7 @@ def heard(stand_in: App, event: Event) -> None:
     """An event from the Engine, through the Harness to the main loop."""
     handled = stand_in.harness.handle(event)
     if handled is not None:
-        stand_in._apply(handled)
+        stand_in.reports.deliver(handled)
 
 
 def asked(stand_in: App, text: str) -> Conversation:
