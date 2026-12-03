@@ -29,6 +29,12 @@ from thoth.upgrade import MARKER as THOTH_MARKER
 RECONNECT_SECONDS = 3
 
 
+def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
+    """What the window restarts after: Osiris's setup and Thoth's (see
+    thoth/upgrade.py)."""
+    return Upgrade(files), Upgrade(files, THOTH_MARKER)
+
+
 def build(files: FileSystem, identity: Identity) -> Application:
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
@@ -42,7 +48,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         uid=os.getuid(),
         models=load_models(files, home),
         unread=Unread(files, home),
-        upgrades=(Upgrade(files), Upgrade(files, THOTH_MARKER)),
+        upgrades=watched_upgrades(files),
         log=HarnessLog(
             files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
         ),
