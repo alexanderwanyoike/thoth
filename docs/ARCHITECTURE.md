@@ -21,7 +21,7 @@ at a time, and every PR that moves code updates the table below.
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
 | `tools` | Partly: reading, choosing, keeping and declining skills, and reading, saving and removing connectors, are use cases with repository ports, which also give the picker its offers, for the Engine's config, the person's skill files and the decisions in the log; Thoth's own tool servers are still in `thoth/apps` |
 | `accounts` | Not yet |
-| `media` | Not yet |
+| `media` | Partly: its files are in its layers, the daily limit wraps any image maker (LimitedMaker, with NotSpent for a picture refused before spending), and the FAL key and the limit are set through the MediaSettings use case; `Pictures` is still an adapter that also does a use case's work |
 | `log` | Not yet |
 | `engine` | Not yet |
 | `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card and asking have presenters whose modules import no GTK, which a contract holds, but the package's `__init__` sets the GTK versions, so its test runs with the GTK tests; the other views and presenters are not split yet |
