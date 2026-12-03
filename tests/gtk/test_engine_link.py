@@ -186,14 +186,12 @@ def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> N
     assert harness.directory == HOME
 
 
-@pytest.mark.parametrize(
-    ("second_pid", "restarted"), [(1, False), (2, True), (None, True)]
-)
-def test_a_reconnect_says_whether_the_engines_service_restarted(
-    second_pid: int | None, restarted: bool
+@pytest.mark.parametrize("restarted", [False, True])
+def test_a_reconnect_tells_the_harness_what_the_connection_says(
+    restarted: bool,
 ) -> None:
-    """A new process means the old one took its answers with it; the same one
-    means only the event stream was cut."""
+    """Whether the service is a new one is the connection's to say; the
+    process id may be unknown, so the window does not guess from it."""
     seen: list[bool] = []
 
     class FakeHarness:
@@ -205,7 +203,9 @@ def test_a_reconnect_says_whether_the_engines_service_restarted(
             ("connected", Connected(engine=object(), accounts=object(), pid=1)),
             (
                 "connected",
-                Connected(engine=object(), accounts=object(), pid=second_pid),
+                Connected(
+                    engine=object(), accounts=object(), pid=2, restarted=restarted
+                ),
             ),
         ),
         given(make_harness=lambda _engine, _model: FakeHarness()),
