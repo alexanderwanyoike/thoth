@@ -8,8 +8,10 @@ from thoth.engine import Past
 from thoth.status import Status
 from thoth.ui.history_presenter import (
     ConversationRow,
+    DeletingView,
     ProjectRow,
     SidebarView,
+    deleting_view,
     sidebar_view,
 )
 
@@ -54,4 +56,16 @@ def test_each_conversation_says_how_it_stands_and_which_is_on_screen() -> None:
             "ses_theme", "Make me a calm theme", Status.WAITING, current=True
         ),
         ConversationRow("ses_blank", "Untitled", Status.DONE, unread=True),
+    )
+
+
+def test_deleting_asks_first_and_says_what_stays_done() -> None:
+    assert deleting_view("Make me a calm theme") == DeletingView(
+        heading="Delete \u201cMake me a calm theme\u201d?",
+        body=(
+            "This erases the conversation from opencode and from Osiris, "
+            "and cannot be undone. What it did stays done: a Theme "
+            "applied or a Program made is not removed."
+        ),
+        confirm="Delete",
     )
