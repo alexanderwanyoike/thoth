@@ -102,6 +102,12 @@ warn_unreachable = true
 module = ["gi.*", "gi"]
 ignore_missing_imports = true
 
+# pycairo comes from the system on Arch, as PyGObject does, and CI's check job
+# has neither.
+[[tool.mypy.overrides]]
+module = ["cairo"]
+ignore_missing_imports = true
+
 # Osiris's theme engine is not in the osiris package; the window finds it
 # on the machine at run time.
 [[tool.mypy.overrides]]
