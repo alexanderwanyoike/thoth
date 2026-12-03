@@ -32,6 +32,7 @@ from thoth.conversations import (
     Unread,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
+from thoth.engine import PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -461,3 +462,68 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
     app.archive("ses_1")
 
     assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
+
+
+class Sidebar(Drawer):
+    def clear(self) -> None:
+        pass
+
+    def show_history(self, _view: object) -> None:
+        pass
+
+
+def history_window(jobs: object) -> main.Application:
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = Sidebar()
+    app.withdraw_notification = lambda _session: None
+    app.update_canvas = lambda: None
+    app.restore_waiting = lambda _session: None
+    return app
+
+
+def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> None:
+    opened: list[str] = []
+
+    def open_past(session: str) -> list[PastTurn]:
+        opened.append(session)
+        return [PastTurn("Make a timer", "Made it.", None)]
+
+    app = history_window(
+        SimpleNamespace(
+            open=SimpleNamespace(open=open_past),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.open_past("ses_1")
+
+    assert opened == ["ses_1"]
+    assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
+
+
+def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen: list[object] = []
+
+    class Dialog:
+        def connect(self, _signal: str, handler: object) -> None:
+            chosen.append(handler)
+
+        def present(self, _parent: object) -> None:
+            pass
+
+    monkeypatch.setattr(main, "deleting_dialog", lambda _view: Dialog())
+    deleted: list[str] = []
+    app = history_window(
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=deleted.append),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, "delete")
+
+    assert deleted == ["ses_1"]
