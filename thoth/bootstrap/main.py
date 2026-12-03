@@ -95,6 +95,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     models = load_models(files, home)
     not_connected = NotConnected()
     the_harness = harness(files, home, log, not_connected.engine, models.default)
+    engine_config = EngineConfigFile(files, home)
     reports = MainLoopReports()
     given = Given(
         files=files,
@@ -112,12 +113,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
         reports=reports,
         hearing=Hearing(the_harness, reports),
         skill_jobs=SkillJobs(
-            EngineConfigFile(files, home),
-            FileSkillShelf(files, home),
-            LogDecisions(log),
-            home,
+            engine_config, FileSkillShelf(files, home), LogDecisions(log), home
         ),
-        connector_jobs=ConnectorJobs(EngineConfigFile(files, home)),
+        connector_jobs=ConnectorJobs(engine_config),
     )
     return Application(connection, given)
 
