@@ -30,7 +30,7 @@ at a time, and every PR that moves code updates the table below.
 | The report ports | Not yet |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
 | Import contracts for modules and layers | Done: the eight modules are packages and the contracts hold them; the code moves in later |
-| Checks over every folder | Partly: ruff and ruff format over every folder |
+| Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Not yet |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
