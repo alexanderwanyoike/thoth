@@ -57,9 +57,7 @@ class Deletes(Protocol):
 
 
 class Resumes(Protocol):
-    def resume(self, session: str) -> list[PastTurn]:
-        """Continue a past Conversation; returns what was said."""
-        ...
+    def resume(self, session: str) -> list[PastTurn]: ...
 
 
 class WorkedOn(Protocol):
