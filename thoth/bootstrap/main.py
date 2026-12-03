@@ -32,7 +32,9 @@ from thoth.conversations import (
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
+from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -51,7 +53,6 @@ from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.main_loop import MainLoopReports
-from thoth.unread import Unread
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
@@ -123,7 +124,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         processes=ProcFs(),
         uid=identity.uid,
         models=models,
-        unread=Unread(files, home),
+        unread=Unread(UnreadFile(files, home)),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),

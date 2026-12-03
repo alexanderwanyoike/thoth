@@ -20,7 +20,9 @@ from thoth.conversations import (
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
+from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -36,7 +38,6 @@ from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.placement import Placement
-from thoth.unread import Unread
 
 from .conftest import now
 
@@ -105,7 +106,7 @@ def app() -> tuple[App, FakeEngine]:
         background=now,
         histories=0,
         canvases=0,
-        unread=Unread(files, HOME),
+        unread=Unread(UnreadFile(files, HOME)),
         sent=[],
         withdrawn=[],
         waiting=None,

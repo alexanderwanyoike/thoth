@@ -23,7 +23,9 @@ from thoth.conversations import (
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
+from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -39,7 +41,6 @@ from thoth.ui import app as main
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
-from thoth.unread import Unread
 
 from .conftest import settle
 
@@ -71,7 +72,7 @@ def given(
         processes=FakeProcesses({}),
         uid=1000,
         models=Models(default=None, fallback=None),
-        unread=Unread(files, HOME),
+        unread=Unread(UnreadFile(files, HOME)),
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),

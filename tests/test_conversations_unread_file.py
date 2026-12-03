@@ -22,3 +22,8 @@ def test_what_is_kept_survives_a_restart_of_the_harness() -> None:
 
     assert UnreadFile(files, HOME).sessions() == frozenset({"ses_1", "ses_2"})
     assert files.read(HOME / UNREAD_FILE) == "ses_1\nses_2\n"
+
+
+def test_the_file_stays_where_it_was_in_osiris() -> None:
+    """So a machine moving to this package keeps the person's unread."""
+    assert UNREAD_FILE == ".local/state/osiris/harness/unread"

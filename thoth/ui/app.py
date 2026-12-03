@@ -43,7 +43,7 @@ from thoth.connectors import (
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, Turn
-from thoth.conversations import AskingChange, Change, Contexts
+from thoth.conversations import AskingChange, Change, Contexts, becomes_unread
 from thoth.engine import (
     Event,
     Failed,
@@ -104,7 +104,6 @@ from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
-from thoth.unread import becomes_unread
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 

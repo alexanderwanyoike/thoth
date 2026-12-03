@@ -11,7 +11,7 @@ from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
-from thoth.conversations import AskingChange, AskingJobs, Change
+from thoth.conversations import AskingChange, AskingJobs, Change, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
@@ -22,7 +22,6 @@ from thoth.ui.placement import Extension
 from thoth.ui.program_work import ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
-from thoth.unread import Unread
 
 
 @dataclass(frozen=True)
