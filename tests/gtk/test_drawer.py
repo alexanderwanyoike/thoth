@@ -3,6 +3,8 @@ back."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from gi.repository import Adw, GLib, Gtk
 
 from thoth.bootstrap.not_connected import NotConnected
@@ -17,6 +19,12 @@ class FakeApp(Adw.Application):
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
         self.accounts = NotConnected().accounts
+        self.connector_jobs = SimpleNamespace(
+            read=lambda: [], save=lambda _c: True, remove=lambda _n: True
+        )
+        self.skill_jobs = SimpleNamespace(
+            choice=lambda _skill: "on", choose=lambda _skill, _choice: True
+        )
         self.models = Models(None, None)
         self.in_auto_mode = False
 
@@ -53,26 +61,11 @@ class FakeApp(Adw.Application):
     def refresh_offers(self) -> None:
         self.offers_fetched += 1
 
-    def read_connectors(self) -> list[object]:
-        return []
-
-    def save_connector(self, _connector: object) -> bool:
-        return True
-
-    def remove_connector(self, _name: str) -> bool:
-        return True
-
     def connector_states(self) -> dict[str, object]:
         return {}
 
     def read_skills(self) -> list[object]:
         return []
-
-    def skill_choice(self, _skill: str) -> str:
-        return "on"
-
-    def choose_skill(self, _skill: str, _choice: str) -> bool:
-        return True
 
     def skill_origin(self, _path: str) -> str:
         return "Yours"
@@ -708,9 +701,11 @@ def test_settings_hold_the_persons_connectors_beside_their_providers() -> None:
     app.open_page = lambda _url: None
     app.choose_model = lambda _model: None
     app.set_auto_mode = lambda _on: None
-    app.read_connectors = lambda: [Connector("wiki", url="https://w.example/mcp")]
-    app.save_connector = lambda _c: True
-    app.remove_connector = lambda _n: True
+    app.connector_jobs = SimpleNamespace(
+        read=lambda: [Connector("wiki", url="https://w.example/mcp")],
+        save=lambda _c: True,
+        remove=lambda _n: True,
+    )
     app.connector_states = lambda: {"wiki": State("connected")}
     window.show_providers()
     shown = texts(window)

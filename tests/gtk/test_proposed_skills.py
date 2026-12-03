@@ -3,8 +3,6 @@ proposed them, written only when the person keeps one."""
 
 from __future__ import annotations
 
-from osiris.platform import FakeFileSystem
-
 from tests.test_harness import HOME
 from thoth.engine import Finished
 from thoth.proposals import Proposal, skill_path
@@ -33,7 +31,7 @@ def test_an_answer_that_proposed_a_skill_carries_the_proposal() -> None:
 
 def test_a_kept_proposal_is_written_as_a_skill_and_the_choice_logged() -> None:
     stand_in, _engine = app()
-    stand_in.files = files = FakeFileSystem()
+    files = stand_in.files
     stand_in.keep_skill(TIDY)
     assert files.exists(skill_path(HOME, TIDY))
     assert stand_in.log.decided() == {"tidy-imports": True}
@@ -41,7 +39,7 @@ def test_a_kept_proposal_is_written_as_a_skill_and_the_choice_logged() -> None:
 
 def test_a_declined_proposal_writes_nothing_and_the_choice_is_logged() -> None:
     stand_in, _engine = app()
-    stand_in.files = files = FakeFileSystem()
+    files = stand_in.files
     stand_in.decline_skill(TIDY)
     assert not files.exists(skill_path(HOME, TIDY))
     assert stand_in.log.decided() == {"tidy-imports": False}

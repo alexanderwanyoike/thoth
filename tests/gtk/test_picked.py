@@ -125,27 +125,24 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
 def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -> None:
     from types import SimpleNamespace
 
-    from osiris.platform import FakeFileSystem
-
     from tests.test_harness import GPT, HOME
     from thoth.connectors import Connector, State
     from thoth.harness import Harness
 
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
-    stand_in.files = FakeFileSystem()
     stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
     asked_in: list[object] = []
     stand_in.servers = SimpleNamespace(
         connector_states=lambda d: asked_in.append(d) or {"wiki": State("connected")}
     )
     wiki = Connector("wiki", url="https://w.example/mcp")
-    assert stand_in.save_connector(wiki)
-    assert stand_in.read_connectors() == [wiki]
+    assert stand_in.connector_jobs.save(wiki)
+    assert stand_in.connector_jobs.read() == [wiki]
     assert stand_in.connector_states() == {"wiki": State("connected")}
     assert asked_in == [project]
-    assert stand_in.remove_connector("wiki")
-    assert stand_in.read_connectors() == []
+    assert stand_in.connector_jobs.remove("wiki")
+    assert stand_in.connector_jobs.read() == []
 
 
 def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
@@ -159,6 +156,6 @@ def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
     review = Entry("skill", "review", "review", "Review a change")
     report = Entry("skill", "report", "report", "Report a bug")
     stand_in.skills = SimpleNamespace(skills=lambda _d: [review, report])
-    assert stand_in.choose_skill("report", "off")
+    assert stand_in.skill_jobs.choose("report", "off")
     stand_in.refresh_offers()
     assert stand_in.offered("/") == [review]

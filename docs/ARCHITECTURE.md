@@ -19,7 +19,7 @@ at a time, and every PR that moves code updates the table below.
 | `conversations` | Partly: its Engine port for the context window, and the Hearing use case with its report port |
 | `programs` | Partly: Try, Install and Fix are use cases, a Program card's status is a state machine, and the use cases report it through a report port; changes, Go back and review are still in the window |
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
-| `tools` | Partly: its Engine ports for Skills, their details and the MCP servers |
+| `tools` | Partly: reading, choosing, keeping and declining skills, and reading, saving and removing connectors, are use cases with repository ports, which also give the picker its offers, for the Engine's config, the person's skill files and the decisions in the log; Thoth's own tool servers are still in `thoth/apps` |
 | `accounts` | Not yet |
 | `media` | Not yet |
 | `log` | Not yet |
@@ -269,7 +269,9 @@ today.
 
 1. Write its test first, with fakes of its ports, and see it fail.
 2. Put it in the `application` layer of the module that owns the data.
-3. Take every dependency as a constructor argument, typed as a port.
+3. Take every dependency as a constructor argument, typed as a port. A use
+   case that reads the Engine connected now takes its Engine port per call,
+   as the Engine changes on each connect.
 4. Report what changed through the module's report port.
 5. Build it in `bootstrap`.
 

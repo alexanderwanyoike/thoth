@@ -18,7 +18,12 @@ from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import Hearing
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.proposals import Proposal
 from thoth.settings import Models
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
@@ -33,6 +38,7 @@ def given(
     harness: object | None = None,
     hearing: object | None = None,
     reports: object | None = None,
+    skill_jobs: object | None = None,
     program_reports: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
@@ -58,6 +64,14 @@ def given(
         not_connected=not_connected,
         reports=reports,
         hearing=hearing or Hearing(harness, reports),
+        skill_jobs=skill_jobs
+        or SkillJobs(
+            EngineConfigFile(files, HOME),
+            FileSkillShelf(files, HOME),
+            LogDecisions(log),
+            HOME,
+        ),
+        connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         program_reports=program_reports or MainLoopReports(),
     )
@@ -290,6 +304,24 @@ class Engine:
 class Drawer:
     def refresh(self) -> None:
         pass
+
+
+def test_a_proposed_skill_is_kept_through_the_tools_use_case() -> None:
+    class FakeSkillJobs:
+        def __init__(self) -> None:
+            self.kept: list[object] = []
+
+        def keep(self, proposal: object) -> None:
+            self.kept.append(proposal)
+
+    jobs = FakeSkillJobs()
+    app = main.Application(FakeConnection(), given(skill_jobs=jobs))
+    app.drawer = Drawer()
+    review = Proposal("review", "Reviews a change", "Read the diff.")
+
+    app.keep_skill(review)
+
+    assert jobs.kept == [review]
 
 
 def test_the_window_redraws_when_a_programs_status_changes() -> None:

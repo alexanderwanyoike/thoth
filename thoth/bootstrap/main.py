@@ -28,6 +28,10 @@ from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.programs import ProgramChange, ProgramJobs
 from thoth.settings import load_models
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.given import Given
@@ -94,6 +98,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     models = load_models(files, home)
     not_connected = NotConnected()
     the_harness = harness(files, home, log, not_connected.engine, models.default)
+    engine_config = EngineConfigFile(files, home)
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     given = Given(
@@ -111,6 +116,10 @@ def build(files: FileSystem, identity: Identity) -> Application:
         not_connected=not_connected,
         reports=reports,
         hearing=Hearing(the_harness, reports),
+        skill_jobs=SkillJobs(
+            engine_config, FileSkillShelf(files, home), LogDecisions(log), home
+        ),
+        connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(
             Programs(files, runner, home), GioLauncher(), program_reports
         ),

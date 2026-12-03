@@ -9,12 +9,8 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from osiris.platform import FileSystem
-
-from thoth.engine_config import ENGINE_CONFIG, edit, read
 from thoth.picker import Entry
 
 #: The name Osiris attaches the Osiris tools under.
@@ -89,21 +85,6 @@ def saved(config: dict[str, Any], connector: Connector) -> dict[str, Any]:
 def removed(config: dict[str, Any], name: str) -> dict[str, Any]:
     config.get("mcp", {}).get("servers", {}).pop(name, None)
     return config
-
-
-def read_connectors(files: FileSystem, home: Path) -> list[Connector]:
-    return connectors(read(files, home / ENGINE_CONFIG))
-
-
-def save_connector(files: FileSystem, home: Path, connector: Connector) -> bool:
-    """Whether it could be saved: a commented config is left to the person."""
-    return edit(
-        files, home / ENGINE_CONFIG, lambda config: bool(saved(config, connector))
-    )
-
-
-def remove_connector(files: FileSystem, home: Path, name: str) -> bool:
-    return edit(files, home / ENGINE_CONFIG, lambda config: bool(removed(config, name)))
 
 
 def theirs(states: dict[str, State]) -> dict[str, State]:

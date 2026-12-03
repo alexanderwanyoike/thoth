@@ -19,6 +19,7 @@ from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.program_work import ProgramWork
 from thoth.ui.subscriptions import Subscriptions
+from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.unread import Unread
 
 
@@ -44,6 +45,10 @@ class Given:
     reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
+    #: Reads, chooses, keeps and declines skills.
+    skill_jobs: SkillWork
+    #: Reads, saves and removes the person's MCP servers.
+    connector_jobs: ConnectorWork
     #: Tries, installs and fixes Programs, and holds each card's status.
     program_jobs: ProgramWork
     #: Where the window hears that a Program's card has a new status.

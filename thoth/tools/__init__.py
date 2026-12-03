@@ -5,6 +5,23 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.tools.ports import Servers, SkillDetails, Skills
+from thoth.tools.application import ConnectorJobs, SkillJobs
+from thoth.tools.ports import (
+    ConfigFile,
+    Servers,
+    SkillDecisions,
+    SkillDetails,
+    Skills,
+    SkillShelf,
+)
 
-__all__ = ["Servers", "SkillDetails", "Skills"]
+__all__ = [
+    "ConfigFile",
+    "ConnectorJobs",
+    "Servers",
+    "SkillDecisions",
+    "SkillDetails",
+    "SkillJobs",
+    "SkillShelf",
+    "Skills",
+]
