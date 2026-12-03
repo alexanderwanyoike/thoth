@@ -5,6 +5,7 @@ from thoth.permissions.application.answer_form import AnswerForm
 from thoth.permissions.application.ask_the_person import AskThePerson
 from thoth.permissions.application.auto_mode import AutoMode
 from thoth.permissions.application.policies import Policies
+from thoth.permissions.application.saved_rule_jobs import SavedRuleJobs
 from thoth.permissions.application.turn_auto_mode import TurnAutoMode
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "AskThePerson",
     "AutoMode",
     "Policies",
+    "SavedRuleJobs",
     "TurnAutoMode",
 ]

@@ -11,6 +11,7 @@ from thoth.permissions.application import (
     AskThePerson,
     AutoMode,
     Policies,
+    SavedRuleJobs,
     TurnAutoMode,
 )
 from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
@@ -45,6 +46,7 @@ __all__ = [
     "RequestPolicy",
     "Requests",
     "RestartsTools",
+    "SavedRuleJobs",
     "SavedRules",
     "TurnAutoMode",
 ]
