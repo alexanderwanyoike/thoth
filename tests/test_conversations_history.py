@@ -49,3 +49,13 @@ def test_a_conversation_that_made_a_program_moves_into_its_project() -> None:
     assert read == HistoryRead(
         [Past("ses_1", "Make a timer", TIMER, 10)], frozenset({"ses_1"})
     )
+
+
+def test_with_nothing_to_move_the_history_is_read_once() -> None:
+    """Reading the history asks the Engine over HTTP."""
+    engine = Engine(Past("ses_1", "Make a theme", HOME, 10))
+
+    read = LoadHistory(engine, Log(), FakeFileSystem(), HOME).load()
+
+    assert read == HistoryRead([Past("ses_1", "Make a theme", HOME, 10)], frozenset())
+    assert engine.read == 1
