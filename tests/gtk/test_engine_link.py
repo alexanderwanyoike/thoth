@@ -40,9 +40,13 @@ from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     Allowed,
+    AnswerApproval,
+    AnswerForm,
     AskThePerson,
     AutoMode,
+    PermissionJobs,
     Policies,
+    SavedRuleJobs,
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
@@ -74,6 +78,7 @@ def given(
     going_back: object | None = None,
     history_jobs: object | None = None,
     turn_auto_mode: object | None = None,
+    permission_jobs: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -95,6 +100,12 @@ def given(
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,
+        permission_jobs=permission_jobs
+        or PermissionJobs(
+            approval=AnswerApproval(harness),
+            form=AnswerForm(harness),
+            saved_rules=SavedRuleJobs(log),
+        ),
         turn_auto_mode=turn_auto_mode
         or TurnAutoMode(
             setting,

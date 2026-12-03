@@ -48,10 +48,14 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AnswerApproval,
+    AnswerForm,
     AskThePerson,
     AutoMode,
+    PermissionJobs,
     Policies,
     RequestPolicy,
+    SavedRuleJobs,
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
@@ -153,6 +157,11 @@ def build(files: FileSystem, identity: Identity) -> Application:
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
+        permission_jobs=PermissionJobs(
+            approval=AnswerApproval(the_harness),
+            form=AnswerForm(the_harness),
+            saved_rules=SavedRuleJobs(log),
+        ),
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),

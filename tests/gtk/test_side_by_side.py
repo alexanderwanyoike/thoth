@@ -34,7 +34,16 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.permissions import AskThePerson, AutoMode, Policies, TurnAutoMode
+from thoth.permissions import (
+    AnswerApproval,
+    AnswerForm,
+    AskThePerson,
+    AutoMode,
+    PermissionJobs,
+    Policies,
+    SavedRuleJobs,
+    TurnAutoMode,
+)
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ShowChanges
 from thoth.tools import ConnectorJobs, SkillJobs
@@ -172,12 +181,23 @@ def app() -> tuple[App, FakeEngine]:
         allow_once=lambda requested: stand_in.harness.allow_once(requested),
         allow_waiting=lambda: stand_in.harness.allow_waiting(),
         restart_tools_once_idle=lambda: stand_in.harness.restart_tools_once_idle(),
+        answer=lambda session, request, answer, reply="": stand_in.harness.answer(
+            session, request, answer, reply
+        ),
+        answer_form=lambda session, form, answers: stand_in.harness.answer_form(
+            session, form, answers
+        ),
     )
     stand_in.history_jobs = HistoryJobs(
         load=LoadHistory(harness_then, log, files.exists, HOME),
         open=OpenPast(harness_then, stand_in.unread),
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),
+    )
+    stand_in.permission_jobs = PermissionJobs(
+        approval=AnswerApproval(harness_then),
+        form=AnswerForm(harness_then),
+        saved_rules=SavedRuleJobs(log),
     )
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
