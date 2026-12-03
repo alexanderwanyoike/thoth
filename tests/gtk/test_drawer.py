@@ -3,15 +3,12 @@ back."""
 
 from __future__ import annotations
 
-import gi
+from gi.repository import Adw, GLib, Gtk
 
-gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from thoth.conversation import Conversation
+from thoth.settings import Models
 
-from thoth.conversation import Conversation  # noqa: E402
-from thoth.settings import Models  # noqa: E402
-
-from .conftest import texts, widgets  # noqa: E402
+from .conftest import texts, widgets
 
 
 class FakeApp(Adw.Application):
@@ -446,7 +443,6 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
 ) -> None:
     from pathlib import Path
 
-    gi.require_version("GtkSource", "5")
     from gi.repository import GtkSource
     from osiris.programs.manifest import parse
     from osiris.programs.programs import Program

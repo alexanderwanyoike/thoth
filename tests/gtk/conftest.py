@@ -10,13 +10,15 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
-gi = pytest.importorskip("gi")
+pytest.importorskip("gi")
 try:
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("GtkSource", "5")
-    from gi.repository import GLib, Gtk
+    # Sets the version of every GTK library the window uses, so it runs
+    # before any of them loads.
+    import thoth.ui  # noqa: F401
 except ValueError, ImportError:
     pytest.skip("GTK 4 is not available", allow_module_level=True)
+from gi.repository import GLib, Gtk
+
 if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
 

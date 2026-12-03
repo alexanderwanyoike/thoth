@@ -5,16 +5,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-gi = __import__("gi")
-gi.require_version("Adw", "1")
-from gi.repository import Gtk  # noqa: E402
-from osiris.programs.manifest import parse  # noqa: E402
-from osiris.programs.programs import Program  # noqa: E402
+from gi.repository import Gtk
+from osiris.programs.manifest import parse
+from osiris.programs.programs import Program
 
-from thoth.panels import Kind  # noqa: E402
-from thoth.ui.canvas import Canvas  # noqa: E402
+from thoth.panels import Kind
+from thoth.ui.canvas import Canvas
 
-from .conftest import find, texts, widgets  # noqa: E402
+from .conftest import find, texts, widgets
 
 SOURCES = {
     "main.py": "print('tick')\n",
