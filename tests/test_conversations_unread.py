@@ -3,6 +3,8 @@ through a repository port so the rule is tested without files."""
 
 from __future__ import annotations
 
+import threading
+
 from thoth.conversations import Unread
 from thoth.engine import Failed, Finished, Stopped
 
@@ -57,5 +59,46 @@ def test_opening_a_conversation_marks_it_read() -> None:
     record.kept = frozenset({"ses_1", "ses_2"})
 
     Unread(record).read("ses_1")
+
+    assert record.kept == frozenset({"ses_2"})
+
+
+class Slow(Kept):
+    """Holds its first read open until told to go on, as a file read can be
+    when another thread marks a Conversation at the same time."""
+
+    def __init__(self, *sessions: str) -> None:
+        super().__init__()
+        self.kept = frozenset(sessions)
+        self.reading = threading.Event()
+        self.go_on = threading.Event()
+        self._first = True
+
+    def sessions(self) -> frozenset[str]:
+        kept = self.kept
+        if self._first:
+            self._first = False
+            self.reading.set()
+            self.go_on.wait(timeout=2)
+        return kept
+
+
+def test_marking_read_on_a_job_loses_no_answer_that_ends_meanwhile() -> None:
+    """Opening, archiving and deleting mark read off the main loop, while an
+    answer can end on it."""
+    record = Slow("ses_1")
+    unread = Unread(record)
+    reading = threading.Thread(target=unread.read, args=("ses_1",))
+    reading.start()
+    record.reading.wait(timeout=2)
+
+    ending = threading.Thread(
+        target=unread.ended, args=(Finished("ses_2"),), kwargs={"looking": False}
+    )
+    ending.start()
+    ending.join(timeout=0.2)
+    record.go_on.set()
+    reading.join(timeout=2)
+    ending.join(timeout=2)
 
     assert record.kept == frozenset({"ses_2"})
