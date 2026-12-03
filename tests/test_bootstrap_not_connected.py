@@ -1,11 +1,14 @@
 """Until the Engine connects, a stand-in takes its place: it lists nothing,
 does nothing, and refuses only what needs a running service."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from thoth.bootstrap.not_connected import EngineNotConnected, NotConnected
+from thoth.bootstrap.not_connected.accounts import NotConnectedAccounts
+from thoth.bootstrap.not_connected.engine import NotConnectedEngine
 from thoth.engine import ModelRef, Reply
 
 HOME = Path("/home/tester")
@@ -55,7 +58,9 @@ def test_the_stand_in_is_no_service() -> None:
         lambda engine: engine.context_use("ses_1"),
     ],
 )
-def test_the_stand_in_engine_refuses_what_needs_a_service(call) -> None:
+def test_the_stand_in_engine_refuses_what_needs_a_service(
+    call: Callable[[NotConnectedEngine], object],
+) -> None:
     with pytest.raises(EngineNotConnected):
         call(NotConnected().engine)
 
@@ -70,7 +75,9 @@ def test_the_stand_in_engine_refuses_what_needs_a_service(call) -> None:
         lambda accounts: accounts.connector_sign_in("wiki"),
     ],
 )
-def test_the_stand_in_accounts_refuse_to_sign_in(call) -> None:
+def test_the_stand_in_accounts_refuse_to_sign_in(
+    call: Callable[[NotConnectedAccounts], object],
+) -> None:
     with pytest.raises(EngineNotConnected):
         call(NotConnected().accounts)
 
