@@ -104,9 +104,15 @@ class Harness:
         directory: Path,
         tools: Sequence[tuple[str, list[str]]] = (),
         auto_mode: Callable[[], bool] = lambda: False,
+        connected: bool = True,
     ) -> None:
-        """``directory`` is where a Conversation with no Project runs."""
+        """``directory`` is where a Conversation with no Project runs. A
+        Harness built before the Engine connects holds questions until the
+        first reconnect."""
         self._engine = engine
+        self._connected = threading.Event()
+        if connected:
+            self._connected.set()
         self._log = log
         self._model = model
         self._directory = directory
@@ -136,6 +142,7 @@ class Harness:
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str:
         """Send a question; while the session works it waits and steers the
         model at its next step. Answers where it waits."""
+        self._connected.wait()
         directory, session = self._directory, self._session
         self._ready(directory)
         if session is None:
@@ -203,13 +210,14 @@ class Harness:
             self._engine = engine
             if restarted:
                 self._tools_in.clear()
-        if not restarted:
-            return
-        self._running.clear()
-        self._waiting.clear()
-        self._cutting_in.clear()
-        self._last_command.clear()
-        self._restart_when_idle = False
+        if restarted:
+            self._running.clear()
+            self._waiting.clear()
+            self._cutting_in.clear()
+            self._last_command.clear()
+            self._restart_when_idle = False
+        # Only now, so a question held until the first connect is not cleared.
+        self._connected.set()
 
     def restart_tools(self) -> None:
         """Attach every tool server again where it runs now; other folders get
