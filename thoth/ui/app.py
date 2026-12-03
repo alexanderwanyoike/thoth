@@ -54,7 +54,7 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.harness import Answer, Asking, Harness
+from thoth.harness import Harness
 from thoth.history import (
     CODE_DIR,
     group,
@@ -62,7 +62,7 @@ from thoth.history import (
     project_program,
 )
 from thoth.notice import notice_of
-from thoth.permissions import Requests, SavedRules
+from thoth.permissions import Answer, Asking, Requests, SavedRules
 from thoth.picker import Entry, Reference, project_files
 from thoth.programs import ChangesRead, ProgramChange, WentBack
 from thoth.proposals import Proposal

@@ -6,8 +6,7 @@ import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
-from enum import Enum
+from dataclasses import asdict
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -30,6 +29,7 @@ from thoth.engine import (
     ToolRequested,
 )
 from thoth.log import HarnessLog
+from thoth.permissions import Allowed, Answer, Asking, Decision, Refused
 from thoth.picker import Reference
 from thoth.titles import title_of
 
@@ -41,58 +41,14 @@ REFUSED = (
 )
 
 
-@dataclass(frozen=True)
-class Allowed:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-
-
-@dataclass(frozen=True)
-class Refused:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    reason: str = ""
-
-
 #: The Engine's tool for running a command: opencode 2.0 names it shell, and
 #: 1.x named it bash.
 COMMAND_ACTIONS = frozenset({"shell", "bash"})
 _SUDO = re.compile(r"\bsudo\b")
 
 
-@dataclass(frozen=True)
-class Asking:
-    """An action the Engine's rules ask about, held until the person answers its
-    card."""
-
-    session: str
-    request: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    #: Patterns that would allow it again without asking, as the Engine suggests.
-    patterns: tuple[str, ...] = ()
-
-
-class Answer(Enum):
-    """The person's answer to a card."""
-
-    ONCE = "once"
-    #: Left to the Engine, which keeps allowing it in the Project.
-    ALWAYS = "always"
-    DENY = "deny"
-
-
 #: The rule a step the person denied shows.
 DENIED = "You said no"
-
-
-#: What the Harness decided about a ``ToolRequested``, passed on in its place.
-Decision = Allowed | Refused | Asking
 
 
 class Harness:

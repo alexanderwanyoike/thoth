@@ -14,9 +14,9 @@ from thoth.admin import Request
 from thoth.conversation import State, Turn
 from thoth.detail import FOLD
 from thoth.engine import FormAsked, FormField
-from thoth.harness import Asking
 from thoth.log import Change
 from thoth.markdown import InlineStyle
+from thoth.permissions import Asking
 from thoth.ui.render import TurnView
 
 from .conftest import find, shown, texts, widgets

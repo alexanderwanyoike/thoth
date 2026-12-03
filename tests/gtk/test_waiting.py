@@ -32,7 +32,7 @@ def test_a_conversation_starting_to_wait_in_view_is_not_told() -> None:
 
 
 def test_answering_a_card_tells_the_sidebar_the_conversation_stopped_waiting() -> None:
-    from thoth.harness import Answer
+    from thoth.permissions import Answer
 
     stand_in, _ = app()
     asked(stand_in, "list /etc")

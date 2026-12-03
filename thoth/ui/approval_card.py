@@ -8,7 +8,7 @@ from gi.repository import Gtk
 
 from thoth.activity import Step
 from thoth.detail import detail
-from thoth.harness import Answer
+from thoth.permissions import Answer
 from thoth.ui.step_labels import exact_label, input_labels
 
 

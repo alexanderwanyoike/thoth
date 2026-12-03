@@ -32,16 +32,9 @@ from thoth.engine import (
     ToolCalled,
     ToolRequested,
 )
-from thoth.harness import (
-    DENIED,
-    REFUSED,
-    Allowed,
-    Answer,
-    Asking,
-    Harness,
-    Refused,
-)
+from thoth.harness import DENIED, REFUSED, Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.permissions import Allowed, Answer, Asking, Refused
 from thoth.picker import Entry, Reference
 
 HOME = Path("/home/tester")

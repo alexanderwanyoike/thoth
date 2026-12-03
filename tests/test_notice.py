@@ -92,7 +92,7 @@ def test_a_long_failure_is_told_on_one_line_too() -> None:
 
 
 def test_a_conversation_waiting_says_what_osiris_is_asking() -> None:
-    from thoth.harness import Asking
+    from thoth.permissions import Asking
 
     talk = answered("List /etc", Asking("ses_1", "per_1", "shell", ("ls /etc",)))
     assert notice_of(talk) == Notice(
