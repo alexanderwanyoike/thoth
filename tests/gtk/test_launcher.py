@@ -20,4 +20,3 @@ def test_a_program_starts_in_its_folder(tmp_path: Path) -> None:
 def test_a_program_that_cannot_start_is_a_launch_failure(tmp_path: Path) -> None:
     with pytest.raises(LaunchFailed):
         GioLauncher().launch([str(tmp_path / "missing")], tmp_path)
-
