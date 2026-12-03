@@ -176,7 +176,7 @@ planned feature brings.
 | State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
 | Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
 | Command | Ask, Stop, Go back, Answer an approval | Each use case is one command with one method. Queued messages are a command queue. |
-| Null Object | No Engine yet | A not-connected Engine answers until the real one connects, so no code checks for `None`. |
+| Null Object | No Engine yet | A not-connected Engine and Accounts list nothing, do nothing and refuse what needs a service until the real ones connect, so no code checks for `None`. |
 
 **Domain and application**
 

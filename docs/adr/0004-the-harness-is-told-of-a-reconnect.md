@@ -2,7 +2,8 @@
 
 **Status:** Accepted; supersedes the reconnect rule in
 [0002](0002-dependency-injection-by-hand.md); the rule on when the Harness is
-built is superseded by [0005](0005-the-harness-is-built-before-the-engine-connects.md)
+built, and that only later connects reconnect, is superseded by
+[0005](0005-the-harness-is-built-before-the-engine-connects.md)
 
 ## Context
 

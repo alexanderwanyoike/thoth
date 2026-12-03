@@ -11,7 +11,7 @@ maker from the composition root. Until then the window had no Harness and no
 Engine parts. It checked for `None` before each use, in about 40 places,
 and a question asked then was dropped. Each check was a place to forget one.
 
-The Null Object in docs/ARCHITECTURE.md is the planned answer: a
+The Null Object in docs/ARCHITECTURE.md is the planned answer. A
 not-connected Engine stands in until the real one connects.
 
 ## Decision
@@ -26,7 +26,8 @@ not-connected Engine stands in until the real one connects.
   for the later ones.
 - A Harness built before the Engine connects holds a question until the
   first reconnect, then sends it. The window asks off its main loop, so the
-  wait does not stop the window.
+  wait does not stop the window. Held questions are let go together, and only
+  one of them opens the session.
 
 ## Consequences
 
@@ -34,10 +35,16 @@ not-connected Engine stands in until the real one connects.
 - A question asked before the Engine connects is sent once it connects.
   Before, it was dropped.
 - An Entry point given before the Engine connects starts at once.
-- Before the Engine connects, the model menu opens with no models, and the
-  Providers page opens with no Providers. Before, they did not open.
-- If the Engine never connects, a question asked before stays shown as
-  waiting. Stop does not take it back, as the stand-in has nothing to stop.
+- Before the Engine connects, the Providers page opens with no Providers.
+  Before, it did not open. A page opened then keeps the stand-in Accounts
+  after the Engine connects, until it is opened again. The model menu opens
+  with an empty list, as before.
+- Before the Engine connects, the @ picker, the Conversation panel and the
+  Canvas fill from the stand-in, where before they waited. A notification
+  clicked then marks its Conversation read and opens nothing.
+- Stop does not take back a question asked before the Engine connects. It
+  is sent once the Engine connects, and if the Engine never connects, it
+  stays shown as waiting.
 
 Not chosen, checked on 2026-12-03:
 
