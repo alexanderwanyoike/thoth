@@ -3,10 +3,10 @@ Allow and Deny (ADR 0018)."""
 
 from __future__ import annotations
 
-from admin_card import AdminCard
 from gi.repository import Gtk
 
 from thoth.admin import Request, request_of
+from thoth.ui.admin_card import AdminCard
 
 from .conftest import find, texts, widgets
 

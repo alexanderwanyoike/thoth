@@ -7,19 +7,14 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-import gi
+from gi.repository import Adw, Gio, Gtk, GtkSource, Pango
+from osiris.programs.programs import Program
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-gi.require_version("GtkSource", "5")
-from gi.repository import Adw, Gio, Gtk, GtkSource, Pango  # noqa: E402
-from osiris.programs.programs import Program  # noqa: E402
-
-from thoth.engine import FileChange  # noqa: E402
-from thoth.file_tree import Node, tree  # noqa: E402
-from thoth.panels import Kind, Panels, Tab  # noqa: E402
-from thoth.review import file_lines  # noqa: E402
-from thoth.titles import title_of  # noqa: E402
+from thoth.engine import FileChange
+from thoth.file_tree import Node, tree
+from thoth.panels import Kind, Panels, Tab
+from thoth.review import file_lines
+from thoth.titles import title_of
 
 #: The Conversation the Canvas is showing, when no other is named.
 SHOWN = object()

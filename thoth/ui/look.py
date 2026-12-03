@@ -8,18 +8,14 @@ current Theme in a file, and the Skin is named in another, so watching both
 is all a live retint needs.
 """
 
-import sys
 from pathlib import Path
 
-import gi
+import engine
+from gi.repository import Gdk, Gio, Gtk, GtkSource
+from osiris.apps.theme_scheme import ThemeScheme
+from osiris.apps.user_css import UserCss
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("GtkSource", "5")
-from gi.repository import Gdk, Gio, Gtk, GtkSource  # noqa: E402
-from osiris.apps.theme_scheme import ThemeScheme  # noqa: E402
-from osiris.apps.user_css import UserCss  # noqa: E402
-
-from thoth.style import (  # noqa: E402
+from thoth.style import (
     HELD_CSS,
     SCHEME_FILE,
     SCHEME_ID,
@@ -31,14 +27,8 @@ from thoth.style import (  # noqa: E402
     source_scheme,
 )
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
-for candidate in (REPO / "shell" / "themes", Path("/usr/share/osiris/themes")):
-    if candidate.is_dir():
-        sys.path.insert(0, str(candidate))
-        break
-
-import engine  # noqa: E402
+# The repository, or /usr/share/thoth/lib on a machine.
+REPO = Path(__file__).resolve().parents[2]
 
 FALLBACK_THEME = "osiris-obsidian"
 
@@ -97,7 +87,10 @@ class Look:
         except OSError:
             chosen = None
         name = skin_name(chosen)
-        for directory in (HERE / "skins", Path("/usr/share/osiris/harness/skins")):
+        for directory in (
+            REPO / "apps" / "harness" / "skins",
+            Path("/usr/share/osiris/harness/skins"),
+        ):
             path = directory / f"{name}.css"
             if path.is_file():
                 return path.read_text()

@@ -21,7 +21,7 @@ def settle(until) -> None:
 def test_an_address_typed_and_entered_is_loaded_and_its_title_passed_on(
     tmp_path: Path,
 ) -> None:
-    from browser import Page
+    from thoth.ui.browser import Page
 
     (tmp_path / "notes.html").write_text("<title>Notes</title><p>hello</p>")
     titles: list[str] = []
@@ -37,7 +37,7 @@ def test_an_address_typed_and_entered_is_loaded_and_its_title_passed_on(
 def test_a_page_opened_at_an_address_shows_it_in_its_address_line(
     tmp_path: Path,
 ) -> None:
-    from browser import Page
+    from thoth.ui.browser import Page
 
     (tmp_path / "a.html").write_text("<title>A</title>")
     page = Page(f"file://{tmp_path}/a.html")
@@ -48,7 +48,7 @@ def test_a_page_opened_at_an_address_shows_it_in_its_address_line(
 def test_a_new_page_shows_where_to_start_until_something_loads(
     tmp_path: Path,
 ) -> None:
-    from browser import Page
+    from thoth.ui.browser import Page
 
     page = Page()
     assert page.stack.get_visible_child_name() == "start"

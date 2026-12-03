@@ -6,11 +6,11 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from gi.repository import Gtk
-from sidebar import Sidebar
 
 from thoth.engine import Past
 from thoth.history import Project
 from thoth.status import Status
+from thoth.ui.sidebar import Sidebar
 
 from .conftest import texts, widgets
 

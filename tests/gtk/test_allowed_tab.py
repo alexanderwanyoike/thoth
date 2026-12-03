@@ -16,7 +16,7 @@ EDIT = SavedRule("rule_2", "edit", "*", None)
 
 
 def tab(rules: list[SavedRule]):
-    from allowed_tab import AllowedTab
+    from thoth.ui.allowed_tab import AllowedTab
 
     held = list(rules)
     removed: list[str] = []

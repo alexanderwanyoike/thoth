@@ -7,7 +7,6 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
-import main
 from osiris.platform import FakeFileSystem
 
 from tests.test_harness import GPT, HOME, FakeEngine
@@ -15,6 +14,7 @@ from thoth.conversation import Conversation
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.ui import app as main
 from thoth.unread import Unread
 
 from .conftest import now

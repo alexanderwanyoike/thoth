@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import askpass
 import pytest
-from askpass import AdminDialog
 from gi.repository import Gtk
 
 from thoth.admin import request_of
+from thoth.ui import askpass
+from thoth.ui.askpass import AdminDialog
 
 from .conftest import find, texts
 

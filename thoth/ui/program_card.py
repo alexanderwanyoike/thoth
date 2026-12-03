@@ -7,12 +7,9 @@ goes back to the Harness only when the person asks.
 
 from collections.abc import Callable
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402
-from osiris.programs.manifest import GENERIC_ICON  # noqa: E402
-from osiris.programs.programs import Program, State  # noqa: E402
+from gi.repository import Gtk, Pango
+from osiris.programs.manifest import GENERIC_ICON
+from osiris.programs.programs import Program, State
 
 
 class ProgramCard(Gtk.Box):

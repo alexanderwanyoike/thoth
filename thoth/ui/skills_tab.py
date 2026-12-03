@@ -7,13 +7,9 @@ thoth/skill_rules.py; this draws them and passes on a choice.
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Adw, Gtk
 
-gi.require_version("Adw", "1")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gtk  # noqa: E402
-
-from thoth.skill_rules import SkillInfo  # noqa: E402
+from thoth.skill_rules import SkillInfo
 
 #: The choices for a skill, in the order offered, and how each is said.
 CHOICES = ["on", "ask", "off"]

@@ -3,11 +3,11 @@ person's answer."""
 
 from __future__ import annotations
 
-from approval_card import ApprovalCard
 from gi.repository import Gtk
 
 from thoth.activity import Step
 from thoth.harness import Answer
+from thoth.ui.approval_card import ApprovalCard
 
 from .conftest import texts, widgets
 

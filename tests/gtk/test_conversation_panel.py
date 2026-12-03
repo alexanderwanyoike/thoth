@@ -7,7 +7,7 @@ from .conftest import texts
 
 
 def panel():
-    from conversation_panel import ConversationPanel
+    from thoth.ui.conversation_panel import ConversationPanel
 
     return ConversationPanel()
 
@@ -44,9 +44,8 @@ def test_with_no_connectors_it_says_where_to_add_one() -> None:
 
 
 def test_context_is_a_grid_of_squares_with_a_legend_marked_approximate() -> None:
-    from conversation_panel import SQUARES
-
     from thoth.context import Slice
+    from thoth.ui.conversation_panel import SQUARES
 
     from .conftest import widgets
 
@@ -72,7 +71,7 @@ def test_context_is_a_grid_of_squares_with_a_legend_marked_approximate() -> None
 
 
 def ring_of(shown):
-    from context_ring import ContextRing
+    from thoth.ui.context_ring import ContextRing
 
     from .conftest import widgets
 
@@ -154,8 +153,9 @@ def test_a_kind_present_but_under_one_percent_says_so_rather_than_none() -> None
 
 
 def test_long_questions_do_not_widen_the_cards() -> None:
-    from conversation_panel import CARD
     from gi.repository import Gtk
+
+    from thoth.ui.conversation_panel import CARD
 
     shown = panel()
     shown.show_changes([(0, "a very long question that goes on " * 6, 1)], print)

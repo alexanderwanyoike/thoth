@@ -1,12 +1,9 @@
 """The labels that show what a step asked for, exactly, on a turn's step and
 on the approval card, so both show it the same way."""
 
-import gi
+from gi.repository import Gtk, Pango
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402 - GTK's version is set first
-
-from thoth.detail import Detail  # noqa: E402 - GTK's version is set first
+from thoth.detail import Detail
 
 
 def exact_label(text: str) -> Gtk.Label:

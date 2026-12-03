@@ -1,9 +1,6 @@
 """The question Thoth asks before going back to before a question (#158)."""
 
-import gi
-
-gi.require_version("Adw", "1")
-from gi.repository import Adw  # noqa: E402
+from gi.repository import Adw
 
 
 def going_back_dialog(lost: str, *, again: bool) -> Adw.AlertDialog:

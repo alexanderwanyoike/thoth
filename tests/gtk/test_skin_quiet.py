@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 from gi.repository import Gdk, Gtk
-from render import TurnView
 
 from thoth.activity import Step
 from thoth.conversation import State, Turn
 from thoth.log import Change
 from thoth.markdown import InlineStyle
+from thoth.ui.render import TurnView
 
 from .conftest import widgets
 from .test_skin_menus import MARK, SKINS, hiding

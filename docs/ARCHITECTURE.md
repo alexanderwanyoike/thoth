@@ -24,11 +24,11 @@ at a time, and every PR that moves code updates the table below.
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Not yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and no module imports it; views and presenters are not split yet |
 | `bootstrap` (the composition root) | Exists, empty |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
-| Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, for `thoth/` only |
+| Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
 | Size limits | Partly: complexity 10 over every folder |
@@ -221,9 +221,12 @@ today.
   - complexipy fails CI on a function over cognitive complexity 15 that is
     new or got worse. Today's are in `complexipy-snapshot.json`.
   - diff-cover fails a PR whose changed lines are under 90 percent covered.
-    It sees only what coverage measures, which is `thoth/` except
-    `thoth/apps/` today; the window joins when it becomes a package.
-  - coverage itself fails under 98 percent for `thoth/` except `thoth/apps/`.
+    It sees what coverage measures, which is `thoth/` except `thoth/apps/`,
+    and git's copy detection lets it see a moved file as moved.
+  - coverage itself fails under 98 percent for `thoth/` except `thoth/apps/`
+    and the window. The window, `thoth/ui/`, has its own floor of 88 percent,
+    its level when it became a package, and it goes up as the window's logic
+    moves into tested presenters.
   - wily shows each changed file's maintainability index, complexity and
     Halstead effort before and after a PR, for reading in review.
 - **Not used:** limits on lines per file or public methods per class. Line

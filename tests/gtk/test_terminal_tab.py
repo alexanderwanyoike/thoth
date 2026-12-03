@@ -23,7 +23,7 @@ THEME = {
 
 
 def started(folder: Path):
-    from terminal import Terminal
+    from thoth.ui.terminal import Terminal
 
     shell = Terminal(folder, THEME)
     context = GLib.MainContext.default()

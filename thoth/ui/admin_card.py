@@ -8,12 +8,9 @@ else; the entry is emptied as it goes.
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gtk, Pango
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Pango  # noqa: E402
-
-from thoth.admin import Request  # noqa: E402
+from thoth.admin import Request
 
 
 class AdminCard(Gtk.Box):

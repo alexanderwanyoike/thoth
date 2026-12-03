@@ -8,14 +8,10 @@ import shlex
 from collections.abc import Callable
 from dataclasses import replace
 
-import gi
+from gi.repository import Adw, Gtk, Pango
 
-gi.require_version("Adw", "1")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gtk, Pango  # noqa: E402
-
-from thoth.accounts import SignIn, SignInState  # noqa: E402
-from thoth.connectors import (  # noqa: E402
+from thoth.accounts import SignIn, SignInState
+from thoth.connectors import (
     OWN_SERVERS,
     Connector,
     State,

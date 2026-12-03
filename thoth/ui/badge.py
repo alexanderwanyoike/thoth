@@ -1,10 +1,7 @@
 """The mark leading a Provider or a model: its logo where Osiris ships one,
 else a monogram of its name (apps/harness/logos)."""
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gtk
 
 
 def badge(icon: str | None, name: str, size: int) -> Gtk.Widget:

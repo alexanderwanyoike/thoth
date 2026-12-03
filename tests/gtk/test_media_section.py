@@ -6,10 +6,10 @@ from dataclasses import dataclass
 
 import pytest
 from gi.repository import GLib, Gtk
-from media_section import MediaSection
 
 from tests.gtk.conftest import find, shown, widgets
 from thoth.media.limit_setting import SUGGESTED_LIMIT
+from thoth.ui.media_section import MediaSection
 
 
 @dataclass

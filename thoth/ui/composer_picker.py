@@ -7,13 +7,9 @@ message box and puts the chosen entry into the message.
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gdk, Gtk, Pango
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk, Pango  # noqa: E402
-from list_moves import move  # noqa: E402
-
-from thoth.picker import (  # noqa: E402
+from thoth.picker import (
     SIGN,
     Entry,
     Reference,
@@ -21,6 +17,7 @@ from thoth.picker import (  # noqa: E402
     references,
     trigger,
 )
+from thoth.ui.list_moves import move
 
 #: Rows listed at most, so a Project of thousands of files stays quick to
 #: filter; typing narrows the rest.

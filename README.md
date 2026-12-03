@@ -65,7 +65,9 @@ thoth/              Thoth's core: Conversations, the Engine port and its
                     opencode adapter, the log, permissions, media
 thoth/apps/         Thoth's own tool servers
 thoth/resources/    the reviewer agent and skill given to the Engine
-apps/harness/       the GTK window, its Cinnamon applet and extension, Skins
+thoth/ui/           the GTK window
+apps/harness/       the window's launchers and tool server, its Cinnamon
+                    applet and extension, Skins and logos
 provision/harness.py  installs the window, the launcher and the thoth package
 packaging/          builds and releases the thoth pacman package
 tests/              tests; tests/gtk drive the window headless under Xvfb

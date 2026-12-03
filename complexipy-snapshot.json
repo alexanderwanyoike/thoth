@@ -20,8 +20,8 @@
     ]
   },
   {
-    "path": "apps/harness/main.py",
-    "file_name": "main.py",
+    "path": "thoth/ui/app.py",
+    "file_name": "app.py",
     "functions": [
       {
         "name": "Application::go_back",

@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import main
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
 from thoth import admin
 from thoth.admin import request_of
 from thoth.conversation import Conversation
+from thoth.ui import app as main
 
 from .conftest import find
 

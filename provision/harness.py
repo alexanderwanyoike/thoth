@@ -43,7 +43,6 @@ from thoth.upgrade import mark_setup
 HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.
 LIB_DIR = "/usr/share/thoth/lib"
-MOVED_TO_TOOLS = ("tool_server.py", "theme_store.py", "skin_store.py")
 LAUNCHER_PATH = "/usr/bin/osiris-harness"
 # Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
@@ -95,6 +94,17 @@ def install_admin_scripts() -> None:
         os.chown(path, 0, 0)
 
 
+def remove_stale_scripts(source: str, target: str) -> None:
+    """An older install has scripts that moved away since: the Osiris tools'
+    to /usr/share/osiris/tools, the window's into the thoth package."""
+    shipped = set(os.listdir(source))
+    for name in sorted(os.listdir(target)):
+        if name.endswith(".py") and name not in shipped:
+            path = os.path.join(target, name)
+            os.remove(path)
+            print(f"  removed {path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -118,12 +128,7 @@ def main() -> None:
     print("installing the Harness bar")
     source = os.path.join(args.repo, "apps", "harness")
     os.makedirs(HARNESS_DIR, exist_ok=True)
-    # Moved to /usr/share/osiris/tools with the Osiris tools; an older
-    # install still has them here.
-    for name in MOVED_TO_TOOLS:
-        path = os.path.join(HARNESS_DIR, name)
-        if os.path.exists(path):
-            os.remove(path)
+    remove_stale_scripts(source, HARNESS_DIR)
     for name in sorted(os.listdir(source)):
         if name.endswith(".py"):
             shutil.copy(os.path.join(source, name), os.path.join(HARNESS_DIR, name))

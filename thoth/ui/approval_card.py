@@ -4,15 +4,12 @@ thoth/detail.py and activity.py; what an answer does, in the Harness."""
 
 from collections.abc import Callable
 
-import gi
+from gi.repository import Gtk
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
-from step_labels import exact_label, input_labels  # noqa: E402 - GTK first
-
-from thoth.activity import Step  # noqa: E402
-from thoth.detail import detail  # noqa: E402
-from thoth.harness import Answer  # noqa: E402
+from thoth.activity import Step
+from thoth.detail import detail
+from thoth.harness import Answer
+from thoth.ui.step_labels import exact_label, input_labels
 
 
 class ApprovalCard(Gtk.Box):

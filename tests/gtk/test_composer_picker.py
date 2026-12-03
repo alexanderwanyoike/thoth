@@ -12,7 +12,7 @@ REVIEW = Entry("skill", "review", "review", "Review the changes")
 
 
 def typed(text: str):
-    from composer_picker import Picker
+    from thoth.ui.composer_picker import Picker
 
     entry = Gtk.TextView()
     window = Gtk.Window(child=entry)
@@ -119,7 +119,7 @@ def test_after_a_click_typing_carries_on_in_the_message() -> None:
 
 
 def test_a_long_description_does_not_widen_the_picker() -> None:
-    from composer_picker import Picker
+    from thoth.ui.composer_picker import Picker
 
     entry = Gtk.TextView()
     window = Gtk.Window(child=entry)
@@ -143,7 +143,7 @@ def settle() -> None:
 
 def docked(text: str, offered: list[Entry]):
     """A picker over a message box 600 wide, as the drawer lays it out."""
-    from composer_picker import Picker
+    from thoth.ui.composer_picker import Picker
 
     entry = Gtk.TextView(hexpand=True)
     composer = Gtk.Box(width_request=600)
@@ -166,7 +166,7 @@ def test_the_picker_is_a_card_as_wide_as_the_message_box_it_sits_over() -> None:
 
 
 def test_each_entry_shows_an_icon_for_its_kind() -> None:
-    from composer_picker import ICONS
+    from thoth.ui.composer_picker import ICONS
 
     from .conftest import widgets
 
@@ -206,7 +206,7 @@ def test_moving_past_the_bottom_scrolls_the_chosen_entry_into_view() -> None:
 
 
 def test_the_card_stands_clear_of_the_message_box() -> None:
-    from composer_picker import GAP
+    from thoth.ui.composer_picker import GAP
 
     picker, _ = docked("@", [README])
     assert picker.popover.get_offset() == (0, -GAP)
@@ -214,8 +214,9 @@ def test_the_card_stands_clear_of_the_message_box() -> None:
 
 
 def test_the_card_lines_up_with_the_message_boxs_edges_padding_and_all() -> None:
-    from composer_picker import Picker
     from gi.repository import Gdk
+
+    from thoth.ui.composer_picker import Picker
 
     padded = Gtk.CssProvider()
     padded.load_from_string(".padded-composer { padding: 10px 8px 8px 14px; }")
@@ -236,7 +237,7 @@ def test_the_card_lines_up_with_the_message_boxs_edges_padding_and_all() -> None
 
 
 def test_opening_the_picker_says_so_once_not_at_every_key() -> None:
-    from composer_picker import Picker
+    from thoth.ui.composer_picker import Picker
 
     entry = Gtk.TextView()
     window = Gtk.Window(child=entry)
@@ -253,7 +254,7 @@ def test_opening_the_picker_says_so_once_not_at_every_key() -> None:
 
 
 def test_an_open_picker_lists_afresh_when_told_its_offers_changed() -> None:
-    from composer_picker import Picker
+    from thoth.ui.composer_picker import Picker
 
     entry = Gtk.TextView()
     window = Gtk.Window(child=entry)
@@ -283,7 +284,7 @@ def test_one_match_makes_a_card_no_taller_than_its_list() -> None:
 
 
 def test_a_resource_and_a_server_each_have_an_icon_of_their_own() -> None:
-    from composer_picker import ICONS
+    from thoth.ui.composer_picker import ICONS
 
     from .conftest import widgets
 
