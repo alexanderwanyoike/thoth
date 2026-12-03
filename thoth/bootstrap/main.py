@@ -39,13 +39,14 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import AskThePerson, AutoMode, Policies, RequestPolicy
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
-from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
@@ -83,7 +84,13 @@ def harness(
     model: ModelRef | None,
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
-    return Harness(
+
+    # Auto mode allows through the Harness, so the policies are built after
+    # it; the Harness reaches them only once a request comes.
+    def policy() -> RequestPolicy:
+        return policies.current()
+
+    the_harness = Harness(
         engine,
         log,
         model,
@@ -92,9 +99,13 @@ def harness(
             (TOOLS, tools_command.command(files, sys.executable, REPO)),
             (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
         ),
-        auto_mode=lambda: auto_mode_on(files, home),
+        policy=policy,
         connected=False,
     )
+    policies = Policies(
+        AutoModeFile(files, home), AutoMode(the_harness, log), AskThePerson(log)
+    )
+    return the_harness
 
 
 def build(files: FileSystem, identity: Identity) -> Application:

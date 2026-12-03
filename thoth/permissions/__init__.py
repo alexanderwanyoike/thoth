@@ -11,6 +11,7 @@ from thoth.permissions.ports import (
     AllowsOnce,
     AutoModeSetting,
     Logs,
+    RequestPolicy,
     Requests,
     SavedRules,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "Logs",
     "Policies",
     "Refused",
+    "RequestPolicy",
     "Requests",
     "SavedRules",
 ]

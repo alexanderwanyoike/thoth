@@ -9,6 +9,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
@@ -34,7 +35,15 @@ from thoth.engine import (
 )
 from thoth.harness import DENIED, REFUSED, Harness
 from thoth.log import LOG_FILE, HarnessLog
-from thoth.permissions import Allowed, Answer, Asking, Refused
+from thoth.permissions import (
+    Allowed,
+    Answer,
+    Asking,
+    AskThePerson,
+    AutoMode,
+    Policies,
+    Refused,
+)
 from thoth.picker import Entry, Reference
 
 HOME = Path("/home/tester")
@@ -166,8 +175,10 @@ def harness(
         model,
         directory=HOME,
         tools=(("osiris", ["python3", "tool_server.py"]),),
-        auto_mode=lambda: bool(allowed and allowed[0]),
+        policy=lambda: policies.current(),
     )
+    setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
+    policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
 
 

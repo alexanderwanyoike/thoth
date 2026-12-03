@@ -4,6 +4,7 @@ answering them, and the log a policy writes to."""
 from typing import Protocol
 
 from thoth.engine import FormAsked, ToolRequested
+from thoth.permissions.domain import Decision
 from thoth.saved_rules import SavedRule
 
 
@@ -22,6 +23,12 @@ class Requests(Protocol):
 class AllowsOnce(Protocol):
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it this once."""
+        ...
+
+
+class RequestPolicy(Protocol):
+    def request(self, requested: ToolRequested) -> Decision:
+        """Answer a request at once, or hold it for the person."""
         ...
 
 
