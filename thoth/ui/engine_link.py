@@ -19,6 +19,10 @@ class Connection(Protocol):
     def accounts(self) -> Accounts: ...
     @property
     def pid(self) -> int | None: ...
+    @property
+    def restarted(self) -> bool:
+        """A new service, not the one the last connect found."""
+        ...
 
 
 class EngineListener(Protocol):

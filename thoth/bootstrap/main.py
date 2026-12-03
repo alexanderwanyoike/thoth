@@ -2,7 +2,10 @@
 
 import sys
 import time
+from collections.abc import Callable
+from pathlib import Path
 
+from osiris.apps import tools_command
 from osiris.apps.user_css import UserCss
 from osiris.platform import (
     FileSystem,
@@ -18,14 +21,30 @@ from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.opencode import opencode_connector
+from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
+from thoth.engine import Engine, ModelRef
+from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.settings import load_models
+from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.given import Given
 from thoth.unread import Unread
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
+
+# The repository, or /usr/share/thoth/lib on a machine.
+REPO = Path(__file__).resolve().parents[2]
+# Thoth's own tool server is a script beside the window's launcher, in the
+# repository's apps/harness or in /usr/share/osiris/harness on a machine.
+_TOOL_SERVER_IN_REPO = REPO / "apps" / "harness" / "harness_tools.py"
+#: Run by the Engine for every session; it acts through the theme engine.
+HARNESS_TOOL_SERVER = str(
+    _TOOL_SERVER_IN_REPO
+    if _TOOL_SERVER_IN_REPO.exists()
+    else Path("/usr/share/osiris/harness/harness_tools.py")
+)
 
 
 def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
@@ -34,11 +53,35 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
     return Upgrade(files), Upgrade(files, THOTH_MARKER)
 
 
+def harness_maker(
+    files: FileSystem, home: Path, log: HarnessLog
+) -> Callable[[Engine, ModelRef | None], Harness]:
+    tools = (
+        (TOOLS, tools_command.command(files, sys.executable, REPO)),
+        (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
+    )
+
+    def make(engine: Engine, model: ModelRef | None) -> Harness:
+        return Harness(
+            engine,
+            log,
+            model,
+            directory=home,
+            tools=tools,
+            auto_mode=lambda: auto_mode_on(files, home),
+        )
+
+    return make
+
+
 def build(files: FileSystem, identity: Identity) -> Application:
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connect = opencode_connector(files, identity, runner, UrllibClient())
     connection = EngineConnection(connect, wait=lambda: time.sleep(RECONNECT_SECONDS))
+    log = HarnessLog(
+        files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
+    )
     given = Given(
         files=files,
         home=home,
@@ -48,10 +91,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
         models=load_models(files, home),
         unread=Unread(files, home),
         upgrades=watched_upgrades(files),
-        log=HarnessLog(
-            files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
-        ),
+        log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
+        make_harness=harness_maker(files, home, log),
     )
     return Application(connection, given)
 

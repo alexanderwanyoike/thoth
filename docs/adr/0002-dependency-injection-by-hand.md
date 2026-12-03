@@ -1,6 +1,7 @@
 # 2. Dependency injection by hand, with no container
 
-**Status:** Accepted
+**Status:** Accepted; the rule for a reconnect is superseded by
+[0004](0004-the-harness-is-told-of-a-reconnect.md)
 
 ## Context
 

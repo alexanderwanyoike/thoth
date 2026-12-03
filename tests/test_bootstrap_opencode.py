@@ -66,3 +66,46 @@ def test_a_config_that_cannot_be_written_is_shown_as_the_engine_problem() -> Non
     assert listener.seen[0][0] == "problem"
     assert str(listener.seen[0][1]).startswith("The Engine is not reachable: ")
     assert runner.commands == []
+
+
+def test_a_connect_says_whether_the_service_is_a_new_one() -> None:
+    """A restarted service keeps its address and password but runs in a new
+    process; a cut event stream finds the same process again."""
+    home = Path("/home/tester")
+    files = FakeFileSystem()
+
+    def listening(pid: int) -> None:
+        files.write(
+            home / SERVICE_FILE,
+            json.dumps({"url": URL, "password": "secret", "pid": pid}),
+        )
+
+    connect = opencode_connector(
+        files, FakeIdentity(home=home), FakeRunner(), FakeHttpClient()
+    )
+    listening(41)
+    connect()
+    again = connect()
+    listening(42)
+    restarted = connect()
+
+    assert again.restarted is False
+    assert restarted.restarted is True
+
+
+def test_a_service_with_no_process_id_is_taken_as_the_same_one() -> None:
+    """With no process id a restart cannot be told from a cut stream (Thoth
+    ADR 0004)."""
+    home = Path("/home/tester")
+    files = FakeFileSystem()
+    files.write(
+        home / SERVICE_FILE,
+        json.dumps({"url": URL, "password": "secret", "pid": None}),
+    )
+    connect = opencode_connector(
+        files, FakeIdentity(home=home), FakeRunner(), FakeHttpClient()
+    )
+
+    connect()
+
+    assert connect().restarted is False

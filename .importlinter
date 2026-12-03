@@ -31,14 +31,10 @@ ignore_imports =
     thoth.bootstrap.tools -> osiris.apps.session_tools
     thoth.bootstrap.tools -> osiris.themes.store
     # The window shows Programs, uses Osiris's GTK helpers and the Theme's
-    # terminal colours, and restarts after an upgrade, as it did in Osiris;
-    # the composition root builds the helper and the upgrade checks for it.
-    thoth.ui.app -> osiris.apps.tools_command
+    # terminal colours, and restarts after an upgrade, as it did in Osiris.
     thoth.ui.app -> osiris.programs.programs
     thoth.ui.given -> osiris.apps.user_css
     thoth.ui.given -> osiris.provision.upgrade
-    thoth.bootstrap.main -> osiris.apps.user_css
-    thoth.bootstrap.main -> osiris.provision.upgrade
     thoth.ui.canvas -> osiris.programs.programs
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
@@ -46,6 +42,11 @@ ignore_imports =
     thoth.ui.program_card -> osiris.programs.programs
     thoth.ui.program_history -> osiris.programs.programs
     thoth.ui.terminal -> osiris.themes.terminal
+    # The composition root builds Osiris's GTK helper and upgrade checks for
+    # the window, and finds Osiris's tool server command for the Harness.
+    thoth.bootstrap.main -> osiris.apps.tools_command
+    thoth.bootstrap.main -> osiris.apps.user_css
+    thoth.bootstrap.main -> osiris.provision.upgrade
 
 [importlinter:contract:subprocess-is-confined]
 name = Only Osiris's process adapter may spawn processes

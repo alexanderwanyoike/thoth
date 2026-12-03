@@ -1096,3 +1096,62 @@ def test_sending_now_with_nothing_running_does_not_cut_in() -> None:
     subject.handle(Finished("ses_1"))
     subject.send_now("and to ten")
     assert engine.cut == []
+
+
+def test_after_a_reconnect_the_next_question_continues_on_the_new_engine() -> None:
+    """The Engine keeps its sessions when its service restarts, so the
+    Conversation goes on; only the connection is new."""
+    subject, _, _ = harness()
+    subject.ask("hello")
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted, restarted=True)
+    subject.ask("and again")
+
+    assert restarted.started == []
+    assert restarted.sent == [("ses_1", "and again")]
+
+
+def test_a_reconnect_forgets_the_answers_the_old_service_was_running() -> None:
+    subject, _, _ = harness()
+    subject.ask("hello")
+    assert subject.running == {"ses_1"}
+
+    subject.reconnect(FakeEngine(), restarted=True)
+
+    assert subject.running == frozenset()
+
+
+def test_a_reconnect_attaches_the_tool_servers_to_the_new_service() -> None:
+    subject, _, _ = harness()
+    subject.ask("hello")
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted, restarted=True)
+    subject.ask("and again")
+
+    assert ("osiris", HOME) in restarted.attached
+
+
+def test_a_restart_forgets_the_actions_held_for_the_person() -> None:
+    """The old service took its requests with it; nothing is left to answer."""
+    subject, _, _ = asked_to_list_etc()
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted, restarted=True)
+
+    assert subject.answer("ses_1", "per_1", Answer.ONCE) is None
+    assert restarted.replies == []
+
+
+def test_a_reconnect_to_the_same_service_keeps_what_it_still_runs() -> None:
+    """The event stream can end while the service runs on, and then the
+    answers under way and the actions held for the person are still live."""
+    subject, _, _ = asked_to_list_etc()
+    same = FakeEngine()
+
+    subject.reconnect(same, restarted=False)
+
+    assert subject.running == {"ses_1"}
+    subject.answer("ses_1", "per_1", Answer.ONCE)
+    assert same.replies == [("ses_1", "per_1", Reply.ONCE, "")]

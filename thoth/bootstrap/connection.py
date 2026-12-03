@@ -21,6 +21,9 @@ class Connected:
     accounts: Accounts
     #: The Engine's process, which the agent's commands descend from.
     pid: int | None
+    #: A new service, not the one the last connect found: what the old one
+    #: ran and held is gone with it.
+    restarted: bool = True
 
 
 class EngineConnection:
