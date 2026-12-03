@@ -6,6 +6,7 @@ docs/ARCHITECTURE.md.
 """
 
 from thoth.conversations.application import Hearing
-from thoth.conversations.ports import Change, Contexts, Handles, Reports
+from thoth.conversations.domain import Change
+from thoth.conversations.ports import Contexts, Handles, Reports
 
 __all__ = ["Change", "Contexts", "Handles", "Hearing", "Reports"]

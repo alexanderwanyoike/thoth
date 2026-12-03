@@ -4,12 +4,8 @@ Engine and report what changed."""
 from typing import Protocol
 
 from thoth.context import ContextUse
+from thoth.conversations.domain import Change
 from thoth.engine import Event
-from thoth.harness import Decision
-
-#: What a Conversation is told: an Engine event, or the Harness's decision on
-#: one.
-Change = Event | Decision
 
 
 class Contexts(Protocol):
