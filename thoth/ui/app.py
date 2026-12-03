@@ -901,6 +901,7 @@ class Application(Adw.Application):
         self.unread = given.unread
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
+        self.permission_jobs = given.permission_jobs
         self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
@@ -1108,17 +1109,14 @@ class Application(Adw.Application):
         """The Engine is answered off the main loop; the decision comes back
         to the Conversation like any other."""
         self.approvals.pop((asking.session, asking.request), None)
-        harness = self.harness
+        approval = self.permission_jobs.approval
 
-        def answered(decision) -> None:
+        def answered(decision: Decision | None) -> None:
             if decision is not None:
                 self.reports.deliver(decision)
             self.load_history()
 
-        self.background(
-            lambda: harness.answer(asking.session, asking.request, answer, reply),
-            answered,
-        )
+        self.background(lambda: approval.answer(asking, answer, reply), answered)
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
         """The card for what the model asks the person, the same one each time
