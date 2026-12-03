@@ -9,6 +9,7 @@ from thoth.conversations.application import (
     Ask,
     AskingJobs,
     Hearing,
+    LoadHistory,
     Queue,
     SendNow,
     Stop,
@@ -18,6 +19,7 @@ from thoth.conversations.application import (
 from thoth.conversations.domain import (
     AskingChange,
     Change,
+    HistoryRead,
     NotSent,
     Queued,
     Sent,
@@ -28,8 +30,10 @@ from thoth.conversations.ports import (
     Asks,
     Contexts,
     Handles,
+    PastConversations,
     Reports,
     UnreadRecord,
+    WorkedOn,
 )
 
 __all__ = [
@@ -42,7 +46,10 @@ __all__ = [
     "Contexts",
     "Handles",
     "Hearing",
+    "HistoryRead",
+    "LoadHistory",
     "NotSent",
+    "PastConversations",
     "Queue",
     "Queued",
     "Reports",
@@ -52,5 +59,6 @@ __all__ = [
     "TakeBack",
     "Unread",
     "UnreadRecord",
+    "WorkedOn",
     "becomes_unread",
 ]
