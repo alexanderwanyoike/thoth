@@ -5,6 +5,7 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.conversations.ports import Contexts
+from thoth.conversations.application import Hearing
+from thoth.conversations.ports import Change, Contexts, Handles, Reports
 
-__all__ = ["Contexts"]
+__all__ = ["Change", "Contexts", "Handles", "Hearing", "Reports"]
