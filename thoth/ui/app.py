@@ -39,7 +39,6 @@ from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
     Connector,
-    Servers,
     State as ConnectorState,
     offered_servers,
     read_connectors,
@@ -71,7 +70,7 @@ from thoth.media.key import fal_key, remove_fal_key, save_fal_key
 from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
 from thoth.opencode import OpencodeEngine
-from thoth.picker import Entry, Reference, Skills, project_files
+from thoth.picker import Entry, Reference, project_files
 from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
@@ -86,6 +85,7 @@ from thoth.skill_rules import (
 from thoth.status import Status, status_of
 from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
+from thoth.tools import Servers, Skills
 from thoth.trust import auto_mode_on, turn_auto_mode
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab

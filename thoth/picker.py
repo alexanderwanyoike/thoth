@@ -6,7 +6,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 SIGNS = ("@", "/")
 SIGN = {
@@ -68,12 +67,6 @@ class Reference:
     entry: Entry
     start: int
     end: int
-
-
-class Skills(Protocol):
-    def skills(self, directory: Path) -> list[Entry]:
-        """The skills a session in the folder can load."""
-        ...
 
 
 def references(text: str, picked: list[Entry]) -> tuple[Reference, ...]:

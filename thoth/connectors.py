@@ -10,7 +10,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 from osiris.platform import FileSystem
 
@@ -118,12 +118,6 @@ def offered_servers(states: dict[str, State]) -> list[Entry]:
         for name, state in sorted(theirs(states).items())
         if state.status == "connected"
     ]
-
-
-class Servers(Protocol):
-    def connector_states(self, directory: Path) -> dict[str, State]: ...
-
-    def resources(self, directory: Path) -> list[Entry]: ...
 
 
 def command_of(typed: str) -> tuple[str, ...]:
