@@ -24,7 +24,9 @@ dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.6",
-    "mypy>=1.11",
+    # Capped: mypy-baseline.txt holds mypy's message text, which a major
+    # release may reword, showing every held error as new.
+    "mypy>=1.11,<3",
     "vulture>=2.11",
     "import-linter>=2.0",
     # Capped below the next major version, which may change the snapshot
@@ -32,7 +34,8 @@ dev = [
     "complexipy>=9.0,<10",
     "pyscn>=1.33,<2",
     "diff-cover>=11.0,<12",
-    "mypy-baseline>=0.7,<1",
+    # A 0.x release may change its format, so the cap is the next minor.
+    "mypy-baseline>=0.7,<0.8",
 ]
 
 [build-system]
