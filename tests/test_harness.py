@@ -1187,13 +1187,7 @@ def test_questions_held_until_the_engine_connects_go_to_one_session() -> None:
     """A second question asked while the first waits goes on its own
     thread; both are let go at once, and only one may open the session."""
     engine = FakeEngine()
-    subject = Harness(
-        FakeEngine(),
-        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
-        GPT,
-        directory=HOME,
-        connected=False,
-    )
+    subject = not_yet_connected()
     original_start = engine.start
 
     def slow_start(*args: object, **kwargs: object) -> str:
@@ -1222,13 +1216,7 @@ def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> Non
     by chance."""
     for _ in range(10):
         engine = FakeEngine()
-        subject = Harness(
-            FakeEngine(),
-            HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
-            GPT,
-            directory=HOME,
-            connected=False,
-        )
+        subject = not_yet_connected()
         asking = []
         for text in ("first", "second"):
             thread = threading.Thread(target=subject.ask, args=(text,), daemon=True)
@@ -1242,3 +1230,14 @@ def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> Non
 
         assert engine.renamed == [("ses_1", "first")]
         assert [text for _, text in engine.sent] == ["first", "second"]
+
+
+def not_yet_connected() -> Harness:
+    """A Harness built before the Engine connects, on a stand-in Engine."""
+    return Harness(
+        FakeEngine(),
+        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+        GPT,
+        directory=HOME,
+        connected=False,
+    )
