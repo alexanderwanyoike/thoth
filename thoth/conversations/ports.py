@@ -7,7 +7,7 @@ from typing import Protocol
 
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change
-from thoth.engine import Event, Past
+from thoth.engine import Event, Past, PastTurn
 from thoth.picker import Reference
 
 
@@ -46,6 +46,12 @@ class PastConversations(Protocol):
     def conversations(self) -> list[Past]: ...
 
     def move(self, session: str, folder: Path) -> None: ...
+
+
+class Resumes(Protocol):
+    def resume(self, session: str) -> list[PastTurn]:
+        """Continue a past Conversation; returns what was said."""
+        ...
 
 
 class WorkedOn(Protocol):
