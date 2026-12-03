@@ -138,9 +138,10 @@ def test_each_event_is_heard_through_the_use_case() -> None:
     assert hearing.events == ["Finished"]
 
 
-def test_the_window_subscribes_its_five_jobs_to_the_reports() -> None:
-    """Drawing, the log, unread, notices and the web page each hear a change
-    on their own."""
+def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
+    """Drawing, the web page, unread, notices and the log each hear a change
+    on their own. Ending an answer lets go of a Conversation left working off
+    screen, so it comes after every job that looks that Conversation up."""
 
     class FakeReports:
         def __init__(self) -> None:
@@ -151,10 +152,16 @@ def test_the_window_subscribes_its_five_jobs_to_the_reports() -> None:
 
     reports = FakeReports()
 
-    main.Application(FakeConnection(), given(reports=reports))
+    app = main.Application(FakeConnection(), given(reports=reports))
 
-    assert len(reports.subscribers) == 5
-    assert all(callable(subscriber) for subscriber in reports.subscribers)
+    assert reports.subscribers == [
+        app._draw,
+        app._open_web_page,
+        app._mark_unread,
+        app._notify_change,
+        app._log_steps,
+        app._end_answer,
+    ]
 
 
 def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
