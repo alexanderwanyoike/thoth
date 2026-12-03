@@ -1,0 +1,58 @@
+"""Where Thoth's drawer is: summoned, closed or filling the screen.
+
+The harness-drawer@osiris Cinnamon extension places and slides it, as GTK4
+on X11 gives an application no way to place its own window. Without the
+extension the window does what it can.
+"""
+
+from collections.abc import Callable
+from typing import Protocol
+
+
+class DrawerWindow(Protocol):
+    def summon(self) -> None: ...
+
+    def hidden(self) -> None:
+        """Put away what floats beside the drawer."""
+        ...
+
+    def minimize(self) -> None: ...
+
+    def maximize(self) -> None: ...
+
+    def unmaximize(self) -> None: ...
+
+
+class Extension(Protocol):
+    """The Cinnamon extension; ``failed`` runs when it does not answer."""
+
+    def close(self, failed: Callable[[], None]) -> None: ...
+
+    def expand(self, expanded: bool, failed: Callable[[], None]) -> None: ...
+
+
+class Placement:
+    def __init__(
+        self, window: Callable[[], DrawerWindow], extension: Extension
+    ) -> None:
+        self._window = window
+        self._extension = extension
+        self.open = False
+
+    def summon(self) -> None:
+        self.open = True
+        self._window().summon()
+
+    def close(self) -> None:
+        """Slide the drawer away; minimise it if the extension cannot."""
+        self.open = False
+        window = self._window()
+        window.hidden()
+        self._extension.close(failed=window.minimize)
+
+    def expand(self, expanded: bool) -> None:
+        """Fill the screen above the dock, or restore the drawer; maximise
+        instead if the extension cannot."""
+        window = self._window()
+        fallback = window.maximize if expanded else window.unmaximize
+        self._extension.expand(expanded, failed=fallback)
