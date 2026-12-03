@@ -94,6 +94,15 @@ def install_admin_scripts() -> None:
         os.chown(path, 0, 0)
 
 
+def remove_stale_scripts(source: str, target: str) -> None:
+    """An older install has scripts that moved away since: the Osiris tools'
+    to /usr/share/osiris/tools, the window's into the thoth package."""
+    shipped = set(os.listdir(source))
+    for name in sorted(os.listdir(target)):
+        if name.endswith(".py") and name not in shipped:
+            os.remove(os.path.join(target, name))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -117,12 +126,7 @@ def main() -> None:
     print("installing the Harness bar")
     source = os.path.join(args.repo, "apps", "harness")
     os.makedirs(HARNESS_DIR, exist_ok=True)
-    # An older install has scripts that moved away since: the Osiris tools'
-    # to /usr/share/osiris/tools, the window's into the thoth package.
-    shipped = set(os.listdir(source))
-    for name in sorted(os.listdir(HARNESS_DIR)):
-        if name.endswith(".py") and name not in shipped:
-            os.remove(os.path.join(HARNESS_DIR, name))
+    remove_stale_scripts(source, HARNESS_DIR)
     for name in sorted(os.listdir(source)):
         if name.endswith(".py"):
             shutil.copy(os.path.join(source, name), os.path.join(HARNESS_DIR, name))
