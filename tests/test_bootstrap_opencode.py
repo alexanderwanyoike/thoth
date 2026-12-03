@@ -91,3 +91,22 @@ def test_a_connect_says_whether_the_service_is_a_new_one() -> None:
 
     assert again.restarted is False
     assert restarted.restarted is True
+
+
+def test_a_service_with_no_process_id_is_taken_as_the_same_one() -> None:
+    """With no process id a restart cannot be told from a cut stream. Taking
+    each one as a restart would drop the answers of a service that runs on
+    (ADR 0004, Not chosen)."""
+    home = Path("/home/tester")
+    files = FakeFileSystem()
+    files.write(
+        home / SERVICE_FILE,
+        json.dumps({"url": URL, "password": "secret", "pid": None}),
+    )
+    connect = opencode_connector(
+        files, FakeIdentity(home=home), FakeRunner(), FakeHttpClient()
+    )
+
+    connect()
+
+    assert connect().restarted is False
