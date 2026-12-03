@@ -32,21 +32,28 @@ class Extension(Protocol):
 
 
 class Placement:
+    """``window`` gives the drawer, or nothing until GTK has built it."""
+
     def __init__(
-        self, window: Callable[[], DrawerWindow], extension: Extension
+        self, window: Callable[[], DrawerWindow | None], extension: Extension
     ) -> None:
         self._window = window
         self._extension = extension
         self.open = False
 
     def summon(self) -> None:
+        window = self._window()
+        if window is None:
+            return
         self.open = True
-        self._window().summon()
+        window.summon()
 
     def close(self) -> None:
         """Slide the drawer away; minimise it if the extension cannot."""
-        self.open = False
         window = self._window()
+        if window is None:
+            return
+        self.open = False
         window.hidden()
         self._extension.close(failed=window.minimize)
 
@@ -54,5 +61,7 @@ class Placement:
         """Fill the screen above the dock, or restore the drawer; maximise
         instead if the extension cannot."""
         window = self._window()
+        if window is None:
+            return
         fallback = window.maximize if expanded else window.unmaximize
         self._extension.expand(expanded, failed=fallback)
