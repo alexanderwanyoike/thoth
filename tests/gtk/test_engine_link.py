@@ -4,6 +4,7 @@ each event to the Harness. The composition root builds that connection."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from osiris.apps.user_css import UserCss
@@ -12,6 +13,7 @@ from osiris.platform.processes import FakeProcesses
 
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
+from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
 from thoth.ui import app as main
@@ -23,9 +25,10 @@ from .conftest import settle
 HOME = Path("/home/tester")
 
 
-def given() -> Given:
+def given(harness: Callable[[object, object], object] | None = None) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
+    log = HarnessLog(files, HOME / "log.jsonl")
     return Given(
         files=files,
         home=HOME,
@@ -35,8 +38,10 @@ def given() -> Given:
         models=Models(default=None, fallback=None),
         unread=Unread(files, HOME),
         upgrades=(),
-        log=HarnessLog(files, HOME / "log.jsonl"),
+        log=log,
         user_css=UserCss(HOME / "gtk.css"),
+        harness=harness
+        or (lambda engine, model: Harness(engine, log, model, directory=HOME)),
     )
 
 
@@ -138,3 +143,32 @@ def test_the_window_acts_for_the_user_the_identity_names() -> None:
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
     assert app.uid == 4321
+
+
+def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
+    """The Conversation goes on after the Engine's service restarts."""
+    made: list[object] = []
+    reconnected: list[object] = []
+
+    class FakeHarness:
+        def reconnect(self, engine: object) -> None:
+            reconnected.append(engine)
+
+    def make(engine: object, _model: object) -> FakeHarness:
+        made.append(engine)
+        return FakeHarness()
+
+    first, second = object(), object()
+    app = main.Application(
+        FakeConnection(
+            ("connected", Connected(engine=first, accounts=object(), pid=1)),
+            ("connected", Connected(engine=second, accounts=object(), pid=2)),
+        ),
+        given(harness=make),
+    )
+    recording(app, "_refresh", "refresh_offers", "start_waiting", "load_history")
+
+    app._listen()
+
+    assert made == [first]
+    assert reconnected == [second]
