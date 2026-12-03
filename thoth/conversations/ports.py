@@ -52,6 +52,10 @@ class Archives(Protocol):
     def archive(self, session: str) -> None: ...
 
 
+class Deletes(Protocol):
+    def delete(self, session: str) -> None: ...
+
+
 class Resumes(Protocol):
     def resume(self, session: str) -> list[PastTurn]:
         """Continue a past Conversation; returns what was said."""

@@ -3,6 +3,7 @@
 from thoth.conversations.application.archive import Archive
 from thoth.conversations.application.ask import Ask
 from thoth.conversations.application.asking_jobs import AskingJobs
+from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.open_past import OpenPast
@@ -16,6 +17,7 @@ __all__ = [
     "Archive",
     "Ask",
     "AskingJobs",
+    "Delete",
     "Hearing",
     "LoadHistory",
     "OpenPast",
