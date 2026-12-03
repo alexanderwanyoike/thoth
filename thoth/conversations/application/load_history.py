@@ -25,6 +25,6 @@ class LoadHistory:
         )
         for session, folder in moves:
             self._pasts.move(session, folder)
-        return HistoryRead(
-            self._pasts.conversations(), frozenset(session for session, _ in moves)
-        )
+        if moves:
+            pasts = self._pasts.conversations()
+        return HistoryRead(pasts, frozenset(session for session, _ in moves))
