@@ -157,20 +157,9 @@ containers =
     thoth.permissions
     thoth.tools
     thoth.accounts
+    thoth.media
     thoth.log
     thoth.engine
-layers =
-    (adapters)
-    (application)
-    (ports)
-    (domain)
-exhaustive = true
-
-[importlinter:contract:layers-in-media]
-name = media's layers import only the layers below them
-type = layers
-containers =
-    thoth.media
 layers =
     (adapters)
     (application)
