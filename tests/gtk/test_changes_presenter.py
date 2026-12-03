@@ -5,7 +5,13 @@ from __future__ import annotations
 
 from thoth.conversation import Conversation
 from thoth.programs import BackOutcome, ChangesRead, WentBack
-from thoth.ui.changes_presenter import changes_note, questions_dropped, went_back_note
+from thoth.ui.changes_presenter import (
+    GoingBackView,
+    changes_note,
+    going_back_view,
+    questions_dropped,
+    went_back_note,
+)
 
 
 def test_changes_that_can_be_shown_need_no_note() -> None:
@@ -56,3 +62,39 @@ def test_a_question_that_reads_like_another_is_found_by_identity() -> None:
     second = conversation.asked("again")
 
     assert questions_dropped(conversation.turns, second) == 1
+
+
+def asked(*questions: str) -> Conversation:
+    conversation = Conversation()
+    for question in questions:
+        conversation.asked(question)
+    return conversation
+
+
+def test_going_back_to_edit_says_what_will_be_lost() -> None:
+    conversation = asked("a", "b", "c")
+
+    view = going_back_view(conversation.turns, conversation.turns[2], again=False)
+
+    assert view == GoingBackView(
+        heading="Edit this question?",
+        lost=(
+            "This question and its answer leave the Conversation, and the files "
+            "they changed in this Project go back to how they were."
+        ),
+        confirm="Go back and edit",
+    )
+
+
+def test_trying_again_names_the_questions_after_it() -> None:
+    conversation = asked("a", "b", "c")
+
+    one = going_back_view(conversation.turns, conversation.turns[1], again=True)
+    two = going_back_view(conversation.turns, conversation.turns[0], again=True)
+
+    assert one.heading == "Try this question again?"
+    assert one.confirm == "Go back and try again"
+    assert one.lost.startswith(
+        "This question and the one after it, with their answers,"
+    )
+    assert two.lost.startswith("This question and the 2 after it, with their answers,")
