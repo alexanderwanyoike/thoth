@@ -78,13 +78,14 @@ ignore_imports =
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
 
-# A presenter decides what a view shows, in plain Python, so it is tested
-# without drawing.
+# A presenter decides what a view shows, and placement where the drawer is,
+# in plain Python, so they are tested without drawing.
 [importlinter:contract:presenters-have-no-gtk]
-name = The window's presenters do not use GTK
+name = The window's presenters and placement do not use GTK
 type = forbidden
 source_modules =
     thoth.ui.asking_presenter
+    thoth.ui.placement
     thoth.ui.program_card_view
 forbidden_modules =
     gi

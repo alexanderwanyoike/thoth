@@ -36,6 +36,7 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
+from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
@@ -51,6 +52,7 @@ def given(
     reports: object | None = None,
     skill_jobs: object | None = None,
     program_reports: object | None = None,
+    extension: object | None = None,
     asking_reports: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
@@ -90,6 +92,7 @@ def given(
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
         ),
+        extension=extension or CinnamonExtension(lambda: None),
         asking_jobs=AskingJobs(
             ask=Ask(harness, asking),
             queue=Queue(harness, asking),
@@ -361,6 +364,21 @@ def test_the_window_redraws_when_a_programs_status_changes() -> None:
     app = main.Application(FakeConnection(), given(program_reports=program_reports))
 
     assert program_reports.subscribers == [app._program_changed]
+
+
+def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
+    asked: list[bool] = []
+
+    class FakeExtension:
+        def expand(self, expanded: bool, failed: object) -> None:
+            asked.append(expanded)
+
+    app = main.Application(FakeConnection(), given(extension=FakeExtension()))
+    app.drawer = SimpleNamespace(maximize=lambda: None, unmaximize=lambda: None)
+
+    app.expand(True)
+
+    assert asked == [True]
 
 
 def test_the_window_shows_what_asking_reports() -> None:

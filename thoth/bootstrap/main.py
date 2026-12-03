@@ -47,6 +47,7 @@ from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
+from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.main_loop import MainLoopReports
@@ -141,6 +142,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)
         ),
+        extension=CinnamonExtension(session_bus),
         asking_jobs=AskingJobs(
             ask=Ask(the_harness, asking_reports),
             queue=Queue(the_harness, asking_reports),

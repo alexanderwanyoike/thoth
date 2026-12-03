@@ -33,7 +33,9 @@ from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
 from thoth.ui.asking_presenter import AskingPresenter
+from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.placement import Placement
 from thoth.unread import Unread
 
 from .conftest import now
@@ -103,7 +105,6 @@ def app() -> tuple[App, FakeEngine]:
         background=now,
         histories=0,
         canvases=0,
-        open=True,
         unread=Unread(files, HOME),
         sent=[],
         withdrawn=[],
@@ -129,6 +130,11 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    # No session bus, so placement falls back on the window.
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer, CinnamonExtension(lambda: None)
+    )
+    stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
     stand_in.reports.subscribe(*stand_in._subscribers())
     # Asking runs at once in the tests, through the Harness in place when
@@ -586,7 +592,6 @@ def test_putting_the_drawer_away_puts_away_what_floats_beside_it() -> None:
     put_away: list[str] = []
     stand_in.drawer.hidden = lambda: put_away.append("hidden")
     stand_in.drawer.minimize = lambda: put_away.append("minimized")
-    stand_in.get_dbus_connection = lambda: None
     stand_in.close_drawer()
     assert put_away == ["hidden", "minimized"]
 

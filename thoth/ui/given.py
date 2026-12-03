@@ -18,6 +18,7 @@ from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.media_work import MediaWork
+from thoth.ui.placement import Extension
 from thoth.ui.program_work import ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
@@ -60,3 +61,5 @@ class Given:
     program_reports: Subscriptions[ProgramChange]
     #: The FAL key and the daily picture limit.
     media_settings: MediaWork
+    #: The Cinnamon extension, which places the window.
+    extension: Extension
