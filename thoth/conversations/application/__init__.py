@@ -1,10 +1,11 @@
 """The conversations module's use cases."""
 
 from thoth.conversations.application.ask import Ask
+from thoth.conversations.application.asking_jobs import AskingJobs
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.queue import Queue
 from thoth.conversations.application.send_now import SendNow
 from thoth.conversations.application.stop import Stop
 from thoth.conversations.application.take_back import TakeBack
 
-__all__ = ["Ask", "Hearing", "Queue", "SendNow", "Stop", "TakeBack"]
+__all__ = ["Ask", "AskingJobs", "Hearing", "Queue", "SendNow", "Stop", "TakeBack"]

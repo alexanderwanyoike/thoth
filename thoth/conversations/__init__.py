@@ -7,6 +7,7 @@ docs/ARCHITECTURE.md.
 
 from thoth.conversations.application import (
     Ask,
+    AskingJobs,
     Hearing,
     Queue,
     SendNow,
@@ -19,6 +20,7 @@ from thoth.conversations.ports import AskingReports, Asks, Contexts, Handles, Re
 __all__ = [
     "Ask",
     "AskingChange",
+    "AskingJobs",
     "AskingReports",
     "Asks",
     "Change",
