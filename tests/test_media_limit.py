@@ -56,3 +56,15 @@ def test_two_tool_servers_at_the_last_picture_cannot_both_spend_it() -> None:
 
     with pytest.raises(MediaError, match="limit of 1 picture"):
         limited(Racing(), images=1).take()
+
+
+def test_a_picture_given_back_frees_its_place_today() -> None:
+    files = FakeFileSystem()
+    limit = limited(files)
+    limit.take()
+    limit.take()
+
+    limit.give_back()
+
+    assert files.read(USAGE).splitlines() == ["2026-11-23"]
+    limit.take()
