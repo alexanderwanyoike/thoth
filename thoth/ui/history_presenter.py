@@ -1,0 +1,59 @@
+"""What the sidebar shows of the history, decided without GTK."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from thoth.engine import Past
+from thoth.history import group
+from thoth.status import Status
+
+
+@dataclass(frozen=True)
+class ConversationRow:
+    session: str
+    title: str
+    status: Status | None = None
+    current: bool = False
+    #: Done while the person was away, so it stands out until read.
+    unread: bool = False
+
+
+@dataclass(frozen=True)
+class ProjectRow:
+    name: str
+    folder: Path
+    conversations: tuple[ConversationRow, ...]
+
+
+@dataclass(frozen=True)
+class SidebarView:
+    projects: tuple[ProjectRow, ...]
+    loose: tuple[ConversationRow, ...]
+
+
+def sidebar_view(
+    pasts: Sequence[Past],
+    home: Path,
+    *,
+    current: str | None,
+    statuses: Mapping[str, Status],
+) -> SidebarView:
+    def row(past: Past) -> ConversationRow:
+        status = statuses.get(past.session)
+        return ConversationRow(
+            past.session,
+            past.title or "Untitled",
+            status,
+            current=past.session == current,
+            unread=status is Status.DONE,
+        )
+
+    projects, loose = group(list(pasts), home)
+    return SidebarView(
+        tuple(
+            ProjectRow(p.name, p.folder, tuple(row(c) for c in p.conversations))
+            for p in projects
+        ),
+        tuple(row(past) for past in loose),
+    )
