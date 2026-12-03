@@ -231,6 +231,10 @@ jobs:
 
       - name: Coverage of the changed lines
         if: github.event_name == 'pull_request'
-        run: >-
-          diff-cover coverage.xml
-          --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+        # A file that moves while a new one takes its old name, as the
+        # window's main.py did, is a copy to git, not a rename. Without copy
+        # detection diff-cover counts every moved line as changed.
+        run: |
+          git config diff.renames copies
+          diff-cover coverage.xml \
+            --compare-branch=origin/${{ github.base_ref }} --fail-under=90
