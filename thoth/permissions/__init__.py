@@ -8,7 +8,7 @@ docs/ARCHITECTURE.md.
 from thoth.permissions.application import AskThePerson, AutoMode, Policies
 from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
 from thoth.permissions.ports import (
-    AllowsOnce,
+    Allows,
     AutoModeSetting,
     Logs,
     RequestPolicy,
@@ -18,7 +18,7 @@ from thoth.permissions.ports import (
 
 __all__ = [
     "Allowed",
-    "AllowsOnce",
+    "Allows",
     "Answer",
     "AskThePerson",
     "Asking",

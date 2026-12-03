@@ -20,7 +20,7 @@ class Requests(Protocol):
         ...
 
 
-class AllowsOnce(Protocol):
+class Allows(Protocol):
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it this once."""
         ...
