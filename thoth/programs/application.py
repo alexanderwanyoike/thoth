@@ -38,8 +38,9 @@ class ProgramJobs:
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))
 
-    def fix(self, name: str, label: str, problem: str) -> str:
+    def fix(self, name: str, label: str) -> str:
         """Clear the problem; what to ask Osiris to fix it."""
+        problem = self.state(name).problem
         self._move(name, lambda state: state.fixed())
         return (
             f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"

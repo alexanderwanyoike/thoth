@@ -1347,9 +1347,11 @@ class Application(Adw.Application):
         dialog.connect("response", chosen)
         dialog.present(self.drawer)
 
-    def fix_program(self, name: str, problem: str) -> None:
+    def fix_program(self, name: str, _problem: str) -> None:
+        """The card hands its problem too; the use case asks about the one it
+        holds."""
         label = self.programs().manifest(name).label
-        self.ask(self.program_jobs.fix(name, label, problem))
+        self.ask(self.program_jobs.fix(name, label))
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.drawer.refresh(restyle=True)
