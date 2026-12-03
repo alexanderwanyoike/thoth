@@ -14,8 +14,6 @@ from osiris.platform import (
 
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.opencode import opencode_connector
-from thoth.reviewer import write_reviewer
-from thoth.rules import switch_on_task_list, write_starting_rules
 from thoth.ui.app import Application
 
 RECONNECT_SECONDS = 3
@@ -30,10 +28,4 @@ def build(files: FileSystem, identity: Identity) -> Application:
 
 
 def main() -> int:
-    files, identity = RealFileSystem(), SystemIdentity()
-    # The Engine reloads its config when it changes, so this holds for a
-    # service already running too.
-    write_starting_rules(files, identity.home)
-    switch_on_task_list(files, identity.home)
-    write_reviewer(files, identity.home)
-    return int(build(files, identity).run(sys.argv))
+    return int(build(RealFileSystem(), SystemIdentity()).run(sys.argv))

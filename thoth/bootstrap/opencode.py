@@ -6,15 +6,22 @@ from osiris.platform import CommandRunner, FileSystem, HttpClient, Identity
 
 from thoth.bootstrap.connection import Connected
 from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate
+from thoth.reviewer import write_reviewer
+from thoth.rules import switch_on_task_list, write_starting_rules
 
 
 def opencode_connector(
     files: FileSystem, identity: Identity, runner: CommandRunner, http: HttpClient
 ) -> Callable[[], Connected]:
     """A restarted service has a new address and password, so each connect
-    finds it again and builds adapters for it."""
+    finds it again and builds adapters for it. The config is written first,
+    on each connect: the Engine reloads it when it changes, and a config that
+    cannot be written is then the Engine problem the window shows."""
 
     def connect() -> Connected:
+        write_starting_rules(files, identity.home)
+        switch_on_task_list(files, identity.home)
+        write_reviewer(files, identity.home)
         service = locate(files, identity, runner)
         return Connected(
             engine=OpencodeEngine(http, service),
