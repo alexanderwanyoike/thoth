@@ -34,6 +34,10 @@ Lifetimes are handled in plain code:
   composition root passes in.
 - A reconnect swaps the Engine adapter inside the Engine connection object.
   The use cases keep their references and do not change.
+  - Revised on 2026-12-03, when card 9 built it: the Harness is told, through
+    `Harness.reconnect`, as it holds what died with the old service (answers
+    under way, held actions, attached tool servers). A swap it cannot see
+    would keep that. It keeps its own reference and its Conversation.
 - Until the Engine connects, a not-connected Engine stands in.
 
 ## Consequences

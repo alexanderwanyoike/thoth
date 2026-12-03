@@ -25,7 +25,7 @@ at a time, and every PR that moves code updates the table below.
 | `log` | Not yet |
 | `engine` | Not yet |
 | `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; views and presenters are not split yet |
-| `bootstrap` (the composition root) | Partly: it builds every adapter of the window, the askpass helper and the tool server, and the Engine connection; the window still builds Look, which watches the Theme for its restyle, and the Harness on each connect, so a reconnect rebuilds the Harness |
+| `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection and the Harness maker; a reconnect gives the Harness the new Engine. The window builds only Look, which watches the Theme for its restyle |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
@@ -114,8 +114,9 @@ says why adapters are at the top.
 - Tests build the same objects with fakes, through the same constructors.
 - An object per Conversation is made by a factory function that `bootstrap`
   passes in.
-- When the Engine reconnects, the Engine connection swaps its adapter. The use
-  cases keep their references.
+- When the Engine reconnects, the Harness gets the new adapter and keeps its
+  Conversation. It forgets what died with the old service: answers under way,
+  actions held for the person and the tool servers. Nothing is rebuilt.
 - Until the Engine connects, a not-connected Engine stands in (Null Object,
   under Patterns).
 
