@@ -17,8 +17,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-import thoth  # noqa: E402
-from thoth import packaging  # noqa: E402
+import thoth
+from thoth import packaging
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:

@@ -596,7 +596,7 @@ def test_a_question_asked_while_an_ended_answer_is_credited_keeps_its_own() -> N
     heard(stand_in, Finished("ses_1"))
     following = asked(stand_in, "and a reset button").turns[-1]
     for work, done in later:
-        done(work())  # type: ignore[operator]
+        done(work())
     assert following.changes == []
 
 

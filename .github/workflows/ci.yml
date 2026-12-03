@@ -52,6 +52,9 @@ jobs:
       - name: Cognitive complexity
         run: complexipy
 
+      - name: A reason for every switched-off check
+        run: noqaexplain check thoth apps provision packaging tests
+
       - name: Dead code and dependency cycles
         run: >-
           pyscn check --select deadcode,deps --max-cycles 0

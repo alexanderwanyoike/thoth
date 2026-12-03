@@ -565,7 +565,7 @@ def test_moving_away_while_a_question_is_still_being_sent_keeps_it_on_its_sessio
         engine.renamed.append((session, title))
         subject.new_conversation()
 
-    engine.rename = renamed_then_moved_away  # type: ignore[method-assign]
+    engine.rename = renamed_then_moved_away
     subject.ask("hello")
     assert engine.sent == [("ses_1", "hello")]
     assert subject.running == {"ses_1"}
@@ -687,7 +687,7 @@ def test_the_tools_are_attached_in_a_folder_before_a_session_moves_there() -> No
     subject, engine, _ = harness()
     subject.ask("build me a timer")
     attached_then: list[bool] = []
-    engine.move = lambda _s, folder: attached_then.append(  # type: ignore[method-assign]
+    engine.move = lambda _s, folder: attached_then.append(
         ("osiris", folder) in engine.attached
     )
     subject.move("ses_1", POMODORO)
@@ -708,7 +708,7 @@ def test_two_moves_into_one_folder_at_once_attach_the_tools_once() -> None:
         time.sleep(0.05)
         record(name, command, directory)
 
-    engine.attach_tools = slow  # type: ignore[method-assign]
+    engine.attach_tools = slow
     moves = [
         threading.Thread(target=subject.move, args=("ses_1", POMODORO))
         for _ in range(2)
@@ -849,7 +849,7 @@ def test_a_reply_the_engine_cannot_take_is_logged_and_the_conversation_goes_on()
     def broken(*_args: object, **_kwargs: object) -> None:
         raise HttpError(500, "busy")
 
-    engine.reply = broken  # type: ignore[method-assign]
+    engine.reply = broken
     decision = subject.handle(
         ToolRequested("ses_1", "per_1", "osiris_apply_theme", ("*",))
     )
@@ -989,7 +989,7 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     subject, engine, _ = in_auto_mode()
     subject.ask("install cowsay")
     seen: list[str | None] = []
-    engine.reply = lambda *_args, **_kwargs: seen.append(subject.running_sudo())  # type: ignore[method-assign]
+    engine.reply = lambda *_args, **_kwargs: seen.append(subject.running_sudo())
     subject.handle(ToolRequested("ses_1", "per_1", "shell", ("sudo pacman -S cowsay",)))
     assert seen == ["ses_1"]
 
@@ -1051,7 +1051,7 @@ def test_a_session_the_engine_says_is_busy_does_not_go_back() -> None:
     def busy(*_args: object) -> Revert:
         raise HttpError(409, "Session is busy")
 
-    engine.revert = busy  # type: ignore[method-assign]
+    engine.revert = busy
     assert subject.go_back("ses_9", "msg_1") is None
 
 

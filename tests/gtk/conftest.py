@@ -12,8 +12,7 @@ import pytest
 
 pytest.importorskip("gi")
 try:
-    # Sets the version of every GTK library the window uses, so it runs
-    # before any of them loads.
+    # Why: imported to set every GTK library's version before any of them loads.
     import thoth.ui  # noqa: F401
 except ValueError, ImportError:
     pytest.skip("GTK 4 is not available", allow_module_level=True)
