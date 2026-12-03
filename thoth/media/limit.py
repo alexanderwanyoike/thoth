@@ -12,6 +12,9 @@ from pathlib import Path
 from osiris.platform import FileSystem
 
 from thoth.media.error import MediaError
+from thoth.media.limit_setting import daily_limit
+
+USAGE_FILE = ".config/osiris/media/images"
 
 
 class DailyLimit:
@@ -60,3 +63,18 @@ class DailyLimit:
         if not self._files.exists(self._usage):
             return 0
         return self._files.read(self._usage).splitlines().count(day)
+
+
+def todays_limit(
+    files: FileSystem, home: Path, today: Callable[[], date]
+) -> Callable[[], DailyLimit | None]:
+    """The limit the person has chosen, read at each picture; none when they
+    chose none."""
+
+    def limit() -> DailyLimit | None:
+        images = daily_limit(files, home)
+        if images is None:
+            return None
+        return DailyLimit(files, home / USAGE_FILE, today, images=images)
+
+    return limit

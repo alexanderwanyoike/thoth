@@ -16,10 +16,12 @@ from osiris.themes.store import ThemeStore
 
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.media import LimitedMaker
 from thoth.media.catalog import FalCatalog
 from thoth.media.connected import ConnectedFal
 from thoth.media.fal import FalImages
 from thoth.media.key import fal_key
+from thoth.media.limit import todays_limit
 from thoth.media.pictures import Pictures
 from thoth.proposals import SKILLS
 from thoth.trust import auto_mode_on
@@ -29,11 +31,9 @@ def build(
     files: FileSystem, home: Path, http: HttpClient, store: ThemeStore
 ) -> SessionTools:
     catalog = FalCatalog(http, lambda: fal_key(files, home))
-    fal = ConnectedFal(
-        files,
-        home,
-        lambda key, before: FalImages(http, key, catalog.spec, before),
-        date.today,
+    fal = LimitedMaker(
+        ConnectedFal(files, home, lambda key: FalImages(http, key, catalog.spec)),
+        todays_limit(files, home, date.today),
     )
     return server(
         HarnessLog(files, home / LOG_FILE),

@@ -4,45 +4,28 @@ key saved or removed in Settings counts without restarting anything."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
 from pathlib import Path
 
 from osiris.platform import FileSystem
 
-from thoth.media.error import MediaError
+from thoth.media.domain import NotSpent
 from thoth.media.key import fal_key
-from thoth.media.limit import DailyLimit
-from thoth.media.limit_setting import daily_limit
 from thoth.media.maker import ImageMaker
-
-USAGE_FILE = ".config/osiris/media/images"
 
 
 class ConnectedFal:
     def __init__(
-        self,
-        files: FileSystem,
-        home: Path,
-        maker_for: Callable[[str, Callable[[], None]], ImageMaker],
-        today: Callable[[], date],
+        self, files: FileSystem, home: Path, maker_for: Callable[[str], ImageMaker]
     ) -> None:
         self._files = files
         self._home = home
         self._maker_for = maker_for
-        self._today = today
 
     def make(self, description: str, model: str) -> bytes:
         key = fal_key(self._files, self._home)
         if key is None:
-            raise MediaError(
+            raise NotSpent(
                 "FAL is not connected. The person can add a key in Settings, "
                 "in the Media section of Models."
             )
-        return self._maker_for(key, self._counter()).make(description, model)
-
-    def _counter(self) -> Callable[[], None]:
-        images = daily_limit(self._files, self._home)
-        if images is None:
-            return lambda: None
-        usage = self._home / USAGE_FILE
-        return DailyLimit(self._files, usage, self._today, images=images).take
+        return self._maker_for(key).make(description, model)
