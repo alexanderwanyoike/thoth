@@ -14,8 +14,10 @@ from osiris.provision.upgrade import Upgrade
 from thoth.conversations import Change
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears, Subscriptions
+from thoth.ui.program_work import ProgramWork
 from thoth.unread import Unread
 
 
@@ -41,3 +43,7 @@ class Given:
     reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
+    #: Tries, installs and fixes Programs, and holds each card's status.
+    program_jobs: ProgramWork
+    #: Where the window hears that a Program's card has a new status.
+    program_reports: Subscriptions[ProgramChange]

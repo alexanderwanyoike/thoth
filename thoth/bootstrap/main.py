@@ -14,6 +14,7 @@ from osiris.platform import (
     SystemIdentity,
     UrllibClient,
 )
+from osiris.programs.programs import Programs
 from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
@@ -25,10 +26,12 @@ from thoth.conversations import Change, Hearing
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.programs import ProgramChange, ProgramJobs
 from thoth.settings import load_models
 from thoth.trust import auto_mode_on
 from thoth.ui.app import Application
 from thoth.ui.given import Given
+from thoth.ui.launcher import GioLauncher
 from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
 from thoth.upgrade import MARKER as THOTH_MARKER
@@ -92,6 +95,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     not_connected = NotConnected()
     the_harness = harness(files, home, log, not_connected.engine, models.default)
     reports = MainLoopReports[Change]()
+    program_reports = MainLoopReports[ProgramChange]()
     given = Given(
         files=files,
         home=home,
@@ -107,6 +111,10 @@ def build(files: FileSystem, identity: Identity) -> Application:
         not_connected=not_connected,
         reports=reports,
         hearing=Hearing(the_harness, reports),
+        program_jobs=ProgramJobs(
+            Programs(files, runner, home), GioLauncher(), program_reports
+        ),
+        program_reports=program_reports,
     )
     return Application(connection, given)
 
