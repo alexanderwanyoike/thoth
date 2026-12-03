@@ -464,7 +464,7 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
     assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
 
 
-class Sidebar(Drawer):
+class QuietDrawer(Drawer):
     def clear(self) -> None:
         pass
 
@@ -475,7 +475,7 @@ class Sidebar(Drawer):
 def history_window(jobs: object) -> main.Application:
     app = main.Application(FakeConnection(), given(history_jobs=jobs))
     app.background = lambda work, then: then(work())
-    app.drawer = Sidebar()
+    app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
     app.update_canvas = lambda: None
     app.restore_waiting = lambda _session: None
