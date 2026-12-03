@@ -16,15 +16,15 @@ at a time, and every PR that moves code updates the table below.
 
 | Part | State |
 |---|---|
-| `conversations` | Not yet |
+| `conversations` | Partly: its Engine port for the context window |
 | `programs` | Not yet |
-| `permissions` | Not yet |
-| `tools` | Not yet |
+| `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
+| `tools` | Partly: its Engine ports for Skills, their details and the MCP servers |
 | `accounts` | Not yet |
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; views and presenters are not split yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Engine adapter; views and presenters are not split yet |
 | `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection and the Harness maker; a reconnect gives the Harness the new Engine. The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
@@ -205,6 +205,7 @@ today.
   - the layers in each module, and the order of the modules;
   - the public API of each module;
   - only `bootstrap` imports adapters;
+  - the window imports no Engine adapter;
   - GTK only in `ui`;
     - processes and HTTP only through Osiris's adapters;
   - MCP only in Thoth's tool servers;
