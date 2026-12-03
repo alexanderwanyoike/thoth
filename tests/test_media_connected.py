@@ -63,6 +63,16 @@ def test_without_a_key_the_person_is_told_so_even_at_the_limit() -> None:
     assert not files.exists(HOME / USAGE_FILE)
 
 
+def test_without_a_key_nothing_is_counted_against_a_limit() -> None:
+    files, http = FakeFileSystem(), FakeHttpClient()
+    set_daily_limit(files, HOME, 1)
+
+    with pytest.raises(MediaError, match="not connected"):
+        connected(files, http).make("A forest", DEFAULT_IMAGE_MODEL)
+
+    assert not files.exists(HOME / USAGE_FILE)
+
+
 def test_with_a_key_and_no_limit_a_picture_is_made_and_nothing_is_counted() -> None:
     files = FakeFileSystem()
     http = FakeHttpClient(replies={("POST", ENDPOINT): ANSWER})
