@@ -172,3 +172,12 @@ def test_a_reconnect_gives_the_same_harness_the_new_engine() -> None:
 
     assert made == [first]
     assert reconnected == [second]
+
+
+def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
+    app = build(FakeFileSystem(), FakeIdentity(home=HOME))
+
+    harness = app.make_harness(object(), None)
+
+    assert isinstance(harness, Harness)
+    assert harness.directory == HOME
