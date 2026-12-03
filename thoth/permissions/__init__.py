@@ -5,9 +5,15 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.permissions.application import AskThePerson, AutoMode
+from thoth.permissions.application import AskThePerson, AutoMode, Policies
 from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
-from thoth.permissions.ports import Logs, Replies, Requests, SavedRules
+from thoth.permissions.ports import (
+    AutoModeSetting,
+    Logs,
+    Replies,
+    Requests,
+    SavedRules,
+)
 
 __all__ = [
     "Allowed",
@@ -15,8 +21,10 @@ __all__ = [
     "AskThePerson",
     "Asking",
     "AutoMode",
+    "AutoModeSetting",
     "Decision",
     "Logs",
+    "Policies",
     "Refused",
     "Replies",
     "Requests",

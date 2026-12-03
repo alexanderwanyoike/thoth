@@ -25,5 +25,11 @@ class Replies(Protocol):
         ...
 
 
+class AutoModeSetting(Protocol):
+    def auto_mode(self) -> bool:
+        """Whether the person has turned Auto mode on."""
+        ...
+
+
 class Logs(Protocol):
     def write(self, kind: str, **fields: object) -> None: ...
