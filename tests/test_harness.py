@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1155,3 +1156,27 @@ def test_a_reconnect_to_the_same_service_keeps_what_it_still_runs() -> None:
     assert subject.running == {"ses_1"}
     subject.answer("ses_1", "per_1", Answer.ONCE)
     assert same.replies == [("ses_1", "per_1", Reply.ONCE, "")]
+
+
+def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> None:
+    """The window asks off its main loop, so the question can wait for the
+    Engine, then go to it once it connects."""
+    stand_in, engine = FakeEngine(), FakeEngine()
+    subject = Harness(
+        stand_in,
+        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+        GPT,
+        directory=HOME,
+        connected=False,
+    )
+    asking = threading.Thread(target=subject.ask, args=("hello",), daemon=True)
+
+    asking.start()
+    asking.join(timeout=0.2)
+    waited = asking.is_alive()
+    subject.reconnect(engine, restarted=True)
+    asking.join(timeout=5)
+
+    assert waited
+    assert stand_in.sent == []
+    assert engine.sent == [("ses_1", "hello")]
