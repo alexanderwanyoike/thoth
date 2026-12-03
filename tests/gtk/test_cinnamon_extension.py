@@ -59,3 +59,18 @@ def test_with_no_session_bus_the_call_has_failed_at_once() -> None:
     CinnamonExtension(lambda: None).expand(False, lambda: failed.append("expand"))
 
     assert failed == ["expand"]
+
+
+def test_the_session_bus_is_the_one_the_window_registers_on() -> None:
+    """GApplication registers on the shared session bus connection, so the
+    adapter can be built before the window; with no session bus, none."""
+    from gi.repository import Gio
+
+    from thoth.ui.cinnamon_extension import session_bus
+
+    try:
+        expected = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    except GLib.Error:
+        expected = None
+
+    assert session_bus() is expected
