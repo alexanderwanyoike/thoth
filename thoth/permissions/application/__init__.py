@@ -1,9 +1,17 @@
 """The permissions module's use cases and policies."""
 
 from thoth.permissions.application.answer_approval import AnswerApproval
+from thoth.permissions.application.answer_form import AnswerForm
 from thoth.permissions.application.ask_the_person import AskThePerson
 from thoth.permissions.application.auto_mode import AutoMode
 from thoth.permissions.application.policies import Policies
 from thoth.permissions.application.turn_auto_mode import TurnAutoMode
 
-__all__ = ["AnswerApproval", "AskThePerson", "AutoMode", "Policies", "TurnAutoMode"]
+__all__ = [
+    "AnswerApproval",
+    "AnswerForm",
+    "AskThePerson",
+    "AutoMode",
+    "Policies",
+    "TurnAutoMode",
+]

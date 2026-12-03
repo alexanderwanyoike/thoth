@@ -1,9 +1,10 @@
 """The Engine ports for saved rules, the requests a session waits on and
 answering them, and the log a policy writes to."""
 
+from collections.abc import Mapping
 from typing import Protocol
 
-from thoth.engine import FormAsked, ToolRequested
+from thoth.engine import FormAnswer, FormAsked, ToolRequested
 from thoth.permissions.domain import Answer, Decision
 from thoth.saved_rules import SavedRule
 
@@ -36,6 +37,12 @@ class AnswersRequests(Protocol):
     ) -> Decision | None:
         """Answer a card; None when nothing is waiting under it."""
         ...
+
+
+class AnswersForms(Protocol):
+    def answer_form(
+        self, session: str, form: str, answers: Mapping[str, FormAnswer]
+    ) -> str | None: ...
 
 
 class RestartsTools(Protocol):
