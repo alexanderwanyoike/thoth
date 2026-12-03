@@ -52,15 +52,11 @@ def test_without_a_key_nothing_is_sent_or_counted() -> None:
 
 
 def test_without_a_key_the_person_is_told_so_even_at_the_limit() -> None:
-    """The key is checked before the limit, so the reason given is the real
-    one, and nothing is counted."""
     files, http = FakeFileSystem(), FakeHttpClient()
     set_daily_limit(files, HOME, 0)
 
     with pytest.raises(MediaError, match="not connected"):
         connected(files, http).make("A forest", DEFAULT_IMAGE_MODEL)
-
-    assert not files.exists(HOME / USAGE_FILE)
 
 
 def test_without_a_key_nothing_is_counted_against_a_limit() -> None:
