@@ -155,8 +155,8 @@ def drawer():
 
     window = main.Drawer(FakeApp())
     calls: list[str] = []
-    window.maximize = lambda: calls.append("maximize")  # type: ignore[method-assign]
-    window.unmaximize = lambda: calls.append("unmaximize")  # type: ignore[method-assign]
+    window.maximize = lambda: calls.append("maximize")
+    window.unmaximize = lambda: calls.append("unmaximize")
     return window, calls
 
 
@@ -219,7 +219,7 @@ def test_pressing_the_handle_asks_the_window_manager_to_resize_from_the_west() -
     window.present()
     calls: list[tuple[object, ...]] = []
     surface = window.get_surface()
-    surface.begin_resize = lambda *args: calls.append(args)  # type: ignore[method-assign]
+    surface.begin_resize = lambda *args: calls.append(args)
     window._begin_resize(FakeGesture(), 1, 4.0, 100.0)
     assert len(calls) == 1
     edge, _device, button, x, y, time = calls[0]
