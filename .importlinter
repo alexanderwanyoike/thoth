@@ -68,12 +68,13 @@ ignore_imports =
     thoth.ui.look -> osiris.apps.user_css
 
 [importlinter:contract:nothing-uses-the-window]
-name = No module uses the window
+name = Only the composition root uses the window
 type = protected
 protected_modules =
     thoth.ui
 allowed_importers =
     thoth.ui
+    thoth.bootstrap
 
 [importlinter:contract:http-is-confined]
 name = Only Osiris's HTTP adapter may open connections

@@ -128,7 +128,7 @@ def test_the_notification_reaches_the_harness_as_its_open_conversation_action() 
 
     from thoth.ui import app as main
 
-    application = main.Application()
+    application = main.Application(connection=None)
     opened: list[str] = []
     application.open_conversation = opened.append
     action = application.lookup_action("open-conversation")

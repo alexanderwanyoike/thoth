@@ -5,14 +5,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from thoth.accounts import Accounts
-from thoth.engine import Engine, Event
+from thoth.engine import Event
+from thoth.opencode import OpencodeEngine
 
 
 @dataclass(frozen=True)
 class Connected:
     """What one connection to the Engine gives."""
 
-    engine: Engine
+    # The window uses the adapter's Skills, servers and context too, until
+    # those have ports of their own.
+    engine: OpencodeEngine
     accounts: Accounts
     #: The Engine's process, which the agent's commands descend from.
     pid: int | None
@@ -44,3 +47,13 @@ class EngineConnection:
         except Exception as error:  # Any error is shown, then retried.
             on_problem(f"The Engine is not reachable: {error}")
         self._wait()
+
+    def run(
+        self,
+        on_connected: Callable[[Connected], None],
+        on_event: Callable[[Event], None],
+        on_problem: Callable[[str], None],
+    ) -> None:
+        """For as long as Thoth runs."""
+        while True:
+            self.run_once(on_connected, on_event, on_problem)
