@@ -1,8 +1,8 @@
 """Thoth's window: the drawer, its pages and its cards, drawn with GTK 4.
 
-It is the only package that imports GTK, and no module imports it. Much of
-the window's logic is still here. That logic will move into presenters, so
-that the window only draws.
+It is the only package that imports GTK, and only the composition root,
+thoth.bootstrap, imports it. Much of the window's logic is still here. That
+logic will move into presenters, so that the window only draws.
 """
 
 import gi

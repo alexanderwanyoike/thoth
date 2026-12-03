@@ -6,6 +6,7 @@ from __future__ import annotations
 from tests.test_harness import GPT
 from thoth.engine import Finished, PastTurn, Text
 
+from .test_engine_link import FakeConnection
 from .test_side_by_side import App, app, asked, heard
 
 
@@ -128,7 +129,7 @@ def test_the_notification_reaches_the_harness_as_its_open_conversation_action() 
 
     from thoth.ui import app as main
 
-    application = main.Application()
+    application = main.Application(FakeConnection())
     opened: list[str] = []
     application.open_conversation = opened.append
     action = application.lookup_action("open-conversation")

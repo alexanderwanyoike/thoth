@@ -22,7 +22,6 @@ main loop one at a time.
 import os
 import sys
 import threading
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,7 +36,6 @@ from osiris.platform import (
     RealFileSystem,
     SubprocessRunner,
     SystemIdentity,
-    UrllibClient,
 )
 from osiris.programs.programs import ProgramError, Programs
 from osiris.provision.upgrade import Upgrade
@@ -47,6 +45,7 @@ from thoth import (
     __version__,
     admin,
 )
+from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
     HARNESS_TOOLS,
@@ -63,6 +62,7 @@ from thoth.connectors import (
 from thoth.context import slices
 from thoth.conversation import Conversation, State, Turn
 from thoth.engine import (
+    Event,
     Failed,
     Finished,
     FormAnswer,
@@ -83,13 +83,11 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.media.key import fal_key, remove_fal_key, save_fal_key
 from thoth.media.limit_setting import daily_limit, set_daily_limit
 from thoth.notice import notice_of
-from thoth.opencode import OpencodeAccounts, OpencodeEngine, locate
+from thoth.opencode import OpencodeEngine
 from thoth.picker import Entry, Reference, Skills, project_files
 from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
-from thoth.reviewer import write_reviewer
-from thoth.rules import switch_on_task_list, write_starting_rules
 from thoth.saved_rules import SavedRule
 from thoth.settings import Models, load_models, save_models
 from thoth.skill_rules import (
@@ -110,6 +108,7 @@ from thoth.ui.canvas import Canvas, open_in_code
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.form_card import FormCard
 from thoth.ui.going_back import going_back_dialog
 from thoth.ui.look import Look
@@ -135,7 +134,6 @@ UPGRADE_POLL = 10
 # Matches WIDTH in harness-drawer@osiris, which sizes the window to the
 # monitor's full height.
 WIDTH = 440
-RECONNECT_SECONDS = 3
 #: The widest the conversation grows, in pixels, however wide the drawer.
 READABLE = 820
 #: Narrower than this the drawer is Compact: the sidebar folds away behind its
@@ -914,8 +912,9 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
 
 
 class Application(Adw.Application):
-    def __init__(self):
+    def __init__(self, connection: EngineLink):
         super().__init__(application_id=APP_ID)
+        self.connection = connection
         self.drawer: Drawer | None = None
         self.conversation = Conversation()
         #: Conversations still being answered while another is on screen,
@@ -926,7 +925,7 @@ class Application(Adw.Application):
         #: The past Conversations the sidebar shows, newest first.
         self.pasts: list = []
         self.look: Look | None = None
-        self.accounts: OpencodeAccounts | None = None
+        self.accounts: Accounts | None = None
         self.skills: Skills | None = None
         self.servers: Servers | None = None
         self.contexts: OpencodeEngine | None = None
@@ -2023,63 +2022,56 @@ class Application(Adw.Application):
         return False
 
     def _listen(self) -> None:
-        """Connect to the Engine and pass its events to the main loop, for good.
+        """Pass the Engine's events to the main loop, for good."""
+        self.connection.run(self)
 
-        The service can restart underneath us; the stream then ends or errors,
-        and the Engine is found again.
-        """
+    def engine_connected(self, connected: Connection) -> None:
         files, me = RealFileSystem(), SystemIdentity()
-        # The Engine reloads its config when it changes, so this holds for a
-        # service already running too.
-        write_starting_rules(files, me.home)
-        switch_on_task_list(files, me.home)
-        write_reviewer(files, me.home)
-        while True:
-            try:
-                service = locate(files, me, SubprocessRunner(sink=lambda _l: None))
-                self.engine_pid = service.pid
-                engine = OpencodeEngine(UrllibClient(), service)
-                # A restarted service has a new password, so the Harness is
-                # rebuilt around the new connection; the next question opens
-                # a new session.
-                self.log = HarnessLog(
-                    files,
-                    me.home / LOG_FILE,
-                    records=(ToolRecord(files, me.home / RECORD_FILE),),
-                )
-                self.harness = Harness(
-                    engine,
-                    self.log,
-                    self.models.default,
-                    directory=me.home,
-                    tools=(
-                        (
-                            TOOLS,
-                            tools_command.command(files, sys.executable, Path(REPO)),
-                        ),
-                        (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
-                    ),
-                    auto_mode=lambda: auto_mode_on(self.files, self.home),
-                )
-                self.accounts = OpencodeAccounts(UrllibClient(), service)
-                self.skills = engine
-                self.servers = engine
-                self.contexts = engine
-                self.skill_list = engine
-                self.saved = engine
-                self.requests = engine
-                GLib.idle_add(self._refresh)
-                GLib.idle_add(lambda: self.refresh_offers() or False)
-                GLib.idle_add(self.start_waiting)
-                GLib.idle_add(lambda: self.load_history() or False)
-                for event in engine.events():
-                    handled = self.harness.handle(event)
-                    if handled is not None:
-                        GLib.idle_add(self._apply, handled)
-            except Exception as error:  # Any error is shown, then retried.
-                self.problem = f"The Engine is not reachable: {error}"
-                GLib.idle_add(self._refresh)
-            time.sleep(RECONNECT_SECONDS)
+        self.engine_pid = connected.pid
+        engine = connected.engine
+        # A restarted service has a new password, so the Harness is rebuilt
+        # around the new connection; the next question opens a new session.
+        self.log = HarnessLog(
+            files,
+            me.home / LOG_FILE,
+            records=(ToolRecord(files, me.home / RECORD_FILE),),
+        )
+        self.harness = Harness(
+            engine,
+            self.log,
+            self.models.default,
+            directory=me.home,
+            tools=(
+                (
+                    TOOLS,
+                    tools_command.command(files, sys.executable, Path(REPO)),
+                ),
+                (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
+            ),
+            auto_mode=lambda: auto_mode_on(self.files, self.home),
+        )
+        self.accounts = connected.accounts
+        self.skills = engine
+        self.servers = engine
+        self.contexts = engine
+        self.skill_list = engine
+        self.saved = engine
+        self.requests = engine
+        GLib.idle_add(self._refresh)
+        GLib.idle_add(lambda: self.refresh_offers() or False)
+        GLib.idle_add(self.start_waiting)
+        GLib.idle_add(lambda: self.load_history() or False)
+
+    def engine_event(self, event: Event) -> None:
+        if self.harness is None:
+            return
+        handled = self.harness.handle(event)
+        if handled is not None:
+            GLib.idle_add(self._apply, handled)
+
+    def engine_unreachable(self, message: str) -> None:
+        self.problem = message
+        GLib.idle_add(self._refresh)
 
     def _conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
@@ -2189,11 +2181,3 @@ class Application(Adw.Application):
         if self.drawer is not None:
             self.drawer.refresh(restyle=True)
             self.drawer.canvas.restyle(self.look.scheme, self.look.theme)
-
-
-def main() -> int:
-    return int(Application().run(sys.argv))
-
-
-if __name__ == "__main__":
-    sys.exit(main())

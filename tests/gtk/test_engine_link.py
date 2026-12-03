@@ -1,0 +1,106 @@
+"""The window reacts to its Engine connection: it shows when the Engine is
+not reachable, takes the Engine and its accounts when it connects, and hands
+each event to the Harness. The composition root builds that connection."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from osiris.platform import FakeFileSystem, FakeIdentity
+
+from thoth.bootstrap.connection import Connected, EngineConnection
+from thoth.bootstrap.main import build
+from thoth.ui import app as main
+
+from .conftest import settle
+
+
+class FakeConnection:
+    """Runs the steps it is given once, on the caller's thread."""
+
+    def __init__(self, *steps: tuple[str, object]) -> None:
+        self._steps = steps
+
+    def run(self, listener) -> None:
+        handlers = {
+            "connected": listener.engine_connected,
+            "event": listener.engine_event,
+            "problem": listener.engine_unreachable,
+        }
+        for kind, value in self._steps:
+            handlers[kind](value)
+
+
+def recording(app: main.Application, *names: str) -> list[str]:
+    called: list[str] = []
+    for name in names:
+        setattr(app, name, lambda *_args, name=name: called.append(name) or False)
+    return called
+
+
+def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
+    app = main.Application(
+        FakeConnection(("problem", "The Engine is not reachable: refused"))
+    )
+    called = recording(app, "_refresh")
+
+    app._listen()
+
+    assert app.problem == "The Engine is not reachable: refused"
+    assert settle(lambda: called == ["_refresh"])
+
+
+def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
+    accounts = object()
+    app = main.Application(
+        FakeConnection(
+            ("connected", Connected(engine=object(), accounts=accounts, pid=7))
+        )
+    )
+    called = recording(
+        app, "_refresh", "refresh_offers", "start_waiting", "load_history"
+    )
+
+    app._listen()
+
+    assert app.engine_pid == 7
+    assert app.accounts is accounts
+    assert app.harness is not None
+    assert settle(lambda: len(called) == 4)
+    assert sorted(called) == [
+        "_refresh",
+        "load_history",
+        "refresh_offers",
+        "start_waiting",
+    ]
+
+
+def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
+    class FakeHarness:
+        def handle(self, event: str) -> str:
+            return f"handled {event}"
+
+    app = main.Application(FakeConnection(("event", "Finished")))
+    app.harness = FakeHarness()
+    applied: list[str] = []
+    app._apply = lambda event: applied.append(event) or False
+
+    app._listen()
+
+    assert settle(lambda: applied == ["handled Finished"])
+
+
+def test_an_event_before_the_engine_connects_is_dropped() -> None:
+    app = main.Application(FakeConnection(("event", "Finished")))
+    applied: list[str] = []
+    app._apply = applied.append
+
+    app._listen()
+
+    assert not settle(lambda: bool(applied), seconds=0.2)
+
+
+def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
+    app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
+
+    assert isinstance(app.connection, EngineConnection)
