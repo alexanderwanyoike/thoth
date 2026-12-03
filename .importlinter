@@ -81,3 +81,129 @@ ignore_imports =
     thoth.apps.picture_tools -> mcp
     # Osiris's session-aware server, which the tool servers build on.
     osiris.apps.session_tools -> mcp
+
+# The modules and their layers (Thoth ADR 0001, docs/ARCHITECTURE.md).
+
+[importlinter:contract:layers-in-each-module]
+name = Each module's layers import only the layers below them
+type = layers
+containers =
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
+layers =
+    (adapters)
+    (application)
+    (ports)
+    (domain)
+exhaustive = true
+# media's files from before the layers. They leave this list as the media
+# card moves them into layers.
+exhaustive_ignores =
+    catalog
+    connected
+    error
+    fal
+    image_model
+    key
+    limit
+    limit_setting
+    maker
+    model_catalog
+    model_setting
+    model_spec
+    pictures
+    wide_size
+
+[importlinter:contract:module-order]
+name = Each module uses only the modules below it
+type = layers
+containers =
+    thoth
+layers =
+    conversations
+    programs | permissions | tools | accounts
+    media | log | engine
+
+[importlinter:contract:conversations-is-used-through-its-api]
+name = Only conversations itself and the composition root reach into conversations
+type = protected
+protected_modules =
+    thoth.conversations.*
+allowed_importers =
+    thoth.conversations
+    thoth.bootstrap
+
+[importlinter:contract:programs-is-used-through-its-api]
+name = Only programs itself and the composition root reach into programs
+type = protected
+protected_modules =
+    thoth.programs.*
+allowed_importers =
+    thoth.programs
+    thoth.bootstrap
+
+[importlinter:contract:permissions-is-used-through-its-api]
+name = Only permissions itself and the composition root reach into permissions
+type = protected
+protected_modules =
+    thoth.permissions.*
+allowed_importers =
+    thoth.permissions
+    thoth.bootstrap
+
+[importlinter:contract:tools-is-used-through-its-api]
+name = Only tools itself and the composition root reach into tools
+type = protected
+protected_modules =
+    thoth.tools.*
+allowed_importers =
+    thoth.tools
+    thoth.bootstrap
+
+[importlinter:contract:accounts-is-used-through-its-api]
+name = Only accounts itself and the composition root reach into accounts
+type = protected
+protected_modules =
+    thoth.accounts.*
+allowed_importers =
+    thoth.accounts
+    thoth.bootstrap
+
+[importlinter:contract:media-is-used-through-its-api]
+name = Only media itself and the composition root reach into media
+type = protected
+protected_modules =
+    thoth.media.*
+allowed_importers =
+    thoth.media
+    thoth.bootstrap
+# Thoth's own tool servers use media's files directly today. They go
+# through media's API once the tools and media cards move them.
+ignore_imports =
+    thoth.apps.harness_tools -> thoth.media.pictures
+    thoth.apps.picture_tools -> thoth.media.error
+    thoth.apps.picture_tools -> thoth.media.pictures
+
+[importlinter:contract:log-is-used-through-its-api]
+name = Only log itself and the composition root reach into log
+type = protected
+protected_modules =
+    thoth.log.*
+allowed_importers =
+    thoth.log
+    thoth.bootstrap
+
+[importlinter:contract:engine-is-used-through-its-api]
+name = Only engine itself and the composition root reach into engine
+type = protected
+protected_modules =
+    thoth.engine.*
+allowed_importers =
+    thoth.engine
+    thoth.bootstrap
