@@ -40,7 +40,6 @@ from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
     State as ConnectorState,
-    offered_servers,
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, State, Turn
@@ -1481,6 +1480,7 @@ class Application(Adw.Application):
         directory = self.harness.directory
         here = project_program(directory, self.home)
         programs, skills, servers = self.programs(), self.skills, self.servers
+        skill_jobs, connector_jobs = self.skill_jobs, self.connector_jobs
 
         def gather() -> dict[str, list[Entry]]:
             try:
@@ -1488,14 +1488,10 @@ class Application(Adw.Application):
             except ProgramError:
                 # A folder in ~/Code the person made themselves.
                 files = []
-            connected = offered_servers(
-                servers.connector_states(directory)
-            ) + servers.resources(directory)
-            offered = skills.skills(directory)
             return {
-                "@": project_files(directory, files) + connected,
-                # One turned off is kept from Osiris, so not offered to pick.
-                "/": [e for e in offered if self.skill_jobs.choice(e.key) != "off"],
+                "@": project_files(directory, files)
+                + connector_jobs.offered(servers, directory),
+                "/": skill_jobs.offered(skills, directory),
             }
 
         def found(offers: dict[str, list[Entry]]) -> None:

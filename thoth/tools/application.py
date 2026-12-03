@@ -2,7 +2,16 @@
 
 from pathlib import Path
 
-from thoth.connectors import Connector, State, connectors, removed, saved, theirs
+from thoth.connectors import (
+    Connector,
+    State,
+    connectors,
+    offered_servers,
+    removed,
+    saved,
+    theirs,
+)
+from thoth.picker import Entry
 from thoth.proposals import Proposal
 from thoth.skill_rules import SkillInfo, choice_of, chosen, origin_of
 from thoth.tools.ports import (
@@ -10,6 +19,7 @@ from thoth.tools.ports import (
     Servers,
     SkillDecisions,
     SkillDetails,
+    Skills,
     SkillShelf,
 )
 
@@ -38,8 +48,13 @@ class SkillJobs:
         return choice_of(self._config.read(), skill)
 
     def choose(self, skill: str, choice: str) -> bool:
-        """Whether it could be kept: a commented config is left to the person."""
+        """Whether the choice could be saved. A commented config is left to the
+        person."""
         return self._config.edit(lambda config: bool(chosen(config, skill, choice)))
+
+    def offered(self, engine: Skills, directory: Path) -> list[Entry]:
+        """The skills the picker offers. One turned off is kept from Osiris."""
+        return [e for e in engine.skills(directory) if self.choice(e.key) != "off"]
 
     def origin(self, path: str, directory: Path) -> str:
         return origin_of(path, self._home, directory)
@@ -65,7 +80,8 @@ class ConnectorJobs:
         return connectors(self._config.read())
 
     def save(self, connector: Connector) -> bool:
-        """Whether it could be saved: a commented config is left to the person."""
+        """Whether it could be saved. A commented config is left to the
+        person."""
         return self._config.edit(lambda config: bool(saved(config, connector)))
 
     def remove(self, name: str) -> bool:
@@ -74,3 +90,10 @@ class ConnectorJobs:
     def states(self, engine: Servers, directory: Path) -> dict[str, State]:
         """The person's servers as the Engine connected now finds them."""
         return theirs(engine.connector_states(directory))
+
+    def offered(self, engine: Servers, directory: Path) -> list[Entry]:
+        """The servers the picker offers, the person's that work now, and
+        their resources."""
+        return offered_servers(engine.connector_states(directory)) + engine.resources(
+            directory
+        )

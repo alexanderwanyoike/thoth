@@ -4,15 +4,18 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.connectors import Connector, State
+from thoth.picker import Entry
 from thoth.proposals import Proposal
 from thoth.skill_rules import SkillInfo
-from thoth.tools import Servers, SkillDetails
+from thoth.tools import Servers, SkillDetails, Skills
 
 
 class SkillWork(Protocol):
     def skills(self, engine: SkillDetails, directory: Path) -> list[SkillInfo]: ...
 
     def choice(self, skill: str) -> str: ...
+
+    def offered(self, engine: Skills, directory: Path) -> list[Entry]: ...
 
     def choose(self, skill: str, choice: str) -> bool: ...
 
@@ -33,3 +36,5 @@ class ConnectorWork(Protocol):
     def remove(self, name: str) -> bool: ...
 
     def states(self, engine: Servers, directory: Path) -> dict[str, State]: ...
+
+    def offered(self, engine: Servers, directory: Path) -> list[Entry]: ...
