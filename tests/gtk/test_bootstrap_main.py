@@ -2,19 +2,28 @@
 
 import subprocess
 import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
 
 
 def test_the_composition_root_loads_without_a_version_warning() -> None:
-    """Each start printed PyGObject's warning that Gdk came without a version.
-    A fresh interpreter, as the import is done once per process."""
+    """Thoth starts with no PyGObject warning that a library has no version.
+    The test uses a new interpreter, because Python imports a module only
+    once in each process."""
     code = (
         "import warnings\n"
-        "warnings.filterwarnings('error', message='.*without specifying a version')\n"
+        "import gi\n"
+        "warnings.simplefilter('error', gi.PyGIWarning)\n"
         "import thoth.bootstrap.main\n"
     )
 
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+        [sys.executable, "-c", code],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert result.returncode == 0, result.stderr
