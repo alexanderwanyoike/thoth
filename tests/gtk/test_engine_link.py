@@ -103,7 +103,9 @@ def given(
             stop=Stop(harness),
         ),
         asking_reports=asking,
-        changes=ShowChanges(SimpleNamespace(held=lambda _n, _c: [], patch=str)),
+        changes=ShowChanges(
+            SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
+        ),
         going_back=going_back or GoBack(harness),
     )
 
@@ -404,7 +406,7 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
     gone_back: list[tuple[str, str, int]] = []
 
     class FakeGoBack:
-        def go_back(self, session: str, message: str, questions: int) -> object:
+        def go_back(self, session: str, message: str, questions: int) -> WentBack:
             gone_back.append((session, message, questions))
             return WentBack(BackOutcome.STILL_ANSWERING)
 
