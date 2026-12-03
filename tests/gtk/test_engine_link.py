@@ -26,6 +26,7 @@ from thoth.conversations import (
 )
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
 from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
@@ -51,6 +52,7 @@ def given(
     program_reports: object | None = None,
     extension: object | None = None,
     asking_reports: object | None = None,
+    going_back: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -95,6 +97,8 @@ def given(
             stop=Stop(harness),
         ),
         asking_reports=asking,
+        changes=ShowChanges(SimpleNamespace(held=lambda _n, _c: [], patch=str)),
+        going_back=going_back or GoBack(harness),
     )
 
 
@@ -388,3 +392,24 @@ def test_the_window_shows_what_asking_reports() -> None:
     app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
 
     assert asking_reports.subscribers == [app._asking_changed]
+
+
+def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
+    gone_back: list[tuple[str, str, int]] = []
+
+    class FakeGoBack:
+        def go_back(self, session: str, message: str, questions: int) -> object:
+            gone_back.append((session, message, questions))
+            return WentBack(BackOutcome.STILL_ANSWERING)
+
+    app = main.Application(FakeConnection(), given(going_back=FakeGoBack()))
+    app.background = lambda work, done: done(work())
+    app.drawer = Drawer()
+    app.harness = SimpleNamespace(session="ses_1")
+    turn = app.conversation.asked("make it calm")
+    turn.message = "msg_1"
+
+    app.go_back(turn)
+
+    assert gone_back == [("ses_1", "msg_1", 1)]
+    assert turn.note == "Osiris is still answering; go back once it is done."
