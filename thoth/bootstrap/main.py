@@ -36,6 +36,9 @@ from thoth.conversations import (
 from thoth.engine import Engine, ModelRef
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.media import MediaSettings
+from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.programs import ProgramChange, ProgramJobs
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
@@ -136,6 +139,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
             Programs(files, runner, home), GioLauncher(), program_reports
         ),
         program_reports=program_reports,
+        media_settings=MediaSettings(
+            FileFalKey(files, home), FileLimitSetting(files, home)
+        ),
         extension=CinnamonExtension(session_bus),
         asking_jobs=AskingJobs(
             ask=Ask(the_harness, asking_reports),

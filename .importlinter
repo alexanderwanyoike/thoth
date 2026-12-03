@@ -130,9 +130,9 @@ ignore_imports =
     # urllib.parse only builds the address line's search address; it opens nothing.
     thoth.web -> urllib
     # urllib.parse only builds a catalog search address; it opens nothing.
-    thoth.media.catalog -> urllib
+    thoth.media.adapters.catalog -> urllib
     # urllib.parse only checks where a picture's link points; it opens nothing.
-    thoth.media.fal -> urllib
+    thoth.media.adapters.fal -> urllib
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP
@@ -158,6 +158,7 @@ containers =
     thoth.permissions
     thoth.tools
     thoth.accounts
+    thoth.media
     thoth.log
     thoth.engine
 layers =
@@ -166,35 +167,6 @@ layers =
     (ports)
     (domain)
 exhaustive = true
-
-[importlinter:contract:layers-in-media]
-name = media's layers import only the layers below them
-type = layers
-containers =
-    thoth.media
-layers =
-    (adapters)
-    (application)
-    (ports)
-    (domain)
-exhaustive = true
-# media's files from before the layers, in a contract of its own so the
-# names stay exempt in media only. They leave as the media card moves them.
-exhaustive_ignores =
-    catalog
-    connected
-    error
-    fal
-    image_model
-    key
-    limit
-    limit_setting
-    maker
-    model_catalog
-    model_setting
-    model_spec
-    pictures
-    wide_size
 
 [importlinter:contract:module-order]
 name = Each module uses only the modules below it
@@ -259,15 +231,11 @@ protected_modules =
 allowed_importers =
     thoth.media
     thoth.bootstrap
-# Thoth's own tool servers and the window use media's files directly today.
-# They go through media's API once the tools and media cards move them.
+# Thoth's own tool servers still take the Pictures adapter as it is. They go
+# through media's API once Pictures splits into a use case and its ports.
 ignore_imports =
-    thoth.apps.harness_tools -> thoth.media.pictures
-    thoth.apps.picture_tools -> thoth.media.error
-    thoth.apps.picture_tools -> thoth.media.pictures
-    thoth.ui.app -> thoth.media.key
-    thoth.ui.app -> thoth.media.limit_setting
-    thoth.ui.media_section -> thoth.media.limit_setting
+    thoth.apps.harness_tools -> thoth.media.adapters.pictures
+    thoth.apps.picture_tools -> thoth.media.adapters.pictures
 
 [importlinter:contract:log-is-used-through-its-api]
 name = Only log itself and the composition root reach into log

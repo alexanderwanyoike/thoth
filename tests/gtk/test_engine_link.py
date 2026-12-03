@@ -26,6 +26,9 @@ from thoth.conversations import (
 )
 from thoth.harness import Harness
 from thoth.log import HarnessLog
+from thoth.media import MediaSettings
+from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.proposals import Proposal
 from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
@@ -86,6 +89,9 @@ def given(
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         program_reports=program_reports or MainLoopReports(),
+        media_settings=MediaSettings(
+            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+        ),
         extension=extension or CinnamonExtension(lambda: None),
         asking_jobs=AskingJobs(
             ask=Ask(harness, asking),

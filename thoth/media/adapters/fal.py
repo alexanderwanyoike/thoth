@@ -9,8 +9,9 @@ from urllib.parse import urlsplit
 
 from osiris.platform import HttpClient, HttpError
 
-from thoth.media.error import MediaError
-from thoth.media.model_spec import ModelSpec
+from thoth.media.domain import NotSpent
+from thoth.media.domain.error import MediaError
+from thoth.media.domain.model_spec import ModelSpec
 
 RUN = "https://fal.run"
 _CHARGED = (
@@ -32,17 +33,19 @@ class FalImages:
         http: HttpClient,
         key: str,
         spec: Callable[[str], ModelSpec],
-        before_spending: Callable[[], None],
     ) -> None:
         self._http = http
         self._key = key
         self._spec = spec
-        self._before_spending = before_spending
 
     def make(self, description: str, model: str) -> bytes:
-        spec = self._spec(model)
-        body = _request(description, spec)
-        self._before_spending()
+        try:
+            spec = self._spec(model)
+            body = _request(description, spec)
+        except NotSpent:
+            raise
+        except MediaError as refused:
+            raise NotSpent(*refused.args) from None
         try:
             answer = self._http.request(
                 "POST",
