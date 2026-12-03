@@ -82,6 +82,7 @@ from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
+from thoth.ui.approval_presenter import approval_view
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas, open_in_code
@@ -1100,7 +1101,7 @@ class Application(Adw.Application):
         key = (asking.session, asking.request)
         if key not in self.approvals:
             self.approvals[key] = ApprovalCard(
-                held,
+                approval_view(held),
                 on_answer=lambda answer, reply: self.answer_card(asking, answer, reply),
             )
         return self.approvals[key]
