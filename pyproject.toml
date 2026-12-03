@@ -92,15 +92,19 @@ max-returns = 6
 "apps/harness/{main,askpass,harness_tools}.py" = ["E402"]
 "packaging/build.py" = ["E402"]
 
-# Every noqa, type: ignore and pragma: no cover has its reason on the line
-# above, after this marker.
+# The rule is in docs/ARCHITECTURE.md, under "No switched-off check without
+# a reason".
 [tool.noqaexplain]
 explain_noqa_pattern = "# Why:"
 
-# The tool looks for exact text. These spellings still switch off a check in
-# ruff or mypy, and a bare noqa switches off every rule on its line.
+# The tool finds waivers by exact, case-sensitive text, so these fragments
+# cover the spellings ruff, mypy and coverage obey, whatever the spaces.
 [tool.noqaexplain.extend_mapping_suffix]
-".py" = ["# noqa", "#noqa", "# NOQA", "#  noqa", "# type:ignore", "# mypy:"]
+".py" = [
+    "noqa", "NOQA", "Noqa", "NoQA", "# mypy:",
+    "type:ignore", "type: ignore", "type:  ignore",
+    "pragma: no", "pragma:no", "pragma no", "PRAGMA",
+]
 
 # Functions over the limit today are in complexipy-snapshot.json, so only new
 # or worse ones fail.
