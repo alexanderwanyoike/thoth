@@ -58,7 +58,7 @@ class Given:
     program_jobs: ProgramWork
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
-    #: What a question changed, from the Programs' history.
+    #: Reads the files a question changed, for the changes view.
     changes: ChangesWork
     #: Going back to before a question.
     going_back: BackWork
