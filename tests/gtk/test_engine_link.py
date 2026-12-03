@@ -38,7 +38,13 @@ from thoth.log import HarnessLog
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.permissions import AskThePerson, AutoMode, Policies, TurnAutoMode
+from thoth.permissions import (
+    Allowed,
+    AskThePerson,
+    AutoMode,
+    Policies,
+    TurnAutoMode,
+)
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
@@ -538,3 +544,27 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
     chosen[0](None, "delete")
 
     assert deleted == ["ses_1"]
+
+
+def test_turning_auto_mode_goes_through_the_use_case_it_is_given() -> None:
+    allowed = Allowed("ses_2", "edit", ("a.txt",))
+    turned: list[bool] = []
+
+    def turn(*, on: bool) -> list[Allowed]:
+        turned.append(on)
+        return [allowed]
+
+    reports = SimpleNamespace(delivered=[])
+    reports.deliver = reports.delivered.append
+    reports.subscribe = lambda *_subscribers: None
+    app = main.Application(
+        FakeConnection(),
+        given(turn_auto_mode=SimpleNamespace(turn=turn), reports=reports),
+    )
+    app.background = lambda work, then: then(work())
+    app.drawer = Drawer()
+
+    app.set_auto_mode(True)
+
+    assert turned == [True]
+    assert reports.delivered == [allowed]
