@@ -69,24 +69,24 @@ def test_a_config_that_cannot_be_written_is_shown_as_the_engine_problem() -> Non
 
 
 def test_a_connect_says_whether_the_service_is_a_new_one() -> None:
-    """A restarted service listens with a new password; a cut event stream
-    finds the same service again."""
+    """A restarted service keeps its address and password but runs in a new
+    process; a cut event stream finds the same process again."""
     home = Path("/home/tester")
     files = FakeFileSystem()
 
-    def listening(password: str) -> None:
+    def listening(pid: int) -> None:
         files.write(
             home / SERVICE_FILE,
-            json.dumps({"url": URL, "password": password, "pid": None}),
+            json.dumps({"url": URL, "password": "secret", "pid": pid}),
         )
 
     connect = opencode_connector(
         files, FakeIdentity(home=home), FakeRunner(), FakeHttpClient()
     )
-    listening("first")
+    listening(41)
     connect()
     again = connect()
-    listening("second")
+    listening(42)
     restarted = connect()
 
     assert again.restarted is False
