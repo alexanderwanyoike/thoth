@@ -561,34 +561,42 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
 
 
 def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
-    """Kept on the main loop, so two quick clicks land in the order made."""
+    """Kept on the main loop, so two quick clicks land in the order made;
+    freeing and restarting are jobs of their own, so one failing cannot
+    stop the other."""
     allowed = Allowed("ses_2", "edit", ("a.txt",))
     done: list[str] = []
 
     def keep(*, on: bool) -> None:
         done.append(f"kept {on}")
 
-    def apply() -> list[Allowed]:
-        done.append("applied")
+    def free() -> list[Allowed]:
+        done.append("freed")
         return [allowed]
+
+    class Redrawn(Drawer):
+        def refresh(self) -> None:
+            done.append("redrawn")
 
     reports = SimpleNamespace(delivered=[])
     reports.deliver = reports.delivered.append
     reports.subscribe = lambda *_subscribers: None
+    use_case = SimpleNamespace(
+        keep=keep, free=free, restart=lambda: done.append("restarted")
+    )
     app = main.Application(
-        FakeConnection(),
-        given(turn_auto_mode=SimpleNamespace(keep=keep, apply=apply), reports=reports),
+        FakeConnection(), given(turn_auto_mode=use_case, reports=reports)
     )
     later: list[tuple[object, object]] = []
     app.background = lambda work, then: later.append((work, then))
-    app.drawer = Drawer()
+    app.drawer = Redrawn()
 
     app.set_auto_mode(True)
-    assert done == ["kept True"]
+    assert (done, len(later)) == (["kept True", "redrawn"], 2)
 
     for work, then in later:
         then(work())
-    assert done == ["kept True", "applied"]
+    assert sorted(done[2:]) == ["freed", "restarted"]
     assert reports.delivered == [allowed]
 
 

@@ -1646,7 +1646,8 @@ class Application(Adw.Application):
         self.turn_auto_mode.keep(on=on)
         if self.drawer is not None:
             self.drawer.refresh()
-        self.background(self.turn_auto_mode.apply, self._freed)
+        self.background(self.turn_auto_mode.free, self._freed)
+        self.background(self.turn_auto_mode.restart, lambda _r: None)
 
     def _freed(self, decisions: list[Decision]) -> None:
         for decision in decisions:

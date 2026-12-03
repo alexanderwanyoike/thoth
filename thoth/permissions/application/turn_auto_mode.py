@@ -12,14 +12,13 @@ class TurnAutoMode:
         self._policies = policies
 
     def keep(self, *, on: bool) -> None:
-        """Keep the person's choice; quick, so it can be kept in the order
-        chosen."""
         self._setting.turn(on=on)
 
-    def apply(self) -> list[Decision]:
-        """Let the policy now in force answer what waits, then start the tool
-        servers again: the Harness's own tools tell the model at start
-        whether Auto mode is on."""
-        freed = self._policies.current().came_into_force()
+    def free(self) -> list[Decision]:
+        """What waits, answered by the policy now in force."""
+        return self._policies.current().came_into_force()
+
+    def restart(self) -> None:
+        """The Harness's own tools tell the model at start whether Auto mode
+        is on, so the tool servers start again."""
         self._harness.restart_tools_once_idle()
-        return freed

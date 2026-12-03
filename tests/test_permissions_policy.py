@@ -103,7 +103,6 @@ def test_the_policy_in_force_is_auto_mode_only_while_it_is_turned_on() -> None:
 
 
 def test_keeping_the_choice_does_nothing_else() -> None:
-    """Kept at once, in the order the person chose, before the slow part."""
     turn, setting, harness = turning(on=True)
 
     turn.keep(on=True)
@@ -111,19 +110,27 @@ def test_keeping_the_choice_does_nothing_else() -> None:
     assert (setting.on, harness.done, len(harness.waiting)) == (True, [], 1)
 
 
-def test_auto_mode_once_on_frees_what_waits_then_restarts_the_tools() -> None:
+def test_auto_mode_once_on_frees_what_waits_and_nothing_else() -> None:
     turn, _, harness = turning(on=True)
     turn.keep(on=True)
 
-    decisions = turn.apply()
-
-    assert decisions == [Allowed("ses_2", "edit", ("a.txt",))]
-    assert harness.done == ["freed", "restarted"]
+    assert turn.free() == [Allowed("ses_2", "edit", ("a.txt",))]
+    assert harness.done == ["freed"]
 
 
 def test_auto_mode_once_off_leaves_what_waits_to_the_person() -> None:
     turn, _, harness = turning(on=False)
     turn.keep(on=False)
 
-    assert turn.apply() == []
-    assert (harness.done, len(harness.waiting)) == (["restarted"], 1)
+    assert turn.free() == []
+    assert (harness.done, len(harness.waiting)) == ([], 1)
+
+
+def test_the_tool_servers_restart_as_a_step_of_their_own() -> None:
+    """So a restart that fails cannot hide what was freed."""
+    turn, _, harness = turning(on=True)
+    turn.keep(on=True)
+
+    turn.restart()
+
+    assert harness.done == ["restarted"]
