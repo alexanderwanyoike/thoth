@@ -6,7 +6,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from osiris.apps import tools_command
-from osiris.apps.user_css import UserCss
 from osiris.platform import (
     FileSystem,
     Identity,
@@ -75,6 +74,10 @@ def harness_maker(
 
 
 def build(files: FileSystem, identity: Identity) -> Application:
+    # Osiris's user_css asks only for Gtk 4.0 before it imports Gdk, so it is
+    # imported here, after thoth.ui has set the Gdk version.
+    from osiris.apps.user_css import UserCss
+
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connect = opencode_connector(files, identity, runner, UrllibClient())
