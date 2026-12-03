@@ -8,7 +8,13 @@ from pathlib import Path
 
 from osiris.platform import FakeFileSystem
 
-from thoth.conversations import HistoryRead, LoadHistory, OpenPast, Unread
+from thoth.conversations import (
+    Archive,
+    HistoryRead,
+    LoadHistory,
+    OpenPast,
+    Unread,
+)
 from thoth.engine import Past, PastTurn
 
 HOME = Path("/home/tester")
@@ -20,6 +26,7 @@ class Engine:
         self.pasts = list(pasts)
         self.read = 0
         self.resumed = ""
+        self.archived: list[str] = []
 
     def conversations(self) -> list[Past]:
         self.read += 1
@@ -28,6 +35,9 @@ class Engine:
     def resume(self, session: str) -> list[PastTurn]:
         self.resumed = session
         return [PastTurn("Make a timer", "Made it.", None)]
+
+    def archive(self, session: str) -> None:
+        self.archived.append(session)
 
     def move(self, session: str, folder: Path) -> None:
         self.pasts = [
@@ -85,3 +95,12 @@ def test_opening_a_past_conversation_resumes_it_and_marks_it_read() -> None:
     assert turns == [PastTurn("Make a timer", "Made it.", None)]
     assert engine.resumed == "ses_1"
     assert record.kept == frozenset({"ses_2"})
+
+
+def test_archiving_a_conversation_takes_it_from_the_history_and_marks_it_read() -> None:
+    engine, record = Engine(), Kept("ses_1")
+
+    Archive(engine, Unread(record)).archive("ses_1")
+
+    assert engine.archived == ["ses_1"]
+    assert record.kept == frozenset()
