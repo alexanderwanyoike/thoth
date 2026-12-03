@@ -7,11 +7,11 @@ from thoth.accounts import Accounts
 from thoth.conversations import Contexts
 from thoth.engine import Engine, Event
 from thoth.permissions import Requests, SavedRules
-from thoth.tools import Servers, SkillList, Skills
+from thoth.tools import Servers, SkillDetails, Skills
 
 
 class ConnectedEngine(
-    Engine, Skills, Servers, SkillList, Contexts, SavedRules, Requests, Protocol
+    Engine, Skills, Servers, SkillDetails, Contexts, SavedRules, Requests, Protocol
 ):
     """Each port the window asks the Engine through, which one adapter gives."""
 

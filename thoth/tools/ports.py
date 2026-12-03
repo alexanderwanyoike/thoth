@@ -20,7 +20,7 @@ class Servers(Protocol):
     def resources(self, directory: Path) -> list[Entry]: ...
 
 
-class SkillList(Protocol):
+class SkillDetails(Protocol):
     def skill_details(self, directory: Path) -> list[SkillInfo]:
         """Each skill a session in the folder can load, and where it came from."""
         ...

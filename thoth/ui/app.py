@@ -86,7 +86,7 @@ from thoth.skill_rules import (
 from thoth.status import Status, status_of
 from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
-from thoth.tools import Servers, SkillList, Skills
+from thoth.tools import Servers, SkillDetails, Skills
 from thoth.trust import auto_mode_on, turn_auto_mode
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
@@ -900,7 +900,7 @@ class Application(Adw.Application):
         self.skills: Skills | None = None
         self.servers: Servers | None = None
         self.contexts: Contexts | None = None
-        self.skill_list: SkillList | None = None
+        self.skill_list: SkillDetails | None = None
         self.saved: SavedRules | None = None
         self.requests: Requests | None = None
         #: What the message box's picker lists, by the sign that opens it.
