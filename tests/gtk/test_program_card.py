@@ -28,7 +28,7 @@ class Clicks:
     def __init__(self) -> None:
         self.tried: list[str] = []
         self.installed: list[str] = []
-        self.fixed: list[tuple[str, str]] = []
+        self.fixed: list[str] = []
 
 
 def card(subject: Program, **state: str) -> tuple[ProgramCard, Clicks]:
@@ -38,7 +38,7 @@ def card(subject: Program, **state: str) -> tuple[ProgramCard, Clicks]:
         card_view(subject.state, ProgramState(**state)),
         on_try=clicks.tried.append,
         on_install=clicks.installed.append,
-        on_fix=lambda name, problem: clicks.fixed.append((name, problem)),
+        on_fix=clicks.fixed.append,
     )
     return widget, clicks
 
@@ -80,7 +80,7 @@ def test_a_failed_build_is_shown_and_can_go_back_to_the_harness() -> None:
     widget, clicks = card(program(), problem="error: cannot find x")
     assert "error: cannot find x" in texts(widget)
     find(widget, Gtk.Button, "Fix it").emit("clicked")
-    assert clicks.fixed == [("pomodoro", "error: cannot find x")]
+    assert clicks.fixed == ["pomodoro"]
 
 
 def test_the_card_shows_the_programs_icon(tmp_path: Path) -> None:
