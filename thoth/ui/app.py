@@ -89,8 +89,6 @@ from thoth.picker import Entry, Reference, Skills, project_files
 from thoth.proposals import Proposal, skill_file, skill_path
 from thoth.rail import ticks
 from thoth.review import comment
-from thoth.reviewer import write_reviewer
-from thoth.rules import switch_on_task_list, write_starting_rules
 from thoth.saved_rules import SavedRule
 from thoth.settings import Models, load_models, save_models
 from thoth.skill_rules import (
@@ -2025,12 +2023,6 @@ class Application(Adw.Application):
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        files, me = RealFileSystem(), SystemIdentity()
-        # The Engine reloads its config when it changes, so this holds for a
-        # service already running too.
-        write_starting_rules(files, me.home)
-        switch_on_task_list(files, me.home)
-        write_reviewer(files, me.home)
         self.connection.run(self._connected, self._engine_event, self._unreachable)
 
     def _connected(self, connected: Connected) -> None:
