@@ -86,10 +86,10 @@ allowed_importers =
     thoth.bootstrap
 
 # A second Engine needs no change to the window, as the window asks the
-# Engine and every other outside system only through ports. thoth.opencode
-# is the Engine adapter from before the modules.
-[importlinter:contract:the-window-uses-no-adapter]
-name = The window uses no adapter
+# Engine only through ports. thoth.opencode is the Engine adapter from
+# before the modules; the window still uses some of Osiris's classes.
+[importlinter:contract:the-window-uses-no-thoth-adapter]
+name = The window uses no Thoth adapter
 type = forbidden
 source_modules =
     thoth.ui
