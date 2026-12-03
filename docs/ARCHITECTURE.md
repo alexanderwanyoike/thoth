@@ -115,10 +115,10 @@ says why adapters are at the top.
 - An object per Conversation is made by a factory function that `bootstrap`
   passes in.
 - When the Engine reconnects, the Harness gets the new adapter and keeps its
-  Conversation; nothing is rebuilt. If the service restarted, the Harness
-  forgets what died with it: answers under way, actions held for the person
-  and the tool servers
-  ([Thoth ADR 0004](adr/0004-the-harness-is-told-of-a-reconnect.md)).
+  Conversation; nothing is rebuilt. If the service restarted, which the
+  connection says, the Harness forgets what died with it: answers under way,
+  actions held for the person and the tool servers ([Thoth ADR
+  0004](adr/0004-the-harness-is-told-of-a-reconnect.md)).
 - Until the Engine connects, a not-connected Engine stands in (Null Object,
   under Patterns).
 

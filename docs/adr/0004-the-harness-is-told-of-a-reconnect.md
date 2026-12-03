@@ -26,8 +26,9 @@ stream does not replay missed events.
 - The Harness is built once, by a maker the composition root gives the
   window, on the first connect.
 - On each later connect the window calls `Harness.reconnect(engine,
-  restarted=...)`. The Engine's process id tells a restart from a cut stream:
-  a new or unknown one is a restart.
+  restarted=...)`. The connection says whether the service is a new one: the
+  opencode connector compares the address and password it finds with the
+  last ones, as each start of the service gives it new ones.
 - On a restart the Harness forgets what died with the old service and keeps
   the session, its folder, the model and the log, as opencode keeps its
   sessions on disk. On a cut stream it only takes the new adapter.
@@ -40,7 +41,8 @@ stream does not replay missed events.
   turn that was under way when the service died, or take back a card the
   Harness forgot; that is a follow-up.
 - After a cut stream, an answer that ended in the seconds before the next
-  connect stays marked as running until its Conversation is asked again.
+  connect stays marked as running until the next answer in its Conversation
+  ends.
   Asking the Engine which sessions are busy would close that gap; it waits
   for the Engine's ports.
 - The Harness has one method that knows about connections. The other use
@@ -50,8 +52,8 @@ Not chosen, checked on 2026-12-03:
 
 - **Swap the adapter where the Harness cannot see it** (ADR 0002's rule): it
   keeps the state that died with a restarted service.
-- **Rebuild the Harness on each connect and give it the old session:** it
-  also loses the live state of a service that ran on.
-- **Tell a restart by the service's address or password,** which change with
-  each start: the process id says the same where opencode records it, and an
-  unknown one is taken as a restart.
+- **Rebuild the Harness on each connect** (with the old session): it also
+  loses the live state of a service that ran on.
+- **Tell a restart by the Engine's process id** (a new one is a restart):
+  opencode may not record it. Then each cut stream must count as a restart,
+  and the live answers of a service that ran on are lost.
