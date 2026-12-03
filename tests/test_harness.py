@@ -1105,7 +1105,7 @@ def test_after_a_reconnect_the_next_question_continues_on_the_new_engine() -> No
     subject.ask("hello")
     restarted = FakeEngine()
 
-    subject.reconnect(restarted)
+    subject.reconnect(restarted, restarted=True)
     subject.ask("and again")
 
     assert restarted.started == []
@@ -1117,7 +1117,7 @@ def test_a_reconnect_forgets_the_answers_the_old_service_was_running() -> None:
     subject.ask("hello")
     assert subject.running == {"ses_1"}
 
-    subject.reconnect(FakeEngine())
+    subject.reconnect(FakeEngine(), restarted=True)
 
     assert subject.running == frozenset()
 
@@ -1127,7 +1127,31 @@ def test_a_reconnect_attaches_the_tool_servers_to_the_new_service() -> None:
     subject.ask("hello")
     restarted = FakeEngine()
 
-    subject.reconnect(restarted)
+    subject.reconnect(restarted, restarted=True)
     subject.ask("and again")
 
     assert ("osiris", HOME) in restarted.attached
+
+
+def test_a_restart_forgets_the_actions_held_for_the_person() -> None:
+    """The old service took its requests with it; nothing is left to answer."""
+    subject, _, _ = asked_to_list_etc()
+    restarted = FakeEngine()
+
+    subject.reconnect(restarted, restarted=True)
+
+    assert subject.answer("ses_1", "per_1", Answer.ONCE) is None
+    assert restarted.replies == []
+
+
+def test_a_reconnect_to_the_same_service_keeps_what_it_still_runs() -> None:
+    """The event stream can end while the service runs on, and then the
+    answers under way and the actions held for the person are still live."""
+    subject, _, _ = asked_to_list_etc()
+    same = FakeEngine()
+
+    subject.reconnect(same, restarted=False)
+
+    assert subject.running == {"ses_1"}
+    subject.answer("ses_1", "per_1", Answer.ONCE)
+    assert same.replies == [("ses_1", "per_1", Reply.ONCE, "")]
