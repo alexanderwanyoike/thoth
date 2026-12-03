@@ -6,7 +6,9 @@ from pathlib import Path
 
 from osiris.platform import FakeFileSystem, FakeHttpClient, FakeIdentity, FakeRunner
 
+from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.opencode import opencode_connector
+from thoth.engine_config import ENGINE_CONFIG
 from thoth.opencode import SERVICE_FILE
 
 URL = "http://127.0.0.1:4096"
@@ -30,3 +32,35 @@ def test_each_connect_starts_the_service_and_reaches_it_where_it_listens() -> No
     assert connected.pid == 4242
     assert connected.engine.start() == "ses_1"
     assert http.requests[0][:2] == ("POST", f"{URL}/api/session")
+
+
+def test_each_connect_writes_the_engines_starting_config_first() -> None:
+    """The Engine reloads its config when it changes, so this holds for a
+    service that was already running too."""
+    home = Path("/home/tester")
+    files = FakeFileSystem()
+    files.write(
+        home / SERVICE_FILE,
+        json.dumps({"url": URL, "password": "secret", "pid": 4242}),
+    )
+
+    opencode_connector(files, FakeIdentity(home=home), FakeRunner(), FakeHttpClient())()
+
+    assert "permissions" in json.loads(files.read(home / ENGINE_CONFIG))
+
+
+def test_a_config_that_cannot_be_written_is_shown_as_the_engine_problem() -> None:
+    home = Path("/home/tester")
+    files = FakeFileSystem()
+    files.write(home / ENGINE_CONFIG, json.dumps({"experimental": None}))
+    runner = FakeRunner()
+    problems: list[str] = []
+    connection = EngineConnection(
+        opencode_connector(files, FakeIdentity(home=home), runner, FakeHttpClient()),
+        wait=lambda: None,
+    )
+
+    connection.run_once(lambda _c: None, lambda _e: None, problems.append)
+
+    assert problems[0].startswith("The Engine is not reachable: ")
+    assert runner.commands == []
