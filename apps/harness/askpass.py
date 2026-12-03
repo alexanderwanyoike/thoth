@@ -15,7 +15,7 @@ import find_thoth
 
 find_thoth.put_on_path()
 
-from thoth.ui.askpass import main  # noqa: E402 - Thoth is on the path only now
+from thoth.ui.askpass import main
 
 if __name__ == "__main__":
     sys.exit(main())

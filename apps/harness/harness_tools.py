@@ -13,24 +13,24 @@ import find_thoth
 find_thoth.put_on_path()
 REPO = find_thoth.REPO
 
-from osiris.apps.tools_command import folder  # noqa: E402
-from osiris.platform import RealFileSystem  # noqa: E402
+from osiris.apps.tools_command import folder
+from osiris.platform import RealFileSystem
 
 # The theme engine's adapter ships with the Osiris tools.
 sys.path.insert(0, str(folder(RealFileSystem(), REPO)))
 
-from osiris.platform import SystemIdentity, UrllibClient  # noqa: E402
-from theme_store import EngineStore  # noqa: E402
+from osiris.platform import SystemIdentity, UrllibClient
+from theme_store import EngineStore
 
-from thoth.apps.harness_tools import server  # noqa: E402
-from thoth.log import LOG_FILE, HarnessLog  # noqa: E402
-from thoth.media.catalog import FalCatalog  # noqa: E402
-from thoth.media.connected import ConnectedFal  # noqa: E402
-from thoth.media.fal import FalImages  # noqa: E402
-from thoth.media.key import fal_key  # noqa: E402
-from thoth.media.pictures import Pictures  # noqa: E402
-from thoth.proposals import SKILLS  # noqa: E402
-from thoth.trust import auto_mode_on  # noqa: E402
+from thoth.apps.harness_tools import server
+from thoth.log import LOG_FILE, HarnessLog
+from thoth.media.catalog import FalCatalog
+from thoth.media.connected import ConnectedFal
+from thoth.media.fal import FalImages
+from thoth.media.key import fal_key
+from thoth.media.pictures import Pictures
+from thoth.proposals import SKILLS
+from thoth.trust import auto_mode_on
 
 if __name__ == "__main__":
     files, home = RealFileSystem(), SystemIdentity().home
