@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from thoth.programs import LaunchFailed, ProgramBusy, ProgramJobs, ProgramState
+from thoth.programs import (
+    LaunchFailed,
+    ProgramBusy,
+    ProgramChange,
+    ProgramJobs,
+    ProgramState,
+)
 
 TIMER = Path("/home/tester/Code/timer")
 
@@ -40,24 +46,20 @@ class Reports:
     def __init__(self) -> None:
         self.reported: list[tuple[str, ProgramState]] = []
 
-    def report(self, name: str, state: ProgramState) -> None:
-        self.reported.append((name, state))
+    def report(self, change: ProgramChange) -> None:
+        self.reported.append((change.name, change.state))
 
 
 def jobs(
     builds: Builds | None = None, launcher: Launcher | None = None
-) -> tuple[ProgramJobs, Reports, list[str]]:
-    reports, asked = Reports(), []
-    return (
-        ProgramJobs(builds or Builds(), launcher or Launcher(), reports, asked.append),
-        reports,
-        asked,
-    )
+) -> tuple[ProgramJobs, Reports]:
+    reports = Reports()
+    return ProgramJobs(builds or Builds(), launcher or Launcher(), reports), reports
 
 
 def test_a_busy_program_cannot_start_a_second_install() -> None:
     builds = Builds()
-    subject, _, _ = jobs(builds)
+    subject, _ = jobs(builds)
     refused: list[str] = []
 
     def install_while_installing(name: str) -> str:
@@ -74,7 +76,7 @@ def test_a_busy_program_cannot_start_a_second_install() -> None:
 
 
 def test_an_install_shows_busy_then_ready() -> None:
-    subject, reports, _ = jobs()
+    subject, reports = jobs()
 
     subject.install("timer")
 
@@ -87,7 +89,7 @@ def test_an_install_shows_busy_then_ready() -> None:
 
 def test_trying_builds_then_launches_in_its_folder() -> None:
     launcher = Launcher()
-    subject, reports, _ = jobs(launcher=launcher)
+    subject, reports = jobs(launcher=launcher)
 
     subject.try_program("timer")
 
@@ -96,7 +98,7 @@ def test_trying_builds_then_launches_in_its_folder() -> None:
 
 
 def test_a_build_that_fails_keeps_its_problem_on_the_card() -> None:
-    subject, _, _ = jobs(Builds(fails=RuntimeError("cargo: not found")))
+    subject, _ = jobs(Builds(fails=RuntimeError("cargo: not found")))
 
     subject.try_program("timer")
 
@@ -104,30 +106,30 @@ def test_a_build_that_fails_keeps_its_problem_on_the_card() -> None:
 
 
 def test_a_program_that_cannot_start_keeps_why_on_the_card() -> None:
-    subject, _, _ = jobs(launcher=Launcher(fails="No such file"))
+    subject, _ = jobs(launcher=Launcher(fails="No such file"))
 
     subject.try_program("timer")
 
     assert subject.state("timer") == ProgramState(problem="No such file")
 
 
-def test_fixing_clears_the_problem_and_asks_osiris_to_fix_it() -> None:
-    subject, reports, asked = jobs(Builds(fails=RuntimeError("cargo: not found")))
+def test_fixing_clears_the_problem_and_says_what_to_ask_osiris() -> None:
+    subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
     subject.try_program("timer")
 
-    subject.fix("timer", "Timer", "cargo: not found")
+    request = subject.fix("timer", "Timer", "cargo: not found")
 
     assert subject.state("timer") == ProgramState()
     assert reports.reported[-1] == ("timer", ProgramState())
-    assert asked == [
+    assert request == (
         "Timer failed to build or start:\n\n```\ncargo: not found\n```\n\n"
         "Please fix it."
-    ]
+    )
 
 
 def test_any_busy_says_whether_a_job_runs() -> None:
     builds = Builds()
-    subject, _, _ = jobs(builds)
+    subject, _ = jobs(builds)
     seen: list[bool] = []
     builds.install = lambda _name: seen.append(subject.any_busy()) or "abc123"
 

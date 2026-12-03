@@ -4,7 +4,7 @@ start one, and where its card's status is reported."""
 from pathlib import Path
 from typing import Protocol
 
-from thoth.programs.domain.state import ProgramState
+from thoth.programs.domain.change import ProgramChange
 
 
 class Builds(Protocol):
@@ -24,4 +24,4 @@ class Launcher(Protocol):
 
 
 class ProgramReports(Protocol):
-    def report(self, name: str, state: ProgramState) -> None: ...
+    def report(self, change: ProgramChange) -> None: ...

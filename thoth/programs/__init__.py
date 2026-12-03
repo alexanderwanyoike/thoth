@@ -7,6 +7,7 @@ docs/ARCHITECTURE.md.
 
 from thoth.programs.application import ProgramJobs
 from thoth.programs.domain.busy import ProgramBusy
+from thoth.programs.domain.change import ProgramChange
 from thoth.programs.domain.launch_failed import LaunchFailed
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.ports import Builds, Launcher, ProgramReports
@@ -16,6 +17,7 @@ __all__ = [
     "LaunchFailed",
     "Launcher",
     "ProgramBusy",
+    "ProgramChange",
     "ProgramJobs",
     "ProgramReports",
     "ProgramState",

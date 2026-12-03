@@ -3,6 +3,7 @@
 import threading
 from collections.abc import Callable
 
+from thoth.programs.domain.change import ProgramChange
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.ports import Builds, Launcher, ProgramReports
 
@@ -12,16 +13,11 @@ class ProgramJobs:
     thread and reports its card's status as it moves."""
 
     def __init__(
-        self,
-        builds: Builds,
-        launcher: Launcher,
-        reports: ProgramReports,
-        ask: Callable[[str], None],
+        self, builds: Builds, launcher: Launcher, reports: ProgramReports
     ) -> None:
         self._builds = builds
         self._launcher = launcher
         self._reports = reports
-        self._ask = ask
         self._states: dict[str, ProgramState] = {}
         self._lock = threading.Lock()
 
@@ -42,9 +38,10 @@ class ProgramJobs:
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))
 
-    def fix(self, name: str, label: str, problem: str) -> None:
+    def fix(self, name: str, label: str, problem: str) -> str:
+        """Clear the problem; what to ask Osiris to fix it."""
         self._move(name, lambda state: state.fixed())
-        self._ask(
+        return (
             f"{label} failed to build or start:\n\n```\n{problem}\n```\n\n"
             "Please fix it."
         )
@@ -63,4 +60,4 @@ class ProgramJobs:
     def _move(self, name: str, move: Callable[[ProgramState], ProgramState]) -> None:
         with self._lock:
             state = self._states[name] = move(self._states.get(name, ProgramState()))
-        self._reports.report(name, state)
+        self._reports.report(ProgramChange(name, state))
