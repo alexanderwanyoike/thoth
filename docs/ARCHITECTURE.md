@@ -24,7 +24,7 @@ at a time, and every PR that moves code updates the table below.
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and no module imports it; views and presenters are not split yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; views and presenters are not split yet |
 | `bootstrap` (the composition root) | Partly: it builds the Engine connection and the opencode adapters, and starts the window; the window still builds its other adapters, and a reconnect still rebuilds the Harness |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Not yet |
