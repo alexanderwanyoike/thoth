@@ -25,6 +25,14 @@ class Allows(Protocol):
         """Tell the Engine to run it this once."""
         ...
 
+    def allow_waiting(self) -> list[Decision]:
+        """Allow, once each, what already waits on a card."""
+        ...
+
+
+class RestartsTools(Protocol):
+    def restart_tools_once_idle(self) -> None: ...
+
 
 class RequestPolicy(Protocol):
     def request(self, requested: ToolRequested) -> Decision:

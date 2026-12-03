@@ -1,5 +1,5 @@
 from thoth.engine import ToolRequested
-from thoth.permissions.domain import Allowed
+from thoth.permissions.domain import Allowed, Decision
 from thoth.permissions.ports import Allows, Logs
 
 
@@ -22,3 +22,6 @@ class AutoMode:
         return Allowed(
             requested.session, requested.action, requested.resources, requested.call
         )
+
+    def turned_on(self) -> list[Decision]:
+        return self._harness.allow_waiting()

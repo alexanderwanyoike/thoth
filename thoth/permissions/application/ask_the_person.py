@@ -1,5 +1,5 @@
 from thoth.engine import ToolRequested
-from thoth.permissions.domain import Asking
+from thoth.permissions.domain import Asking, Decision
 from thoth.permissions.ports import Logs
 
 
@@ -24,3 +24,7 @@ class AskThePerson:
             requested.call,
             requested.patterns,
         )
+
+    def turned_on(self) -> list[Decision]:
+        """What waits stays with the person."""
+        return []
