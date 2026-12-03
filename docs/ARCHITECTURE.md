@@ -130,7 +130,7 @@ to look again.
 ## How the window hears about changes
 
 - Each module has a report port. A use case reports changes through it, and
-  never calls the window. Today the conversations module has one: its
+  never calls the window. Today the conversations module has one. Its
   Hearing use case takes each Engine event through the Harness and reports
   what the Harness makes of it.
 - Each job that reacts to a change is its own subscriber. In the window
