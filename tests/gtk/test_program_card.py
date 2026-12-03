@@ -8,7 +8,9 @@ from gi.repository import Gtk
 from osiris.programs.manifest import parse
 from osiris.programs.programs import Program
 
+from thoth.programs import ProgramState
 from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_card_view import card_view
 
 from .conftest import find, texts, widgets
 
@@ -33,10 +35,10 @@ def card(subject: Program, **state: str) -> tuple[ProgramCard, Clicks]:
     clicks = Clicks()
     widget = ProgramCard(
         subject,
+        card_view(subject.state, ProgramState(**state)),
         on_try=clicks.tried.append,
         on_install=clicks.installed.append,
         on_fix=lambda name, problem: clicks.fixed.append((name, problem)),
-        **state,
     )
     return widget, clicks
 

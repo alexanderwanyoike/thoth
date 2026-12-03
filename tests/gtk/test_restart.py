@@ -23,7 +23,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
         open=False,
         conversation=Conversation(),
         backgrounded={},
-        program_busy={},
+        program_jobs=SimpleNamespace(any_busy=lambda: False),
         upgrades=watched_upgrades(files),
         quits=0,
     )
@@ -67,7 +67,7 @@ def test_an_upgraded_harness_waits_while_a_conversation_off_screen_is_answered()
 
 
 def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
-    app = harness(upgraded=True, program_busy={"pomodoro": "Installing"})
+    app = harness(upgraded=True, program_jobs=SimpleNamespace(any_busy=lambda: True))
     main.Application._restart_if_upgraded(app)
     assert app.quits == 0
 
