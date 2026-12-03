@@ -5,8 +5,32 @@ Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
 """
 
-from thoth.conversations.application import Hearing
-from thoth.conversations.domain import Change
-from thoth.conversations.ports import Contexts, Handles, Reports
+from thoth.conversations.application import (
+    Ask,
+    Hearing,
+    Queue,
+    SendNow,
+    Stop,
+    TakeBack,
+)
+from thoth.conversations.domain import AskingChange, Change, NotSent, Queued, Sent
+from thoth.conversations.ports import AskingReports, Asks, Contexts, Handles, Reports
 
-__all__ = ["Change", "Contexts", "Handles", "Hearing", "Reports"]
+__all__ = [
+    "Ask",
+    "AskingChange",
+    "AskingReports",
+    "Asks",
+    "Change",
+    "Contexts",
+    "Handles",
+    "Hearing",
+    "NotSent",
+    "Queue",
+    "Queued",
+    "Reports",
+    "SendNow",
+    "Sent",
+    "Stop",
+    "TakeBack",
+]
