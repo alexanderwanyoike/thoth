@@ -2,7 +2,8 @@
 Default and Fallback models, the model menu and Usage. Its public API today is
 everything this file defines.
 
-The Accounts port gives the Providers the Engine can reach, and signing in.
+The Accounts port lists the Providers the Engine can reach and signs the
+person in to them.
 
 Kept apart from the Engine port (ADR 0015): talking to a model and managing
 the person's accounts change for different reasons, and a surface that only
