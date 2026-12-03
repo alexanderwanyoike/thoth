@@ -111,6 +111,8 @@ class Harness:
         first reconnect."""
         self._engine = engine
         self._connected = threading.Event()
+        #: Held questions are let go together, and only one may open a session.
+        self._opening = threading.Lock()
         if connected:
             self._connected.set()
         self._log = log
@@ -143,11 +145,12 @@ class Harness:
         """Send a question; while the session works it waits and steers the
         model at its next step. Answers where it waits."""
         self._connected.wait()
-        directory, session = self._directory, self._session
-        self._ready(directory)
-        if session is None:
-            session = self._session = self._engine.start(self._model, directory)
-            self._engine.rename(session, title_of(text))
+        with self._opening:
+            directory, session = self._directory, self._session
+            self._ready(directory)
+            if session is None:
+                session = self._session = self._engine.start(self._model, directory)
+                self._engine.rename(session, title_of(text))
         self._running[session] = directory
         self._log.write("sent", session=session, text=text)
         return self._engine.send(session, text, references)
