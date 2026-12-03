@@ -76,7 +76,7 @@ def given(
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         program_reports=program_reports or MainLoopReports(),
-        extension=extension or CinnamonExtension,
+        extension=extension or CinnamonExtension(lambda: None),
     )
 
 
@@ -346,13 +346,10 @@ def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
     asked: list[bool] = []
 
     class FakeExtension:
-        def __init__(self, _connection: object) -> None:
-            pass
-
         def expand(self, expanded: bool, failed: object) -> None:
             asked.append(expanded)
 
-    app = main.Application(FakeConnection(), given(extension=FakeExtension))
+    app = main.Application(FakeConnection(), given(extension=FakeExtension()))
     app.drawer = SimpleNamespace(maximize=lambda: None, unmaximize=lambda: None)
 
     app.expand(True)

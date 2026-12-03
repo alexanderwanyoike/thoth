@@ -3,11 +3,9 @@
 One object, because the window needs a dozen things that all come from the
 same place and change together."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from gi.repository import Gio
 from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
@@ -56,5 +54,5 @@ class Given:
     program_jobs: ProgramWork
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
-    #: Makes the Cinnamon extension's adapter on the window's bus connection.
-    extension: Callable[[Callable[[], Gio.DBusConnection | None]], Extension]
+    #: The Cinnamon extension, which places the window.
+    extension: Extension

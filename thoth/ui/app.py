@@ -903,9 +903,7 @@ class Application(Adw.Application):
         #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
-        self.placement = Placement(
-            lambda: self.drawer, given.extension(self.get_dbus_connection)
-        )
+        self.placement = Placement(lambda: self.drawer, given.extension)
         self.upgrades = given.upgrades
         self.processes = given.processes
         self.uid = given.uid
