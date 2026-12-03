@@ -68,3 +68,18 @@ def test_a_picture_given_back_frees_its_place_today() -> None:
 
     assert files.read(USAGE).splitlines() == ["2026-11-23"]
     limit.take()
+
+
+def test_a_picture_given_back_after_midnight_frees_the_day_it_was_taken() -> None:
+    """Taken before midnight, refused after it: the count given back is the
+    day it was taken, not a picture another tool server spent today."""
+    files = FakeFileSystem()
+    days = [MONDAY]
+    limit = DailyLimit(files, USAGE, lambda: days[0], images=2)
+    limit.take()
+    days[0] = TUESDAY
+    files.append(USAGE, "2026-11-24\n")
+
+    limit.give_back()
+
+    assert files.read(USAGE).splitlines() == ["2026-11-24"]
