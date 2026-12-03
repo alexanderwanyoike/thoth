@@ -10,6 +10,7 @@ from osiris.platform import FakeFileSystem
 
 from thoth.conversations import (
     Archive,
+    Delete,
     HistoryRead,
     LoadHistory,
     OpenPast,
@@ -27,6 +28,7 @@ class Engine:
         self.read = 0
         self.resumed = ""
         self.archived: list[str] = []
+        self.deleted: list[str] = []
 
     def conversations(self) -> list[Past]:
         self.read += 1
@@ -38,6 +40,9 @@ class Engine:
 
     def archive(self, session: str) -> None:
         self.archived.append(session)
+
+    def delete(self, session: str) -> None:
+        self.deleted.append(session)
 
     def move(self, session: str, folder: Path) -> None:
         self.pasts = [
@@ -103,4 +108,13 @@ def test_archiving_a_conversation_takes_it_from_the_history_and_marks_it_read() 
     Archive(engine, Unread(record)).archive("ses_1")
 
     assert engine.archived == ["ses_1"]
+    assert record.kept == frozenset()
+
+
+def test_deleting_a_conversation_erases_it_and_marks_it_read() -> None:
+    engine, record = Engine(), Kept("ses_1")
+
+    Delete(engine, Unread(record)).delete("ses_1")
+
+    assert engine.deleted == ["ses_1"]
     assert record.kept == frozenset()
