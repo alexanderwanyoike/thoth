@@ -22,7 +22,7 @@ class ProgramCard(Gtk.Box):
         *,
         on_try: Callable[[str], None],
         on_install: Callable[[str], None],
-        on_fix: Callable[[str, str], None],
+        on_fix: Callable[[str], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.START
@@ -82,7 +82,7 @@ class ProgramCard(Gtk.Box):
             shown.add_css_class("monospace")
             self.append(shown)
             fix = Gtk.Button(label="Fix it", halign=Gtk.Align.START)
-            fix.connect("clicked", lambda _b: on_fix(name, problem))
+            fix.connect("clicked", lambda _b: on_fix(name))
             self.append(fix)
 
 

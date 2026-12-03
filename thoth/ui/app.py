@@ -1346,9 +1346,7 @@ class Application(Adw.Application):
         dialog.connect("response", chosen)
         dialog.present(self.drawer)
 
-    def fix_program(self, name: str, _problem: str) -> None:
-        """The card hands its problem too; the use case asks about the one it
-        holds."""
+    def fix_program(self, name: str) -> None:
         label = self.programs().manifest(name).label
         request = self.program_jobs.fix(name, label)
         if request is not None:
