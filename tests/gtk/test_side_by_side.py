@@ -12,7 +12,15 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
-from thoth.conversations import Hearing
+from thoth.conversations import (
+    Ask,
+    AskingJobs,
+    Hearing,
+    Queue,
+    SendNow,
+    Stop,
+    TakeBack,
+)
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -21,6 +29,7 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
+from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.placement import Placement
@@ -122,6 +131,28 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
     stand_in.reports.subscribe(*stand_in._subscribers())
+    # Asking runs at once in the tests, through the Harness in place when
+    # each job runs, as some tests put another one in first.
+    harness_now = SimpleNamespace(
+        ask=lambda text, refs=(): stand_in.harness.ask(text, refs),
+        send_now=lambda text, refs=(): stand_in.harness.send_now(text, refs),
+        withdraw=lambda message: stand_in.harness.withdraw(message),
+        stop=lambda: stand_in.harness.stop(),
+    )
+    asking_reports = MainLoopReports()
+    at_once = SimpleNamespace(report=asking_reports.deliver)
+    stand_in.asking = AskingPresenter(
+        AskingJobs(
+            ask=Ask(harness_now, at_once),
+            queue=Queue(harness_now, at_once),
+            send_now=SendNow(harness_now, at_once),
+            take_back=TakeBack(harness_now),
+            stop=Stop(harness_now),
+        ),
+        lambda work: stand_in.background(work, lambda _result: None),
+        lambda: stand_in.conversation,
+    )
+    asking_reports.subscribe(stand_in._asking_changed)
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
         harness, SimpleNamespace(report=stand_in.reports.deliver)
@@ -226,8 +257,7 @@ def test_the_sidebar_is_refreshed_once_a_question_has_its_session_working() -> N
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.conversation.asked("make it calm")
-    stand_in._send("make it calm")
+    stand_in.ask("make it calm")
     context, deadline = GLib.MainContext.default(), time.monotonic() + 2
     while stand_in.histories == 0 and time.monotonic() < deadline:
         context.iteration(False)
@@ -276,8 +306,8 @@ def test_a_question_sent_now_names_its_message_so_it_can_be_gone_back_to() -> No
     from gi.repository import GLib
 
     stand_in, _ = app()
-    turn = stand_in.conversation.asked("make it calm")
-    stand_in._send("make it calm", turn)
+    stand_in.ask("make it calm")
+    turn = stand_in.conversation.turns[-1]
     context = GLib.MainContext.default()
     for _ in range(50):
         context.iteration(False)

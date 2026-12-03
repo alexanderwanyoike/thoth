@@ -15,7 +15,15 @@ from osiris.platform.processes import FakeProcesses
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Hearing
+from thoth.conversations import (
+    Ask,
+    AskingJobs,
+    Hearing,
+    Queue,
+    SendNow,
+    Stop,
+    TakeBack,
+)
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.proposals import Proposal
@@ -42,6 +50,7 @@ def given(
     skill_jobs: object | None = None,
     program_reports: object | None = None,
     extension: object | None = None,
+    asking_reports: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -51,6 +60,7 @@ def given(
         not_connected.engine, log, directory=HOME, connected=False
     )
     reports = reports or MainLoopReports()
+    asking = asking_reports or MainLoopReports()
     return Given(
         files=files,
         home=HOME,
@@ -77,6 +87,14 @@ def given(
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         program_reports=program_reports or MainLoopReports(),
         extension=extension or CinnamonExtension(lambda: None),
+        asking_jobs=AskingJobs(
+            ask=Ask(harness, asking),
+            queue=Queue(harness, asking),
+            send_now=SendNow(harness, asking),
+            take_back=TakeBack(harness),
+            stop=Stop(harness),
+        ),
+        asking_reports=asking,
     )
 
 
@@ -355,3 +373,18 @@ def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
     app.expand(True)
 
     assert asked == [True]
+
+
+def test_the_window_shows_what_asking_reports() -> None:
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    asking_reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
+
+    assert asking_reports.subscribers == [app._asking_changed]

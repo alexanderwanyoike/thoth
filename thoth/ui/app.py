@@ -42,8 +42,8 @@ from thoth.connectors import (
     State as ConnectorState,
 )
 from thoth.context import slices
-from thoth.conversation import Conversation, State, Turn
-from thoth.conversations import Change, Contexts
+from thoth.conversation import Conversation, Turn
+from thoth.conversations import AskingChange, Change, Contexts
 from thoth.engine import (
     Event,
     Failed,
@@ -82,6 +82,7 @@ from thoth.trust import auto_mode_on, turn_auto_mode
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
+from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas, open_in_code
 from thoth.ui.composer_picker import Picker
@@ -898,6 +899,12 @@ class Application(Adw.Application):
         self._use(given.not_connected)
         self.reports.subscribe(*self._subscribers())
         self.program_jobs = given.program_jobs
+        self.asking = AskingPresenter(
+            given.asking_jobs,
+            lambda work: self.background(work, lambda _result: None),
+            lambda: self.conversation,
+        )
+        given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
         #: Whether the Engine has connected once; until then the footer says
         #: what holds it up.
@@ -1752,72 +1759,24 @@ class Application(Adw.Application):
         return True
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        if self.conversation.busy:
-            self._queue(text, references)
-            return
-        turn = self.conversation.asked(text)
+        self.asking.ask(text, references)
         self.drawer.refresh()
-        threading.Thread(
-            target=self._send, args=(text, turn, references), daemon=True
-        ).start()
-
-    def _queue(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        """Sent while busy: it waits in the Engine's inbox and steers the
-        answer at its next step."""
-        harness, conversation = self.harness, self.conversation
-
-        def queued(message: str) -> None:
-            conversation.queued(message, text)
-            self.drawer.refresh()
-
-        self.background(lambda: harness.ask(text, references), queued)
 
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        """Sent while busy, cutting in: it waits shown until the Engine,
-        having stopped the step under way, takes it next."""
-        harness, conversation = self.harness, self.conversation
-
-        def sent(message: str) -> None:
-            conversation.queued(message, text)
-            self.drawer.refresh()
-
-        self.background(lambda: harness.send_now(text, references), sent)
+        self.asking.send_now(text, references)
 
     def unqueue(self, message: str) -> str:
         """Take a waiting message back from the Engine; its text."""
-        text = self.conversation.unqueued(message)
-        if text:
-            threading.Thread(
-                target=self.harness.withdraw, args=(message,), daemon=True
-            ).start()
-        return text
+        return self.asking.take_back(message)
 
     def stop(self) -> None:
-        threading.Thread(target=self.harness.stop, daemon=True).start()
+        self.asking.stop()
 
-    def _send(
-        self,
-        text: str,
-        turn: Turn | None = None,
-        references: tuple[Reference, ...] = (),
-    ) -> None:
-        try:
-            message = self.harness.ask(text, references)
-        except HttpError as error:
-            GLib.idle_add(self._failed_to_send, str(error))
-            return
-        if turn is not None:
-            GLib.idle_add(lambda: setattr(turn, "message", message) or False)
-        GLib.idle_add(lambda: self.load_history() or False)
-        GLib.idle_add(self.start_waiting)
-
-    def _failed_to_send(self, message: str) -> bool:
-        if self.conversation.turns:
-            turn = self.conversation.turns[-1]
-            turn.state, turn.error = State.FAILED, message
-        self.drawer.refresh()
-        self.start_waiting()
-        return False
+    def _asking_changed(self, change: AskingChange) -> None:
+        if self.asking.shown(change):
+            self.load_history()
+            self.start_waiting()
+        self._refresh()
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
