@@ -65,7 +65,7 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
 
     Ask(Harness(fails=HttpError(500, "busy")), reports).ask(turn, "make it calm", ())
 
-    assert reports.reported == [NotSent(str(HttpError(500, "busy")))]
+    assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:

@@ -111,7 +111,7 @@ def test_a_question_not_sent_fails_the_last_turn_on_screen() -> None:
     conversation.asked("make it calm")
     subject, _ = presenter(conversation)
 
-    subject.shown(NotSent("HTTP 500: busy"))
+    subject.shown(NotSent(conversation.turns[-1], "HTTP 500: busy"))
 
     turn = conversation.turns[-1]
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
@@ -135,5 +135,18 @@ def test_a_question_sent_or_refused_is_settled_and_a_queued_one_is_not() -> None
     subject, _ = presenter(conversation)
 
     assert subject.shown(Sent(turn, "msg_1")) is True
-    assert subject.shown(NotSent("HTTP 500: busy")) is True
+    assert subject.shown(NotSent(conversation.turns[-1], "HTTP 500: busy")) is True
     assert subject.shown(Queued(conversation, "msg_2", "and darker")) is False
+
+
+def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
+    """The person can open another Conversation before the Engine refuses."""
+    asked_in, on_screen = Conversation(), Conversation()
+    turn = asked_in.asked("make it calm")
+    on_screen.asked("something else")
+    subject, _ = presenter(on_screen)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+    assert on_screen.turns[-1].state is not State.FAILED
