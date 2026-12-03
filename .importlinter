@@ -85,6 +85,18 @@ allowed_importers =
     thoth.ui
     thoth.bootstrap
 
+# A second Engine needs no change to the window, as the window asks the
+# Engine only through ports.
+[importlinter:contract:the-window-uses-no-engine-adapter]
+name = The window uses no Engine adapter
+type = forbidden
+source_modules =
+    thoth.ui
+forbidden_modules =
+    thoth.opencode
+    thoth.*.adapters
+    thoth.*.adapters.**
+
 [importlinter:contract:http-is-confined]
 name = Only Osiris's HTTP adapter may open connections
 type = forbidden
