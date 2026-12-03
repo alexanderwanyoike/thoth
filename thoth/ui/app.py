@@ -20,13 +20,11 @@ main loop one at a time.
 """
 
 import os
-import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 from gi.repository import Adw, Gdk, GdkX11, Gio, GLib, GObject, Graphene, Gtk, Pango
-from osiris.apps import tools_command
 from osiris.platform import (
     CommandError,
     HttpError,
@@ -40,8 +38,6 @@ from thoth import (
 from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits, file_changes
 from thoth.connectors import (
-    HARNESS_TOOLS,
-    OWN_TOOLS as TOOLS,
     Connector,
     Servers,
     State as ConnectorState,
@@ -135,17 +131,6 @@ NO_CANVAS_BELOW = "max-width: 1100sp"
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
 
-# The repository, or /usr/share/thoth/lib on a machine.
-REPO = Path(__file__).resolve().parents[2]
-# Thoth's own tool server is a script beside the window's launcher, in the
-# repository's apps/harness or in /usr/share/osiris/harness on a machine.
-_TOOL_SERVER_IN_REPO = REPO / "apps" / "harness" / "harness_tools.py"
-#: Run by the Engine for every session; it acts through the theme engine.
-HARNESS_TOOL_SERVER = str(
-    _TOOL_SERVER_IN_REPO
-    if _TOOL_SERVER_IN_REPO.exists()
-    else Path("/usr/share/osiris/harness/harness_tools.py")
-)
 
 DRAWER_BUS = "dev.osiris.HarnessDrawer"
 DRAWER_PATH = "/dev/osiris/HarnessDrawer"
@@ -925,6 +910,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self.user_css = given.user_css
+        self.make_harness = given.harness
         self.problem = "Starting the Engine..."
         #: What each Program's card is waiting on, or what went wrong, by name.
         self.program_busy: dict[str, str] = {}
@@ -2002,22 +1988,10 @@ class Application(Adw.Application):
     def engine_connected(self, connected: Connection) -> None:
         self.engine_pid = connected.pid
         engine = connected.engine
-        # A restarted service has a new password, so the Harness is rebuilt
-        # around the new connection; the next question opens a new session.
-        self.harness = Harness(
-            engine,
-            self.log,
-            self.models.default,
-            directory=self.home,
-            tools=(
-                (
-                    TOOLS,
-                    tools_command.command(self.files, sys.executable, Path(REPO)),
-                ),
-                (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
-            ),
-            auto_mode=lambda: auto_mode_on(self.files, self.home),
-        )
+        if self.harness is None:
+            self.harness = self.make_harness(engine, self.models.default)
+        else:
+            self.harness.reconnect(engine)
         self.accounts = connected.accounts
         self.skills = engine
         self.servers = engine

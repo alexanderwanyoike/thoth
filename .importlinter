@@ -33,7 +33,7 @@ ignore_imports =
     # The window shows Programs, uses Osiris's GTK helpers and the Theme's
     # terminal colours, and restarts after an upgrade, as it did in Osiris;
     # the composition root builds the helper and the upgrade checks for it.
-    thoth.ui.app -> osiris.apps.tools_command
+    thoth.bootstrap.main -> osiris.apps.tools_command
     thoth.ui.app -> osiris.programs.programs
     thoth.ui.given -> osiris.apps.user_css
     thoth.ui.given -> osiris.provision.upgrade
