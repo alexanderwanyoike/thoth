@@ -30,9 +30,11 @@ class Config:
         return self.config
 
     def edit(self, change: Callable[[dict[str, Any]], bool]) -> bool:
+        """As the real config does, True whenever a plain one is read."""
         if self.commented:
             return False
-        return change(self.config)
+        change(self.config)
+        return True
 
 
 class Shelf:
