@@ -7,23 +7,17 @@ tested.
 
 import sys
 from datetime import date
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
-for candidate in (Path("/usr/share/osiris/lib"), REPO):
-    if (candidate / "osiris").is_dir():
-        sys.path.insert(0, str(candidate))
-        break
-for candidate in (Path("/usr/share/thoth/lib"), REPO):
-    if (candidate / "thoth").is_dir():
-        sys.path.insert(0, str(candidate))
-        break
+import find_thoth
+
+find_thoth.put_on_path()
+REPO = find_thoth.REPO
+
 from osiris.apps.tools_command import folder  # noqa: E402
 from osiris.platform import RealFileSystem  # noqa: E402
 
 # The theme engine's adapter ships with the Osiris tools.
-sys.path.insert(0, str(folder(RealFileSystem(), Path(REPO))))
+sys.path.insert(0, str(folder(RealFileSystem(), REPO)))
 
 from osiris.platform import SystemIdentity, UrllibClient  # noqa: E402
 from theme_store import EngineStore  # noqa: E402

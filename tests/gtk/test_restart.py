@@ -6,11 +6,11 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-import main
 import pytest
 from osiris.platform import FakeFileSystem
 
 from thoth.conversation import Conversation
+from thoth.ui import app as main
 
 OSIRIS = Path("/usr/share/osiris/setup-ran")
 THOTH = Path("/usr/share/thoth/setup-ran")

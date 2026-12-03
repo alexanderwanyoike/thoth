@@ -154,7 +154,7 @@ class FakeApp(Adw.Application):
 
 
 def drawer():
-    import main
+    from thoth.ui import app as main
 
     window = main.Drawer(FakeApp())
     calls: list[str] = []
@@ -453,7 +453,7 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
 
     scheme = GtkSource.StyleSchemeManager.get_default().get_scheme("Adwaita-dark")
     (tmp_path / "main.py").write_text("print('tick')\n")
-    import main
+    from thoth.ui import app as main
 
     app = FakeApp()
     app.look.scheme = scheme
@@ -654,10 +654,9 @@ def test_what_is_picked_in_the_message_box_goes_with_a_message_sent_now() -> Non
 
 
 def test_tokens_in_the_message_box_follow_the_theme() -> None:
-    import main
-
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.style import token_colours
+    from thoth.ui import app as main
 
     app = FakeApp()
     app.look.theme = OBSIDIAN
@@ -672,11 +671,10 @@ def test_tokens_in_the_message_box_follow_the_theme() -> None:
 
 
 def test_the_context_ring_follows_the_theme() -> None:
-    import main
-
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.context import Slice
     from thoth.style import ring_colours
+    from thoth.ui import app as main
 
     app = FakeApp()
     app.look.theme = OBSIDIAN

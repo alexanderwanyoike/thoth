@@ -34,7 +34,7 @@ class Store:
 
 
 def page(store: Store, states: dict[str, State] | None = None):
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     return ConnectorsPage(
         read=store.read,
@@ -149,7 +149,7 @@ def test_cancel_closes_the_form_and_saves_nothing() -> None:
 
 
 def test_a_server_still_starting_is_asked_about_again_until_it_settles() -> None:
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     answers = [{}, {"wiki": State("pending")}, {"wiki": State("connected")}]
     waits: list[object] = []
@@ -168,7 +168,7 @@ def test_a_server_still_starting_is_asked_about_again_until_it_settles() -> None
 
 
 def test_a_server_that_never_starts_is_not_asked_about_for_ever() -> None:
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     asked: list[int] = []
     waits: list[object] = []
@@ -229,9 +229,8 @@ def test_a_short_state_is_shown_whole_however_narrow_the_drawer() -> None:
 
 
 def test_a_server_needing_sign_in_signs_in_from_its_row_without_a_terminal() -> None:
-    from connectors_page import ConnectorsPage
-
     from thoth.accounts import SignIn, SignInState
+    from thoth.ui.connectors_page import ConnectorsPage
 
     linear = Connector("linear", url="https://mcp.linear.app/mcp")
     started = SignIn("mcp_x", "att_1", "https://linear.app/oauth", "", False)
@@ -264,7 +263,7 @@ def test_a_server_needing_sign_in_signs_in_from_its_row_without_a_terminal() -> 
 
 def test_a_server_needing_sign_in_shows_the_button_in_place_of_its_state() -> None:
     linear = Connector("linear", url="https://mcp.linear.app/mcp")
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     shown = ConnectorsPage(
         read=Store(linear).read,

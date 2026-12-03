@@ -7,12 +7,12 @@ from pathlib import Path
 
 gi = __import__("gi")
 gi.require_version("Adw", "1")
-from canvas import Canvas  # noqa: E402
 from gi.repository import Gtk  # noqa: E402
 from osiris.programs.manifest import parse  # noqa: E402
 from osiris.programs.programs import Program  # noqa: E402
 
 from thoth.panels import Kind  # noqa: E402
+from thoth.ui.canvas import Canvas  # noqa: E402
 
 from .conftest import find, texts, widgets  # noqa: E402
 

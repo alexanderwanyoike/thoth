@@ -15,7 +15,6 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("GtkSource", "5")
 from gi.repository import GLib, Gtk, GtkSource, Pango  # noqa: E402
-from step_labels import exact_label, input_labels  # noqa: E402 - GTK first
 
 from thoth.activity import Step, elapsed, summary  # noqa: E402
 from thoth.admin import Request  # noqa: E402
@@ -35,6 +34,7 @@ from thoth.markdown import (  # noqa: E402
 )
 from thoth.proposals import Proposal  # noqa: E402
 from thoth.tasks import Progress, Task  # noqa: E402
+from thoth.ui.step_labels import exact_label, input_labels  # noqa: E402 - GTK first
 
 # Fence names as models write them, mapped to GtkSourceView's language ids.
 LANGUAGES = {

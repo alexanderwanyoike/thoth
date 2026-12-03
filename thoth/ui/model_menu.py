@@ -8,13 +8,13 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from badge import badge  # noqa: E402
 from gi.repository import Gdk, Gtk, Pango  # noqa: E402
-from list_moves import move  # noqa: E402
 
 from thoth.accounts import ModelInfo  # noqa: E402
 from thoth.engine import ModelRef  # noqa: E402
 from thoth.model_menu import in_menu_order, maker_of, narrowed  # noqa: E402
+from thoth.ui.badge import badge  # noqa: E402
+from thoth.ui.list_moves import move  # noqa: E402
 
 #: Rows shown before the list scrolls.
 ROWS = 8

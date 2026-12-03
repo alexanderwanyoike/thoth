@@ -3,10 +3,10 @@ and the person's answer."""
 
 from __future__ import annotations
 
-from form_card import FormCard
 from gi.repository import Gtk
 
 from thoth.engine import Choice, FormAnswer, FormAsked, FormField
+from thoth.ui.form_card import FormCard
 
 from .conftest import find, texts, widgets
 

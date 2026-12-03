@@ -124,8 +124,9 @@ def test_clicking_the_notification_brings_the_drawer_and_opens_its_conversation(
 def test_the_notification_reaches_the_harness_as_its_open_conversation_action() -> None:
     """The notification's default action is app.open-conversation with the
     session; the Application must have it, taking a string."""
-    import main
     from gi.repository import GLib
+
+    from thoth.ui import app as main
 
     application = main.Application()
     opened: list[str] = []

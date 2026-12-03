@@ -8,7 +8,6 @@ from dataclasses import replace
 from datetime import datetime
 
 from gi.repository import GLib, Gtk
-from render import TurnView
 
 from thoth.activity import Step
 from thoth.admin import Request
@@ -18,6 +17,7 @@ from thoth.engine import FormAsked, FormField
 from thoth.harness import Asking
 from thoth.log import Change
 from thoth.markdown import InlineStyle
+from thoth.ui.render import TurnView
 
 from .conftest import find, shown, texts, widgets
 
@@ -450,7 +450,7 @@ def test_a_skill_proposed_while_answering_has_its_card_under_the_answer() -> Non
 def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> None:
     """Like the approval card, a step's detail wraps a long line inside
     itself (#226)."""
-    from render import ActivityRecord
+    from thoth.ui.render import ActivityRecord
 
     unbroken = (
         "tools.osiris.create_theme({label:'Midnight',seed:'#ffaa00',"

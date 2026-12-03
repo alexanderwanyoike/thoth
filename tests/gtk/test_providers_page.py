@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from gi.repository import Gtk
-from providers import ProvidersPage
 
 from tests.gtk.conftest import find, now, shown, texts, widgets
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import ModelRef
+from thoth.ui.providers import ProvidersPage
 
 KEY = Method(id=None, kind="key", label="API key")
 CHATGPT = Method(id="chatgpt-token-sharing", kind="oauth", label="Sign in with ChatGPT")

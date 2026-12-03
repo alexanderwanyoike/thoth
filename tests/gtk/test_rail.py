@@ -20,7 +20,7 @@ def _point():
 
 
 def rail(jumped: list[int] | None = None):
-    from rail import Rail
+    from thoth.ui.rail import Rail
 
     shown = Rail(on_jump=(jumped if jumped is not None else []).append)
     shown.show_ticks(TICKS)

@@ -27,6 +27,19 @@ ignore_imports =
     thoth.apps.picture_tools -> osiris.apps.session_tools
     thoth.apps.picture_tools -> osiris.themes.actions
     thoth.apps.picture_tools -> osiris.themes.store
+    # The window shows Programs, uses Osiris's GTK helpers and the Theme's
+    # terminal colours, and restarts after an upgrade, as it did in Osiris.
+    thoth.ui.app -> osiris.apps.tools_command
+    thoth.ui.app -> osiris.apps.user_css
+    thoth.ui.app -> osiris.programs.programs
+    thoth.ui.app -> osiris.provision.upgrade
+    thoth.ui.canvas -> osiris.programs.programs
+    thoth.ui.look -> osiris.apps.theme_scheme
+    thoth.ui.look -> osiris.apps.user_css
+    thoth.ui.program_card -> osiris.programs.manifest
+    thoth.ui.program_card -> osiris.programs.programs
+    thoth.ui.program_history -> osiris.programs.programs
+    thoth.ui.terminal -> osiris.themes.terminal
 
 [importlinter:contract:subprocess-is-confined]
 name = Only Osiris's process adapter may spawn processes
@@ -46,6 +59,20 @@ source_modules =
     thoth
 forbidden_modules =
     gi
+# The window draws with GTK, itself and through Osiris's GTK helpers.
+ignore_imports =
+    thoth.ui.* -> gi
+    thoth.ui.app -> osiris.apps.user_css
+    thoth.ui.look -> osiris.apps.theme_scheme
+    thoth.ui.look -> osiris.apps.user_css
+
+[importlinter:contract:nothing-uses-the-window]
+name = No module uses the window
+type = protected
+protected_modules =
+    thoth.ui
+allowed_importers =
+    thoth.ui
 
 [importlinter:contract:http-is-confined]
 name = Only Osiris's HTTP adapter may open connections
@@ -194,12 +221,15 @@ protected_modules =
 allowed_importers =
     thoth.media
     thoth.bootstrap
-# Thoth's own tool servers use media's files directly today. They go
-# through media's API once the tools and media cards move them.
+# Thoth's own tool servers and the window use media's files directly today.
+# They go through media's API once the tools and media cards move them.
 ignore_imports =
     thoth.apps.harness_tools -> thoth.media.pictures
     thoth.apps.picture_tools -> thoth.media.error
     thoth.apps.picture_tools -> thoth.media.pictures
+    thoth.ui.app -> thoth.media.key
+    thoth.ui.app -> thoth.media.limit_setting
+    thoth.ui.media_section -> thoth.media.limit_setting
 
 [importlinter:contract:log-is-used-through-its-api]
 name = Only log itself and the composition root reach into log

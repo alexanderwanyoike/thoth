@@ -8,13 +8,15 @@ from pathlib import Path
 
 import pytest
 from gi.repository import Gdk, Gtk
-from sidebar import Sidebar
 
 from thoth.engine import Past
+from thoth.ui.sidebar import Sidebar
 
-from .conftest import APPS, widgets
+from .conftest import widgets
 
-SKINS = sorted((APPS / "harness" / "skins").glob("*.css"))
+SKINS = sorted(
+    (Path(__file__).resolve().parents[2] / "apps" / "harness" / "skins").glob("*.css")
+)
 MARK = Gdk.RGBA()
 MARK.parse("rgb(1,2,3)")
 

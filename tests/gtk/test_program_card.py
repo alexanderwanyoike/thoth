@@ -7,7 +7,8 @@ from pathlib import Path
 from gi.repository import Gtk
 from osiris.programs.manifest import parse
 from osiris.programs.programs import Program
-from program_card import ProgramCard
+
+from thoth.ui.program_card import ProgramCard
 
 from .conftest import find, texts, widgets
 

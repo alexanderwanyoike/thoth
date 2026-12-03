@@ -95,8 +95,8 @@ max-complexity-allowed = 15
 
 [tool.mypy]
 python_version = "3.14"
-# The window's files are scripts beside each other, not a package yet, so
-# mypy finds their imports of each other through mypy_path.
+# The launchers in apps/harness are scripts beside each other, so mypy finds
+# their shared path helper through mypy_path.
 files = ["thoth", "apps/harness", "provision", "packaging"]
 mypy_path = "apps/harness"
 strict = true

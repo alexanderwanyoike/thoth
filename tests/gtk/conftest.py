@@ -5,10 +5,8 @@ To run them by hand, see README.md.
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Callable, Iterator
-from pathlib import Path
 
 import pytest
 
@@ -21,9 +19,6 @@ except ValueError, ImportError:
     pytest.skip("GTK 4 is not available", allow_module_level=True)
 if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
-
-APPS = Path(__file__).resolve().parents[2] / "apps"
-sys.path.insert(0, str(APPS / "harness"))
 
 
 def settle(until: Callable[[], bool], seconds: float = 3.0) -> bool:

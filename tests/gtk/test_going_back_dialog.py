@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from gi.repository import Adw
-from going_back import going_back_dialog
+
+from thoth.ui.going_back import going_back_dialog
 
 LOST = "This question and its answer leave the Conversation."
 

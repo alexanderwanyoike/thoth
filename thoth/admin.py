@@ -42,7 +42,7 @@ os.execve(
 )
 """
 
-#: The helper as installed; what it does is apps/harness/askpass.py.
+#: The helper as installed; what it does is thoth/ui/askpass.py.
 HELPER_SCRIPT = f"""#!{" ".join(HELPER_ARGV[:2])}
 import runpy
 
