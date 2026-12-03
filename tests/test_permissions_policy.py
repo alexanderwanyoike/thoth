@@ -20,14 +20,15 @@ class Harness:
     def __init__(self) -> None:
         self.allowed: list[ToolRequested] = []
         self.waiting = [Allowed("ses_2", "edit", ("a.txt",))]
-        self.restarted = 0
+        self.done: list[str] = []
 
     def allow_waiting(self) -> list[Allowed]:
+        self.done.append("freed")
         allowed, self.waiting = self.waiting, []
         return allowed
 
     def restart_tools_once_idle(self) -> None:
-        self.restarted += 1
+        self.done.append("restarted")
 
     def allow_once(self, requested: ToolRequested) -> None:
         self.allowed.append(requested)
@@ -101,18 +102,28 @@ def test_the_policy_in_force_is_auto_mode_only_while_it_is_turned_on() -> None:
     assert policies.current() is ask
 
 
-def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
-    """The tool servers start again too, as they tell the model at start."""
+def test_keeping_the_choice_does_nothing_else() -> None:
+    """Kept at once, in the order the person chose, before the slow part."""
     turn, setting, harness = turning(on=True)
 
-    decisions = turn.turn(on=True)
+    turn.keep(on=True)
+
+    assert (setting.on, harness.done, len(harness.waiting)) == (True, [], 1)
+
+
+def test_auto_mode_once_on_frees_what_waits_then_restarts_the_tools() -> None:
+    turn, _, harness = turning(on=True)
+    turn.keep(on=True)
+
+    decisions = turn.apply()
 
     assert decisions == [Allowed("ses_2", "edit", ("a.txt",))]
-    assert (setting.on, harness.restarted) == (True, 1)
+    assert harness.done == ["freed", "restarted"]
 
 
-def test_turning_auto_mode_off_leaves_what_waits_to_the_person() -> None:
-    turn, setting, harness = turning(on=False)
+def test_auto_mode_once_off_leaves_what_waits_to_the_person() -> None:
+    turn, _, harness = turning(on=False)
+    turn.keep(on=False)
 
-    assert turn.turn(on=False) == []
-    assert (setting.on, harness.restarted, len(harness.waiting)) == (False, 1, 1)
+    assert turn.apply() == []
+    assert (harness.done, len(harness.waiting)) == (["restarted"], 1)
