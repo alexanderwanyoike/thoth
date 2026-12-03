@@ -15,7 +15,15 @@ from osiris.platform.processes import FakeProcesses
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Hearing
+from thoth.conversations import (
+    Ask,
+    AskingJobs,
+    Hearing,
+    Queue,
+    SendNow,
+    Stop,
+    TakeBack,
+)
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.proposals import Proposal
@@ -40,6 +48,7 @@ def given(
     reports: object | None = None,
     skill_jobs: object | None = None,
     program_reports: object | None = None,
+    asking_reports: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -49,6 +58,7 @@ def given(
         not_connected.engine, log, directory=HOME, connected=False
     )
     reports = reports or MainLoopReports()
+    asking = asking_reports or MainLoopReports()
     return Given(
         files=files,
         home=HOME,
@@ -74,6 +84,14 @@ def given(
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         program_reports=program_reports or MainLoopReports(),
+        asking_jobs=AskingJobs(
+            ask=Ask(harness, asking),
+            queue=Queue(harness, asking),
+            send_now=SendNow(harness, asking),
+            take_back=TakeBack(harness),
+            stop=Stop(harness),
+        ),
+        asking_reports=asking,
     )
 
 
@@ -337,3 +355,18 @@ def test_the_window_redraws_when_a_programs_status_changes() -> None:
     app = main.Application(FakeConnection(), given(program_reports=program_reports))
 
     assert program_reports.subscribers == [app._program_changed]
+
+
+def test_the_window_shows_what_asking_reports() -> None:
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    asking_reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
+
+    assert asking_reports.subscribers == [app._asking_changed]
