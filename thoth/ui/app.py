@@ -1450,9 +1450,7 @@ class Application(Adw.Application):
         def gather():
             pasts = harness.conversations()
             # Conversations from before the Harness moved them itself.
-            moves = misplaced(
-                pasts, log.programs_worked_on() if log else [], home, files.exists
-            )
+            moves = misplaced(pasts, log.programs_worked_on(), home, files.exists)
             for session, folder in moves:
                 harness.move(session, folder)
             moved = {session for session, _folder in moves}
