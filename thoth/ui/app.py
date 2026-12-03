@@ -1986,14 +1986,12 @@ class Application(Adw.Application):
         self.connection.run(self)
 
     def engine_connected(self, connected: Connection) -> None:
-        # With no process id to compare, a restart is the safe guess.
-        restarted = connected.pid is None or connected.pid != self.engine_pid
         self.engine_pid = connected.pid
         engine = connected.engine
         if self.harness is None:
             self.harness = self.make_harness(engine, self.models.default)
         else:
-            self.harness.reconnect(engine, restarted=restarted)
+            self.harness.reconnect(engine, restarted=connected.restarted)
         self.accounts = connected.accounts
         self.skills = engine
         self.servers = engine
