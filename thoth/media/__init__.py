@@ -3,9 +3,17 @@ limit (CONTEXT.md). Its public API is what this file exports. Its files from
 before the layers are still used directly.
 """
 
-from thoth.media.application import LimitedMaker
+from thoth.media.application import LimitedMaker, MediaSettings
 from thoth.media.domain import NotSpent
 from thoth.media.error import MediaError
-from thoth.media.ports import Limit
+from thoth.media.ports import FalKey, Limit, LimitSetting
 
-__all__ = ["Limit", "LimitedMaker", "MediaError", "NotSpent"]
+__all__ = [
+    "FalKey",
+    "Limit",
+    "LimitSetting",
+    "LimitedMaker",
+    "MediaError",
+    "MediaSettings",
+    "NotSpent",
+]
