@@ -32,7 +32,7 @@ from thoth.conversations import (
     Unread,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import PastTurn
+from thoth.engine import FormAsked, PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -622,3 +622,17 @@ def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> N
 
     assert answered == [(asking, Answer.ONCE, "")]
     assert delivered == [allowed]
+
+
+def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
+    form = FormAsked("ses_1", "que_1", ())
+    answered: list[tuple[FormAsked, dict[str, str]]] = []
+
+    def answer(asked: FormAsked, answers: dict[str, str]) -> None:
+        answered.append((asked, answers))
+
+    app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
+
+    app.answer_form(form, {"color": "blue"})
+
+    assert answered == [(form, {"color": "blue"})]
