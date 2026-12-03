@@ -1,6 +1,5 @@
 """The media module owns Media providers, Image models, pictures and the daily
-limit (CONTEXT.md). Its public API is what this file exports. Its files from
-before the layers are still used directly.
+limit (CONTEXT.md). Its public API is what this file exports.
 """
 
 from thoth.media.application import LimitedMaker, MediaSettings

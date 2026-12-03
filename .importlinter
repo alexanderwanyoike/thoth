@@ -230,8 +230,8 @@ protected_modules =
 allowed_importers =
     thoth.media
     thoth.bootstrap
-# Thoth's own tool servers and the window use media's files directly today.
-# They go through media's API once the tools and media cards move them.
+# Thoth's own tool servers still take the Pictures adapter as it is. They go
+# through media's API once Pictures splits into a use case and its ports.
 ignore_imports =
     thoth.apps.harness_tools -> thoth.media.adapters.pictures
     thoth.apps.picture_tools -> thoth.media.adapters.pictures
