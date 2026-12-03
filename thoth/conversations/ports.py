@@ -1,4 +1,4 @@
-"""What the conversations module needs from the Engine."""
+"""The Engine port for the context window."""
 
 from typing import Protocol
 

@@ -13,7 +13,7 @@ from thoth.tools import Servers, SkillDetails, Skills
 class ConnectedEngine(
     Engine, Skills, Servers, SkillDetails, Contexts, SavedRules, Requests, Protocol
 ):
-    """Each port the window asks the Engine through, which one adapter gives."""
+    """Each port the window asks the Engine through."""
 
 
 class Connection(Protocol):

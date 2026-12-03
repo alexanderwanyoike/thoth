@@ -1,4 +1,4 @@
-"""What the tools module needs from the Engine."""
+"""The Engine ports for Skills and MCP servers."""
 
 from pathlib import Path
 from typing import Protocol

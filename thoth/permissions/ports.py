@@ -1,4 +1,4 @@
-"""What the permissions module needs from the Engine."""
+"""The Engine ports for saved rules and the requests a session waits on."""
 
 from typing import Protocol
 
