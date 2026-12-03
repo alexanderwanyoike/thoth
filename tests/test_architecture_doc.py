@@ -67,11 +67,18 @@ def test_the_module_order_matches_the_doc() -> None:
 
 
 def test_each_documented_module_is_reached_only_through_its_api() -> None:
-    sections = set(contracts().sections())
-    missing = {
-        name
-        for name in documented_modules()
-        if f"importlinter:contract:{name}-is-used-through-its-api" not in sections
-    }
+    found = contracts()
+    for name in documented_modules():
+        contract = found[f"importlinter:contract:{name}-is-used-through-its-api"]
+        assert contract["protected_modules"].split() == [f"thoth.{name}.*"]
+        assert set(contract["allowed_importers"].split()) == {
+            f"thoth.{name}",
+            "thoth.bootstrap",
+        }
 
-    assert not missing
+
+def test_no_documented_module_passes_on_its_adapters() -> None:
+    found = contracts()["importlinter:contract:only-bootstrap-builds-adapters"]
+    guarded = {line.removeprefix("thoth.") for line in found["source_modules"].split()}
+
+    assert guarded == documented_modules()
