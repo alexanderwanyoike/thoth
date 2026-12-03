@@ -21,6 +21,7 @@ main loop one at a time.
 
 import os
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,7 +49,7 @@ from thoth.connectors import (
 )
 from thoth.context import slices
 from thoth.conversation import Conversation, State, Turn
-from thoth.conversations import Contexts
+from thoth.conversations import Change, Contexts
 from thoth.engine import (
     Event,
     Failed,
@@ -112,6 +113,7 @@ from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
+from thoth.unread import becomes_unread
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 
@@ -888,6 +890,8 @@ class Application(Adw.Application):
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
         self.harness: Harness = given.harness
+        self.hearing = given.hearing
+        self.reports = given.reports
         self.log = given.log
         #: The past Conversations the sidebar shows, newest first.
         self.pasts: list = []
@@ -901,6 +905,7 @@ class Application(Adw.Application):
         self.unread = given.unread
         self.user_css = given.user_css
         self._use(given.not_connected)
+        self.reports.subscribe(*self._subscribers())
         #: Whether the Engine has connected once; until then the footer says
         #: what holds it up.
         self.engine_reached = False
@@ -1102,7 +1107,7 @@ class Application(Adw.Application):
 
         def answered(decision) -> None:
             if decision is not None:
-                self._apply(decision)
+                self.reports.deliver(decision)
             self.load_history()
 
         self.background(
@@ -1690,17 +1695,13 @@ class Application(Adw.Application):
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
         on, which a restart of the drawer lost while the Engine kept them."""
-        requests, harness = self.requests, self.harness
+        requests, hearing = self.requests, self.hearing
 
-        def handled() -> list:
-            found = (harness.handle(event) for event in requests.waiting(session))
-            return [result for result in found if result is not None]
+        def heard() -> None:
+            for event in requests.waiting(session):
+                hearing.heard(event)
 
-        def shown(results: list) -> None:
-            for result in results:
-                self._apply(result)
-
-        self.background(handled, shown)
+        self.background(heard, lambda _result: None)
 
     def show_all_changes(self) -> None:
         """Every question's changes that made commits, in the order asked, read
@@ -1835,7 +1836,7 @@ class Application(Adw.Application):
 
     def _allowed_waiting(self, decisions) -> None:
         for decision in decisions:
-            self._apply(decision)
+            self.reports.deliver(decision)
 
     def _restored(self, session: str, past) -> Conversation:
         """A past Conversation with its tokens and Program cards, which
@@ -1965,9 +1966,7 @@ class Application(Adw.Application):
         self.requests: Requests = engine
 
     def engine_event(self, event: Event) -> None:
-        handled = self.harness.handle(event)
-        if handled is not None:
-            GLib.idle_add(self._apply, handled)
+        self.hearing.heard(event)
 
     def engine_unreachable(self, message: str) -> None:
         self.problem = message
@@ -1980,30 +1979,69 @@ class Application(Adw.Application):
             return self.backgrounded[session]
         return self.conversation if session == self.session else None
 
-    def _apply(self, event) -> bool:
-        conversation = self._conversation_of(event.session)
+    def _subscribers(self) -> tuple[Callable[[Change], None], ...]:
+        """The jobs that react to a change, in the order they hear it. Why the
+        order matters is in docs/ARCHITECTURE.md, under "How the window hears
+        about changes"."""
+        return (
+            self._draw,
+            self._open_web_page,
+            self._mark_unread,
+            self._notify_change,
+            self._log_steps,
+            self._end_answer,
+        )
+
+    def _looking_at(self, conversation: Conversation) -> bool:
+        return self.open and conversation is self.conversation
+
+    def _draw(self, change: Change) -> None:
+        conversation = self._conversation_of(change.session)
         if conversation is None:
-            return False
-        conversation.apply(event)
-        if isinstance(event, ToolFinished | Finished | Stopped | Failed):
-            ran = self.log.ran_by_question(event.session)
-            conversation.ran(ran[-1] if ran else [])
-        if isinstance(event, Asking | FormAsked):
-            self._waiting(event.session, conversation)
+            return
+        conversation.apply(change)
+        self.drawer.refresh()
+
+    def _open_web_page(self, change: Change) -> None:
+        conversation = self._conversation_of(change.session)
         if (
-            isinstance(event, ToolCalled)
-            and event.name == "webfetch"
+            isinstance(change, ToolCalled)
+            and change.name == "webfetch"
             and conversation is self.conversation
-            and isinstance(url := event.input.get("url"), str)
+            and isinstance(url := change.input.get("url"), str)
         ):
             self.drawer.open_page(url)
-        if isinstance(event, Finished | Stopped | Failed):
-            looking = self.open and conversation is self.conversation
-            if self.unread.ended(event, looking=looking):
-                self._notify(event.session, conversation)
-            self._ended(event.session, conversation)
-        self.drawer.refresh()
-        return False
+
+    def _mark_unread(self, change: Change) -> None:
+        conversation = self._conversation_of(change.session)
+        if conversation is not None and isinstance(change, Finished | Stopped | Failed):
+            self.unread.ended(change, looking=self._looking_at(conversation))
+
+    def _notify_change(self, change: Change) -> None:
+        """The desktop is told of a card, or of an answer that ended unread,
+        when the person is not looking; the sidebar is told of a card."""
+        conversation = self._conversation_of(change.session)
+        if conversation is None:
+            return
+        if isinstance(change, Asking | FormAsked):
+            self._waiting(change.session, conversation)
+        elif becomes_unread(change, looking=self._looking_at(conversation)):
+            self._notify(change.session, conversation)
+
+    def _log_steps(self, change: Change) -> None:
+        """The commands each question ran, as the log has them."""
+        conversation = self._conversation_of(change.session)
+        if conversation is not None and isinstance(
+            change, ToolFinished | Finished | Stopped | Failed
+        ):
+            ran = self.log.ran_by_question(change.session)
+            conversation.ran(ran[-1] if ran else [])
+            self._refresh()
+
+    def _end_answer(self, change: Change) -> None:
+        conversation = self._conversation_of(change.session)
+        if conversation is not None and isinstance(change, Finished | Stopped | Failed):
+            self._ended(change.session, conversation)
 
     def _mark_read(self, session: str) -> None:
         self.unread.read(session)

@@ -44,6 +44,16 @@ def test_an_answer_ending_unread_is_told_on_the_desktop_by_its_conversation() ->
     assert [session for session, _ in stand_in.sent] == ["ses_1"]
 
 
+def test_an_answer_ending_off_screen_is_told_on_the_desktop() -> None:
+    """The Conversation left working off screen is let go once its answer
+    ends, and the notice is still sent for it."""
+    stand_in, _ = app()
+    asked(stand_in, "make it calm")
+    stand_in.new_conversation()
+    heard(stand_in, Finished("ses_1"))
+    assert [session for session, _ in stand_in.sent] == ["ses_1"]
+
+
 def test_an_answer_the_person_watched_end_is_not_told_on_the_desktop() -> None:
     stand_in, _ = app()
     asked(stand_in, "make it calm")

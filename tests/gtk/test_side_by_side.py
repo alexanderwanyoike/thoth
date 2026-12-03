@@ -12,10 +12,12 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
+from thoth.conversations import Hearing
 from thoth.engine import Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.ui import app as main
+from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
 
 from .conftest import now
@@ -101,6 +103,12 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    stand_in.reports = MainLoopReports()
+    stand_in.reports.subscribe(*stand_in._subscribers())
+    # The tests run no main loop, so what is heard is delivered at once.
+    stand_in.hearing = Hearing(
+        harness, SimpleNamespace(report=stand_in.reports.deliver)
+    )
     stand_in.load_history = lambda: setattr(
         stand_in, "histories", stand_in.histories + 1
     )
@@ -111,10 +119,10 @@ def app() -> tuple[App, FakeEngine]:
 
 
 def heard(stand_in: App, event: Event) -> None:
-    """An event from the Engine, through the Harness to the main loop."""
-    handled = stand_in.harness.handle(event)
-    if handled is not None:
-        stand_in._apply(handled)
+    """An event from the Engine, through the use case to the window's jobs.
+    Built here, as some tests put another Harness in place first."""
+    at_once = SimpleNamespace(report=stand_in.reports.deliver)
+    Hearing(stand_in.harness, at_once).heard(event)
 
 
 def asked(stand_in: App, text: str) -> Conversation:

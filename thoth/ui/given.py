@@ -14,7 +14,7 @@ from osiris.provision.upgrade import Upgrade
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
-from thoth.ui.engine_link import Connection
+from thoth.ui.engine_link import Connection, Hears, Subscriptions
 from thoth.unread import Unread
 
 
@@ -36,3 +36,7 @@ class Given:
     harness: Harness
     #: What the window uses until the Engine connects.
     not_connected: Connection
+    #: Where the window's jobs hear of each change, on the main loop.
+    reports: Subscriptions
+    #: Hears each Engine event and reports what it changes.
+    hearing: Hears

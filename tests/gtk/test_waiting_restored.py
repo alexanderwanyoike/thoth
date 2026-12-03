@@ -41,3 +41,19 @@ def test_a_form_still_open_comes_back_as_its_card_and_answers_the_engine() -> No
     choice(card, "Deep dusk").set_active(True)
     send(card)
     assert engine.forms_answered == [("ses_9", "frm_1", {"q0": "Deep dusk"})]
+
+
+def test_what_the_engine_still_waits_on_is_heard_through_the_use_case() -> None:
+    """They are Engine events, so they reach the window's jobs the way every
+    other event does."""
+    stand_in, _engine = app()
+    asked(stand_in, "list /etc")
+    session = stand_in.harness.session or ""
+    request = ToolRequested(session, "per_1", "bash", ("ls /etc",))
+    stand_in.requests = SimpleNamespace(waiting=lambda _s: [request])
+    heard: list[object] = []
+    stand_in.hearing = SimpleNamespace(heard=heard.append)
+
+    stand_in.restore_waiting(session)
+
+    assert heard == [request]

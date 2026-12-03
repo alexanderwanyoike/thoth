@@ -1,10 +1,11 @@
 """What the window needs from its Engine connection. The composition root
 builds the connection; these are the window's own terms for it."""
 
+from collections.abc import Callable
 from typing import Protocol
 
 from thoth.accounts import Accounts
-from thoth.conversations import Contexts
+from thoth.conversations import Change, Contexts
 from thoth.engine import Engine, Event
 from thoth.permissions import Requests, SavedRules
 from thoth.tools import Servers, SkillDetails, Skills
@@ -41,4 +42,18 @@ class EngineListener(Protocol):
 class EngineLink(Protocol):
     def run(self, listener: EngineListener) -> None:
         """Tell the listener about the Engine for as long as Thoth runs."""
+        ...
+
+
+class Hears(Protocol):
+    def heard(self, event: Event) -> None:
+        """Take an event from the Engine and report what it changes."""
+        ...
+
+
+class Subscriptions(Protocol):
+    def subscribe(self, *subscribers: Callable[[Change], None]) -> None: ...
+
+    def deliver(self, change: Change) -> None:
+        """Pass a change to the subscribers now, from the main loop."""
         ...

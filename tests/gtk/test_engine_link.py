@@ -14,11 +14,13 @@ from osiris.platform.processes import FakeProcesses
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
+from thoth.conversations import Hearing
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.settings import Models
 from thoth.ui import app as main
 from thoth.ui.given import Given
+from thoth.ui.main_loop import MainLoopReports
 from thoth.unread import Unread
 
 from .conftest import settle
@@ -26,11 +28,19 @@ from .conftest import settle
 HOME = Path("/home/tester")
 
 
-def given(harness: object | None = None) -> Given:
+def given(
+    harness: object | None = None,
+    hearing: object | None = None,
+    reports: object | None = None,
+) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / "log.jsonl")
     not_connected = NotConnected()
+    harness = harness or Harness(
+        not_connected.engine, log, directory=HOME, connected=False
+    )
+    reports = reports or MainLoopReports()
     return Given(
         files=files,
         home=HOME,
@@ -42,9 +52,10 @@ def given(harness: object | None = None) -> Given:
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
-        harness=harness
-        or Harness(not_connected.engine, log, directory=HOME, connected=False),
+        harness=harness,
         not_connected=not_connected,
+        reports=reports,
+        hearing=hearing or Hearing(harness, reports),
     )
 
 
@@ -109,19 +120,47 @@ def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
     ]
 
 
-def test_each_event_goes_through_the_harness_to_the_conversation() -> None:
-    class FakeHarness:
-        def handle(self, event: str) -> str:
-            return f"handled {event}"
+def test_each_event_is_heard_through_the_use_case() -> None:
+    class FakeHearing:
+        def __init__(self) -> None:
+            self.events: list[str] = []
 
-    app = main.Application(FakeConnection(("event", "Finished")), given())
-    app.harness = FakeHarness()
-    applied: list[str] = []
-    app._apply = lambda event: applied.append(event) or False
+        def heard(self, event: str) -> None:
+            self.events.append(event)
+
+    hearing = FakeHearing()
+    app = main.Application(
+        FakeConnection(("event", "Finished")), given(hearing=hearing)
+    )
 
     app._listen()
 
-    assert settle(lambda: applied == ["handled Finished"])
+    assert hearing.events == ["Finished"]
+
+
+def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
+    """Each job hears a change on its own, in the order docs/ARCHITECTURE.md
+    gives."""
+
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(reports=reports))
+
+    assert reports.subscribers == [
+        app._draw,
+        app._open_web_page,
+        app._mark_unread,
+        app._notify_change,
+        app._log_steps,
+        app._end_answer,
+    ]
 
 
 def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
