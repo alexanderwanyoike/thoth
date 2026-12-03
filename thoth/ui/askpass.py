@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The askpass helper: sudo, run with -A, asks here for the password (ADR 0018).
 
-Installed as /usr/lib/osiris/askpass, which runs this file. It asks the running
-Harness first, which shows an admin password card in the Conversation whose
-command it is; when the Harness leaves it to the helper, it shows a dialog of
-its own naming the program that ran sudo. The password is written to sudo on
-standard output and nowhere else.
+Installed as /usr/lib/osiris/askpass, which runs thoth.bootstrap.askpass. It
+asks the running Harness first, which shows an admin password card in the
+Conversation whose command it is; when the Harness leaves it to the helper, it
+shows a dialog of its own naming the program that ran sudo. The password is
+written to sudo on standard output and nowhere else.
 
 Whom to answer and what to show is decided in thoth/admin.py, where it
 is tested; this file only asks and draws.
@@ -15,7 +15,7 @@ import os
 import sys
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
-from osiris.platform import ProcFs
+from osiris.platform.processes import Processes
 
 from thoth import admin
 from thoth.ui.admin_card import AdminCard
@@ -94,10 +94,10 @@ def ask_person(program: str, request: admin.Request) -> str | None:
     return answers[0] if answers else None
 
 
-def main() -> int:
-    prompt = sys.argv[1] if len(sys.argv) > 1 else ""
+def answer(processes: Processes, prompt: str) -> int:
+    """Write the password for sudo, or fail so sudo does not run."""
     password = admin.helper_answer(
-        ProcFs(),
+        processes,
         os.getpid(),
         ask_harness=lambda request: ask_harness(request, prompt),
         ask_person=ask_person,
@@ -107,7 +107,3 @@ def main() -> int:
     sys.stdout.write(password + "\n")
     sys.stdout.flush()
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

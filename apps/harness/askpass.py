@@ -15,7 +15,7 @@ import find_thoth
 
 find_thoth.put_on_path()
 
-from thoth.ui.askpass import main
+from thoth.bootstrap.askpass import main
 
 if __name__ == "__main__":
     sys.exit(main())
