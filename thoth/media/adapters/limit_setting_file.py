@@ -2,7 +2,7 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
-from thoth.media.limit_setting import daily_limit, set_daily_limit
+from thoth.media.adapters.limit_setting import daily_limit, set_daily_limit
 
 
 class FileLimitSetting:

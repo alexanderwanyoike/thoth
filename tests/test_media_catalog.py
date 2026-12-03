@@ -8,7 +8,7 @@ import pytest
 from osiris.platform import FakeHttpClient, HttpError
 from osiris.platform.http import Body
 
-from thoth.media.catalog import CATALOG, FalCatalog
+from thoth.media.adapters.catalog import CATALOG, FalCatalog
 from thoth.media.domain.error import MediaError
 from thoth.media.domain.image_model import ImageModel
 

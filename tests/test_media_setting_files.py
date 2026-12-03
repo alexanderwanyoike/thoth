@@ -5,9 +5,9 @@ from pathlib import Path
 from osiris.platform import FakeFileSystem
 
 from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.key import KEY_FILE
+from thoth.media.adapters.limit_setting import LIMIT_FILE
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.media.key import KEY_FILE
-from thoth.media.limit_setting import LIMIT_FILE
 
 HOME = Path("/home/tester")
 

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
+from thoth.media.adapters.key import fal_key
 from thoth.media.domain import NotSpent
-from thoth.media.key import fal_key
 from thoth.media.ports.image_maker import ImageMaker
 
 

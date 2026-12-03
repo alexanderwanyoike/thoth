@@ -6,7 +6,7 @@ from pathlib import Path
 
 from osiris.platform import FakeFileSystem
 
-from thoth.media import key as media_key
+from thoth.media.adapters import key as media_key
 
 HOME = Path("/home/tester")
 KEY_PATH = HOME / ".config/osiris/media/fal-key"

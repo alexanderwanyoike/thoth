@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem
 
+from thoth.media.adapters.limit import DailyLimit
 from thoth.media.domain.error import MediaError
-from thoth.media.limit import DailyLimit
 
 USAGE = Path("/home/tester/.config/osiris/media/images")
 MONDAY = date(2026, 11, 23)

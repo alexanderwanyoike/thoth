@@ -17,12 +17,12 @@ from osiris.themes.store import ThemeStore
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import LimitedMaker
-from thoth.media.catalog import FalCatalog
-from thoth.media.connected import ConnectedFal
-from thoth.media.fal import FalImages
-from thoth.media.key import fal_key
-from thoth.media.limit import todays_limit
-from thoth.media.pictures import Pictures
+from thoth.media.adapters.catalog import FalCatalog
+from thoth.media.adapters.connected import ConnectedFal
+from thoth.media.adapters.fal import FalImages
+from thoth.media.adapters.key import fal_key
+from thoth.media.adapters.limit import todays_limit
+from thoth.media.adapters.pictures import Pictures
 from thoth.proposals import SKILLS
 from thoth.trust import auto_mode_on
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
-from thoth.media.key import fal_key, remove_fal_key, save_fal_key
+from thoth.media.adapters.key import fal_key, remove_fal_key, save_fal_key
 
 
 class FileFalKey:

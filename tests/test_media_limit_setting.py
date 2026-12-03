@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem, RealFileSystem
 
-from thoth.media.limit_setting import (
+from thoth.media.adapters.limit_setting import (
     LIMIT_FILE,
     daily_limit,
     set_daily_limit,

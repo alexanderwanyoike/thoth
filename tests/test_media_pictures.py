@@ -7,7 +7,7 @@ from pathlib import Path
 from osiris.platform import FakeFileSystem
 
 from tests.test_picture_theme_tool import Catalog
-from thoth.media.pictures import Pictures, keep_picture
+from thoth.media.adapters.pictures import Pictures, keep_picture
 
 HOME = Path("/home/tester")
 FOLDER = HOME / "Pictures/Osiris"

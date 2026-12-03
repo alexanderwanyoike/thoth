@@ -14,7 +14,7 @@ from osiris.themes import actions
 from osiris.themes.store import ThemeStore
 
 from thoth.media import MediaError
-from thoth.media.pictures import Pictures
+from thoth.media.adapters.pictures import Pictures
 
 TOLD = """\
 When the person describes a picture for their desktop, make_picture_theme
