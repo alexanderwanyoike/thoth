@@ -86,6 +86,7 @@ type = forbidden
 source_modules =
     thoth.ui.asking_presenter
     thoth.ui.changes_presenter
+    thoth.ui.history_presenter
     thoth.ui.placement
     thoth.ui.program_card_view
 forbidden_modules =

@@ -2,17 +2,16 @@
 Quiet on purpose: no counts or previews, only a spinner while Osiris works
 and a dot for an answer not yet seen.
 
-The grouping is decided in thoth/history.py, where it is tested.
+What it shows is decided in thoth/ui/history_presenter.py, where it is
+tested.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 
 from gi.repository import Gtk, Pango
 
-from thoth.engine import Past
-from thoth.history import Project
-from thoth.status import Status
+from thoth.ui.history_presenter import ConversationRow, SidebarView
 
 #: How far a Conversation is set in under its Project.
 INDENT = 26
@@ -43,20 +42,14 @@ class Sidebar(Gtk.Box):
                 child=self.list, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER
             )
         )
-        self.show_history([], [], None, {})
+        self.show_history(SidebarView((), ()))
 
-    def show_history(
-        self,
-        projects: list[Project],
-        loose: list[Past],
-        current: str | None,
-        statuses: Mapping[str, Status],
-    ) -> None:
+    def show_history(self, view: SidebarView) -> None:
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
-        if projects:
+        if view.projects:
             self._heading("Projects")
-            for project in projects:
+            for project in view.projects:
                 row = self._row(project.name, icon="folder-symbolic", action=None)
                 start = Gtk.Button(
                     icon_name="list-add-symbolic",
@@ -67,12 +60,12 @@ class Sidebar(Gtk.Box):
                     "clicked", lambda _b, f=project.folder: self._on_new_in(f)
                 )
                 row.get_child().append(start)
-                for past in project.conversations:
-                    self._conversation(past, current, statuses, indent=INDENT)
-        if loose:
+                for conversation in project.conversations:
+                    self._conversation(conversation, indent=INDENT)
+        if view.loose:
             self._heading("Conversations")
-            for past in loose:
-                self._conversation(past, current, statuses, indent=0)
+            for conversation in view.loose:
+                self._conversation(conversation, indent=0)
 
     def _row(
         self, text: str, *, icon: str | None, action: str | None, indent: int = 0
@@ -102,18 +95,11 @@ class Sidebar(Gtk.Box):
         row.add_css_class("harness-sidebar-heading")
         self.list.append(row)
 
-    def _conversation(
-        self,
-        past: Past,
-        current: str | None,
-        statuses: Mapping[str, Status],
-        *,
-        indent: int,
-    ) -> None:
-        title = past.title or "Untitled"
-        row = self._row(title, icon=None, action=past.session, indent=indent)
-        status = statuses.get(past.session)
-        if status is Status.DONE:
+    def _conversation(self, conversation: ConversationRow, *, indent: int) -> None:
+        title, session = conversation.title, conversation.session
+        row = self._row(title, icon=None, action=session, indent=indent)
+        status = conversation.status
+        if conversation.unread:
             row.get_child().get_first_child().add_css_class("harness-unread")
         if status is not None:
             shown = Gtk.Label(label=status.value, valign=Gtk.Align.CENTER)
@@ -122,8 +108,8 @@ class Sidebar(Gtk.Box):
             row.get_child().append(shown)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, act in (
-            ("Archive", lambda: self._on_archive(past.session)),
-            ("Delete…", lambda: self._on_delete(past.session, title)),
+            ("Archive", lambda: self._on_archive(session)),
+            ("Delete…", lambda: self._on_delete(session, title)),
         ):
             choice = Gtk.Button(label=label)
             choice.add_css_class("flat")
@@ -136,7 +122,7 @@ class Sidebar(Gtk.Box):
         )
         more.add_css_class("flat")
         row.get_child().append(more)
-        if past.session == current:
+        if conversation.current:
             self.list.select_row(row)
 
     def _activated(self, _list, row) -> None:

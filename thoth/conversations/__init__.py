@@ -6,18 +6,46 @@ docs/ARCHITECTURE.md.
 """
 
 from thoth.conversations.application import (
+    Archive,
     Ask,
     AskingJobs,
+    Delete,
     Hearing,
+    HistoryJobs,
+    LoadHistory,
+    OpenPast,
     Queue,
     SendNow,
     Stop,
     TakeBack,
+    Unread,
 )
-from thoth.conversations.domain import AskingChange, Change, NotSent, Queued, Sent
-from thoth.conversations.ports import AskingReports, Asks, Contexts, Handles, Reports
+from thoth.conversations.domain import (
+    AskingChange,
+    Change,
+    HistoryRead,
+    NotSent,
+    Queued,
+    Sent,
+    becomes_unread,
+)
+from thoth.conversations.ports import (
+    Archives,
+    AskingReports,
+    Asks,
+    Contexts,
+    Deletes,
+    Handles,
+    PastConversations,
+    Reports,
+    Resumes,
+    UnreadRecord,
+    WorkedOn,
+)
 
 __all__ = [
+    "Archive",
+    "Archives",
     "Ask",
     "AskingChange",
     "AskingJobs",
@@ -25,14 +53,26 @@ __all__ = [
     "Asks",
     "Change",
     "Contexts",
+    "Delete",
+    "Deletes",
     "Handles",
     "Hearing",
+    "HistoryJobs",
+    "HistoryRead",
+    "LoadHistory",
     "NotSent",
+    "OpenPast",
+    "PastConversations",
     "Queue",
     "Queued",
     "Reports",
+    "Resumes",
     "SendNow",
     "Sent",
     "Stop",
     "TakeBack",
+    "Unread",
+    "UnreadRecord",
+    "WorkedOn",
+    "becomes_unread",
 ]

@@ -70,6 +70,9 @@ ignore = [
 [tool.ruff.lint.isort]
 # One import statement per module, with its renamed names in it too.
 combine-as-imports = true
+# Without this, ruff sorts an import of a Thoth module not written yet with
+# the third-party imports, so a red test commit and its green one disagree.
+known-first-party = ["thoth"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

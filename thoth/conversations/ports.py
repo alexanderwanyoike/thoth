@@ -1,11 +1,13 @@
-"""The Engine port for the context window, and the ports that hear the
-Engine and report what changed."""
+"""The Engine port for the context window, the ports that hear the Engine
+and report what changed, the history, and the record of unread
+Conversations."""
 
+from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change
-from thoth.engine import Event
+from thoth.engine import Event, Past, PastTurn
 from thoth.picker import Reference
 
 
@@ -36,6 +38,41 @@ class Asks(Protocol):
     def withdraw(self, message: str) -> None: ...
 
     def stop(self) -> None: ...
+
+
+class PastConversations(Protocol):
+    """The Harness, as the history uses it."""
+
+    def conversations(self) -> list[Past]: ...
+
+    def move(self, session: str, folder: Path) -> None: ...
+
+
+class Archives(Protocol):
+    def archive(self, session: str) -> None: ...
+
+
+class Deletes(Protocol):
+    def delete(self, session: str) -> None: ...
+
+
+class Resumes(Protocol):
+    def resume(self, session: str) -> list[PastTurn]: ...
+
+
+class WorkedOn(Protocol):
+    def programs_worked_on(self) -> list[tuple[str, str]]:
+        """Each session that changed a Program, and the first Program it
+        changed."""
+        ...
+
+
+class UnreadRecord(Protocol):
+    """Where the unread Conversations are kept between runs."""
+
+    def sessions(self) -> frozenset[str]: ...
+
+    def keep(self, sessions: frozenset[str]) -> None: ...
 
 
 class AskingReports(Protocol):

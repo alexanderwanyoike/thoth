@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from gi.repository import Gdk, Gtk
 
-from thoth.engine import Past
+from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar import Sidebar
 
 from .conftest import widgets
@@ -39,10 +39,7 @@ def menu_buttons() -> list[Gtk.Button]:
         on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
     )
     widget.show_history(
-        [],
-        [Past("ses_a", "Make me a calm theme", Path("/home/tester"), 1)],
-        None,
-        {},
+        SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))
     )
     more = next(w for w in widgets(widget) if isinstance(w, Gtk.MenuButton))
     return [w for w in widgets(more.get_popover()) if isinstance(w, Gtk.Button)]

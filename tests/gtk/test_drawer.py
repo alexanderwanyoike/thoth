@@ -10,6 +10,7 @@ from gi.repository import Adw, GLib, Gtk
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversation import Conversation
 from thoth.settings import Models
+from thoth.ui.history_presenter import ConversationRow, SidebarView
 
 from .conftest import texts, widgets
 
@@ -394,7 +395,7 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
 
     window, _ = drawer()
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
-    window.show_history([], [past])
+    window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     row = window.sidebar.list.get_row_at_index(2)
     window.sidebar.list.emit("row-activated", row)
     assert window.app.opened == ["ses_theme"]
@@ -482,7 +483,7 @@ def test_in_a_narrow_drawer_choosing_a_conversation_folds_the_list_away() -> Non
     for _ in range(250):
         context.iteration(False)
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
-    window.show_history([], [past])
+    window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     window.sidebar_toggle.set_active(True)
     window.sidebar.list.emit("row-activated", window.sidebar.list.get_row_at_index(2))
     assert window.app.opened == ["ses_theme"]
