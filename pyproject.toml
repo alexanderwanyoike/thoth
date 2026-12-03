@@ -111,8 +111,8 @@ ignore_missing_imports = true
 module = ["cairo"]
 ignore_missing_imports = true
 
-# Osiris's theme engine is not in the osiris package; the window finds it
-# on the machine at run time.
+# Osiris's theme engine, and the adapter Osiris's tools use for it, are not in
+# the osiris package; the window finds them on the machine at run time.
 [[tool.mypy.overrides]]
 module = ["engine", "theme_store"]
 ignore_missing_imports = true
