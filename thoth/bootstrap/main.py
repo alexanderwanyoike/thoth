@@ -1,6 +1,5 @@
 """Builds Thoth and starts it. The launcher in apps/harness calls main()."""
 
-import os
 import sys
 import time
 
@@ -45,7 +44,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         home=home,
         runner=runner,
         processes=ProcFs(),
-        uid=os.getuid(),
+        uid=identity.uid,
         models=load_models(files, home),
         unread=Unread(files, home),
         upgrades=watched_upgrades(files),
