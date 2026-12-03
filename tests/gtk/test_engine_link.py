@@ -130,3 +130,11 @@ def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
     app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
 
     assert isinstance(app.connection, EngineConnection)
+
+
+def test_the_window_acts_for_the_user_the_identity_names() -> None:
+    """Admin requests are checked against this uid, so it comes through the
+    Identity port like the home folder."""
+    app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
+
+    assert app.uid == 4321
