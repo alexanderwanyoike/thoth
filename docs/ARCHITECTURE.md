@@ -24,7 +24,7 @@ at a time, and every PR that moves code updates the table below.
 | `media` | Not yet |
 | `log` | Not yet |
 | `engine` | Not yet |
-| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card has a presenter with no GTK, which a contract holds; the other views and presenters are not split yet |
+| `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card has a presenter whose module imports no GTK, which a contract holds, but the package's `__init__` sets the GTK versions, so its test runs with the GTK tests; the other views and presenters are not split yet |
 | `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection, the stand-in connection and the Harness, on the stand-in Engine until the Engine connects; each connect gives the Harness the new Engine ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
 | The report ports | Partly: the Engine's events reach the window through the conversations module's report port, and a Program's status through the programs module's, each by the GLib adapter; the other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
@@ -130,9 +130,10 @@ to look again.
 ## How the window hears about changes
 
 - Each module has a report port. A use case reports changes through it, and
-  never calls the window. Today the conversations module has one. Its
-  Hearing use case takes each Engine event through the Harness and reports
-  what the Harness makes of it.
+  never calls the window. Today the conversations and programs modules have
+  one. The Hearing use case takes each Engine event through the Harness and
+  reports what the Harness makes of it, and ProgramJobs reports each change
+  of a Program card's status.
 - Each job that reacts to a change is its own subscriber. In the window
   they are drawing, the web page, unread, notices and the log, in that
   order, and then ending the answer. Drawing comes first, as the others
