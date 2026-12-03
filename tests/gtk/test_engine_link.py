@@ -40,8 +40,10 @@ from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     Allowed,
+    Answer,
     AnswerApproval,
     AnswerForm,
+    Asking,
     AskThePerson,
     AutoMode,
     PermissionJobs,
@@ -587,3 +589,36 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
         then(work())
     assert done == ["kept True", "applied"]
     assert reports.delivered == [allowed]
+
+
+def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
+    delivered: list[object] = []
+    reports = SimpleNamespace(
+        deliver=delivered.append, subscribe=lambda *_subscribers: None
+    )
+    app = main.Application(
+        FakeConnection(), given(permission_jobs=jobs, reports=reports)
+    )
+    app.background = lambda work, then: then(work())
+    app.drawer = Drawer()
+    app.load_history = lambda: None
+    return app, delivered
+
+
+def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> None:
+    asking = Asking("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+    allowed = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    answered: list[tuple[Asking, Answer, str]] = []
+
+    def answer(asked: Asking, how: Answer, reply: str) -> Allowed:
+        answered.append((asked, how, reply))
+        return allowed
+
+    app, delivered = answering_window(
+        SimpleNamespace(approval=SimpleNamespace(answer=answer))
+    )
+
+    app.answer_card(asking, Answer.ONCE, "")
+
+    assert answered == [(asking, Answer.ONCE, "")]
+    assert delivered == [allowed]
