@@ -23,7 +23,7 @@ def test_starting_in_a_folder_opens_a_new_conversation_there(tmp_path: Path) -> 
 
 def test_starting_in_a_folder_brings_the_drawer_out(tmp_path: Path) -> None:
     stand_in, _ = app()
-    stand_in.open = False
+    stand_in.placement.open = False
     stand_in.unread_sessions = frozenset()
     stand_in.start_in(tmp_path)
     assert stand_in.open is True

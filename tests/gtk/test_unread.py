@@ -22,7 +22,7 @@ def test_an_answer_ending_off_screen_leaves_its_conversation_unread() -> None:
 def test_an_answer_ending_on_screen_with_the_drawer_put_away_is_unread() -> None:
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     assert stand_in.unread.sessions() == frozenset({"ses_1"})
 
@@ -39,7 +39,7 @@ def test_an_answer_ending_unread_is_told_on_the_desktop_by_its_conversation() ->
     notification rather than piling up."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     assert [session for session, _ in stand_in.sent] == ["ses_1"]
 
@@ -99,7 +99,7 @@ def test_bringing_the_drawer_back_to_an_unread_conversation_marks_it_read() -> N
     drawer puts it in front of the person."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     stand_in.toggle()
     assert stand_in.unread.sessions() == frozenset()
@@ -112,7 +112,7 @@ def test_bringing_the_drawer_back_to_an_unread_conversation_redraws_the_sidebar(
     """So its dot goes."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     histories = stand_in.histories
     stand_in.toggle()
@@ -124,7 +124,7 @@ def test_clicking_the_notification_brings_the_drawer_and_opens_its_conversation(
 ):
     stand_in = answered_off_screen()
     stand_in.engine.past = [PastTurn("make it calm", "Calmer now.", GPT)]
-    stand_in.open = False
+    stand_in.placement.open = False
     stand_in.open_conversation("ses_1")
     assert stand_in.open
     assert stand_in.session == "ses_1"
@@ -155,7 +155,7 @@ def test_clicking_the_notification_of_the_conversation_on_screen_marks_it_read()
     drawer back to it."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     stand_in.open_conversation("ses_1")
     assert stand_in.open

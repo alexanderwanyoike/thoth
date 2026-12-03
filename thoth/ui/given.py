@@ -17,6 +17,7 @@ from thoth.log import HarnessLog
 from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
+from thoth.ui.placement import Extension
 from thoth.ui.program_work import ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
@@ -57,3 +58,5 @@ class Given:
     program_jobs: ProgramWork
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
+    #: The Cinnamon extension, which places the window.
+    extension: Extension

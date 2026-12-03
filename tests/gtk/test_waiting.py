@@ -19,7 +19,7 @@ def test_a_conversation_waiting_for_the_person_says_so() -> None:
 def test_a_conversation_starting_to_wait_unseen_is_told_on_the_desktop() -> None:
     stand_in, _ = app()
     asked(stand_in, "list /etc")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, ToolRequested("ses_1", "per_1", "shell", ("ls /etc",)))
     assert [session for session, _ in stand_in.sent] == ["ses_1"]
 
