@@ -211,8 +211,9 @@ today.
 - **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
   returns 6 per function, in ruff.
 - **No switched-off check without a reason:** every `noqa`, `type: ignore`
-  and `pragma: no cover` has its reason on the line above, after `# Why:`.
-  noqaexplain fails CI on one without. A rule that does not apply to a whole
+  and `pragma: no cover`, in any spelling ruff or mypy obey, has its reason
+  on the nearest line above, after `# Why:`, in at least 10 characters.
+  noqaexplain fails CI on one without, so a reason fits on one line. A rule that does not apply to a whole
   file goes in ruff's per-file exceptions, with the reason beside it.
 - **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
   so reviews hold the line until the copies are gone.
