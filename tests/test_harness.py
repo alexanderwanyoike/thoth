@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1180,3 +1181,36 @@ def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> No
     assert waited
     assert stand_in.sent == []
     assert engine.sent == [("ses_1", "hello")]
+
+
+def test_questions_held_until_the_engine_connects_go_to_one_session() -> None:
+    """A second question asked while the first waits goes on its own
+    thread; both are let go at once, and only one may open the session."""
+    engine = FakeEngine()
+    subject = Harness(
+        FakeEngine(),
+        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
+        GPT,
+        directory=HOME,
+        connected=False,
+    )
+    original_start = engine.start
+
+    def slow_start(*args: object, **kwargs: object) -> str:
+        time.sleep(0.05)
+        return original_start(*args, **kwargs)
+
+    engine.start = slow_start
+    asking = [
+        threading.Thread(target=subject.ask, args=(text,), daemon=True)
+        for text in ("first", "second")
+    ]
+    for thread in asking:
+        thread.start()
+
+    subject.reconnect(engine, restarted=True)
+    for thread in asking:
+        thread.join(timeout=5)
+
+    assert len(engine.started) == 1
+    assert sorted(session for session, _ in engine.sent) == ["ses_1", "ses_1"]
