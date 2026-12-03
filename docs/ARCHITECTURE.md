@@ -19,7 +19,7 @@ at a time, and every PR that moves code updates the table below.
 | `conversations` | Partly: its Engine port for the context window, and the Hearing use case with its report port |
 | `programs` | Not yet |
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on |
-| `tools` | Partly: its Engine ports for Skills, their details and the MCP servers |
+| `tools` | Partly: reading, choosing, keeping and declining skills, and reading, saving and removing connectors, are use cases with repository ports for the Engine's config, the person's skill files and the decisions in the log; Thoth's own tool servers are still in `thoth/apps` |
 | `accounts` | Not yet |
 | `media` | Not yet |
 | `log` | Not yet |
