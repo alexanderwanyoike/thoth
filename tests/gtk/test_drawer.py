@@ -334,7 +334,7 @@ def test_editing_a_waiting_message_puts_it_back_in_the_composer() -> None:
 
 def test_stop_keeps_waiting_messages_in_the_composer_and_sends_none() -> None:
     window = waiting_drawer()
-    window.send.emit("clicked")
+    window.composer.send.emit("clicked")
     buffer = window.entry.get_buffer()
     text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
     assert (window.app.stopped, window.app.unqueued) == (1, ["msg_2"])
@@ -357,7 +357,7 @@ def test_the_composer_takes_more_than_one_line_and_sends_it() -> None:
     window, _ = drawer()
     assert isinstance(window.entry, Gtk.TextView)
     window.entry.get_buffer().set_text("first line\nsecond line")
-    window.send.emit("clicked")
+    window.composer.send.emit("clicked")
     assert window.app.asked == ["first line\nsecond line"]
     assert window.entry.get_buffer().get_char_count() == 0
 
@@ -514,10 +514,10 @@ def test_while_osiris_works_a_message_can_be_sent_now() -> None:
     window, _ = drawer()
     window.app.conversation.asked("count to sixty")
     window.refresh()
-    assert window.send_now.get_visible()
-    assert "stop" in window.send_now.get_tooltip_text().lower()
+    assert window.composer.send_now.get_visible()
+    assert "stop" in window.composer.send_now.get_tooltip_text().lower()
     window.entry.get_buffer().set_text("stop, count to ten")
-    window.send_now.emit("clicked")
+    window.composer.send_now.emit("clicked")
     buffer = window.entry.get_buffer()
     assert window.app.sent_now == ["stop, count to ten"]
     assert buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False) == ""
@@ -526,7 +526,7 @@ def test_while_osiris_works_a_message_can_be_sent_now() -> None:
 def test_with_nothing_working_there_is_nothing_to_cut_into() -> None:
     window, _ = drawer()
     window.refresh()
-    assert not window.send_now.get_visible()
+    assert not window.composer.send_now.get_visible()
 
 
 def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
@@ -914,16 +914,16 @@ def test_opening_the_model_menu_lists_the_models_the_accounts_reach() -> None:
         providers=lambda: [Provider("openai", "OpenAI", (), True)],
     )
     window.present()
-    window.model_menu.set_active(True)
-    rows = [row.model.name for row in window.model_list.list]
+    window.composer.model_menu.set_active(True)
+    rows = [row.model.name for row in window.composer.model_list.list]
     assert rows == ["GPT-6 Sol", "Big Pickle"]
-    assert "OpenAI" in texts(window.model_list)
+    assert "OpenAI" in texts(window.composer.model_list)
     # The popover maps on the main loop; with no window manager under Xvfb
     # no window is active, so ask the popover which widget it focuses.
     context = GLib.MainContext.default()
     while context.pending():
         context.iteration(False)
-    search = window.model_list.search
+    search = window.composer.model_list.search
     focused = search.get_root().get_focus()
     assert focused is not None and (focused is search or focused.is_ancestor(search))
 
@@ -932,9 +932,9 @@ def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     window.hidden()
-    assert not window.model_menu.get_active()
+    assert not window.composer.model_menu.get_active()
 
 
 def test_allow_everything_sits_beside_the_message_box_and_turns_auto_mode() -> None:
@@ -942,10 +942,10 @@ def test_allow_everything_sits_beside_the_message_box_and_turns_auto_mode() -> N
     window, _ = drawer()
     turned: list[bool] = []
     window.app.set_auto_mode = turned.append
-    switch = window.allow_everything
+    switch = window.composer.allow_everything
     assert not switch.get_active()
-    assert "Allow everything" in texts(window.allow_line)
-    assert "sudo" in window.allow_line.get_tooltip_text()
+    assert "Allow everything" in texts(window.composer.allow_line)
+    assert "sudo" in window.composer.allow_line.get_tooltip_text()
     switch.set_active(True)
     assert turned == [True]
 
@@ -957,7 +957,7 @@ def test_allow_everything_follows_a_change_made_in_settings() -> None:
     window.app.set_auto_mode = turned.append
     window.app.in_auto_mode = True
     window.refresh()
-    assert window.allow_everything.get_active()
+    assert window.composer.allow_everything.get_active()
     assert turned == []
 
 
@@ -970,10 +970,10 @@ def test_a_drawer_minimised_by_the_desktop_closes_the_model_menu() -> None:
 
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     minimised = SimpleNamespace(get_state=lambda: Gdk.ToplevelState.MINIMIZED)
     window._surface_state(minimised, None)
-    assert not window.model_menu.get_active()
+    assert not window.composer.model_menu.get_active()
 
 
 def test_a_drawer_shown_again_leaves_the_model_menu_alone() -> None:
@@ -983,15 +983,15 @@ def test_a_drawer_shown_again_leaves_the_model_menu_alone() -> None:
 
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     window._surface_state(SimpleNamespace(get_state=lambda: Gdk.ToplevelState(0)), None)
-    assert window.model_menu.get_active()
+    assert window.composer.model_menu.get_active()
 
 
 def test_allow_everything_sits_next_to_the_model_menu() -> None:
     """As decided on #228: beside the model menu, under the message box."""
     window, _ = drawer()
-    assert window.allow_line.get_next_sibling() is window.model_menu
+    assert window.composer.allow_line.get_next_sibling() is window.composer.model_menu
 
 
 def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
@@ -1003,14 +1003,14 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     pickle = ModelInfo(ModelRef("opencode", "big-pickle"), "Big Pickle")
     window, _ = drawer()
     window.present()
-    window.model_list.show_models(
+    window.composer.model_list.show_models(
         [pickle], pickle.ref, {"opencode": "OpenCode Console"}
     )
     context = GLib.MainContext.default()
     while context.pending():
         context.iteration(False)
-    popover = window.model_menu.get_popover()
-    composer = window.model_menu.get_parent().get_parent()
+    popover = window.composer.model_menu.get_popover()
+    composer = window.composer.model_menu.get_parent().get_parent()
     assert popover.get_halign() == Gtk.Align.END
-    width = window.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()

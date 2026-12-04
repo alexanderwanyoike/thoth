@@ -78,13 +78,8 @@ class Drawer(Gtk.ApplicationWindow):
         composer = self.composer = Composer(
             app, on_refresh=self.refresh, on_providers=self.show_providers
         )
-        # The window's parts as the application and the tests reach them.
+        # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker
-        self.model_label, self.model_list = composer.model_label, composer.model_list
-        self.model_menu = composer.model_menu
-        self.send, self.send_now = composer.send, composer.send_now
-        self.allow_everything = composer.allow_everything
-        self._allowing, self.allow_line = composer.allowing, composer.allow_line
 
         self.footer = Gtk.Label(xalign=0, wrap=True)
         self.footer.add_css_class("harness-meta")
@@ -267,7 +262,7 @@ class Drawer(Gtk.ApplicationWindow):
     def hidden(self) -> None:
         """Put away what floats beside the drawer, which would otherwise stay
         on the desktop without it."""
-        self.model_menu.popdown()
+        self.composer.model_menu.popdown()
 
     def _chosen(self, act, *args) -> None:
         """Act on a choice in the sidebar; narrow, the list then folds away."""
@@ -332,9 +327,6 @@ class Drawer(Gtk.ApplicationWindow):
 
     def refresh(self, restyle: bool = False) -> None:
         conversation, look = self.app.conversation, self.app.look
-        # Settings may have turned it; following is not turning it again.
-        with self.allow_everything.handler_block(self._allowing):
-            self.allow_everything.set_active(self.app.in_auto_mode)
         if restyle:
             self._restyle_colours()
         self.transcript.draw(
@@ -344,14 +336,12 @@ class Drawer(Gtk.ApplicationWindow):
             look.scheme,
             restyle=restyle,
         )
-        busy = conversation.busy
-        self.send.set_icon_name(
-            "media-playback-stop-symbolic" if busy else "go-up-symbolic"
-        )
-        self.send.set_tooltip_text("Stop" if busy else "Ask")
-        self.send_now.set_visible(busy)
         self.title.set_text(conversation.title or UNTITLED)
-        self.model_label.set_text(conversation.model_label(self.app.models.default))
+        self.composer.show_state(
+            busy=conversation.busy,
+            model=conversation.model_label(self.app.models.default),
+            auto_mode=self.app.in_auto_mode,
+        )
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)
         self.transcript.follow()

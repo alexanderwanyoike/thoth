@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
     from thoth.ui.app import Application
 
+
 #: What Allow everything does, said where it is switched.
 ALLOW_EVERYTHING = (
     "Osiris goes ahead without asking, unless one of your rules "
@@ -113,6 +114,19 @@ class Composer(Gtk.Box):
             anchor=self,
             on_open=lambda _sign: self._app.refresh_offers(),
         )
+
+    def show_state(self, *, busy: bool, model: str, auto_mode: bool) -> None:
+        """Send is Stop while Osiris works, when Send now shows too; the model
+        in use and Allow everything as they are now."""
+        # Settings may have turned it; following is not turning it again.
+        with self.allow_everything.handler_block(self.allowing):
+            self.allow_everything.set_active(auto_mode)
+        self.send.set_icon_name(
+            "media-playback-stop-symbolic" if busy else "go-up-symbolic"
+        )
+        self.send.set_tooltip_text("Stop" if busy else "Ask")
+        self.send_now.set_visible(busy)
+        self.model_label.set_text(model)
 
     def draft(self, text: str) -> None:
         """Write a request in the input, for the person to read and send,
