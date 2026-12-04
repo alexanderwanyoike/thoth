@@ -278,7 +278,7 @@ def test_admin_requests_are_checked_against_the_user_the_identity_names() -> Non
     """The uid comes through the Identity port like the home folder."""
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
-    assert vars(app.admin_requests)["_uid"] == 4321
+    assert vars(vars(app.admin_cards)["_requests"])["_uid"] == 4321
 
 
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:

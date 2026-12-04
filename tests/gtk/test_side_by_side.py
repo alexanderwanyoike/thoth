@@ -54,6 +54,7 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
+from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
@@ -124,7 +125,6 @@ def app() -> tuple[App, FakeEngine]:
         home=HOME,
         conversation=Conversation(),
         backgrounded={},
-        admin_cards={},
         approvals={},
         forms={},
         drawer=FakeDrawer(),
@@ -201,11 +201,18 @@ def app() -> tuple[App, FakeEngine]:
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),
     )
-    stand_in.admin_requests = AdminRequests(
-        FakeProcesses({}),
-        SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
-        log,
-        uid=1000,
+    stand_in.admin_cards = AdminCards(
+        AdminRequests(
+            FakeProcesses({}),
+            SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
+            log,
+            uid=1000,
+        ),
+        lambda _invocation: None,
+        engine_pid=lambda: None,
+        conversation_of=lambda session: stand_in._conversation_of(session),
+        bring_up=lambda _session: None,
+        redraw=lambda: stand_in.drawer.refresh(),
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then, log),
