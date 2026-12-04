@@ -13,7 +13,7 @@ from thoth.activity import Step
 from thoth.admin import Request
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import FormAsked, FormField
+from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import Asking
@@ -113,7 +113,7 @@ def test_what_osiris_did_is_kept_folded_under_the_answer() -> None:
     turn = finished()
     turn.steps = [
         Step("edit", ("pomodoro/main.py",)),
-        Step("bash", ("ls /etc",), allowed=False),
+        Step(Action.COMMAND, ("ls /etc",), allowed=False),
     ]
     record = find(drawn(turn), Gtk.Expander)
     assert record.get_label() == "Used 2 tools"

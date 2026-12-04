@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from thoth.activity import Step, elapsed, summary
+from thoth.engine import Action
 
 
 @pytest.mark.parametrize(
@@ -88,14 +89,13 @@ def test_a_picture_theme_is_named_by_what_it_does(action: str) -> None:
     )
 
 
-@pytest.mark.parametrize("action", ["bash", "shell"])
-def test_a_command_is_named_as_written(action: str) -> None:
-    step = Step(action, ("ls /etc",))
+def test_a_command_is_named_as_written() -> None:
+    step = Step(Action.COMMAND, ("ls /etc",))
     assert (step.doing, step.record) == ("Running ls /etc", "Ran ls /etc")
 
 
 def test_a_long_command_is_cut_at_a_word_and_marked_as_cut() -> None:
-    step = Step("bash", ("find /home/tester/Code -name '*.py' -newer main.py",))
+    step = Step(Action.COMMAND, ("find /home/tester/Code -name '*.py' -newer main.py",))
     assert step.doing == "Running find /home/tester/Code -name '*.py'…"
 
 
@@ -163,7 +163,7 @@ def test_an_action_osiris_has_no_words_for_is_named_by_its_own(
     [
         ("read", "Reading a file"),
         ("external_directory", "Looking in a folder"),
-        ("bash", "Running a command"),
+        (Action.COMMAND, "Running a command"),
         ("grep", "Searching for something"),
     ],
 )
@@ -176,7 +176,7 @@ def test_a_step_that_names_nothing_still_reads_as_a_sentence(
 @pytest.mark.parametrize(
     ("action", "resources", "record"),
     [
-        ("bash", ("ls /etc",), "Not allowed to run ls /etc"),
+        (Action.COMMAND, ("ls /etc",), "Not allowed to run ls /etc"),
         ("edit", (".bashrc",), "Not allowed to edit .bashrc"),
         ("osiris_delete_theme", ("*",), "Not allowed to use delete theme"),
     ],

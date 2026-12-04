@@ -111,13 +111,12 @@ def test_a_refused_action_is_shown_on_its_turn() -> None:
     ("name", "given", "action", "resources"),
     [
         ("read", {"path": "/etc/hostname"}, "read", ("/etc/hostname",)),
-        ("write", {"path": "main.py", "content": "x"}, "edit", ("main.py",)),
         ("edit", {"filePath": "main.py"}, "edit", ("main.py",)),
         ("shell", {"command": "uname -r"}, "shell", ("uname -r",)),
         ("websearch", {"query": "gtk 4"}, "websearch", ("gtk 4",)),
         ("subagent", {"agent": "reviewer", "prompt": "x"}, "subagent", ("reviewer",)),
         (
-            "patch",
+            "edit",
             {"patchText": "*** Begin Patch\n*** Update File: /c/main.py\n+x"},
             "edit",
             ("/c/main.py",),

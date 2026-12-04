@@ -16,6 +16,7 @@ from osiris.platform import FakeFileSystem, HttpError
 
 from thoth.admin import Request
 from thoth.engine import (
+    Action,
     Answered,
     Event,
     Failed,
@@ -971,8 +972,12 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
     subject.ask("install cowsay")
     subject.new_conversation()
     subject.ask("restart sshd")
-    subject.handle(ToolRequested("ses_2", "per_1", "bash", ("sudo systemctl stop x",)))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",))
+    )
+    subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert subject.running_sudo() == "ses_1"
 
 
