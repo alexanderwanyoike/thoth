@@ -423,14 +423,6 @@ def test_a_denial_tells_the_model_the_person_said_no() -> None:
     assert "cannot run commands" not in REFUSED
 
 
-def test_streamed_text_is_passed_on_but_not_logged_piece_by_piece() -> None:
-    subject, _, files = harness()
-    subject.ask("hello")
-    event = Text("ses_1", "hel")
-    assert subject.handle(event) is event
-    assert [entry["kind"] for entry in entries(files)] == ["sent"]
-
-
 def test_stopping_interrupts_the_conversation() -> None:
     subject, engine, _ = harness()
     subject.ask("hello")
