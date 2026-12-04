@@ -37,6 +37,11 @@ SEARCH = Connector("search", url="https://search.example/mcp")
             State("failed", error="connection refused"),
             StateView("Failed: connection refused", "danger", True, None),
         ),
+        (
+            Connector("search", url="https://search.example/mcp", on=False),
+            State("needs_auth", integration="mcp-search"),
+            StateView("Off", "muted", False, None),
+        ),
     ],
 )
 def test_a_servers_state_says_how_it_is_and_what_can_be_done(
@@ -75,10 +80,22 @@ def test_a_server_switched_off_is_not_waited_for() -> None:
     assert settling([off], {}) is False
 
 
+def test_only_a_server_in_use_keeps_the_page_waiting() -> None:
+    off = Connector("files", command=("files-server",), on=False)
+
+    assert (
+        settling(
+            [off, SEARCH], {"files": State("pending"), "search": State("connected")}
+        )
+        is False
+    )
+
+
 @pytest.mark.parametrize(
     ("name", "typed", "result"),
     [
         ("osiris", "https://x.example/mcp", NAME_TAKEN),
+        ("osiris", "", NAME_TAKEN),
         ("osiris_harness", "https://x.example/mcp", NAME_TAKEN),
         ("search", "", INCOMPLETE),
         ("", "https://x.example/mcp", INCOMPLETE),
@@ -104,6 +121,7 @@ def test_a_server_changed_in_the_form_keeps_whether_it_is_on() -> None:
     [
         (SEARCH, "https://search.example/mcp"),
         (Connector("files", command=("npx", "server files")), "npx 'server files'"),
+        (Connector("empty"), ""),
     ],
 )
 def test_a_server_is_shown_as_the_person_would_type_it(
