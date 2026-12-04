@@ -29,16 +29,8 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from osiris.programs.programs import Programs
 
 from thoth.accounts import Accounts
-from thoth.conversations import (
-    AskingChange,
-    Contexts,
-    Conversation,
-)
-from thoth.engine import (
-    Event,
-    ModelRef,
-    PastTurn,
-)
+from thoth.conversations import AskingChange, Contexts, Conversation
+from thoth.engine import Event, ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
