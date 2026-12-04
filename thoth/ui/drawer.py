@@ -62,7 +62,7 @@ class Drawer(Gtk.ApplicationWindow):
             on_expand=self._toggle_expanded,
             on_settings=self.show_providers,
         )
-        # The header's parts as the application and the tests reach them.
+        # The header's parts the window itself works with.
         self.sidebar_toggle, self.title = header.sidebar_toggle, header.title
         self.panel_toggle, self.canvas_toggle = (
             header.panel_toggle,
@@ -97,7 +97,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.conversation_panel = ConversationPanel()
         self._restyle_colours()
         self.conversation_panel.connect("map", lambda _p: self.app.update_panel())
-        railed = self._railed = self.transcript
+        railed = self.transcript
         # The Conversation's widgets go where there is room for them, never
         # over the messages: placed by _place_widgets as its size changes or
         # Thoth expands.
@@ -375,9 +375,6 @@ class Drawer(Gtk.ApplicationWindow):
         self.transcript.clamp.set_margin_start(aside)
         self.composer_clamp.set_margin_start(aside)
         panel.set_visible(shown)
-
-    def rail_jump(self, index: int) -> None:
-        self.transcript.jump(index)
 
     def _remove_waiting(self, message: str) -> None:
         self.app.unqueue(message)
