@@ -48,6 +48,7 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AdminRequests,
     AnswerApproval,
     AnswerForm,
     AskThePerson,
@@ -147,16 +148,18 @@ def build(files: FileSystem, identity: Identity) -> Application:
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
     unread = Unread(UnreadFile(files, home))
+    processes = ProcFs()
     given = Given(
         files=files,
         home=home,
         runner=runner,
-        processes=ProcFs(),
+        processes=processes,
         uid=identity.uid,
         models=models,
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
+        admin_requests=AdminRequests(processes, the_harness, uid=identity.uid),
         permission_jobs=PermissionJobs(
             approval=AnswerApproval(the_harness),
             form=AnswerForm(the_harness),

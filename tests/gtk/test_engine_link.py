@@ -39,6 +39,7 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AdminRequests,
     Allowed,
     Answer,
     AnswerApproval,
@@ -103,6 +104,7 @@ def given(
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,
+        admin_requests=AdminRequests(FakeProcesses({}), harness, uid=1000),
         permission_jobs=permission_jobs
         or PermissionJobs(
             approval=AnswerApproval(harness),

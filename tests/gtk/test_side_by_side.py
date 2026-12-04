@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from osiris.platform import FakeFileSystem, FakeRunner
+from osiris.platform.processes import FakeProcesses
 
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.bootstrap.not_connected import NotConnected
@@ -35,6 +36,7 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AdminRequests,
     AnswerApproval,
     AnswerForm,
     AskThePerson,
@@ -193,6 +195,16 @@ def app() -> tuple[App, FakeEngine]:
         open=OpenPast(harness_then, stand_in.unread),
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),
+    )
+    stand_in.admin_requests = AdminRequests(
+        FakeProcesses({}),
+        SimpleNamespace(
+            running_sudo=lambda: stand_in.harness.running_sudo(),
+            admin_answered=lambda session, request, approved: (
+                stand_in.harness.admin_answered(session, request, approved=approved)
+            ),
+        ),
+        uid=1000,
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then),
