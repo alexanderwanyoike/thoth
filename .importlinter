@@ -73,6 +73,9 @@ forbidden_modules =
 ignore_imports =
     thoth.ui -> gi
     thoth.ui.* -> gi
+    # The helper's admin password call reaches the Harness over D-Bus, whose
+    # binding is Gio; it draws nothing.
+    thoth.permissions.adapters.dbus_admin -> gi
     thoth.ui.given -> osiris.apps.user_css
     thoth.bootstrap.main -> osiris.apps.user_css
     thoth.ui.look -> osiris.apps.theme_scheme
