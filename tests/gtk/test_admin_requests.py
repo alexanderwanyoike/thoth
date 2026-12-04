@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
 from thoth import admin
@@ -184,3 +184,55 @@ def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> N
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
     assert (call.allowed, call.denied) == ([], 1)
+
+
+class Bus:
+    """The session bus, saying which process ``pid`` sent the call, or failing
+    to when it is None."""
+
+    def __init__(self, pid: int | None) -> None:
+        self.pid = pid
+
+    def call(self, *args: object) -> None:
+        identified = args[-1]
+        assert callable(identified)
+        identified(self, "result")
+
+    def call_finish(self, _result: object) -> GLib.Variant:
+        if self.pid is None:
+            raise GLib.Error("the sender has gone")
+        return GLib.Variant("(u)", (self.pid,))
+
+
+def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], object]]]:
+    """The helper's D-Bus call, through the window's handler; each call the
+    window wraps is one more in the list."""
+    state, made = app(), []
+    asked: list[tuple[int, list[str], object]] = []
+
+    def wrapped(_invocation: object) -> Call:
+        made.append(Call())
+        return made[-1]
+
+    state.admin_call_of = wrapped
+    state.admin_asked = lambda caller, command, given: asked.append(
+        (caller, command, given)
+    )
+    parameters = GLib.Variant("(ass)", (COMMAND, "[sudo] password: "))
+    main.Application._admin_call(
+        state, Bus(pid), ":1.42", "/", "iface", "AskPassword", parameters, object()
+    )
+    return made, asked
+
+
+def test_attack_a_caller_the_bus_cannot_name_is_refused_through_the_call() -> None:
+    made, asked = called(None)
+
+    assert ([call.refused for call in made], asked) == ([[admin.REFUSED]], [])
+
+
+def test_the_caller_the_bus_names_is_judged_with_the_same_call() -> None:
+    made, asked = called(300)
+
+    assert asked == [(300, COMMAND, made[0])]
+    assert len(made) == 1
