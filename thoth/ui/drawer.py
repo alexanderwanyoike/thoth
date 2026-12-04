@@ -3,7 +3,7 @@ Conversation, the sidebar and the Canvas."""
 
 from typing import TYPE_CHECKING
 
-from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Graphene, Gtk
+from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Gtk
 
 from thoth.conversations import Turn
 from thoth.style import ring_colours, token_colours
@@ -15,6 +15,7 @@ from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.drawer_header import DrawerHeader
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.render import TurnView
+from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
@@ -197,12 +198,7 @@ class Drawer(Gtk.ApplicationWindow):
         surface.set_hexpand(True)
         # The drawer is anchored to the right edge, so its left edge resizes
         # it; the window manager does the dragging.
-        self.resize_handle = Gtk.Box(
-            width_request=8, cursor=Gdk.Cursor.new_from_name("ew-resize")
-        )
-        drag = Gtk.GestureClick()
-        drag.connect("pressed", self._begin_resize)
-        self.resize_handle.add_controller(drag)
+        self.resize_handle = ResizeEdge(self)
         frame = Gtk.Box()
         frame.append(self.resize_handle)
         frame.append(surface)
@@ -215,24 +211,6 @@ class Drawer(Gtk.ApplicationWindow):
 
     def draft(self, text: str) -> None:
         self.composer.draft(text)
-
-    def _begin_resize(self, gesture, _presses, x, y) -> None:
-        surface = self.get_surface()
-        if surface is None:
-            return
-        found, point = self.resize_handle.compute_point(
-            self, Graphene.Point().init(x, y)
-        )
-        if not found:
-            return
-        surface.begin_resize(
-            Gdk.SurfaceEdge.WEST,
-            gesture.get_current_event_device(),
-            gesture.get_current_button(),
-            point.x,
-            point.y,
-            gesture.get_current_event_time(),
-        )
 
     def _toggle_expanded(self, _button) -> None:
         self.expanded = not self.expanded

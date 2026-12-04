@@ -1,3 +1,4 @@
+thoth/ui/resize_edge.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/drawer_header.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/terminal.py:0: error: Class cannot subclass "Terminal" (has type "Any")  [misc]
 thoth/ui/terminal.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
@@ -96,7 +97,6 @@ thoth/ui/drawer.py:0: error: Class cannot subclass "ApplicationWindow" (has type
 thoth/ui/drawer.py:0: error: Call to untyped function "ConversationPanel" in typed context  [no-untyped-call]
 thoth/ui/drawer.py:0: error: "_place_widgets" of "Drawer" does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/drawer.py:0: error: Item "None" of "Look | None" has no attribute "theme"  [union-attr]
-thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]

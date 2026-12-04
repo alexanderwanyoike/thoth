@@ -207,7 +207,7 @@ def test_pressing_the_handle_asks_the_window_manager_to_resize_from_the_west() -
     calls: list[tuple[object, ...]] = []
     surface = window.get_surface()
     surface.begin_resize = lambda *args: calls.append(args)
-    window._begin_resize(FakeGesture(), 1, 4.0, 100.0)
+    window.resize_handle._pressed(FakeGesture(), 1, 4.0, 100.0)
     assert len(calls) == 1
     edge, _device, button, x, y, time = calls[0]
     assert edge == Gdk.SurfaceEdge.WEST
