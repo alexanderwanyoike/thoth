@@ -156,9 +156,10 @@ to look again.
 | Skin | a CSS file | Bubbles, Transcript, Studio | more Skins |
 | Tool server | an MCP command | the Osiris tools, Thoth's own tools | the person's connectors |
 
-Engines and Media providers register in `bootstrap` under a name, in a typed
-registry. Skins and tool servers are data, read from files. What a person adds
-arrives as MCP servers and Skill files.
+Engines register in `bootstrap` under a name, in a typed registry
+(`bootstrap/engines.py`). Media providers are to do the same once there is a
+second; FAL, the only one, is built directly. Skins and tool servers are data,
+read from files. What a person adds arrives as MCP servers and Skill files.
 [Thoth ADR 0003](adr/0003-extension-points-are-typed-registries.md) says why
 there is no plugin API.
 
@@ -260,12 +261,16 @@ today.
 
 1. Write the adapter's tests first, against a fake of its service, as
    `tests/test_opencode.py` does with Osiris's fake HTTP client, and see them
-   fail. Add it to `tests/test_ports.py`, which checks that it is an `Engine`.
+   fail. Add it to `tests/test_ports.py`, which checks that it has the
+   `Engine` port's calls; mypy checks it has every port of `ConnectedEngine`,
+   the ones the window uses, where its connector builds a `Connected`.
 2. Put it in a package under `thoth/engine/adapters/`, split by job as
    `opencode` is: finding its service, reading its events, reading its
-   messages and the Engine's calls. Translate its tool names into Osiris's
-   action names inside the adapter; a name it cannot translate passes through
-   as it is, and the Permission rules ask about it like any other request.
+   messages, the Engine's calls, and any config it writes into the Engine's
+   own files. Translate its tool names into Osiris's action names inside the
+   adapter; a name it cannot translate passes through as it is, and a request
+   the Engine's own rules ask about reaches the Harness under that name and
+   is answered like any other.
 3. If it has its own Providers, put an `Accounts` adapter in
    `thoth/accounts/adapters/`. The engine module sits below accounts, so the
    Engine adapter may not use the accounts module's types.
