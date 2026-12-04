@@ -606,7 +606,7 @@ def _tool(
 
 #: opencode's tools and permissions, as Osiris names their actions: 1.x
 #: named the command tool bash, and several of its tools edit.
-_OSIRIS_NAMES: dict[str, str] = {
+_OSIRIS_NAMES: dict[str, Action] = {
     "read": Action.READ,
     "edit": Action.EDIT,
     "write": Action.EDIT,
