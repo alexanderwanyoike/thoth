@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from thoth.connectors import Connector, State
-from thoth.ui.connectors_presenter import StateView, state_view
+from thoth.ui.connectors_presenter import StateView, settling, state_view
 
 SEARCH = Connector("search", url="https://search.example/mcp")
 
@@ -43,3 +43,25 @@ def test_a_server_needing_a_sign_in_offers_none_where_signing_in_cannot_start() 
     needs = State("needs_auth", integration="mcp-search")
 
     assert state_view(SEARCH, needs, can_sign_in=False).sign_in is None
+
+
+@pytest.mark.parametrize(
+    ("states", "still"),
+    [
+        ({"search": State("pending")}, True),
+        ({}, True),
+        ({"search": State("connected")}, False),
+        ({"search": State("failed")}, False),
+    ],
+)
+def test_the_page_asks_again_while_a_server_it_uses_is_still_settling(
+    states: dict[str, State], *, still: bool
+) -> None:
+    """One the Engine has not reported yet is settling too."""
+    assert settling([SEARCH], states) is still
+
+
+def test_a_server_switched_off_is_not_waited_for() -> None:
+    off = Connector("search", url="https://search.example/mcp", on=False)
+
+    assert settling([off], {}) is False
