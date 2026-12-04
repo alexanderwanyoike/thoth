@@ -60,6 +60,14 @@ jobs:
           pyscn check --select deadcode,deps --max-cycles 0
           thoth apps provision packaging
 
+      # pyscn check lists the clones it finds but never fails on them.
+      - name: No copied code
+        shell: bash
+        run: |
+          found=$(pyscn check --select clones thoth apps provision packaging)
+          echo "$found"
+          ! grep -q "clone of" <<< "$found"
+
       # For reading, not gates. The dependency-injection check finds real
       # problems in the core today, which the cards that move code fix, and
       # it also counts a type used only as an annotation.

@@ -34,7 +34,7 @@ at a time, and every PR that moves code updates the table below.
 | Size limits | Partly: complexity 10 over every folder |
 | No switched-off check without a reason | Done: noqaexplain in CI |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
-| No copied code | Reported by pyscn (1.5 percent duplicated on 2026-12-02), not a gate yet |
+| No copied code | Done: none over pyscn's 80 percent threshold, and CI fails on one |
 
 The diagram below shows the code on 2026-12-02, when this design was
 written. The window was outside the checks and had one 1,927-line file.
@@ -234,8 +234,8 @@ today.
   a reason line that names a waiver needs a reason itself. A rule that does
   not apply to a whole file goes in ruff's per-file exceptions, with the
   reason beside it.
-- **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
-  so reviews hold the line until the copies are gone.
+- **No copied code:** pyscn reports code over 80 percent like other code,
+  and CI fails on any it finds, as pyscn itself only lists them.
 - **Code analysis** by maintained tools, never a script of our own:
   - pyscn fails CI on dead code or a dependency cycle. It also reports a
     health score, clones, coupling (CBO), cohesion (LCOM4) and
