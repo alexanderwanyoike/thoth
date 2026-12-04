@@ -9,7 +9,7 @@ from thoth.conversations import Turn
 from thoth.markdown import InlineStyle
 from thoth.rail import ticks
 from thoth.ui.rail import Rail
-from thoth.ui.render import TurnView
+from thoth.ui.turn_view import TurnView
 
 
 class Transcript(Gtk.Overlay):

@@ -14,12 +14,12 @@ from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.drawer_header import DrawerHeader
 from thoth.ui.history_presenter import SidebarView
-from thoth.ui.render import TurnView
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
 from thoth.ui.transcript import Transcript
+from thoth.ui.turn_view import TurnView
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
 
