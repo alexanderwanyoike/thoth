@@ -22,8 +22,8 @@ def test_taking_back_a_rule_removes_it_at_the_engine_and_logs_it() -> None:
     stand_in.saved = SimpleNamespace(
         saved_rules=lambda: [NPM], remove_saved_rule=removed.append
     )
-    assert stand_in.read_saved_rules() == [NPM]
-    stand_in.remove_saved_rule(NPM)
+    assert stand_in.settings_data.read_saved_rules() == [NPM]
+    stand_in.settings_data.remove_saved_rule(NPM)
     assert removed == ["rule_1"]
     logged = [
         json.loads(line) for line in stand_in.files.read(HOME / LOG_FILE).splitlines()

@@ -54,6 +54,8 @@ class FakeApp(Adw.Application):
         self.referenced: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
+        # The Settings tabs read this fake directly.
+        self.settings_data = self
 
     def open_past(self, session: str) -> None:
         self.opened.append(session)

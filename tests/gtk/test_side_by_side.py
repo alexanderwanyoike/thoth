@@ -67,6 +67,7 @@ from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.question_changes import QuestionChanges
+from thoth.ui.settings_data import SettingsData
 
 from .conftest import now
 
@@ -200,6 +201,7 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.side = ConversationSide(stand_in)
     stand_in.entry_points = EntryPoints(stand_in)
     stand_in.picker_offers = PickerOffers(stand_in)
+    stand_in.settings_data = SettingsData(stand_in)
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),

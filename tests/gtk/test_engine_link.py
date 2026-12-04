@@ -597,8 +597,8 @@ def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
     )
     app, _ = answering_window(jobs)
 
-    assert app.read_saved_rules() == [rule]
-    app.remove_saved_rule(rule)
+    assert app.settings_data.read_saved_rules() == [rule]
+    app.settings_data.remove_saved_rule(rule)
 
     assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
 
