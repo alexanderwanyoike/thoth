@@ -43,15 +43,16 @@ class State(Enum):
 
 
 #: Where an answer can go from each state: on while it waits or is written,
-#: nowhere once it has ended.
+#: and back to being written when the Engine goes on with one it ended (a
+#: cut-in resumes it, a session still running after a restart goes on).
 _MOVES: dict[State, frozenset[State]] = {
     State.WAITING: frozenset(
         {State.ANSWERING, State.DONE, State.STOPPED, State.FAILED}
     ),
     State.ANSWERING: frozenset({State.DONE, State.STOPPED, State.FAILED}),
-    State.DONE: frozenset(),
-    State.STOPPED: frozenset(),
-    State.FAILED: frozenset(),
+    State.DONE: frozenset({State.ANSWERING}),
+    State.STOPPED: frozenset({State.ANSWERING}),
+    State.FAILED: frozenset({State.ANSWERING}),
 }
 
 
@@ -383,7 +384,7 @@ class Conversation:
             turn.answer = next_step(turn.answer)
         self._step_ended = False
         turn.answer += delta
-        if turn.state is State.WAITING:
+        if turn.state is not State.ANSWERING:
             turn.move(State.ANSWERING)
         turn.doing = WRITING
 
