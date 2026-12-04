@@ -76,6 +76,11 @@ class Harness:
         self.answers.append((session, request.command, approved))
 
 
+class Log:
+    def write(self, kind: str, **fields: object) -> None:
+        pass
+
+
 def app(
     sudo_session: str | None = "ses_1",
     engine: int | None = 50,
@@ -88,7 +93,7 @@ def app(
         uid=ME, engine_pid=engine, harness=harness, session="ses_1",
         conversation=talk, backgrounded={}, admin_cards={}, open=True,
         log=object(), home=None,
-        admin_requests=AdminRequests(processes, harness, uid=ME),
+        admin_requests=AdminRequests(processes, harness, Log(), uid=ME),
         drawer=SimpleNamespace(refresh=lambda **_kw: None, summon=lambda: None),
     )  # fmt: skip
     for name in ("_conversation_of", "admin_answer", "admin_card", "_show_admin_card"):

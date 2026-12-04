@@ -163,7 +163,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
-        admin_requests=AdminRequests(processes, the_harness, uid=identity.uid),
+        admin_requests=AdminRequests(processes, the_harness, log, uid=identity.uid),
         admin_call_of=DBusAdminCall,
         permission_jobs=PermissionJobs(
             approval=AnswerApproval(the_harness, log),

@@ -204,6 +204,7 @@ def app() -> tuple[App, FakeEngine]:
                 stand_in.harness.admin_answered(session, request, approved=approved)
             ),
         ),
+        log,
         uid=1000,
     )
     stand_in.permission_jobs = PermissionJobs(

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from osiris.platform.processes import Processes
 
 from thoth import admin
-from thoth.permissions.ports import AdminCall, SudoSessions
+from thoth.permissions.ports import AdminCall, Logs, SudoSessions
 
 
 @dataclass(frozen=True)
@@ -20,10 +20,11 @@ class AdminRequests:
     (Osiris ADR 0018)."""
 
     def __init__(
-        self, processes: Processes, harness: SudoSessions, *, uid: int
+        self, processes: Processes, harness: SudoSessions, log: Logs, *, uid: int
     ) -> None:
         self._processes = processes
         self._harness = harness
+        self._log = log
         self._uid = uid
         self._waiting: dict[str, _Waiting] = {}
 
@@ -74,5 +75,12 @@ class AdminRequests:
             waiting.call.allow(password)
         self._harness.admin_answered(
             session, waiting.request, approved=password is not None
+        )
+        self._log.write(
+            "admin",
+            session=session,
+            command=list(waiting.request.command),
+            user=waiting.request.user,
+            approved=password is not None,
         )
         return True

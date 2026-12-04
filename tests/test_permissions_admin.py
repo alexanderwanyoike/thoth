@@ -72,13 +72,9 @@ class Call:
 
 def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
     files = FakeFileSystem()
-    harness = Sudo(
-        NotConnected().engine,
-        HarnessLog(files, HOME / "log.jsonl"),
-        directory=HOME,
-        connected=False,
-    )
-    requests, call = AdminRequests(PROCESSES, harness, uid=ME), Call()
+    log = HarnessLog(files, HOME / "log.jsonl")
+    harness = Sudo(NotConnected().engine, log, directory=HOME, connected=False)
+    requests, call = AdminRequests(PROCESSES, harness, log, uid=ME), Call()
     requests.ask(300, COMMAND, call, engine=50, known=lambda _session: True)
 
     requests.answer("ses_1", "hunter2")
@@ -118,7 +114,7 @@ def asked(
     processes: FakeProcesses = PROCESSES,
 ) -> tuple[AdminRequests, Call, Sessions, admin.Show | None]:
     sessions, call = Sessions(), Call()
-    requests = AdminRequests(processes, sessions, uid=ME)
+    requests = AdminRequests(processes, sessions, Log(), uid=ME)
     shown = requests.ask(
         caller, COMMAND, call, engine=engine, known=lambda _session: known
     )
@@ -192,7 +188,7 @@ def test_an_answer_is_logged_without_the_password(
 
 
 def test_nothing_waiting_is_no_answer() -> None:
-    requests = AdminRequests(PROCESSES, Sessions(), uid=ME)
+    requests = AdminRequests(PROCESSES, Sessions(), Log(), uid=ME)
 
     assert not requests.answer("ses_1", "hunter2")
 
