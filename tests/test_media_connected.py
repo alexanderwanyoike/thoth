@@ -11,12 +11,12 @@ import pytest
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
 from thoth.bootstrap.tools import connected_fal
-from thoth.media import DEFAULT_IMAGE_MODEL
 from thoth.media.adapters.connected import ConnectedFal
 from thoth.media.adapters.fal import RUN
 from thoth.media.adapters.key import save_fal_key
 from thoth.media.adapters.limit import USAGE_FILE
 from thoth.media.adapters.limit_setting import set_daily_limit
+from thoth.media.domain.default_image_model import DEFAULT_IMAGE_MODEL
 from thoth.media.domain.error import MediaError
 from thoth.media.domain.model_spec import ModelSpec
 

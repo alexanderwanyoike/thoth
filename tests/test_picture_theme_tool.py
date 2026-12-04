@@ -16,9 +16,10 @@ from PIL import Image
 
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, Change, HarnessLog
-from thoth.media import DEFAULT_IMAGE_MODEL, Pictures
+from thoth.media import Pictures
 from thoth.media.adapters.model_choice_file import FileModelChoice
 from thoth.media.adapters.picture_folder import PictureFolder
+from thoth.media.domain.default_image_model import DEFAULT_IMAGE_MODEL
 from thoth.media.domain.error import MediaError
 from thoth.media.domain.image_model import ImageModel
 from thoth.media.domain.model_spec import ModelSpec
