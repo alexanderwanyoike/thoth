@@ -51,7 +51,14 @@ class AdminCards:
         self.shown: dict[str, AdminShown] = {}
 
     def method_call(
-        self, connection, sender, _path, _interface, _method, parameters, invocation
+        self,
+        connection: Gio.DBusConnection,
+        sender: str,
+        _path: str,
+        _interface: str,
+        _method: str,
+        parameters: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
     ) -> None:
         """The helper asks; who it is comes from the bus, never from what it
         says about itself."""
@@ -59,7 +66,7 @@ class AdminCards:
 
         call = self._call_of(invocation)
 
-        def identified(bus, result) -> None:
+        def identified(bus: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
             try:
                 (pid,) = bus.call_finish(result).unpack()
             except GLib.Error:
@@ -99,9 +106,13 @@ class AdminCards:
             on_allow=lambda password: self.answer(session, password),
             on_deny=lambda: self.answer(session, None),
         )
-        lapse = GLib.timeout_add_seconds(
-            HARNESS_GIVES_UP, lambda: self.answer(session, None) or False
-        )
+
+        def lapsed() -> bool:
+            self.answer(session, None)
+            # GLib.SOURCE_REMOVE, which GI leaves untyped: the timer runs once.
+            return False
+
+        lapse = GLib.timeout_add_seconds(HARNESS_GIVES_UP, lapsed)
         self.shown[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
         self._bring_up(session)

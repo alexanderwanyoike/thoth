@@ -11,6 +11,7 @@ from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking, Decision, PermissionJobs
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
+from thoth.ui.background import Background
 from thoth.ui.form_card import FormCard
 
 
@@ -19,7 +20,7 @@ class PermissionCards:
         self,
         jobs: PermissionJobs,
         *,
-        background: Callable[..., None],
+        background: Background,
         deliver: Callable[[Decision], None],
         reload_history: Callable[[], None],
         conversation_of: Callable[[str], Conversation | None],
