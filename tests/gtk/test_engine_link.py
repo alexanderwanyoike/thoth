@@ -64,7 +64,7 @@ from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
-from thoth.ui import app as main, past_conversations
+from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
@@ -403,7 +403,7 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
     app.background = lambda work, then: then(work())
     app.drawer = History()
 
-    app.past.archive("ses_1")
+    app.history.archive("ses_1")
 
     assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
 
@@ -459,7 +459,7 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         def present(self, _parent: object) -> None:
             pass
 
-    monkeypatch.setattr(past_conversations, "deleting_dialog", lambda _view: Dialog())
+    monkeypatch.setattr(conversation_history, "deleting_dialog", lambda _view: Dialog())
     deleted: list[str] = []
     app = history_window(
         SimpleNamespace(
@@ -468,7 +468,7 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         )
     )
 
-    app.past.ask_to_delete("ses_1", "Make a timer")
+    app.history.ask_to_delete("ses_1", "Make a timer")
     chosen[0](None, response)
 
     assert deleted == gone
@@ -480,7 +480,7 @@ def test_deleting_the_conversation_on_screen_leaves_a_new_one() -> None:
     )
     app.conversation.asked("make a timer")
 
-    app.past.deleted("ses_1", on_screen=True)
+    app.history.deleted("ses_1", on_screen=True)
 
     assert app.conversation.turns == []
 

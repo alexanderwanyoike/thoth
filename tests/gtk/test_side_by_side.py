@@ -57,10 +57,10 @@ from thoth.ui import app as main
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
+from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.main_loop import MainLoopReports
-from thoth.ui.past_conversations import PastConversations
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
 from thoth.ui.program_history import ProgramHistory
@@ -219,7 +219,7 @@ def app() -> tuple[App, FakeEngine]:
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),
     )
-    stand_in.past = PastConversations(stand_in, stand_in.history_jobs)
+    stand_in.history = ConversationHistory(stand_in, stand_in.history_jobs)
     stand_in.admin_cards = AdminCards(
         AdminRequests(
             FakeProcesses({}),
@@ -391,7 +391,7 @@ def test_a_conversation_deleted_while_working_off_screen_is_let_go() -> None:
     asked(stand_in, "make it calm")
     stand_in.new_conversation()
     stand_in.harness.delete("ses_1")
-    stand_in.past.deleted("ses_1", on_screen=False)
+    stand_in.history.deleted("ses_1", on_screen=False)
     assert stand_in.backgrounded == {}
 
 

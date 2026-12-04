@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from thoth.ui.drawer import Drawer
 
 
-class PastHost(Protocol):
+class HistoryHost(Protocol):
     """What the past Conversations read and change of the application, each
     time, as the Conversation on screen and the Engine's ports change."""
 
@@ -51,8 +51,8 @@ class PastHost(Protocol):
     def update_canvas(self) -> None: ...
 
 
-class PastConversations:
-    def __init__(self, host: PastHost, jobs: HistoryJobs) -> None:
+class ConversationHistory:
+    def __init__(self, host: HistoryHost, jobs: HistoryJobs) -> None:
         self._host = host
         self._jobs = jobs
 
