@@ -99,8 +99,7 @@ from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.look import Look
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
-from thoth.ui.program_card import ProgramCard
-from thoth.ui.program_card_view import card_view
+from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_card import ProposalCard
 from thoth.where import branch, project_name
@@ -152,6 +151,13 @@ class Application(Adw.Application):
             reload_history=lambda: self.load_history(),
             conversation_of=lambda session: self._conversation_of(session),
             redraw=lambda: self.drawer.refresh(),
+        )
+        self.program_cards = ProgramCards(
+            given.program_jobs,
+            programs=lambda: self.programs(),
+            background=lambda work, done: self.background(work, done),
+            ask=lambda text: self.ask(text),
+            parent=lambda: self.drawer,
         )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
@@ -343,53 +349,6 @@ class Application(Adw.Application):
 
     def programs(self) -> Programs:
         return Programs(self.files, self.runner, self.home)
-
-    def program_card(self, name: str) -> Gtk.Widget:
-        found = [p for p in self.programs().programs() if p.manifest.name == name]
-        if not found:
-            gone = Gtk.Label(label=f"{name} is no longer in ~/Code", xalign=0)
-            gone.add_css_class("harness-meta")
-            return gone
-        return ProgramCard(
-            found[0],
-            card_view(found[0].state, self.program_jobs.state(name)),
-            on_try=self.try_program,
-            on_install=self.install_program,
-            on_fix=self.fix_program,
-        )
-
-    def try_program(self, name: str) -> None:
-        jobs = self.program_jobs
-        self.background(lambda: jobs.try_program(name), lambda _result: None)
-
-    def install_program(self, name: str) -> None:
-        label = self.programs().manifest(name).label
-        dialog = Adw.AlertDialog(
-            heading=f"Install {label}?",
-            body=(
-                f"{label} will be in the applications menu and the launcher, "
-                "and can be kept in the dock.\n\nPrograms are not confined yet: "
-                "it runs as you, with everything you can reach."
-            ),
-        )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("install", "Install")
-        dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_close_response("cancel")
-
-        def chosen(_dialog, response: str) -> None:
-            if response == "install":
-                jobs = self.program_jobs
-                self.background(lambda: jobs.install(name), lambda _result: None)
-
-        dialog.connect("response", chosen)
-        dialog.present(self.drawer)
-
-    def fix_program(self, name: str) -> None:
-        label = self.programs().manifest(name).label
-        request = self.program_jobs.fix(name, label)
-        if request is not None:
-            self.ask(request)
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.drawer.refresh(restyle=True)

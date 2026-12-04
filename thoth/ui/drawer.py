@@ -350,7 +350,7 @@ class Drawer(Gtk.ApplicationWindow):
     def _turn_view(self, turn: Turn) -> TurnView:
         return TurnView(
             turn,
-            program_card=self.app.program_card,
+            program_card=self.app.program_cards.card,
             admin_card=self.app.admin_cards.card,
             approval_card=self.app.permission_cards.approval_card,
             form_card=self.app.permission_cards.form_card,

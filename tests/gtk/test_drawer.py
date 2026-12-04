@@ -102,10 +102,11 @@ class FakeApp(Adw.Application):
         self.sent_now.append(text)
         self.referenced.append(references)
 
-    def program_card(self, name: str) -> object:
+    @property
+    def program_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Label(label=name)
+        return SimpleNamespace(card=lambda name: Gtk.Label(label=name))
 
     @property
     def admin_cards(self) -> object:

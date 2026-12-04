@@ -39,6 +39,9 @@ ignore_imports =
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
     thoth.ui.program_card -> osiris.programs.manifest
+    # The Program cards find the Program a card is for; moved from the
+    # application, which still builds Programs.
+    thoth.ui.program_cards -> osiris.programs.programs
     thoth.ui.program_card -> osiris.programs.programs
     thoth.ui.program_card_view -> osiris.programs.programs
     thoth.ui.program_history -> osiris.programs.programs
