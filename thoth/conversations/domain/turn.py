@@ -1,0 +1,107 @@
+"""One question of a Conversation and its answer."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from thoth.activity import THINKING, Step
+from thoth.admin import Request
+from thoth.conversations.domain.answer_state import MOVES, State
+from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
+from thoth.engine import (
+    FormAsked,
+    ModelRef,
+)
+from thoth.log import Change
+from thoth.permissions import Asking
+from thoth.proposals import Proposal
+from thoth.tasks import Task
+
+
+@dataclass
+class Turn:
+    question: str
+    answer: str = ""
+    state: State = State.WAITING
+    model: ModelRef | None = None
+    steps: list[Step] = field(default_factory=list)
+    #: What Osiris is doing now, in words.
+    doing: str = THINKING
+    error: str = ""
+    changes: list[Change] = field(default_factory=list)
+    #: The runs Osiris's own tool servers logged, already shown as steps.
+    served: int = 0
+    #: Skills proposed while answering, for the person to keep or not.
+    proposals: list[Proposal] = field(default_factory=list)
+    #: A command of this answer's waiting for the administrator password.
+    admin: Request | None = None
+    #: An action of this answer's waiting for the person to answer its card,
+    #: and the step it would be, with the input the model gave it.
+    asking: Asking | None = None
+    held: Step | None = None
+    #: Actions asked about while a card was already open, each with its step,
+    #: shown in turn as the one before is answered.
+    queued: list[tuple[Asking, Step]] = field(default_factory=list)
+    #: What the model asked the person, waiting for their answer.
+    form: FormAsked | None = None
+    #: The Engine's plan for this answer, as it last reported it.
+    tasks: list[Task] = field(default_factory=list)
+    #: The question's message at the Engine, once it has been sent.
+    message: str = ""
+    #: A word from Thoth about this question, such as why it could not go back.
+    note: str = ""
+    #: When the answer ended or, past and unanswered, when it was asked, in
+    #: seconds since the epoch; None while it runs.
+    finished: float | None = None
+
+    @property
+    def commits(self) -> list[tuple[str, str]]:
+        """Each Program commit the question made, as (Program, commit)."""
+        return [
+            (change.undo["name"], change.undo["commit"])
+            for change in self.changes
+            if change.undo and change.undo.get("action") == "revert_commit"
+        ]
+
+    @property
+    def programs(self) -> list[str]:
+        """The Programs this turn changed, each once, in the order they changed."""
+        named = (change.program for change in self.changes if change.program)
+        return list(dict.fromkeys(named))
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "state" and "state" in self.__dict__:
+            raise AttributeError("An answer's state moves only through move")
+        super().__setattr__(name, value)
+
+    def move(self, to: State) -> None:
+        if to not in MOVES[self.state]:
+            raise MoveNotAllowed(
+                f"An answer cannot go from {self.state.value} to {to.value}"
+            )
+        object.__setattr__(self, "state", to)
+
+    @property
+    def waits_for_person(self) -> bool:
+        """An approval, form or admin password card is open on it."""
+        return any(
+            card is not None for card in (self.asking, self.held, self.form, self.admin)
+        )
+
+    def not_sent(self, error: str) -> None:
+        """The Engine refused the question, maybe after it took it and
+        began (the send timed out), so a card it opened stays for the
+        person to answer."""
+        self.move(State.FAILED)
+        if self.finished is None:
+            self.finished = time.time()
+        self.error = error
+
+    def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
+        """An answer that ends leaves no card waiting: the Engine has moved on."""
+        self.move(state)
+        self.finished = clock()
+        self.asking = self.held = self.form = None
+        self.queued = []
