@@ -3,7 +3,7 @@ Conversation, the sidebar and the Canvas."""
 
 from typing import TYPE_CHECKING
 
-from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Graphene, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Graphene, Gtk
 
 from thoth.conversations import Turn
 from thoth.style import ring_colours, token_colours
@@ -12,6 +12,7 @@ from thoth.ui.canvas import Canvas
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.drawer_header import DrawerHeader
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.render import TurnView
 from thoth.ui.settings_page import settings_page
@@ -52,53 +53,23 @@ class Drawer(Gtk.ApplicationWindow):
         self.set_default_size(WIDTH, 800)
         self.connect("realize", self._realize)
 
-        self.sidebar_toggle = Gtk.ToggleButton(
-            icon_name="sidebar-show-symbolic", tooltip_text="Conversations"
-        )
-        self.sidebar_toggle.add_css_class("flat")
-        new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New conversation")
-        new.add_css_class("flat")
-        new.connect("clicked", lambda _b: self.app.new_conversation())
-        self.title = Gtk.Label(
-            label=UNTITLED, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
-        )
-        self.title.add_css_class("harness-title")
-        providers_button = Gtk.Button(
-            icon_name="open-menu-symbolic", tooltip_text="Providers and accounts"
-        )
-        providers_button.add_css_class("flat")
-        providers_button.connect("clicked", lambda _b: self.show_providers())
         # Deep agentic work wants the whole screen; the drawer comes back after.
         self.expanded = False
-        self.expand_button = Gtk.Button(
-            icon_name="xsi-go-previous-symbolic", tooltip_text="Expand"
+        header = self._header = DrawerHeader(
+            untitled=UNTITLED,
+            on_new=lambda: self.app.new_conversation(),
+            on_expand=self._toggle_expanded,
+            on_settings=self.show_providers,
         )
-        self.expand_button.add_css_class("flat")
-        self.expand_button.connect("clicked", self._toggle_expanded)
-        header = self._header = Gtk.Box(spacing=8)
-        header.add_css_class("harness-header")
-        header.append(self.sidebar_toggle)
-        header.append(new)
-        # Shown only where the widgets can be: see _place_widgets.
-        self.panel_toggle = Gtk.ToggleButton(
-            icon_name="view-grid-symbolic",
-            tooltip_text="This Conversation",
-            visible=False,
+        # The header's parts as the application and the tests reach them.
+        self.sidebar_toggle, self.title = header.sidebar_toggle, header.title
+        self.panel_toggle, self.canvas_toggle = (
+            header.panel_toggle,
+            header.canvas_toggle,
         )
-        self.panel_toggle.add_css_class("flat")
-        header.append(self.panel_toggle)
-        header.append(self.title)
-        self.canvas_toggle = Gtk.ToggleButton(
-            icon_name="sidebar-show-right-symbolic",
-            tooltip_text="Canvas",
-            sensitive=False,
-        )
-        self.canvas_toggle.add_css_class("flat")
+        self.expand_button = header.expand_button
         self.canvas_toggle.connect("toggled", self._canvas_toggled)
         self.canvas_toggle.connect("notify::visible", self._show_canvas_if_toggled)
-        header.append(self.canvas_toggle)
-        header.append(self.expand_button)
-        header.append(providers_button)
 
         self.transcript = Transcript(
             turns=lambda: self.app.conversation.turns, readable=READABLE
