@@ -5,7 +5,6 @@ thoth/markdown.py, where it is tested. Every widget here only carries
 CSS classes; how they look is the Skin's, in which colour the Theme's.
 """
 
-import re
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -16,94 +15,15 @@ from thoth.activity import Step, elapsed, summary
 from thoth.conversations import State, Turn
 from thoth.detail import Kind, Line, detail, folded
 from thoth.markdown import (
-    Code,
-    Heading,
     InlineStyle,
-    ListBlock,
-    Paragraph,
-    Quote,
-    Rule,
-    Table,
     parse,
     unchanged_prefix,
 )
 from thoth.permissions import AdminRequest
 from thoth.proposals import Proposal
 from thoth.tasks import Progress, Task
-from thoth.ui.code_view import CodeView
+from thoth.ui.markdown_blocks import block_widget
 from thoth.ui.step_labels import exact_label, input_labels
-
-_LINK_TAGS = re.compile(r'<a href="[^"]*">|</a>')
-
-
-def _markup_label(markup: str, *classes: str) -> Gtk.Label:
-    label = Gtk.Label(
-        xalign=0,
-        wrap=True,
-        wrap_mode=Pango.WrapMode.WORD_CHAR,
-        selectable=True,
-        hexpand=True,
-    )
-    try:
-        # The markup is built escaped, so this should never fail; if it does,
-        # the text is shown plain rather than not at all. Links are GTK's
-        # own extension to Pango markup, so they are left out of the check.
-        Pango.parse_markup(_LINK_TAGS.sub("", markup), -1, "\0")
-        label.set_markup(markup)
-    except GLib.Error:
-        label.set_text(markup)
-    for name in classes:
-        label.add_css_class(name)
-    return label
-
-
-def _list(block: ListBlock) -> Gtk.Widget:
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-    box.add_css_class("harness-list")
-    for item in block.items:
-        row = Gtk.Box(spacing=8, margin_start=item.depth * 18)
-        marker = Gtk.Label(label=item.marker, xalign=1, valign=Gtk.Align.START)
-        # The text's own class too, so the marker shares its line height.
-        marker.add_css_class("harness-paragraph")
-        marker.add_css_class("harness-list-marker")
-        row.append(marker)
-        row.append(_markup_label(item.markup, "harness-paragraph"))
-        box.append(row)
-    return box
-
-
-def _table(block: Table) -> Gtk.Widget:
-    grid = Gtk.Grid(column_homogeneous=False)
-    grid.add_css_class("harness-table")
-    for column, markup in enumerate(block.header):
-        grid.attach(_markup_label(markup, "harness-table-header"), column, 0, 1, 1)
-    for row, cells in enumerate(block.rows, start=1):
-        for column, markup in enumerate(cells):
-            grid.attach(_markup_label(markup, "harness-table-cell"), column, row, 1, 1)
-    # Cells wrap rather than scroll: the drawer is narrow, and a table that
-    # scrolls sideways hides half of every row.
-    grid.set_valign(Gtk.Align.START)
-    return grid
-
-
-def block_widget(block, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
-    if isinstance(block, Heading):
-        return _markup_label(block.markup, "harness-heading", f"level-{block.level}")
-    if isinstance(block, Paragraph):
-        return _markup_label(block.markup, "harness-paragraph")
-    if isinstance(block, Code):
-        return CodeView(block, scheme)
-    if isinstance(block, ListBlock):
-        return _list(block)
-    if isinstance(block, Quote):
-        return _markup_label(block.markup, "harness-quote")
-    if isinstance(block, Table):
-        return _table(block)
-    if isinstance(block, Rule):
-        rule = Gtk.Box()
-        rule.add_css_class("harness-rule")
-        return rule
-    return _markup_label(GLib.markup_escape_text(str(block)), "harness-paragraph")
 
 
 class WorkingRow(Gtk.Box):
