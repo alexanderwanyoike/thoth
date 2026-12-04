@@ -44,6 +44,7 @@ class LoggedEngine:
 
     def withdraw(self, session: str, message: str) -> None:
         self._engine.withdraw(session, message)
+        self._log.write("withdrawn", session=session, message=message)
 
     def events(self) -> Iterator[Event]:
         for event in self._engine.events():
@@ -93,6 +94,7 @@ class LoggedEngine:
 
     def cut_in(self, session: str) -> None:
         self._engine.cut_in(session)
+        self._log.write("cut-in", session=session)
 
     def switch_model(self, session: str, model: ModelRef) -> None:
         self._engine.switch_model(session, model)
