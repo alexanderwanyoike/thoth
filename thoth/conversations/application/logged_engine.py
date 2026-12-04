@@ -116,6 +116,7 @@ class LoggedEngine:
         return self._engine.conversations()
 
     def history(self, session: str) -> list[PastTurn]:
+        self._ours.add(session)
         return self._engine.history(session)
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
