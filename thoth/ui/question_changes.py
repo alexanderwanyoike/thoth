@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 class ChangesHost(Protocol):
     """What a question's changes and going back read of the application,
-    each time: the Conversation on screen changes."""
+    each time, as the Conversation on screen changes."""
 
     conversation: Conversation
     background: Background

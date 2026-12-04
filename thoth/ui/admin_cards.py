@@ -22,8 +22,8 @@ from thoth.ui.admin_shown import AdminShown
 
 
 class AdminHost(Protocol):
-    """What the admin cards read of the application, each time: the Engine's
-    process changes on each connect."""
+    """What the admin cards read of the application, each time, as the
+    Engine's process changes on each connect."""
 
     engine_pid: int | None
 

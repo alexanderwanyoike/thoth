@@ -87,7 +87,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         # Each job reads the application, or calls back into it, only when it
-        # needs to: the Engine's process and the drawer come later, and tests
+        # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
         self.admin_cards = AdminCards(given.admin_requests, given.admin_call_of, self)
         self.permission_cards = PermissionCards(given.permission_jobs, self)

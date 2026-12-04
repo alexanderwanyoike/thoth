@@ -12,7 +12,7 @@ from thoth.proposals import Proposal
 
 @dataclass(frozen=True)
 class TurnCards:
-    """Each draws a card; a card with no drawer here is not shown."""
+    """Each draws a card; a card with nothing here to draw it is not shown."""
 
     program: Callable[[str], Gtk.Widget]
     admin: Callable[[AdminRequest], Gtk.Widget] | None = None
