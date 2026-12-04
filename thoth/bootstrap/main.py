@@ -75,7 +75,7 @@ from thoth.ui.main_loop import MainLoopReports
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
-#: The Engine Thoth rents, until the Engine router chooses one per Conversation.
+#: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
 ENGINE = "opencode"
 
 # The repository, or /usr/share/thoth/lib on a machine.
