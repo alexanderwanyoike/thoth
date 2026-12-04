@@ -21,6 +21,7 @@ class GoBack:
         if revert is None:
             return WentBack(BackOutcome.STILL_ANSWERING)
         if not revert.restorable:
+            self._log.write("could-not-go-back", session=session, message=message)
             return WentBack(BackOutcome.NOT_RESTORABLE)
         self._log.write(
             "went-back",
