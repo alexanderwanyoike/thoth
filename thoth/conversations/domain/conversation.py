@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 
 from thoth.activity import THINKING, WRITING, Step
 from thoth.admin import Request
-from thoth.conversations.domain.answer_state import ENDED, MOVES, State
+from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
@@ -375,8 +375,6 @@ class Conversation:
         turn.doing = WRITING
 
     def _ended(self, turn: Turn, event: Finished | Stopped | Failed) -> None:
-        if turn.state in ENDED:
-            return
         match event:
             case Finished():
                 turn.end(State.DONE)
