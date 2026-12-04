@@ -48,6 +48,10 @@ ignore_imports =
     # The Canvas lists the Programs a Conversation touched; moved from the
     # application, which still builds Programs.
     thoth.ui.conversation_side -> osiris.programs.programs
+    # The picker lists a Program's files, and a folder in ~/Code the person
+    # made is no Program; moved from the application, which still builds
+    # Programs.
+    thoth.ui.picker_offers -> osiris.programs.programs
     thoth.ui.terminal -> osiris.themes.terminal
     # The composition root builds Osiris's GTK helper, upgrade checks and
     # Programs, and finds Osiris's tool server command for the Harness.

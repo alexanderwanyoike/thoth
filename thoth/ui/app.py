@@ -26,7 +26,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
-from osiris.programs.programs import ProgramError, Programs
+from osiris.programs.programs import Programs
 
 from thoth.accounts import Accounts
 from thoth.connectors import (
@@ -43,9 +43,6 @@ from thoth.engine import (
     PastTurn,
 )
 from thoth.harness import Harness
-from thoth.history import (
-    project_program,
-)
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
@@ -54,7 +51,7 @@ from thoth.permissions import (
     SavedRules,
     agent_environment,
 )
-from thoth.picker import Entry, Reference, project_files
+from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.proposals import Proposal
 from thoth.saved_rules import SavedRule
@@ -72,6 +69,7 @@ from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.given import Given
 from thoth.ui.look import Look
 from thoth.ui.permission_cards import PermissionCards
+from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
@@ -99,8 +97,6 @@ class Application(Adw.Application):
         self.reports = given.reports
         self.log = given.log
         self.look: Look | None = None
-        #: What the message box's picker lists, by the sign that opens it.
-        self.offers: dict[str, list[Entry]] = {}
         self.files = given.files
         self.home = given.home
         self.runner = given.runner
@@ -142,6 +138,7 @@ class Application(Adw.Application):
             restore=lambda session, past: self._back_to(session, past),
         )
         self.side = ConversationSide(self)
+        self.picker_offers = PickerOffers(self)
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -402,34 +399,10 @@ class Application(Adw.Application):
         return self.connector_jobs.states(self.servers, self.harness.directory)
 
     def offered(self, sign: str) -> list[Entry]:
-        return self.offers.get(sign, [])
+        return self.picker_offers.offered(sign)
 
     def refresh_offers(self) -> None:
-        """Gather what the picker lists for where the Conversation runs: the
-        Project's files, and the skills a session there can load."""
-        directory = self.harness.directory
-        here = project_program(directory, self.home)
-        programs, skills, servers = self.programs(), self.skills, self.servers
-        skill_jobs, connector_jobs = self.skill_jobs, self.connector_jobs
-
-        def gather() -> dict[str, list[Entry]]:
-            try:
-                files = programs.files(here) if here else []
-            except ProgramError:
-                # A folder in ~/Code the person made themselves.
-                files = []
-            return {
-                "@": project_files(directory, files)
-                + connector_jobs.offered(servers, directory),
-                "/": skill_jobs.offered(skills, directory),
-            }
-
-        def found(offers: dict[str, list[Entry]]) -> None:
-            if self.harness.directory == directory:
-                self.offers = offers
-                self.drawer.picker.refresh()
-
-        self.background(gather, found)
+        self.picker_offers.refresh()
 
     def update_panel(self) -> None:
         self.side.update_panel()
