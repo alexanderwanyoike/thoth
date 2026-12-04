@@ -36,7 +36,7 @@ class TurnView(Gtk.Box):
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
-        self._drawn_cards = cards
+        self._card_makers = cards
         self._choices = choices
         question = Gtk.Label(
             label=turn.question,
@@ -160,16 +160,16 @@ class TurnView(Gtk.Box):
             cards.append(task_list(turn.tasks))
         if turn.changes:
             cards.append(self._changes(turn))
-        drawn = self._drawn_cards
-        cards += [drawn.program(name) for name in turn.programs]
-        if drawn.proposal is not None:
-            cards += [drawn.proposal(proposal) for proposal in turn.proposals]
-        if turn.admin is not None and drawn.admin is not None:
-            cards.append(drawn.admin(turn.admin))
-        if turn.held is not None and drawn.approval is not None:
-            cards.append(drawn.approval(turn))
-        if turn.form is not None and drawn.form is not None:
-            cards.append(drawn.form(turn))
+        makers = self._card_makers
+        cards += [makers.program(name) for name in turn.programs]
+        if makers.proposal is not None:
+            cards += [makers.proposal(proposal) for proposal in turn.proposals]
+        if turn.admin is not None and makers.admin is not None:
+            cards.append(makers.admin(turn.admin))
+        if turn.held is not None and makers.approval is not None:
+            cards.append(makers.approval(turn))
+        if turn.form is not None and makers.form is not None:
+            cards.append(makers.form(turn))
         return cards
 
     def _endings(self, turn: Turn) -> list[Gtk.Widget]:
