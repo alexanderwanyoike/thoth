@@ -161,7 +161,7 @@ class Drawer(Gtk.ApplicationWindow):
             on_changes=lambda: self.app.question_changes.show_all_changes(),
             tools=CanvasTools(
                 terminal=lambda folder: Terminal(
-                    folder, self.app.look.theme, self.app.theme_parts.palette
+                    folder, self.app.look.theme, self.app.look_parts.palette
                 ),
                 page=lambda at, on_title: Page(at, on_title),
                 home=getattr(self.app, "home", None),

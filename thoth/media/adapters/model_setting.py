@@ -6,17 +6,16 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
+from thoth.media.adapters.setting_file import setting_text
+
 MODEL_FILE = ".config/osiris/media/image-model"
 #: Used until the person chooses another; the catalog still has to offer it.
 DEFAULT_IMAGE_MODEL = "fal-ai/flux/schnell"
 
 
 def saved_model(files: FileSystem, home: Path) -> str | None:
-    path = home / MODEL_FILE
-    if not files.exists(path):
-        return None
     try:
-        return files.read(path).strip() or None
+        return setting_text(files, home / MODEL_FILE) or None
     except OSError, ValueError:
         return None
 

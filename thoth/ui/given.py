@@ -23,11 +23,11 @@ from thoth.permissions import (
 from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
+from thoth.ui.look_parts import LookParts
 from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
 from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
-from thoth.ui.theme_parts import ThemeParts
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
 
@@ -55,7 +55,7 @@ class Given:
     log: HarnessLog
     #: Osiris's user sheet, kept loaded while the window runs.
     user_css: object
-    theme_parts: ThemeParts
+    look_parts: LookParts
     #: Built before the Engine connects; each connect gives it the Engine.
     harness: Harness
     #: What the window uses until the Engine connects.

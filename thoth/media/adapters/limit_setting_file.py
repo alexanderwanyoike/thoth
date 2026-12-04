@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 from osiris.platform import FileSystem
@@ -5,10 +6,10 @@ from osiris.platform import FileSystem
 from thoth.media.adapters.limit_setting import daily_limit, set_daily_limit
 
 
+@dataclass(frozen=True)
 class FileLimitSetting:
-    def __init__(self, files: FileSystem, home: Path) -> None:
-        self._files = files
-        self._home = home
+    _files: FileSystem
+    _home: Path
 
     def read(self) -> int | None:
         return daily_limit(self._files, self._home)

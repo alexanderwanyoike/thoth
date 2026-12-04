@@ -9,7 +9,6 @@ from thoth.conversations import (
     NotSent,
     Queue,
     Queued,
-    SendNow,
     Sent,
     Stop,
     TakeBack,
@@ -82,7 +81,7 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation()
 
-    SendNow(harness, reports).send_now(conversation, "count to ten", ())
+    Queue(harness, reports).send_now(conversation, "count to ten", ())
 
     assert harness.cut_in == ["count to ten"]
     assert reports.reported == [Queued(conversation, "msg_now", "count to ten")]

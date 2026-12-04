@@ -23,16 +23,14 @@ if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
 
 from thoth.programs import Installed, Program
-from thoth.ui.theme_parts import ThemeParts
+from thoth.ui.look_parts import LookParts
 
 
-def theme_parts() -> ThemeParts:
+def look_parts() -> LookParts:
     """What the composition root gives the window's look, from Osiris."""
-    from osiris.apps.theme_scheme import ThemeScheme
-    from osiris.apps.user_css import UserCss
-    from osiris.themes.terminal import palette
+    from thoth.bootstrap.main import osiris_look_parts
 
-    return ThemeParts(UserCss.PRIORITY, ThemeScheme, palette)
+    return osiris_look_parts()
 
 
 def a_program(

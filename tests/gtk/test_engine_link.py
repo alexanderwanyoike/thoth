@@ -28,7 +28,6 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
-    SendNow,
     Stop,
     TakeBack,
     Unread,
@@ -70,7 +69,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
 
-from .conftest import settle, theme_parts
+from .conftest import look_parts, settle
 
 HOME = Path("/home/tester")
 
@@ -135,7 +134,7 @@ def given(**fakes: object) -> Given:
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
-        theme_parts=theme_parts(),
+        look_parts=look_parts(),
         harness=harness,
         not_connected=not_connected,
         reports=reports,
@@ -158,7 +157,6 @@ def given(**fakes: object) -> Given:
         asking_jobs=AskingJobs(
             ask=Ask(harness, asking),
             queue=Queue(harness, asking),
-            send_now=SendNow(harness, asking),
             take_back=TakeBack(harness),
             stop=Stop(harness),
         ),

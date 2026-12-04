@@ -35,7 +35,8 @@ dev = [
     "complexipy>=9.0,<10",
     # Capped: a major release may change the rule codes or the settings.
     "noqaexplain>=2.0,<3",
-    "pyscn>=1.33,<2",
+    # Capped at the minor: CI's clone gate reads the words pyscn prints.
+    "pyscn>=1.33,<1.34",
     "diff-cover>=11.0,<12",
     # A 0.x release may change its format, so the cap is the next minor.
     "mypy-baseline>=0.7,<0.8",
@@ -156,3 +157,9 @@ fail_under = 98
 [tool.vulture]
 paths = ["thoth", "apps", "provision", "packaging"]
 min_confidence = 80
+
+# pyscn check documents its clone threshold as 80 percent similar, but reads
+# 65 from the defaults; below 80 it reports rows of widgets that only look
+# alike.
+[tool.pyscn.clones]
+similarity_threshold = 0.8

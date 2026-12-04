@@ -8,6 +8,7 @@ current Theme in a file, and the Skin is named in another, so watching both
 is all a live retint needs.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 import engine
@@ -24,7 +25,7 @@ from thoth.style import (
     skin_name,
     source_scheme,
 )
-from thoth.ui.theme_parts import ThemeParts
+from thoth.ui.look_parts import LookParts
 
 # The repository, or /usr/share/thoth/lib on a machine.
 REPO = Path(__file__).resolve().parents[2]
@@ -33,7 +34,9 @@ FALLBACK_THEME = "osiris-obsidian"
 
 
 class Look:
-    def __init__(self, home: Path, changed, parts: ThemeParts):
+    def __init__(
+        self, home: Path, changed: Callable[[], None], parts: LookParts
+    ) -> None:
         self._home = home
         self._changed = changed
         self._provider = Gtk.CssProvider()

@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from osiris.platform import HttpError
 
 from thoth.conversations.domain import NotSent, Sent, Turn
@@ -5,12 +7,12 @@ from thoth.conversations.ports import AskingReports, Asks
 from thoth.picker import Reference
 
 
+@dataclass(frozen=True)
 class Ask:
     """Send a question shown as ``turn``, and report whether it went."""
 
-    def __init__(self, harness: Asks, reports: AskingReports) -> None:
-        self._harness = harness
-        self._reports = reports
+    _harness: Asks
+    _reports: AskingReports
 
     def ask(self, turn: Turn, text: str, references: tuple[Reference, ...]) -> None:
         try:

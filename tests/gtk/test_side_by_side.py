@@ -25,7 +25,6 @@ from thoth.conversations import (
     LoggedEngine,
     OpenPast,
     Queue,
-    SendNow,
     Stop,
     TakeBack,
     Unread,
@@ -263,7 +262,6 @@ def app() -> tuple[App, FakeEngine]:
         AskingJobs(
             ask=Ask(harness_now, at_once),
             queue=Queue(harness_now, at_once),
-            send_now=SendNow(harness_now, at_once),
             take_back=TakeBack(harness_now),
             stop=Stop(harness_now),
         ),

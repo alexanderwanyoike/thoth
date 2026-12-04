@@ -4,6 +4,8 @@ from collections.abc import Callable
 
 from gi.repository import Gtk
 
+from thoth.ui.flat_button import flat_button
+
 
 def canvas_toolbar(
     *,
@@ -21,8 +23,5 @@ def canvas_toolbar(
         ("utilities-terminal-symbolic", "Terminal", terminal),
         ("web-browser-symbolic", "Browser", browser),
     ):
-        button = Gtk.Button(icon_name=icon, tooltip_text=tip)
-        button.add_css_class("flat")
-        button.connect("clicked", lambda _b, a=act: a())
-        toolbar.append(button)
+        toolbar.append(flat_button(icon, tip, act))
     return toolbar

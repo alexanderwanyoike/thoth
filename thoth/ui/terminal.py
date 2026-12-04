@@ -6,11 +6,13 @@ ghostty, does."""
 import contextlib
 import os
 import signal
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from gi.repository import Gdk, GLib, Pango, Vte
+
+from thoth.ui.look_parts import Palette
 
 #: The terminal's size, as ghostty's own.
 FONT_SIZE = 11
@@ -27,8 +29,8 @@ class Terminal(Vte.Terminal):
         self,
         folder: Path,
         theme: Mapping[str, Any],
-        palette: Callable[[Mapping[str, Any]], tuple[str, ...]],
-    ):
+        palette: Palette,
+    ) -> None:
         super().__init__(vexpand=True, hexpand=True)
         self._palette = palette
         self.add_css_class("harness-terminal")

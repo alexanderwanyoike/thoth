@@ -10,7 +10,6 @@ from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
 from thoth.conversations.application.open_past import OpenPast
 from thoth.conversations.application.queue import Queue
-from thoth.conversations.application.send_now import SendNow
 from thoth.conversations.application.stop import Stop
 from thoth.conversations.application.take_back import TakeBack
 from thoth.conversations.application.unread import Unread
@@ -26,7 +25,6 @@ __all__ = [
     "LoggedEngine",
     "OpenPast",
     "Queue",
-    "SendNow",
     "Stop",
     "TakeBack",
     "Unread",
