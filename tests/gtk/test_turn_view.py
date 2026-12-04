@@ -16,7 +16,7 @@ from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
-from thoth.ui.render import TurnView
+from thoth.ui.turn_view import TurnView
 
 from .conftest import find, shown, texts, widgets
 
@@ -451,7 +451,7 @@ def test_a_skill_proposed_while_answering_has_its_card_under_the_answer() -> Non
 def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> None:
     """Like the approval card, a step's detail wraps a long line inside
     itself (#226)."""
-    from thoth.ui.render import ActivityRecord
+    from thoth.ui.activity_record import ActivityRecord
 
     unbroken = (
         "tools.osiris.create_theme({label:'Midnight',seed:'#ffaa00',"

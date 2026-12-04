@@ -318,9 +318,10 @@ markdown-it-py (CommonMark with tables and strikethrough, raw HTML off) into
 blocks: headings, paragraphs, lists, quotes, tables, rules and fenced code.
 Inline text becomes Pango markup with everything from the model escaped, so
 markup or HTML in an answer is shown, never interpreted, and only web and mail
-links are clickable. Each block is drawn by its own widget (`render.py`):
-labels and grids for text and tables, GtkSourceView for code, with its
-language and a Copy button. While an answer streams only the block still
+links are clickable. Each block is drawn by its own widget
+(`thoth/ui/markdown_blocks.py`): labels and grids for text and tables, and
+GtkSourceView for code, with its language and a Copy button
+(`thoth/ui/code_view.py`). While an answer streams only the block still
 growing is redrawn.
 
 ### Theme and Skin
