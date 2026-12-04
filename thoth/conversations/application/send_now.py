@@ -1,5 +1,4 @@
-from thoth.conversations.domain import Queued
-from thoth.conversations.domain.conversation import Conversation
+from thoth.conversations.domain import Conversation, Queued
 from thoth.conversations.ports import AskingReports, Asks
 from thoth.picker import Reference
 
