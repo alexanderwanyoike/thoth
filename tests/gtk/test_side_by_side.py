@@ -9,6 +9,7 @@ from typing import Any
 
 from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
+from osiris.programs.programs import Programs
 
 from tests.test_harness import GPT, HOME, FakeEngine, asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
@@ -49,6 +50,7 @@ from thoth.permissions import (
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ShowChanges
+from thoth.programs.adapters.osiris_programs import OsirisPrograms
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
@@ -65,7 +67,6 @@ from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
-from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
@@ -149,6 +150,7 @@ def app() -> tuple[App, FakeEngine]:
         requests=NotConnected().engine,
         files=files,
         runner=FakeRunner(),
+        _programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         skill_jobs=SkillJobs(
             EngineConfigFile(files, HOME),
             FileSkillShelf(files, HOME),
@@ -170,9 +172,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
-    stand_in.reactions = EngineReactions(
-        stand_in, lambda: ProgramHistory(stand_in.programs())
-    )
+    stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.programs())
     stand_in.reports.subscribe(*stand_in.reactions.subscribers())
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
@@ -719,17 +719,14 @@ def test_turning_allow_everything_anywhere_draws_the_drawer_again() -> None:
 
 
 class Credits:
-    """Programs' commits since a question, as git would give them."""
+    """Programs' commits since a question, as the catalog gives them: a
+    folder gone has none."""
 
     def __init__(self, found: dict[str, list[tuple[str, str]]]) -> None:
         self.found = found
 
     def commits_since(self, name: str, _since: object) -> list[tuple[str, str]]:
-        if name not in self.found:
-            from osiris.platform.process import CommandError
-
-            raise CommandError(["git", "log"], 128, f"{name} is gone")
-        return self.found[name]
+        return self.found.get(name, [])
 
     def label(self, name: str) -> str:
         return name.title()

@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any
 
 from gi.repository import Adw, Gtk, GtkSource
-from osiris.programs.programs import Program
 
 from thoth.engine import FileChange
 from thoth.panels import Kind, Panels, Tab
+from thoth.programs import Program
 from thoth.titles import title_of
 from thoth.ui.canvas_start import start_page
 from thoth.ui.canvas_toolbar import canvas_toolbar
@@ -97,7 +97,7 @@ class Canvas(Gtk.Box):
         ``conversation`` brings its own Changes tabs."""
         if conversation != self._conversation:
             self._switch(conversation)
-        self._programs = {p.manifest.name: (p, files) for p, files in programs}
+        self._programs = {p.name: (p, files) for p, files in programs}
         self._fill_tree()
         for tab in list(self._open(Kind.CODE)):
             if tab.key.split("/", 1)[0] not in self._programs:
@@ -125,14 +125,14 @@ class Canvas(Gtk.Box):
         for program, files in self._programs.values():
             first = _first_file(program, files)
             if first is not None:
-                self.open_file(program.manifest.name, first)
+                self.open_file(program.name, first)
                 return
 
     def open_file(self, name: str, relative: Path) -> None:
         tab = Tab(Kind.CODE, f"{name}/{relative}", relative.name)
         if tab not in self._pages:
             program, _ = self._programs[name]
-            file = ProgramFile(program.source, program.manifest.label, relative)
+            file = ProgramFile(program.source, program.label, relative)
             content, view = code_page(
                 file,
                 text=self._read(file.path),
@@ -363,7 +363,7 @@ class Canvas(Gtk.Box):
     def _fill_tree(self) -> None:
         self.tree.fill(
             [
-                (name, program.manifest.label, files)
+                (name, program.label, files)
                 for name, (program, files) in self._programs.items()
             ]
         )
@@ -390,7 +390,7 @@ class Canvas(Gtk.Box):
 
 def _first_file(program: Program, files: list[Path]) -> Path | None:
     """What the Program runs, if it is among its files, else its first file."""
-    for word in program.manifest.run:
+    for word in program.run:
         if Path(word) in files:
             return Path(word)
     return files[0] if files else None

@@ -6,14 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from gi.repository import Gtk
-from osiris.programs.manifest import parse
-from osiris.programs.programs import Program
 
 from thoth.panels import Kind
+from thoth.programs import Program
 from thoth.ui.canvas import Canvas
 from thoth.ui.canvas_tools import CanvasTools
 
-from .conftest import find, texts, widgets
+from .conftest import a_program, find, texts, widgets
 
 SOURCES = {
     "main.py": "print('tick')\n",
@@ -22,11 +21,7 @@ SOURCES = {
 
 
 def program(name: str, label: str) -> Program:
-    manifest = parse(
-        f'{{"name": "{name}", "label": "{label}", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    return Program(manifest, Path("/home/tester/Code") / name, "abc", None)
+    return a_program(name, label)
 
 
 def canvas() -> tuple[Canvas, list[tuple[Path, Path]]]:

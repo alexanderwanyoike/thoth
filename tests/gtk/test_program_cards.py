@@ -14,7 +14,7 @@ from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_cards import ProgramCards
 
 from .conftest import texts
-from .test_program_card import MANIFEST, program
+from .test_program_card import program
 
 
 def cards() -> tuple[ProgramCards, SimpleNamespace]:
@@ -29,7 +29,7 @@ def cards() -> tuple[ProgramCards, SimpleNamespace]:
         done(work())
 
     programs = SimpleNamespace(
-        programs=lambda: [program()], manifest=lambda _name: MANIFEST
+        programs=lambda: [program()], label=lambda _name: program().label
     )
     return ProgramCards(
         jobs,

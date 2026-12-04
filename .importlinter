@@ -24,7 +24,7 @@ allowed_importers =
     thoth.apps
 
 [importlinter:contract:thoth-uses-osiris-features-from-the-root]
-name = Only the composition root uses Osiris's setup, ISO, Skins and Programs
+name = Only the composition root, and the Programs adapter for its Programs, use Osiris's setup, ISO, Skins and Programs
 type = protected
 protected_modules =
     osiris.iso
@@ -37,17 +37,6 @@ allowed_importers =
     thoth.bootstrap
     # The adapter that reads Osiris's Programs into Thoth's own values.
     thoth.programs.adapters
-ignore_imports =
-    # The window's Programs, until they come in through a port.
-    thoth.ui.app -> osiris.programs.programs
-    thoth.ui.canvas -> osiris.programs.programs
-    thoth.ui.conversation_side -> osiris.programs.programs
-    thoth.ui.picker_offers -> osiris.programs.programs
-    thoth.ui.program_card -> osiris.programs.manifest
-    thoth.ui.program_card -> osiris.programs.programs
-    thoth.ui.program_card_view -> osiris.programs.programs
-    thoth.ui.program_cards -> osiris.programs.programs
-    thoth.ui.program_history -> osiris.programs.programs
 
 # Allowed Osiris's apps for its session-aware server, the tool servers must
 # still not reach GTK or Osiris's features through them, so this contract

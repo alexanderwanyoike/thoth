@@ -11,6 +11,7 @@ import pytest
 from osiris.apps.user_css import UserCss
 from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
+from osiris.programs.programs import Programs
 
 from tests.test_harness import asking_the_person
 from thoth.bootstrap.connection import Connected, EngineConnection
@@ -56,6 +57,7 @@ from thoth.permissions import (
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
+from thoth.programs.adapters.osiris_programs import OsirisPrograms
 from thoth.proposals import Proposal
 from thoth.saved_rules import SavedRule
 from thoth.settings import Models
@@ -147,6 +149,7 @@ def given(**fakes: object) -> Given:
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
+        programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         program_reports=fakes.get("program_reports") or MainLoopReports(),
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)

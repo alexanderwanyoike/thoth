@@ -21,6 +21,7 @@ from thoth.programs.ports import (
     GoesBack,
     Launcher,
     Logs,
+    ProgramCatalog,
     ProgramHistory,
     ProgramReports,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "NoSuchProgram",
     "Program",
     "ProgramBusy",
+    "ProgramCatalog",
     "ProgramChange",
     "ProgramHistory",
     "ProgramJobs",

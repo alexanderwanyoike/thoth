@@ -91,9 +91,7 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
     case gives no request."""
     sent: list[str] = []
     app = SimpleNamespace(
-        programs=lambda: SimpleNamespace(
-            manifest=lambda _name: SimpleNamespace(label="Timer")
-        ),
+        programs=lambda: SimpleNamespace(label=lambda _name: "Timer"),
         program_jobs=SimpleNamespace(fix=lambda _name, _label: fix_request),
         ask=sent.append,
     )

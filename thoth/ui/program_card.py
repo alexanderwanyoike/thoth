@@ -8,9 +8,8 @@ goes back to the Harness only when the person asks.
 from collections.abc import Callable
 
 from gi.repository import Gtk, Pango
-from osiris.programs.manifest import GENERIC_ICON
-from osiris.programs.programs import Program
 
+from thoth.programs import Program
 from thoth.ui.program_card_view import ProgramCardView
 
 
@@ -28,20 +27,20 @@ class ProgramCard(Gtk.Box):
             orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.START
         )
         self.add_css_class("harness-program")
-        name = program.manifest.name
+        name = program.name
         heading = Gtk.Box(spacing=10)
-        if program.manifest.icon:
-            icon = Gtk.Image(file=str(program.source / program.manifest.icon))
+        if program.icon_file is not None:
+            icon = Gtk.Image(file=str(program.icon_file))
         else:
-            icon = Gtk.Image(icon_name=GENERIC_ICON)
+            icon = Gtk.Image(icon_name=program.icon_name)
         icon.set_pixel_size(32)
         heading.append(icon)
-        title = Gtk.Label(label=program.manifest.label, xalign=0)
+        title = Gtk.Label(label=program.label, xalign=0)
         title.add_css_class("heading")
         heading.append(title)
         self.append(heading)
         about = Gtk.Label(
-            label=program.manifest.description,
+            label=program.description,
             xalign=0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD_CHAR,

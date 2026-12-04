@@ -26,7 +26,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
-from osiris.programs.programs import Programs
 
 from thoth.conversations import AskingChange, Conversation
 from thoth.engine import ModelRef, PastTurn
@@ -38,7 +37,7 @@ from thoth.permissions import (
     agent_environment,
 )
 from thoth.picker import Entry, Reference
-from thoth.programs import ProgramChange
+from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models, save_models
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
@@ -56,7 +55,6 @@ from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
-from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
@@ -86,6 +84,7 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
+        self._programs = given.programs
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
@@ -113,7 +112,7 @@ class Application(Adw.Application):
         self.theme_parts = given.theme_parts
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
-        self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
+        self.reactions = EngineReactions(self, lambda: self.programs())
         self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
@@ -227,8 +226,8 @@ class Application(Adw.Application):
         save_models(self.files, self.home, self.models)
         self.background(lambda: self.harness.use_model(model), lambda _r: None)
 
-    def programs(self) -> Programs:
-        return Programs(self.files, self.runner, self.home)
+    def programs(self) -> ProgramCatalog:
+        return self._programs
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.drawer.refresh(restyle=True)

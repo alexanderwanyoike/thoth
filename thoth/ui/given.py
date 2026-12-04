@@ -20,7 +20,7 @@ from thoth.permissions import (
     PermissionJobs,
     TurnAutoMode,
 )
-from thoth.programs import ProgramChange
+from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.media_work import MediaWork
@@ -76,6 +76,8 @@ class Given:
     connector_jobs: ConnectorWork
     #: Tries, installs and fixes Programs, and holds each card's status.
     program_jobs: ProgramWork
+    #: The Programs in ~/Code, as the window shows them.
+    programs: ProgramCatalog
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
     #: Reads the files a question changed, for the changes view.
