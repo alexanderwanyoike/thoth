@@ -104,7 +104,7 @@ def given(
         unread=unread,
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, uid=1000),
-        admin_call=DBusAdminCall,
+        admin_call_of=DBusAdminCall,
         permission_jobs=permission_jobs
         or PermissionJobs(
             approval=AnswerApproval(harness),

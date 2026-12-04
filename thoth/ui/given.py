@@ -49,7 +49,7 @@ class Given:
     #: Asks for and answers admin passwords, each once.
     admin_requests: AdminRequests
     #: The helper's D-Bus call, as the use case answers it.
-    admin_call: Callable[[Gio.DBusMethodInvocation], AdminCall]
+    admin_call_of: Callable[[Gio.DBusMethodInvocation], AdminCall]
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgrade, ...]
     log: HarnessLog

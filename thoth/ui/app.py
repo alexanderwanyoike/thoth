@@ -906,7 +906,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self.admin_requests = given.admin_requests
-        self.admin_call = given.admin_call
+        self.admin_call_of = given.admin_call_of
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -1022,7 +1022,7 @@ class Application(Adw.Application):
             except GLib.Error:
                 invocation.return_dbus_error(admin.REFUSED, "the caller is unknown")
                 return
-            self.admin_asked(pid, command, self.admin_call(invocation))
+            self.admin_asked(pid, command, self.admin_call_of(invocation))
 
         connection.call(
             "org.freedesktop.DBus",
