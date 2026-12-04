@@ -136,7 +136,7 @@ class EngineReactions:
     def _waiting(self, session: str, conversation: Conversation) -> None:
         """A card opened: the sidebar says so, and so does the desktop when
         the person is not looking at it."""
-        if not (self._host.open and conversation is self._host.conversation):
+        if not self._looking_at(conversation):
             self._notify(session, conversation)
         self._host.load_history()
 
@@ -186,10 +186,8 @@ class EngineReactions:
         conversation.proposed(proposed[-1] if proposed else [])
         worked_on = [c.program for c in changes if c.program]
         if worked_on:
-            harness, folder = (
-                self._host.harness,
-                self._host.home / CODE_DIR / worked_on[0],
-            )
+            harness = self._host.harness
+            folder = self._host.home / CODE_DIR / worked_on[0]
             self._host.background(
                 lambda: harness.worked_on(session, folder),
                 lambda _r: self._host.load_history(),

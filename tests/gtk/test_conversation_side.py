@@ -34,7 +34,10 @@ def host(drawer: object | None) -> SimpleNamespace:
 
 
 def test_no_window_yet_has_no_panel_to_fill() -> None:
-    ConversationSide(host(None)).update_panel()
+    side, gathered = host(None), []
+    side.background = lambda work, _done: gathered.append(work)
+    ConversationSide(side).update_panel()
+    assert gathered == []
 
 
 def test_the_panel_on_screen_follows_the_canvas() -> None:
