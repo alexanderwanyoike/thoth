@@ -37,3 +37,15 @@ def state_view(
         len(words) > SHORT,
         shown.integration if needs and shown is not None else None,
     )
+
+
+def settling(connectors: list[Connector], states: dict[str, State]) -> bool:
+    """Whether a server in use has not reported yet or is still starting."""
+    return any(
+        connector.on
+        and (
+            states.get(connector.name) is None
+            or states[connector.name].status == "pending"
+        )
+        for connector in connectors
+    )
