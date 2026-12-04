@@ -11,6 +11,7 @@ from thoth.engine import (
     Answered,
     Choice,
     Delivered,
+    Event,
     Failed,
     Finished,
     FormAsked,
@@ -571,6 +572,27 @@ def test_a_reopened_conversation_still_running_goes_on() -> None:
     talk.apply(Finished(S))
 
     assert (talk.turns[-1].state, talk.turns[-1].answer) == (State.DONE, "Making it.")
+
+
+@pytest.mark.parametrize(
+    ("first", "then", "state"),
+    [
+        (Finished(S), Stopped(S), State.DONE),
+        (Stopped(S), Finished(S), State.STOPPED),
+        (Failed(S, "the provider refused"), Finished(S), State.FAILED),
+    ],
+)
+def test_a_second_ending_for_one_answer_changes_nothing(
+    first: Event, then: Event, state: State
+) -> None:
+    """One ending per answer counts; the Engine has no more to say of it."""
+    talk = Conversation()
+    talk.asked("make it calm")
+    talk.apply(first)
+
+    talk.apply(then)
+
+    assert talk.turns[-1].state is state
 
 
 def test_a_waiting_message_taken_back_gives_its_text_back() -> None:
