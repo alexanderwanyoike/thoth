@@ -6,14 +6,20 @@ docs/ARCHITECTURE.md.
 """
 
 from thoth.permissions.application import (
+    AnswerApproval,
+    AnswerForm,
     AskThePerson,
     AutoMode,
+    PermissionJobs,
     Policies,
+    SavedRuleJobs,
     TurnAutoMode,
 )
 from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
 from thoth.permissions.ports import (
     Allows,
+    AnswersForms,
+    AnswersRequests,
     AutoModeSetting,
     Logs,
     RequestPolicy,
@@ -26,17 +32,23 @@ __all__ = [
     "Allowed",
     "Allows",
     "Answer",
+    "AnswerApproval",
+    "AnswerForm",
+    "AnswersForms",
+    "AnswersRequests",
     "AskThePerson",
     "Asking",
     "AutoMode",
     "AutoModeSetting",
     "Decision",
     "Logs",
+    "PermissionJobs",
     "Policies",
     "Refused",
     "RequestPolicy",
     "Requests",
     "RestartsTools",
+    "SavedRuleJobs",
     "SavedRules",
     "TurnAutoMode",
 ]

@@ -84,8 +84,10 @@ ignore_imports =
 name = The window's presenters and placement do not use GTK
 type = forbidden
 source_modules =
+    thoth.ui.approval_presenter
     thoth.ui.asking_presenter
     thoth.ui.changes_presenter
+    thoth.ui.form_presenter
     thoth.ui.history_presenter
     thoth.ui.placement
     thoth.ui.program_card_view

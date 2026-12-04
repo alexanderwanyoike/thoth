@@ -82,6 +82,7 @@ from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
+from thoth.ui.approval_presenter import approval_view
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas, open_in_code
@@ -901,6 +902,7 @@ class Application(Adw.Application):
         self.unread = given.unread
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
+        self.permission_jobs = given.permission_jobs
         self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
@@ -1099,7 +1101,7 @@ class Application(Adw.Application):
         key = (asking.session, asking.request)
         if key not in self.approvals:
             self.approvals[key] = ApprovalCard(
-                held,
+                approval_view(held),
                 on_answer=lambda answer, reply: self.answer_card(asking, answer, reply),
             )
         return self.approvals[key]
@@ -1108,17 +1110,14 @@ class Application(Adw.Application):
         """The Engine is answered off the main loop; the decision comes back
         to the Conversation like any other."""
         self.approvals.pop((asking.session, asking.request), None)
-        harness = self.harness
+        approval = self.permission_jobs.approval
 
-        def answered(decision) -> None:
+        def answered(decision: Decision | None) -> None:
             if decision is not None:
                 self.reports.deliver(decision)
             self.load_history()
 
-        self.background(
-            lambda: harness.answer(asking.session, asking.request, answer, reply),
-            answered,
-        )
+        self.background(lambda: approval.answer(asking, answer, reply), answered)
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
         """The card for what the model asks the person, the same one each time
@@ -1139,7 +1138,7 @@ class Application(Adw.Application):
         if conversation is not None:
             conversation.form_answered()
             self.drawer.refresh()
-        harness = self.harness
+        form_answer = self.permission_jobs.form
 
         def sent(why: str | None) -> None:
             if why is None:
@@ -1149,9 +1148,7 @@ class Application(Adw.Application):
                 self.drawer.refresh()
             self.load_history()
 
-        self.background(
-            lambda: harness.answer_form(form.session, form.form, answers), sent
-        )
+        self.background(lambda: form_answer.answer(form, answers), sent)
 
     def admin_answer(self, session: str, password: str | None) -> None:
         """Answer a waiting request once: with the password, or refused when
@@ -1365,17 +1362,10 @@ class Application(Adw.Application):
         self._refresh()
 
     def read_saved_rules(self) -> list[SavedRule]:
-        return self.saved.saved_rules()
+        return self.permission_jobs.saved_rules.rules(self.saved)
 
     def remove_saved_rule(self, rule: SavedRule) -> None:
-        """Take back what Always allow here saved: the Engine asks again."""
-        self.saved.remove_saved_rule(rule.id)
-        self.log.write(
-            "rule-removed",
-            action=rule.action,
-            resource=rule.resource,
-            project=str(rule.project) if rule.project else None,
-        )
+        self.permission_jobs.saved_rules.remove(self.saved, rule)
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""

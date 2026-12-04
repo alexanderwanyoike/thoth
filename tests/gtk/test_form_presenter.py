@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from thoth.engine import Choice, FormAsked, FormField
-from thoth.forms import reply
+from thoth.ui.form_presenter import reply
 
 EXTRAS = FormAsked(
     "ses_1",

@@ -11,7 +11,7 @@ from thoth.engine import (
     FormAsked,
     FormField,
 )
-from thoth.forms import reply
+from thoth.ui.form_presenter import reply
 
 
 class FormCard(Gtk.Box):

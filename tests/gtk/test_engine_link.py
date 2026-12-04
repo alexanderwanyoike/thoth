@@ -32,7 +32,7 @@ from thoth.conversations import (
     Unread,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import PastTurn
+from thoth.engine import FormAsked, PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -40,14 +40,21 @@ from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     Allowed,
+    Answer,
+    AnswerApproval,
+    AnswerForm,
+    Asking,
     AskThePerson,
     AutoMode,
+    PermissionJobs,
     Policies,
+    SavedRuleJobs,
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
+from thoth.saved_rules import SavedRule
 from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -74,6 +81,7 @@ def given(
     going_back: object | None = None,
     history_jobs: object | None = None,
     turn_auto_mode: object | None = None,
+    permission_jobs: object | None = None,
 ) -> Given:
     """What the composition root gives the window, with fakes."""
     files = FakeFileSystem()
@@ -95,6 +103,12 @@ def given(
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,
+        permission_jobs=permission_jobs
+        or PermissionJobs(
+            approval=AnswerApproval(harness),
+            form=AnswerForm(harness),
+            saved_rules=SavedRuleJobs(log),
+        ),
         turn_auto_mode=turn_auto_mode
         or TurnAutoMode(
             setting,
@@ -584,3 +598,67 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
         then(work())
     assert sorted(done[2:]) == ["freed", "restarted"]
     assert reports.delivered == [allowed]
+
+
+def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
+    delivered: list[object] = []
+    reports = SimpleNamespace(
+        deliver=delivered.append, subscribe=lambda *_subscribers: None
+    )
+    app = main.Application(
+        FakeConnection(), given(permission_jobs=jobs, reports=reports)
+    )
+    app.background = lambda work, then: then(work())
+    app.drawer = Drawer()
+    app.load_history = lambda: None
+    return app, delivered
+
+
+def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> None:
+    asking = Asking("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+    allowed = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    answered: list[tuple[Asking, Answer, str]] = []
+
+    def answer(asked: Asking, how: Answer, reply: str) -> Allowed:
+        answered.append((asked, how, reply))
+        return allowed
+
+    app, delivered = answering_window(
+        SimpleNamespace(approval=SimpleNamespace(answer=answer))
+    )
+
+    app.answer_card(asking, Answer.ONCE, "")
+
+    assert answered == [(asking, Answer.ONCE, "")]
+    assert delivered == [allowed]
+
+
+def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
+    form = FormAsked("ses_1", "que_1", ())
+    answered: list[tuple[FormAsked, dict[str, str]]] = []
+
+    def answer(asked: FormAsked, answers: dict[str, str]) -> None:
+        answered.append((asked, answers))
+
+    app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
+
+    app.answer_form(form, {"color": "blue"})
+
+    assert answered == [(form, {"color": "blue"})]
+
+
+def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
+    rule = SavedRule("rul_1", "edit", "*.css", None)
+    done: list[tuple[str, object, object]] = []
+    jobs = SimpleNamespace(
+        saved_rules=SimpleNamespace(
+            rules=lambda saved: done.append(("read", saved, None)) or [rule],
+            remove=lambda saved, taken: done.append(("removed", saved, taken)),
+        )
+    )
+    app, _ = answering_window(jobs)
+
+    assert app.read_saved_rules() == [rule]
+    app.remove_saved_rule(rule)
+
+    assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
