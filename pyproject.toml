@@ -160,6 +160,3 @@ fail_under = 98
 [tool.vulture]
 paths = ["thoth", "apps", "provision", "packaging"]
 min_confidence = 80
-# Arguments of Protocol methods whose implementations are in Osiris, which
-# vulture does not read here.
-ignore_names = ["since"]
