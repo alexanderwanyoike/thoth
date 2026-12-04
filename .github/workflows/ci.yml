@@ -64,7 +64,7 @@ jobs:
       - name: No copied code
         shell: bash
         run: |
-          found=$(pyscn check --select clones thoth apps provision packaging)
+          found=$(pyscn check --select clones thoth apps provision packaging 2>&1)
           echo "$found"
           ! grep -q "clone of" <<< "$found"
 
