@@ -10,10 +10,11 @@ from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
 from thoth.conversations import Conversation
+from thoth.engine import Finished
 from thoth.permissions import AdminRequests, request_of
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
-from thoth.ui import app as main
 from thoth.ui.admin_cards import AdminCards
+from thoth.ui.engine_reactions import EngineReactions
 
 from .conftest import find
 
@@ -178,11 +179,11 @@ def test_an_answer_that_ends_lets_its_card_lapse() -> None:
     state.cards.asked(300, COMMAND, call)
     window = SimpleNamespace(
         admin_cards=state.cards, backgrounded={}, log=object(), harness=None,
-        home=None, programs=lambda: None, background=lambda _work, _done: None,
-        load_history=lambda: None,
+        home=None, background=lambda _work, _done: None,
+        load_history=lambda: None, conversation_of=lambda _session: Conversation(),
     )  # fmt: skip
 
-    main.Application._ended(window, "ses_1", Conversation())
+    EngineReactions(window, lambda: None).end_answer(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 1)
 

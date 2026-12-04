@@ -58,9 +58,11 @@ from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.conversation_side import ConversationSide
+from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
+from thoth.ui.program_history import ProgramHistory
 from thoth.ui.question_changes import QuestionChanges
 
 from .conftest import now
@@ -164,7 +166,10 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
-    stand_in.reports.subscribe(*stand_in._subscribers())
+    stand_in.reactions = EngineReactions(
+        stand_in, lambda: ProgramHistory(stand_in.programs())
+    )
+    stand_in.reports.subscribe(*stand_in.reactions.subscribers())
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
     stand_in.changes = ShowChanges(

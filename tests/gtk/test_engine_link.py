@@ -260,12 +260,12 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
     app = main.Application(FakeConnection(), given(reports=reports))
 
     assert reports.subscribers == [
-        app._draw,
-        app._open_web_page,
-        app._mark_unread,
-        app._notify_change,
-        app._log_steps,
-        app._end_answer,
+        app.reactions.draw,
+        app.reactions.open_web_page,
+        app.reactions.mark_unread,
+        app.reactions.notify_change,
+        app.reactions.log_steps,
+        app.reactions.end_answer,
     ]
 
 
