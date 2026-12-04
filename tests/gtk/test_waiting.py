@@ -40,6 +40,6 @@ def test_answering_a_card_tells_the_sidebar_the_conversation_stopped_waiting() -
     seen = stand_in.histories
     asking = stand_in.conversation.turns[-1].asking
     assert asking is not None
-    stand_in.answer_card(asking, Answer.ONCE, "")
+    stand_in.permission_cards.answer_card(asking, Answer.ONCE, "")
     assert stand_in.statuses == {"ses_1": Status.WORKING}
     assert stand_in.histories > seen

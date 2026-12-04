@@ -51,7 +51,6 @@ from thoth.engine import (
     Event,
     Failed,
     Finished,
-    FormAnswer,
     FormAsked,
     ModelRef,
     Stopped,
@@ -67,7 +66,6 @@ from thoth.notice import notice_of
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
-    Answer,
     Asking,
     Decision,
     Requests,
@@ -85,8 +83,6 @@ from thoth.status import Status, status_of
 from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.approval_card import ApprovalCard
-from thoth.ui.approval_presenter import approval_view
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.changes_presenter import (
     changes_note,
@@ -97,11 +93,11 @@ from thoth.ui.changes_presenter import (
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
-from thoth.ui.form_card import FormCard
 from thoth.ui.given import Given
 from thoth.ui.going_back import going_back_dialog
 from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.look import Look
+from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
@@ -145,8 +141,16 @@ class Application(Adw.Application):
             given.admin_requests,
             given.admin_call_of,
             engine_pid=lambda: self.engine_pid,
-            conversation_of=self._conversation_of,
-            bring_up=self._bring_up,
+            conversation_of=lambda session: self._conversation_of(session),
+            bring_up=lambda session: self._bring_up(session),
+            redraw=lambda: self.drawer.refresh(),
+        )
+        self.permission_cards = PermissionCards(
+            given.permission_jobs,
+            background=lambda work, done: self.background(work, done),
+            deliver=lambda decision: self.reports.deliver(decision),
+            reload_history=lambda: self.load_history(),
+            conversation_of=lambda session: self._conversation_of(session),
             redraw=lambda: self.drawer.refresh(),
         )
         self.auto_mode_setting = given.auto_mode_setting
@@ -175,9 +179,7 @@ class Application(Adw.Application):
         self.engine_pid: int | None = None
         #: The admin password cards on screen and their lapse timers, by session.
         #: Each approval card waiting for the person, by session and request.
-        self.approvals: dict[tuple[str, str], ApprovalCard] = {}
         #: Each form card waiting for the person, by form.
-        self.forms: dict[str, FormCard] = {}
         self._admin_object = 0
         #: An Entry point's folder and draft, until it can be started.
         self.waiting: tuple[Path, str | None] | None = None
@@ -249,64 +251,6 @@ class Application(Adw.Application):
             connection.unregister_object(self._admin_object)
             self._admin_object = 0
         Adw.Application.do_dbus_unregister(self, connection, object_path)
-
-    def approval_card(self, turn: Turn) -> Gtk.Widget:
-        """The card for a held action, the same one each time it is drawn, so
-        what is typed in it survives a redraw."""
-        asking, held = turn.asking, turn.held
-        if asking is None or held is None:
-            return Gtk.Box()
-        key = (asking.session, asking.request)
-        if key not in self.approvals:
-            self.approvals[key] = ApprovalCard(
-                approval_view(held),
-                on_answer=lambda answer, reply: self.answer_card(asking, answer, reply),
-            )
-        return self.approvals[key]
-
-    def answer_card(self, asking: Asking, answer: Answer, reply: str) -> None:
-        """The Engine is answered off the main loop; the decision comes back
-        to the Conversation like any other."""
-        self.approvals.pop((asking.session, asking.request), None)
-        approval = self.permission_jobs.approval
-
-        def answered(decision: Decision | None) -> None:
-            if decision is not None:
-                self.reports.deliver(decision)
-            self.load_history()
-
-        self.background(lambda: approval.answer(asking, answer, reply), answered)
-
-    def form_card(self, turn: Turn) -> Gtk.Widget:
-        """The card for what the model asks the person, the same one each time
-        it is drawn, so what is typed in it survives a redraw."""
-        form = turn.form
-        if form is None:
-            return Gtk.Box()
-        if form.form not in self.forms:
-            self.forms[form.form] = FormCard(
-                form, on_answer=lambda answers: self.answer_form(form, answers)
-            )
-        return self.forms[form.form]
-
-    def answer_form(self, form: FormAsked, answers: dict[str, FormAnswer]) -> None:
-        """The card goes at once and the Engine is answered off the main loop;
-        an answer it refuses brings the same card back, as it was left."""
-        conversation = self._conversation_of(form.session)
-        if conversation is not None:
-            conversation.form_answered()
-            self.drawer.refresh()
-        form_answer = self.permission_jobs.form
-
-        def sent(why: str | None) -> None:
-            if why is None:
-                self.forms.pop(form.form, None)
-            elif conversation is not None:
-                conversation.form_refused(form, why)
-                self.drawer.refresh()
-            self.load_history()
-
-        self.background(lambda: form_answer.answer(form, answers), sent)
 
     def _bring_up(self, session: str) -> None:
         """A session's Conversation on screen, with the window open."""

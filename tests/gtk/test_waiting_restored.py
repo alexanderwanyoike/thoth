@@ -37,7 +37,7 @@ def test_a_form_still_open_comes_back_as_its_card_and_answers_the_engine() -> No
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[-1]
     assert turn.form == mood
-    card = stand_in.form_card(turn)
+    card = stand_in.permission_cards.form_card(turn)
     choice(card, "Deep dusk").set_active(True)
     send(card)
     assert engine.forms_answered == [("ses_9", "frm_1", {"q0": "Deep dusk"})]

@@ -58,6 +58,7 @@ from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
 
 from .conftest import now
@@ -125,8 +126,6 @@ def app() -> tuple[App, FakeEngine]:
         home=HOME,
         conversation=Conversation(),
         backgrounded={},
-        approvals={},
-        forms={},
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -218,6 +217,14 @@ def app() -> tuple[App, FakeEngine]:
         approval=AnswerApproval(harness_then, log),
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
+    )
+    stand_in.permission_cards = PermissionCards(
+        stand_in.permission_jobs,
+        background=lambda work, done: stand_in.background(work, done),
+        deliver=lambda decision: stand_in.reports.deliver(decision),
+        reload_history=lambda: stand_in.load_history(),
+        conversation_of=lambda session: stand_in._conversation_of(session),
+        redraw=lambda: stand_in.drawer.refresh(),
     )
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(

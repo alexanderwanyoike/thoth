@@ -113,15 +113,14 @@ class FakeApp(Adw.Application):
 
         return SimpleNamespace(card=lambda _request: Gtk.Box())
 
-    def approval_card(self, _turn: object) -> object:
+    @property
+    def permission_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Label(label="approval card")
-
-    def form_card(self, _turn: object) -> object:
-        from gi.repository import Gtk
-
-        return Gtk.Label(label="form card")
+        return SimpleNamespace(
+            approval_card=lambda _turn: Gtk.Label(label="approval card"),
+            form_card=lambda _turn: Gtk.Label(label="form card"),
+        )
 
     def stop(self) -> None:
         self.stopped += 1

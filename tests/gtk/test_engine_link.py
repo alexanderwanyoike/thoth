@@ -539,7 +539,7 @@ def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> N
         SimpleNamespace(approval=SimpleNamespace(answer=answer))
     )
 
-    app.answer_card(asking, Answer.ONCE, "")
+    app.permission_cards.answer_card(asking, Answer.ONCE, "")
 
     assert answered == [(asking, Answer.ONCE, "")]
     assert delivered == [allowed]
@@ -554,7 +554,7 @@ def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
 
     app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
 
-    app.answer_form(form, {"color": "blue"})
+    app.permission_cards.answer_form(form, {"color": "blue"})
 
     assert answered == [(form, {"color": "blue"})]
 
