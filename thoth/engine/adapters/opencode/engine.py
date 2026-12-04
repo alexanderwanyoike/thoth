@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
-import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -19,28 +18,22 @@ from osiris.platform import CommandRunner, FileSystem, HttpClient, HttpError, Id
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
-    Action,
-    Answered,
-    Choice,
-    Delivered,
     Event,
-    Failed,
     FileChange,
-    Finished,
     FormAnswer,
     FormAsked,
-    FormField,
     ModelRef,
     Past,
     PastTurn,
     Reply,
     Revert,
-    Stopped,
-    Text,
-    Tokens,
-    ToolCalled,
-    ToolFinished,
     ToolRequested,
+)
+from thoth.engine.adapters.opencode.events import (
+    EventReader,
+    form_asked,
+    osiris_name,
+    tool_requested,
 )
 from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
@@ -333,7 +326,7 @@ class OpencodeEngine:
         return [
             SavedRule(
                 rule["id"],
-                _osiris_name(rule["action"]),
+                osiris_name(rule["action"]),
                 rule["resource"],
                 where.get(rule["projectID"]),
             )
@@ -360,8 +353,8 @@ class OpencodeEngine:
             headers=self._service.headers(),
         )
         return [
-            *(_requested(session, request) for request in requests["data"]),
-            *(_form(form) for form in forms["data"]),
+            *(tool_requested(session, request) for request in requests["data"]),
+            *(form_asked(form) for form in forms["data"]),
         ]
 
     def skills(self, directory: Path) -> list[Entry]:
@@ -504,7 +497,7 @@ class OpencodeEngine:
         return f"{server}_{tool}"
 
     def events(self) -> Iterator[Event]:
-        reader = _Reader()
+        reader = EventReader()
         lines = self._http.lines(
             self._service.url + "/api/event", headers=self._service.headers()
         )
@@ -560,178 +553,3 @@ def _file_changes(files: list[dict[str, Any]]) -> tuple[FileChange, ...]:
         FileChange(f["file"], f["status"], f["additions"], f["deletions"], f["patch"])
         for f in files
     )
-
-
-#: How a subagent's reply comes back: its child session's answer in a tag.
-_SUBAGENT = re.compile(r"\A<subagent [^>]*>\n?(.*?)\n?</subagent>\Z", re.DOTALL)
-
-
-def _unwrapped(output: str) -> str:
-    found = _SUBAGENT.match(output)
-    return found.group(1) if found else output
-
-
-def _finished(session: str, data: dict[str, Any]) -> ToolFinished:
-    """The text a tool gave back; a file it gave is left out."""
-    output = _unwrapped(
-        "".join(
-            part.get("text", "")
-            for part in data.get("content") or []
-            if part.get("type") == "text"
-        )
-    )
-    exit_status = (data.get("metadata") or {}).get("exit")
-    return ToolFinished(
-        session,
-        data["id"],
-        output,
-        error=(data.get("error") or {}).get("message", ""),
-        exit=exit_status if isinstance(exit_status, int) else None,
-    )
-
-
-def _tool(
-    kind: str, session: str, data: dict[str, Any], name: str = ""
-) -> ToolCalled | ToolRequested | ToolFinished:
-    """A tool call, the permission it asks for, or how it ended."""
-    if kind == "session.tool.called":
-        return ToolCalled(
-            session, data["id"], data.get("input", {}), data["executed"], name
-        )
-    if kind == "permission.asked":
-        return _requested(session, data)
-    return _finished(session, data)
-
-
-#: opencode's tools and permissions, as Osiris names their actions: 1.x
-#: named the command tool bash, and several of its tools edit.
-_OSIRIS_NAMES: dict[str, Action] = {
-    "read": Action.READ,
-    "edit": Action.EDIT,
-    "write": Action.EDIT,
-    "patch": Action.EDIT,
-    "apply_patch": Action.EDIT,
-    "list": Action.LIST,
-    "glob": Action.FIND,
-    "grep": Action.SEARCH,
-    "webfetch": Action.FETCH,
-    "websearch": Action.SEARCH_WEB,
-    "web_search": Action.SEARCH_WEB,
-    "shell": Action.COMMAND,
-    "bash": Action.COMMAND,
-    "external_directory": Action.OUTSIDE_FOLDER,
-    "subagent": Action.SUBAGENT,
-    "todowrite": Action.TASKS,
-    "question": Action.QUESTION,
-    "skill": Action.SKILL,
-}
-
-
-def _osiris_name(name: str) -> str:
-    """Osiris's name for an opencode tool or permission; any other, an
-    Osiris tool or another server's, keeps its own."""
-    return _OSIRIS_NAMES.get(name, name)
-
-
-def _requested(session: str, data: dict[str, Any]) -> ToolRequested:
-    return ToolRequested(
-        session,
-        data["id"],
-        _osiris_name(data["action"]),
-        tuple(data["resources"]),
-        (data.get("source") or {}).get("id", ""),
-        tuple(data.get("save") or ()),
-    )
-
-
-def _form(form: dict[str, Any]) -> FormAsked:
-    """A form opencode opens for the person, such as its question tool's."""
-    return FormAsked(
-        form["sessionID"],
-        form["id"],
-        tuple(
-            FormField(
-                field["key"],
-                field.get("title", ""),
-                field.get("description", ""),
-                tuple(
-                    Choice(
-                        option["value"], option["label"], option.get("description", "")
-                    )
-                    for option in field.get("options") or ()
-                ),
-                multiple=field["type"] == "multiselect",
-                custom=field.get("custom", False),
-            )
-            for field in form["fields"]
-        ),
-    )
-
-
-_BY_KIND: dict[object, Callable[[str, dict[str, Any]], Event]] = {
-    "session.text.delta": lambda session, data: Text(session, data["delta"]),
-    "session.inbox.delivered": lambda session, data: Delivered(
-        session, data["inboxID"]
-    ),
-    "session.execution.succeeded": lambda session, _data: Finished(session),
-    "session.execution.interrupted": lambda session, _data: Stopped(session),
-    "session.execution.failed": lambda session, data: Failed(
-        session, data.get("error", {}).get("message", "")
-    ),
-    "form.created": lambda _session, data: _form(data["form"]),
-}
-
-
-class _Reader:
-    """Turns opencode's events into the Engine's.
-
-    A finished step reports its tokens but not its model; the model was named
-    when the step started, so it is remembered until then.
-    """
-
-    def __init__(self) -> None:
-        self._models: dict[str, ModelRef] = {}
-        #: Each call's tool, named before the call is reported.
-        self._names: dict[str, str] = {}
-
-    def read(self, event: dict[str, Any]) -> Event | None:
-        kind, data = event.get("type"), event.get("data", {})
-        session = data.get("sessionID", "")
-        if (made := _BY_KIND.get(kind)) is not None:
-            return made(session, data)
-        match kind:
-            case "session.step.started":
-                model = data["model"]
-                self._models[data["assistantMessageID"]] = ModelRef(
-                    model["providerID"], model["id"]
-                )
-            case (
-                "session.tool.called"
-                | "permission.asked"
-                | "session.tool.success"
-                | "session.tool.failed"
-            ):
-                return _tool(kind, session, data, self._names.pop(data.get("id"), ""))
-            case "session.tool.input.started":
-                self._names[data["id"]] = _osiris_name(data.get("name", ""))
-            case "session.step.ended":
-                return self._answered(session, data)
-        return None
-
-    def _answered(self, session: str, data: dict[str, Any]) -> Answered | None:
-        model = self._models.pop(data["assistantMessageID"], None)
-        if model is None:
-            return None
-        tokens = data["tokens"]
-        return Answered(
-            session,
-            model,
-            Tokens(
-                input=tokens["input"],
-                output=tokens["output"],
-                reasoning=tokens["reasoning"],
-                cache_read=tokens["cache"]["read"],
-                cache_write=tokens["cache"]["write"],
-            ),
-            cost=float(data.get("cost", 0)),
-        )
