@@ -44,7 +44,6 @@ thoth/ui/activity_record.py:0: error: Class cannot subclass "Expander" (has type
 thoth/ui/activity_record.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/activity_record.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/look.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
-thoth/ui/look.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/look.py:0: error: Missing type arguments for generic type "dict"  [type-arg]
 thoth/ui/look.py:0: error: Returning Any from function declared to return "dict[Any, Any]"  [no-any-return]
 thoth/ui/look.py:0: error: Returning Any from function declared to return "dict[Any, Any]"  [no-any-return]

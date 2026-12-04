@@ -21,6 +21,15 @@ from gi.repository import GLib, Gtk
 if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
 
+from thoth.ui.look_parts import LookParts
+
+
+def look_parts() -> LookParts:
+    """What the composition root gives the window's look, from Osiris."""
+    from thoth.bootstrap.main import osiris_look_parts
+
+    return osiris_look_parts()
+
 
 def settle(until: Callable[[], bool], seconds: float = 3.0) -> bool:
     deadline = time.monotonic() + seconds
