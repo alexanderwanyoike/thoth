@@ -178,3 +178,30 @@ def test_archiving_an_unread_conversation_forgets_it_and_its_notification() -> N
     stand_in.history.archive("ses_1")
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
+
+
+def test_the_other_desktop_actions_reach_the_application_with_what_they_carry() -> None:
+    """Super+A toggles the drawer; an Entry point into a folder starts there,
+    with the request written in the message box when one is given."""
+    from pathlib import Path
+
+    from gi.repository import GLib
+
+    from thoth.ui import app as main
+
+    application = main.Application(FakeConnection(), given())
+    done: list[object] = []
+    application.toggle = lambda: done.append("toggled")
+    application.start_in = lambda folder, draft=None: done.append((folder, draft))
+    application.lookup_action("show").activate(None)
+    application.lookup_action("new-conversation-in").activate(
+        GLib.Variant("s", "/home/tester/Code/timer")
+    )
+    application.lookup_action("new-conversation-in-with").activate(
+        GLib.Variant("(ss)", ("/home/tester/Code/timer", "make it calm"))
+    )
+    assert done == [
+        "toggled",
+        (Path("/home/tester/Code/timer"), None),
+        (Path("/home/tester/Code/timer"), "make it calm"),
+    ]
