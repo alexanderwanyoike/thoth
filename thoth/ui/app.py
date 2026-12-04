@@ -95,8 +95,6 @@ class Application(Adw.Application):
         #: by session.
         self.backgrounded: dict[str, Conversation] = {}
         self.harness: Harness = given.harness
-        self.changes = given.changes
-        self.going_back = given.going_back
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
