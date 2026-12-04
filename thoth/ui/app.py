@@ -28,30 +28,27 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, Gtk
 from osiris.programs.programs import Programs
 
-from thoth.accounts import Accounts
-from thoth.conversations import AskingChange, Contexts, Conversation
-from thoth.engine import Event, ModelRef, PastTurn
+from thoth.conversations import AskingChange, Conversation
+from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
     Decision,
-    Requests,
-    SavedRules,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models, save_models
 from thoth.status import Status, status_of
-from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
-from thoth.ui.engine_link import Connection, EngineLink
+from thoth.ui.engine_events import EngineEvents
+from thoth.ui.engine_link import EngineLink
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
@@ -138,7 +135,8 @@ class Application(Adw.Application):
         self.permission_jobs = given.permission_jobs
         self.history = ConversationHistory(self, given.history_jobs)
         self.user_css = given.user_css
-        self._use(given.not_connected)
+        self.engine_events = EngineEvents(self)
+        self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
         self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
@@ -150,13 +148,10 @@ class Application(Adw.Application):
         )
         given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
-        #: Whether the Engine has connected once; until then the footer says
-        #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
         self.placement = Placement(lambda: self.drawer, given.extension)
         self.upgrade_restart = UpgradeRestart(self, given.upgrades)
-        #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
         self._admin_object = 0
@@ -384,33 +379,7 @@ class Application(Adw.Application):
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        self.connection.run(self)
-
-    def engine_connected(self, connected: Connection) -> None:
-        self.engine_reached = True
-        self.engine_pid = connected.pid
-        self._use(connected)
-        GLib.idle_add(self.refresh)
-        GLib.idle_add(lambda: self.refresh_offers() or False)
-        GLib.idle_add(self.start_waiting)
-        GLib.idle_add(lambda: self.load_history() or False)
-
-    def _use(self, connection: Connection) -> None:
-        engine = connection.engine
-        self.accounts: Accounts = connection.accounts
-        self.skills: Skills = engine
-        self.servers: Servers = engine
-        self.contexts: Contexts = engine
-        self.skill_details: SkillDetails = engine
-        self.saved: SavedRules = engine
-        self.requests: Requests = engine
-
-    def engine_event(self, event: Event) -> None:
-        self.hearing.heard(event)
-
-    def engine_unreachable(self, message: str) -> None:
-        self.problem = message
-        GLib.idle_add(self.refresh)
+        self.connection.run(self.engine_events)
 
     def conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
