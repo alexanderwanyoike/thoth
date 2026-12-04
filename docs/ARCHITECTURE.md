@@ -218,7 +218,7 @@ today.
   - only `bootstrap` imports adapters;
   - the window imports no Thoth adapter;
   - GTK only in `ui`;
-    - processes and HTTP only through Osiris's adapters;
+  - processes and HTTP only through Osiris's adapters;
   - MCP only in Thoth's tool servers;
   - Osiris's packages only from the list Thoth may use.
 
