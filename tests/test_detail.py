@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from thoth.activity import Step
 from thoth.detail import FOLD, Kind, Line, detail, folded
+from thoth.engine import Action
 
 
 def test_a_command_shows_its_command_line_and_output() -> None:
     step = Step(
-        "shell",
+        Action.COMMAND,
         ("ls /etc",),
         input={"command": "ls /etc | head -2"},
         output="NetworkManager\nUPower\n",
@@ -22,7 +23,7 @@ def test_a_command_shows_its_command_line_and_output() -> None:
 
 
 def test_a_command_that_failed_says_how_it_exited() -> None:
-    step = Step("shell", ("false",), input={"command": "false"}, exit=1)
+    step = Step(Action.COMMAND, ("false",), input={"command": "false"}, exit=1)
     assert detail(step).note == "Exited with status 1"
 
 
@@ -59,13 +60,13 @@ def test_a_read_shows_what_was_looked_at_and_what_was_found() -> None:
 
 
 def test_a_search_shows_its_pattern() -> None:
-    step = Step("grep", ("TODO",), input={"pattern": "TODO", "path": "src"})
+    step = Step(Action.SEARCH, ("TODO",), input={"pattern": "TODO", "path": "src"})
     assert detail(step).asked == "TODO in src"
 
 
 def test_a_web_search_shows_its_query_and_what_came_back() -> None:
     step = Step(
-        "websearch",
+        Action.SEARCH_WEB,
         ("gtk4 popover",),
         input={"query": "gtk4 popover"},
         output="GtkPopover - docs.gtk.org",
@@ -75,7 +76,7 @@ def test_a_web_search_shows_its_query_and_what_came_back() -> None:
 
 
 def test_a_page_fetch_shows_its_address() -> None:
-    step = Step("webfetch", ("docs.gtk.org",), input={"url": "https://docs.gtk.org"})
+    step = Step(Action.FETCH, ("docs.gtk.org",), input={"url": "https://docs.gtk.org"})
     assert detail(step).asked == "https://docs.gtk.org"
 
 
@@ -99,7 +100,10 @@ def test_one_of_the_harness_own_tools_shows_its_name_alone() -> None:
 
 def test_a_refused_step_says_which_rule_refused_it() -> None:
     step = Step(
-        "shell", ("ls",), allowed=False, refused_by="Runs only with Allow everything on"
+        Action.COMMAND,
+        ("ls",),
+        allowed=False,
+        refused_by="Runs only with Allow everything on",
     )
     assert detail(step).note == "Runs only with Allow everything on"
 

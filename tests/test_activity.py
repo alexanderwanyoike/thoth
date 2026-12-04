@@ -102,8 +102,8 @@ def test_a_long_command_is_cut_at_a_word_and_marked_as_cut() -> None:
 @pytest.mark.parametrize(
     ("action", "pattern", "doing", "record"),
     [
-        ("glob", "**/*.py", "Finding **/*.py", "Found **/*.py"),
-        ("grep", "def main", "Searching for def main", "Searched for def main"),
+        (Action.FIND, "**/*.py", "Finding **/*.py", "Found **/*.py"),
+        (Action.SEARCH, "def main", "Searching for def main", "Searched for def main"),
     ],
 )
 def test_a_search_is_named_by_its_pattern(
@@ -114,7 +114,7 @@ def test_a_search_is_named_by_its_pattern(
 
 
 def test_a_page_fetched_is_named_by_its_site() -> None:
-    step = Step("webfetch", ("https://docs.gtk.org/gtk4/class.Label.html",))
+    step = Step(Action.FETCH, ("https://docs.gtk.org/gtk4/class.Label.html",))
     assert (step.doing, step.record) == (
         "Fetching docs.gtk.org",
         "Fetched docs.gtk.org",
@@ -122,7 +122,7 @@ def test_a_page_fetched_is_named_by_its_site() -> None:
 
 
 def test_a_web_search_is_named_by_its_query() -> None:
-    step = Step("websearch", ("gtk4 css animation",))
+    step = Step(Action.SEARCH_WEB, ("gtk4 css animation",))
     assert step.doing == "Searching the web for gtk4 css animation"
 
 
@@ -135,7 +135,7 @@ def test_a_subagent_is_named_as_the_helper_asked() -> None:
 
 
 def test_a_folder_outside_the_project_is_named_by_its_last_two_parts() -> None:
-    step = Step("external_directory", ("/home/tester/Code/pomodoro/*",))
+    step = Step(Action.OUTSIDE_FOLDER, ("/home/tester/Code/pomodoro/*",))
     assert (step.doing, step.record) == (
         "Looking in Code/pomodoro",
         "Looked in Code/pomodoro",
@@ -145,7 +145,7 @@ def test_a_folder_outside_the_project_is_named_by_its_last_two_parts() -> None:
 @pytest.mark.parametrize(
     ("action", "doing", "record"),
     [
-        ("todowrite", "Using todowrite", "Used todowrite"),
+        (Action.TASKS, "Using tasks", "Used tasks"),
         ("doom_loop", "Using doom loop", "Used doom loop"),
         ("osiris_delete_theme", "Using delete theme", "Used delete theme"),
         ("osiris_harness_propose_skill", "Using propose skill", "Used propose skill"),
@@ -162,9 +162,9 @@ def test_an_action_osiris_has_no_words_for_is_named_by_its_own(
     ("action", "doing"),
     [
         ("read", "Reading a file"),
-        ("external_directory", "Looking in a folder"),
+        (Action.OUTSIDE_FOLDER, "Looking in a folder"),
         (Action.COMMAND, "Running a command"),
-        ("grep", "Searching for something"),
+        (Action.SEARCH, "Searching for something"),
     ],
 )
 def test_a_step_that_names_nothing_still_reads_as_a_sentence(
@@ -205,7 +205,7 @@ def test_time_spent_is_said_in_seconds_then_minutes(seconds: float, said: str) -
 @pytest.mark.parametrize(
     ("action", "question"),
     [
-        ("shell", "Run a command?"),
+        (Action.COMMAND, "Run a command?"),
         ("read", "Read a file?"),
         ("osiris_apply_theme", "Apply a theme?"),
     ],

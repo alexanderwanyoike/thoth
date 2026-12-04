@@ -29,7 +29,7 @@ from thoth.conversations import (
     Unread,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Event, Finished, PastTurn, Text
+from thoth.engine import Action, Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
@@ -608,7 +608,7 @@ def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
     stand_in, _ = app()
     asked(stand_in, "what is a GtkLabel?")
     page = "https://docs.gtk.org/gtk4/class.Label.html"
-    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, "webfetch"))
+    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, Action.FETCH))
     heard(stand_in, ToolCalled("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
     assert stand_in.drawer.pages == [page]
 

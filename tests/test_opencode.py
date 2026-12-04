@@ -434,7 +434,7 @@ class TestEvents:
             ToolRequested(
                 SESSION,
                 "per_14b99bc5a001drhmJZhNc5wHRG",
-                "shell",
+                Action.COMMAND,
                 ("ls /etc",),
                 patterns=("ls *",),
             ),
