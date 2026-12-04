@@ -56,6 +56,10 @@ _MOVES: dict[State, frozenset[State]] = {
 }
 
 
+#: An answer that has ended; one ending counts, a second says nothing new.
+_ENDED = frozenset({State.DONE, State.STOPPED, State.FAILED})
+
+
 @dataclass
 class Turn:
     question: str
@@ -388,6 +392,18 @@ class Conversation:
             turn.move(State.ANSWERING)
         turn.doing = WRITING
 
+    def _ended(self, turn: Turn, event: Finished | Stopped | Failed) -> None:
+        if turn.state in _ENDED:
+            return
+        match event:
+            case Finished():
+                turn.end(State.DONE)
+            case Stopped():
+                turn.end(State.STOPPED)
+            case Failed(_, message):
+                turn.end(State.FAILED)
+                turn.error = message
+
     def apply(self, event: Event | Decision) -> None:
         if not self.turns:
             return
@@ -407,10 +423,5 @@ class Conversation:
                 turn.doing = Status.WAITING.value
             case Delivered(_, message):
                 self._delivered(message)
-            case Finished():
-                turn.end(State.DONE)
-            case Stopped():
-                turn.end(State.STOPPED)
-            case Failed(_, message):
-                turn.end(State.FAILED)
-                turn.error = message
+            case Finished() | Stopped() | Failed():
+                self._ended(turn, event)
