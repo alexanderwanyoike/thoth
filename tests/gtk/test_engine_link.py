@@ -480,15 +480,27 @@ def test_the_delete_dialog_deletes_through_the_use_case_only_on_yes(
     assert deleted == gone
 
 
-def test_deleting_the_conversation_on_screen_leaves_a_new_one() -> None:
+def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
     app = history_window(
-        SimpleNamespace(load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())))
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=lambda _session: None),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
     )
+    app.harness = SimpleNamespace(session="ses_1", running=frozenset())
+    drawn: list[str] = []
+    app.drawer.clear = lambda: drawn.append("cleared")
+    app.update_canvas = lambda: drawn.append("canvas")
     app.conversation.asked("make a timer")
 
-    app.history.deleted("ses_1", on_screen=True)
+    app.history.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, "delete")
 
     assert app.conversation.turns == []
+    assert drawn == ["cleared", "canvas"]
 
 
 def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
