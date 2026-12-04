@@ -12,6 +12,7 @@ from thoth.ui.connector_sign_in import ConnectorSignIn
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.media_section import MediaSection
 from thoth.ui.providers import ProvidersPage
+from thoth.ui.setting_choices import SettingChoices
 from thoth.ui.skills_tab import SkillsTab
 from thoth.where import project_name
 
@@ -35,10 +36,12 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
         later=lambda seconds, then: GLib.timeout_add_seconds(
             seconds, lambda: then() or False
         ),
-        default=app.models.default,
-        on_model_chosen=app.choose_model,
-        auto_mode_on=app.in_auto_mode,
-        on_auto_mode=app.set_auto_mode,
+        choices=SettingChoices(
+            model=app.models.default,
+            on_model=app.choose_model,
+            auto_mode=app.in_auto_mode,
+            on_auto_mode=app.set_auto_mode,
+        ),
     )
     page.append(
         MediaSection(

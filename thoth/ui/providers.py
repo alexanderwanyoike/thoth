@@ -10,9 +10,10 @@ page synchronously.
 
 from gi.repository import Gtk
 
-from thoth.accounts import FEATURED
+from thoth.accounts import FEATURED, ModelInfo, SignIn, SignInState
 from thoth.ui.badge import badge
 from thoth.ui.provider_parts import add_key, connected_chip
+from thoth.ui.setting_choices import SettingChoices
 
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
@@ -31,6 +32,10 @@ def _featured_first(providers):
     return sorted(providers, key=lambda p: rank.get(p.id, len(FEATURED)))
 
 
+#: With no choices given, the page shows no default model and Auto mode off.
+_AS_THEY_ARE = SettingChoices()
+
+
 class ProvidersPage(Gtk.Box):
     #: Seconds between checks on a sign-in in progress.
     POLL_SECONDS = 2
@@ -41,10 +46,7 @@ class ProvidersPage(Gtk.Box):
         background,
         open_page=None,
         later=None,
-        default=None,
-        on_model_chosen=None,
-        auto_mode_on=False,
-        on_auto_mode=None,
+        choices: SettingChoices = _AS_THEY_ARE,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-providers")
@@ -55,9 +57,9 @@ class ProvidersPage(Gtk.Box):
         self._list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._problem = Gtk.Label(xalign=0, wrap=True, visible=False)
         self._problem.add_css_class("harness-error")
-        self._default = default
-        self._on_model_chosen = on_model_chosen
-        self._models = []
+        self._default = choices.model
+        self._on_model_chosen = choices.on_model
+        self._models: list[ModelInfo] = []
         self._picker_handler = 0
         self._picker = Gtk.DropDown()
         self._picker.add_css_class("harness-model-picker")
@@ -75,7 +77,8 @@ class ProvidersPage(Gtk.Box):
         )
         warning.add_css_class("harness-meta")
         allow_text.append(warning)
-        allow_switch = Gtk.Switch(active=auto_mode_on, valign=Gtk.Align.CENTER)
+        allow_switch = Gtk.Switch(active=choices.auto_mode, valign=Gtk.Align.CENTER)
+        on_auto_mode = choices.on_auto_mode
         if on_auto_mode is not None:
             allow_switch.connect(
                 "notify::active", lambda s, _p: on_auto_mode(s.get_active())
@@ -89,7 +92,7 @@ class ProvidersPage(Gtk.Box):
         self.append(self._list)
         self.append(self._search)
         self.append(self._problem)
-        self._others = []
+        self._others: list[tuple[str, Gtk.Widget]] = []
         self.reload()
 
     def reload(self) -> None:
@@ -203,7 +206,7 @@ class ProvidersPage(Gtk.Box):
             lambda state: self._checked(sign_in, state),
         )
 
-    def _checked(self, sign_in, state) -> None:
+    def _checked(self, sign_in: SignIn, state: SignInState) -> None:
         if state.status == "pending":
             self._later(self.POLL_SECONDS, lambda: self._check(sign_in))
             return
