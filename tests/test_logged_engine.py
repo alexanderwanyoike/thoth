@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import pytest
-from osiris.platform import FakeFileSystem
+from osiris.platform import FakeFileSystem, HttpError
 
 from tests.test_harness import GPT, HOME, NOON, TOKENS, FakeEngine
 from thoth.conversations import LoggedEngine
@@ -18,6 +18,7 @@ from thoth.engine import (
     Engine,
     Event,
     Failed,
+    Reply,
     Stopped,
     Text,
     ToolCalled,
@@ -225,3 +226,68 @@ def test_a_message_taken_back_is_logged_once_the_engine_has_it() -> None:
         "session": "ses_1",
         "message": "msg_2",
     }
+
+
+def test_a_form_answer_the_engine_takes_is_logged() -> None:
+    subject, engine, files = logged()
+
+    subject.answer_form("ses_1", "frm_1", {"q0": "Deep dusk", "q1": ("Wallpaper",)})
+
+    assert engine.forms_answered == [
+        ("ses_1", "frm_1", {"q0": "Deep dusk", "q1": ("Wallpaper",)})
+    ]
+    assert entries(files)[-1] == {
+        "time": "2026-10-17T12:00:00+00:00",
+        "kind": "form-answered",
+        "session": "ses_1",
+        "form": "frm_1",
+        "answers": {"q0": "Deep dusk", "q1": ["Wallpaper"]},
+    }
+
+
+def test_a_form_answer_the_engine_refuses_is_logged_and_still_raised() -> None:
+    """The Harness says why to the person."""
+    subject, engine, files = logged()
+    engine.form_refused = HttpError(400, "Expected string array for form field: q1")
+
+    with pytest.raises(HttpError):
+        subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
+
+    assert entries(files)[-1] == {
+        "time": "2026-10-17T12:00:00+00:00",
+        "kind": "form-answer-failed",
+        "session": "ses_1",
+        "form": "frm_1",
+        "error": "HTTP 400: Expected string array for form field: q1",
+    }
+
+
+def test_a_reply_the_engine_refuses_is_logged_and_still_raised() -> None:
+    """The Harness goes on with the Conversation."""
+    subject, engine, files = logged()
+
+    def busy(*_args: object) -> None:
+        raise HttpError(500, "busy")
+
+    engine.reply = busy
+
+    with pytest.raises(HttpError):
+        subject.reply("ses_1", "per_1", Reply.ONCE, "")
+
+    assert entries(files)[-1] == {
+        "time": "2026-10-17T12:00:00+00:00",
+        "kind": "reply-failed",
+        "session": "ses_1",
+        "request": "per_1",
+        "error": "HTTP 500: busy",
+    }
+
+
+def test_a_reply_the_engine_takes_is_left_to_whoever_decided_it() -> None:
+    """The person's answer or Auto mode logs it, in its own words."""
+    subject, engine, files = logged()
+
+    subject.reply("ses_1", "per_1", Reply.ONCE, "")
+
+    assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
+    assert entries(files) == []
