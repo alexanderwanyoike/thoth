@@ -207,7 +207,7 @@ def app() -> tuple[App, FakeEngine]:
         uid=1000,
     )
     stand_in.permission_jobs = PermissionJobs(
-        approval=AnswerApproval(harness_then),
+        approval=AnswerApproval(harness_then, log),
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
     )

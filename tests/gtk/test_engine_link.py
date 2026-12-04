@@ -107,7 +107,7 @@ def given(
         admin_call_of=DBusAdminCall,
         permission_jobs=permission_jobs
         or PermissionJobs(
-            approval=AnswerApproval(harness),
+            approval=AnswerApproval(harness, log),
             form=AnswerForm(harness),
             saved_rules=SavedRuleJobs(log),
         ),

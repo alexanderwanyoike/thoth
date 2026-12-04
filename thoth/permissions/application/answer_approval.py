@@ -1,10 +1,21 @@
 from thoth.permissions.domain import Answer, Asking, Decision
-from thoth.permissions.ports import AnswersRequests
+from thoth.permissions.ports import AnswersRequests, Logs
 
 
 class AnswerApproval:
-    def __init__(self, harness: AnswersRequests) -> None:
+    def __init__(self, harness: AnswersRequests, log: Logs) -> None:
         self._harness = harness
+        self._log = log
 
     def answer(self, asking: Asking, answer: Answer, reply: str) -> Decision | None:
-        return self._harness.answer(asking.session, asking.request, answer, reply)
+        decision = self._harness.answer(asking.session, asking.request, answer, reply)
+        if decision is not None:
+            self._log.write(
+                "replied",
+                session=asking.session,
+                action=asking.action,
+                resources=list(asking.resources),
+                answer=answer.value,
+                **({"reply": reply} if reply else {}),
+            )
+        return decision

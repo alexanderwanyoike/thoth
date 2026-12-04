@@ -166,7 +166,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         admin_requests=AdminRequests(processes, the_harness, uid=identity.uid),
         admin_call_of=DBusAdminCall,
         permission_jobs=PermissionJobs(
-            approval=AnswerApproval(the_harness),
+            approval=AnswerApproval(the_harness, log),
             form=AnswerForm(the_harness),
             saved_rules=SavedRuleJobs(log),
         ),
