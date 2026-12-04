@@ -96,3 +96,19 @@ def test_the_admin_scripts_and_their_folders_are_roots_alone(
     for path in (helper, agent_sudo, helper.parent, agent_sudo.parent):
         assert path.stat().st_mode & 0o777 == 0o755
         assert (path, 0, 0) in owned
+
+
+def test_a_tree_that_cannot_be_removed_stops_the_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    setup = harness_setup()
+    setup.install(ROOT, tmp_path)
+
+    def removal_fails(path: Path, ignore_errors: bool = False) -> None:
+        if not ignore_errors:
+            raise PermissionError(path)
+
+    monkeypatch.setattr(setup.shutil, "rmtree", removal_fails)
+
+    with pytest.raises(PermissionError):
+        setup.install(ROOT, tmp_path)
