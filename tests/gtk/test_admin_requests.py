@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
@@ -259,3 +260,33 @@ def test_the_caller_the_bus_names_is_judged_with_the_same_call() -> None:
 
     assert asked == [(300, COMMAND, made[0])]
     assert len(made) == 1
+
+
+def test_a_card_left_unanswered_lapses_by_itself(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The helper gives up after a while; the card goes before it does."""
+    timers: list[object] = []
+    real = GLib.timeout_add_seconds
+
+    def timeout_add_seconds(_seconds: int, lapsed: object) -> int:
+        timers.append(lapsed)
+        # A real source, as answering removes it; it never fires here.
+        return real(3600, lambda: False)
+
+    monkeypatch.setattr(
+        "thoth.ui.admin_cards.GLib.timeout_add_seconds", timeout_add_seconds
+    )
+    state, call = app(), Call()
+    state.cards.asked(300, COMMAND, call)
+    (lapsed,) = timers
+    assert callable(lapsed)
+    assert lapsed() is False
+    assert (call.allowed, call.denied) == ([], 1)
+    assert state.conversation.turns[-1].admin is None
+
+
+def test_a_request_no_card_shows_draws_an_empty_card() -> None:
+    card = app().cards.card(request_of(SUDO_LINE))
+    assert isinstance(card, Gtk.Box)
+    assert card.get_first_child() is None
