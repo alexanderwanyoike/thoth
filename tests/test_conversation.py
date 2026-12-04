@@ -315,11 +315,11 @@ def test_every_decided_action_is_a_step_of_its_turn_in_order() -> None:
     talk = Conversation()
     talk.asked("add a pause button")
     talk.apply(Allowed(S, "read", ("main.py",)))
-    talk.apply(Refused(S, "bash", ("ls",)))
+    talk.apply(Refused(S, Action.COMMAND, ("ls",)))
     talk.apply(Allowed(S, "edit", ("main.py",)))
     assert talk.turns[-1].steps == [
         Step("read", ("main.py",)),
-        Step("bash", ("ls",), allowed=False),
+        Step(Action.COMMAND, ("ls",), allowed=False),
         Step("edit", ("main.py",)),
     ]
 
@@ -351,7 +351,7 @@ def test_a_refused_step_leaves_the_turn_thinking() -> None:
     talk = Conversation()
     turn = talk.asked("list /etc")
     talk.apply(Allowed(S, "read", ("main.py",)))
-    talk.apply(Refused(S, "bash", ("ls /etc",)))
+    talk.apply(Refused(S, Action.COMMAND, ("ls /etc",)))
     assert turn.doing == "Thinking"
 
 

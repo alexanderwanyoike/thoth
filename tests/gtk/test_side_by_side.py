@@ -772,7 +772,7 @@ def test_turning_allow_everything_on_clears_the_cards_waiting() -> None:
 
     stand_in, _ = app()
     on_screen = asked(stand_in, "what is in /etc")
-    heard(stand_in, ToolRequested("ses_1", "per_1", "bash", ("ls /etc",), "c1"))
+    heard(stand_in, ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert on_screen.turns[-1].asking is not None
     stand_in.set_auto_mode(True)
     assert on_screen.turns[-1].asking is None

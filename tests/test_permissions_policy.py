@@ -3,7 +3,7 @@ and otherwise the person is asked."""
 
 from __future__ import annotations
 
-from thoth.engine import ToolRequested
+from thoth.engine import Action, ToolRequested
 from thoth.permissions import (
     Allowed,
     Asking,
@@ -13,7 +13,9 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 
-REQUEST = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1", ("ls *",))
+REQUEST = ToolRequested(
+    "ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1", ("ls *",)
+)
 
 
 class Harness:
@@ -47,14 +49,14 @@ def test_auto_mode_allows_a_request_once_and_logs_it() -> None:
 
     decision = AutoMode(harness, log).request(REQUEST)
 
-    assert decision == Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     assert harness.allowed == [REQUEST]
     assert log.lines == [
         (
             "allowed",
             {
                 "session": "ses_1",
-                "action": "shell",
+                "action": Action.COMMAND,
                 "resources": ["ls /etc"],
                 "by": "auto mode",
             },
@@ -68,10 +70,13 @@ def test_asking_the_person_holds_the_request_for_them_and_logs_it() -> None:
     decision = AskThePerson(log).request(REQUEST)
 
     assert decision == Asking(
-        "ses_1", "per_1", "shell", ("ls /etc",), "call_1", ("ls *",)
+        "ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1", ("ls *",)
     )
     assert log.lines == [
-        ("asked", {"session": "ses_1", "action": "shell", "resources": ["ls /etc"]})
+        (
+            "asked",
+            {"session": "ses_1", "action": Action.COMMAND, "resources": ["ls /etc"]},
+        )
     ]
 
 
