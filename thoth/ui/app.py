@@ -327,17 +327,23 @@ class Application(Adw.Application):
         spent = self.conversation.tokens_spent
         return f"{spent:,} tokens  ·  allowance not reported"
 
-    def background(self, work, done) -> None:
+    def background[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
         """Run work off the main loop and hand its result back to it."""
 
-        def run():
+        def run() -> None:
             try:
                 result = work()
             except Exception as error:  # Any error is shown in the drawer.
                 self.problem = str(error)
                 GLib.idle_add(self._refresh)
                 return
-            GLib.idle_add(lambda: done(result) or False)
+
+            def finish() -> bool:
+                done(result)
+                # GLib.SOURCE_REMOVE, which GI leaves untyped: it runs once.
+                return False
+
+            GLib.idle_add(finish)
 
         threading.Thread(target=run, daemon=True).start()
 
