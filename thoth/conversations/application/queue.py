@@ -8,9 +8,9 @@ from thoth.picker import Reference
 @dataclass(frozen=True)
 class Queue:
     """Send a question while an answer runs. Queued, it waits in the Engine's
-    inbox and steers the answer at its next step; sent now, it cuts in and
-    waits shown until the Engine, having stopped the step under way, takes
-    it next."""
+    inbox and steers the answer at its next step. Sent now, it cuts in. It
+    shows as waiting until the Engine stops the step under way and takes it
+    next."""
 
     _harness: Asks
     _reports: AskingReports
