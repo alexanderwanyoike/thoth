@@ -1,5 +1,5 @@
 """Each block of an answer is drawn by its own widget, with the classes the
-Skin styles; what the blocks are is decided in thoth/markdown.py."""
+Skin styles; what the blocks are is decided in thoth/markdown."""
 
 from __future__ import annotations
 
