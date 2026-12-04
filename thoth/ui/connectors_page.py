@@ -1,22 +1,22 @@
 """The Connectors page (#155): the person's MCP servers.
 
-What a connector is, where it is kept and how its state is said are decided in
-thoth/connectors.py; this draws them and passes on what is changed.
+What the page says is decided in thoth/ui/connectors_presenter.py; this
+draws it and passes on what is changed.
 """
 
-import shlex
 from collections.abc import Callable
 from dataclasses import replace
 
 from gi.repository import Adw, Gtk, Pango
 
 from thoth.accounts import SignIn, SignInState
-from thoth.connectors import (
-    OWN_SERVERS,
-    Connector,
-    State,
-    connector_of,
-    said_of,
+from thoth.connectors import Connector, State
+from thoth.ui.connectors_presenter import (
+    NOT_KEPT,
+    form_result,
+    reach_of,
+    settling,
+    state_view,
 )
 
 
@@ -25,8 +25,6 @@ class ConnectorsPage(Gtk.Box):
     POLL_SECONDS = 2
     #: How often to ask before leaving a server to say it has not started.
     POLLS = 15
-    #: The longest state shown whole, in characters: "Needs signing in".
-    SHORT = 16
 
     def __init__(
         self,
@@ -109,28 +107,19 @@ class ConnectorsPage(Gtk.Box):
     def _open_form(self, connector: Connector | None = None) -> None:
         self._editing = connector
         self.name.set_text(connector.name if connector else "")
-        self.reach.set_text(_reach(connector) if connector else "")
+        self.reach.set_text(reach_of(connector) if connector else "")
         self.form.set_visible(True)
         self.add.set_visible(False)
 
     def _finish(self) -> None:
-        if self.name.get_text().strip() in OWN_SERVERS:
-            self._say("Osiris uses that name for its own tools; give this one another.")
+        connector = form_result(
+            self.name.get_text(), self.reach.get_text(), editing=self._editing
+        )
+        if isinstance(connector, str):
+            self._say(connector)
             return
-        connector = connector_of(self.name.get_text(), self.reach.get_text())
-        if connector is None:
-            self._say(
-                "Give it a name, and the command that starts it or the "
-                "web address it answers at."
-            )
-            return
-        if self._editing is not None:
-            connector = replace(connector, on=self._editing.on)
         if not self._save(connector):
-            self._say(
-                "Your opencode config has comments in it, so Osiris leaves "
-                "it for you to edit by hand."
-            )
+            self._say(NOT_KEPT)
             return
         if self._editing is not None and self._editing.name != connector.name:
             self._remove(self._editing.name)
@@ -157,10 +146,10 @@ class ConnectorsPage(Gtk.Box):
         row = Adw.ActionRow(
             title=connector.name,
             use_markup=False,
-            subtitle=_reach(connector),
+            subtitle=reach_of(connector),
             activatable=True,
             subtitle_lines=1,
-            tooltip_text=_reach(connector),
+            tooltip_text=reach_of(connector),
         )
         row.connect("activated", lambda _r: self._open_form(connector))
         said = Gtk.Label(
@@ -236,36 +225,22 @@ class ConnectorsPage(Gtk.Box):
         self._background(self._states, self._show_states)
 
     def _show_states(self, states: dict[str, State]) -> None:
-        unsettled = False
         for connector in self._connectors:
-            # Switched off here, it is off before the Engine has reloaded.
-            state = states.get(connector.name) if connector.on else State("disabled")
-            words, tone = said_of(state)
-            unsettled |= state is None or state.status == "pending"
+            view = state_view(
+                connector,
+                states.get(connector.name),
+                can_sign_in=self._sign_in is not None,
+            )
             label = self._said[connector.name]
-            label.set_text(words)
-            label.set_tooltip_text(words)
-            # A short state is never cut; a long one is, whole on hover.
+            label.set_text(view.words)
+            label.set_tooltip_text(view.words)
             label.set_ellipsize(
-                Pango.EllipsizeMode.END
-                if len(words) > self.SHORT
-                else Pango.EllipsizeMode.NONE
+                Pango.EllipsizeMode.END if view.cut else Pango.EllipsizeMode.NONE
             )
-            label.set_css_classes(["harness-connector-state", f"harness-{tone}"])
-            needs = (
-                state is not None
-                and state.status == "needs_auth"
-                and bool(state.integration)
-                and self._sign_in is not None
-            )
-            if needs and state is not None:
-                self._integrations[connector.name] = state.integration
-            self._rows[connector.name].sign_in.set_visible(needs)
-            label.set_visible(not needs)
-        if unsettled and self._polls < self.POLLS:
+            label.set_css_classes(["harness-connector-state", f"harness-{view.tone}"])
+            if view.sign_in is not None:
+                self._integrations[connector.name] = view.sign_in
+            self._rows[connector.name].sign_in.set_visible(view.sign_in is not None)
+            label.set_visible(view.sign_in is None)
+        if settling(self._connectors, states) and self._polls < self.POLLS:
             self._later(self.POLL_SECONDS, self._ask_states)
-
-
-def _reach(connector: Connector) -> str:
-    """How the server is reached, as the person would type it."""
-    return shlex.join(connector.command) if connector.command else connector.url
