@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
+from thoth.engine import Stopped
 from thoth.ui.asking_presenter import AskingPresenter
 
 
@@ -138,6 +139,19 @@ def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
     assert on_screen.turns[-1].state is not State.FAILED
+
+
+def test_a_question_refused_after_its_answer_ended_keeps_that_ending() -> None:
+    """The send timed out after the Engine had taken it, or Stop was pressed
+    while it was on its way; the error is still told."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    talk.apply(Stopped("ses_1"))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.STOPPED, "HTTP 500: busy")
 
 
 def test_a_question_not_sent_ends_as_any_answer_does() -> None:
