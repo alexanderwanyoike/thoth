@@ -65,6 +65,9 @@ class OpencodeEngine:
             method, self._service.url + path, body=body, headers=self._service.headers()
         )
 
+    def _get(self, path: str) -> Any:
+        return self._request("GET", path)
+
     def _post(self, path: str, body: object | None = None) -> Any:
         return self._request("POST", path, body)
 
@@ -266,9 +269,6 @@ class OpencodeEngine:
 
     def move(self, session: str, directory: Path) -> None:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
-
-    def _get(self, path: str) -> Any:
-        return self._request("GET", path)
 
     def conversations(self) -> list[Past]:
         sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]
