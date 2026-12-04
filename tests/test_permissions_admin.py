@@ -14,7 +14,14 @@ from tests.test_harness import asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
 from thoth.log import HarnessLog
-from thoth.permissions import AdminRequests, domain as admin
+from thoth.permissions import AdminRequests
+from thoth.permissions.domain import (
+    HELPER_ARGV,
+    NOT_THE_AGENTS,
+    REFUSED,
+    Show,
+    request_of,
+)
 
 HOME = Path("/home/tester")
 ME = 1000
@@ -39,7 +46,7 @@ PROCESSES = FakeProcesses({
     100: process(100, 50, "bash", "/usr/bin/bash", "-c", "sudo pacman -S cowsay",
                  exe="/usr/bin/bash"),
     200: process(200, 100, "sudo", *SUDO_LINE, euid=0),
-    300: process(300, 200, "askpass", *admin.HELPER_ARGV, "[sudo] password: ",
+    300: process(300, 200, "askpass", *HELPER_ARGV, "[sudo] password: ",
                  exe="/usr/bin/python3.14"),
     400: process(400, 100, "steal", "/home/tester/steal", exe="/home/tester/steal"),
 })  # fmt: skip
@@ -111,7 +118,7 @@ def asked(
     engine: int | None = 50,
     known: bool = True,
     processes: FakeProcesses = PROCESSES,
-) -> tuple[AdminRequests, Call, Log, admin.Show | None]:
+) -> tuple[AdminRequests, Call, Log, Show | None]:
     log, call = Log(), Call()
     requests = AdminRequests(processes, Sessions(), log, uid=ME)
     shown = requests.ask(
@@ -123,26 +130,26 @@ def asked(
 def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
     _, call, _, shown = asked()
 
-    assert shown == admin.Show(admin.request_of(SUDO_LINE), "ses_1")
+    assert shown == Show(request_of(SUDO_LINE), "ses_1")
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
 
 
 def test_attack_a_caller_that_is_not_the_helper_is_refused() -> None:
     _, call, _, shown = asked(caller=400)
 
-    assert (shown, call.refused) == (None, [admin.REFUSED])
+    assert (shown, call.refused) == (None, [REFUSED])
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
     _, call, _, shown = asked(engine=999)
 
-    assert (shown, call.refused) == (None, [admin.NOT_THE_AGENTS])
+    assert (shown, call.refused) == (None, [NOT_THE_AGENTS])
 
 
 def test_a_conversation_the_window_does_not_have_is_left_to_the_helper() -> None:
     _, call, _, shown = asked(known=False)
 
-    assert (shown, call.refused) == (None, [admin.NOT_THE_AGENTS])
+    assert (shown, call.refused) == (None, [NOT_THE_AGENTS])
 
 
 def test_a_second_request_while_one_waits_is_denied() -> None:
