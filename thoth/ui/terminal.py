@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from gi.repository import Gdk, GLib, Pango, Vte
-from osiris.themes.terminal import palette
+
+from thoth.ui.look_parts import Palette
 
 #: The terminal's size, as ghostty's own.
 FONT_SIZE = 11
@@ -24,8 +25,14 @@ def _rgba(hex_colour: str) -> Gdk.RGBA:
 
 
 class Terminal(Vte.Terminal):
-    def __init__(self, folder: Path, theme: Mapping[str, Any]):
+    def __init__(
+        self,
+        folder: Path,
+        theme: Mapping[str, Any],
+        palette: Palette,
+    ) -> None:
         super().__init__(vexpand=True, hexpand=True)
+        self._palette = palette
         self.add_css_class("harness-terminal")
         self.pid: int | None = None
         self.restyle(theme)
@@ -54,7 +61,7 @@ class Terminal(Vte.Terminal):
         self.set_colors(
             _rgba(colours["foreground"]),
             _rgba(colours["background"]),
-            [_rgba(hex_colour) for hex_colour in palette(theme)],
+            [_rgba(hex_colour) for hex_colour in self._palette(theme)],
         )
         self.set_color_cursor(_rgba(colours["accent"]))
 
