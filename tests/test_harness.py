@@ -300,23 +300,11 @@ def asked_to_list_etc() -> tuple[Harness, FakeEngine, FakeFileSystem]:
     return subject, engine, files
 
 
-def test_allowing_once_runs_the_action_and_is_logged() -> None:
-    subject, engine, files = asked_to_list_etc()
+def test_allowing_once_runs_the_action() -> None:
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.ONCE)
     assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
     assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
-    entry = entries(files)[-1]
-    assert (entry["kind"], entry["answer"]) == ("replied", "once")
-
-
-def test_a_card_answered_leaves_the_tokens_spent_readable() -> None:
-    """Reopening the Conversation adds up its tokens from the log."""
-    subject, engine, files = asked_to_list_etc()
-    subject.answer("ses_1", "per_1", Answer.ONCE)
-    engine.stream = [Answered("ses_1", GPT, TOKENS, cost=0.0)]
-    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    list(LoggedEngine(engine, log, {"ses_1"}).events())
-    assert HarnessLog(files, HOME / LOG_FILE).tokens_spent("ses_1") == 16
 
 
 def test_a_card_left_open_when_its_answer_ends_answers_nothing() -> None:
@@ -328,15 +316,14 @@ def test_a_card_left_open_when_its_answer_ends_answers_nothing() -> None:
 
 
 def test_denying_refuses_the_action_and_thoth_is_told() -> None:
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.DENY)
     assert engine.replies == [("ses_1", "per_1", Reply.REJECT, REFUSED)]
     assert decision == Refused("ses_1", Action.COMMAND, ("ls /etc",), "call_1", DENIED)
-    assert entries(files)[-1]["answer"] == "deny"
 
 
 def test_a_typed_reply_refuses_the_action_and_reaches_thoth() -> None:
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer(
         "ses_1", "per_1", Answer.DENY, reply="Look in /etc/osiris only"
     )
@@ -345,17 +332,15 @@ def test_a_typed_reply_refuses_the_action_and_reaches_thoth() -> None:
     ]
     assert isinstance(decision, Refused)
     assert decision.reason == "You replied: Look in /etc/osiris only"
-    assert entries(files)[-1]["reply"] == "Look in /etc/osiris only"
 
 
 def test_always_allowing_leaves_the_engine_to_keep_allowing_it() -> None:
     """The Engine saves the rule for the Project, so the Harness keeps none and
     the Engine stops asking (ADR 0020)."""
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.ALWAYS)
     assert engine.replies == [("ses_1", "per_1", Reply.ALWAYS, "")]
     assert isinstance(decision, Allowed)
-    assert entries(files)[-1]["answer"] == "always"
     again = subject.handle(
         ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /usr",))
     )

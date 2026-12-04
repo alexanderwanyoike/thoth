@@ -337,14 +337,6 @@ class Harness:
         else:
             always = answer is Answer.ALWAYS
             self._reply(session, request, Reply.ALWAYS if always else Reply.ONCE, "")
-        self._log.write(
-            "replied",
-            session=session,
-            action=asking.action,
-            resources=list(asking.resources),
-            answer=answer.value,
-            **({"reply": reply} if reply else {}),
-        )
         if allow:
             return Allowed(session, asking.action, asking.resources, asking.call)
         reason = f"You replied: {reply}" if reply else DENIED
