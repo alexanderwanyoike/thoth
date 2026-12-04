@@ -36,7 +36,6 @@ from thoth.conversations import (
     AskingChange,
     Contexts,
     Conversation,
-    HistoryRead,
 )
 from thoth.engine import (
     Event,
@@ -66,13 +65,12 @@ from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.conversation_side import ConversationSide
-from thoth.ui.deleting import deleting_dialog
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.given import Given
-from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.look import Look
+from thoth.ui.past_conversations import PastConversations
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
@@ -149,7 +147,7 @@ class Application(Adw.Application):
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
-        self.history_jobs = given.history_jobs
+        self.past = PastConversations(self, given.history_jobs)
         self.user_css = given.user_css
         self._use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
@@ -372,19 +370,7 @@ class Application(Adw.Application):
         return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
-        load = self.history_jobs.load
-
-        def show(read: HistoryRead) -> None:
-            self.pasts = read.pasts
-            self.drawer.show_history(
-                sidebar_view(
-                    read.pasts, self.home, current=self.session, statuses=self.statuses
-                )
-            )
-            if self.session in read.moved:
-                self.update_panel()
-
-        self.background(load.load, show)
+        self.past.load()
 
     def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
         decided = self.skill_jobs.decided(proposal.name)
@@ -453,76 +439,11 @@ class Application(Adw.Application):
     def update_canvas(self) -> None:
         self.side.update_canvas()
 
-    def archive(self, session: str) -> None:
-        archive = self.history_jobs.archive
-
-        def archived(_result: None) -> None:
-            self.withdraw_notification(session)
-            self.load_history()
-
-        self.background(lambda: archive.archive(session), archived)
-
-    def ask_to_delete(self, session: str, title: str) -> None:
-        dialog = deleting_dialog(deleting_view(title))
-
-        def chosen(_dialog, response: str) -> None:
-            if response != "delete":
-                return
-            delete, on_screen = self.history_jobs.delete, session == self.session
-            self.background(
-                lambda: delete.delete(session),
-                lambda _r: self._deleted(session, on_screen=on_screen),
-            )
-
-        dialog.connect("response", chosen)
-        dialog.present(self.drawer)
-
-    def _deleted(self, session: str, *, on_screen: bool) -> None:
-        self.backgrounded.pop(session, None)
-        self.withdraw_notification(session)
-        if on_screen:
-            self.conversation = Conversation()
-            self.drawer.clear()
-            self.drawer.refresh()
-            self.update_canvas()
-        self.load_history()
-
     def open_past(self, session: str) -> None:
-        if session == self.session or not self.leave():
-            return
-        self.withdraw_notification(session)
-        past_open = self.history_jobs.open
-        # Shown at once and kept by its session until the Harness has made it
-        # current, so its events reach it while resume is under way.
-        live = self.backgrounded.get(session)
-        if live is not None:
-            self.conversation = live
-            self.drawer.clear()
-            self.drawer.refresh()
-
-        def opened(past) -> None:
-            if live is None:
-                self.conversation = self._restored(session, past)
-                self.drawer.clear()
-            else:
-                self.backgrounded.pop(session, None)
-            self.drawer.refresh()
-            self.load_history()
-            self.update_canvas()
-            self.restore_waiting(session)
-
-        self.background(lambda: past_open.open(session), opened)
+        self.past.open_past(session)
 
     def restore_waiting(self, session: str) -> None:
-        """Bring back the cards of requests and forms the Engine still waits
-        on, which a restart of the drawer lost while the Engine kept them."""
-        requests, hearing = self.requests, self.hearing
-
-        def heard() -> None:
-            for event in requests.waiting(session):
-                hearing.heard(event)
-
-        self.background(heard, lambda _result: None)
+        self.past.restore_waiting(session)
 
     @property
     def in_auto_mode(self) -> bool:
@@ -547,19 +468,9 @@ class Application(Adw.Application):
 
     def _back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
-        self.conversation = self._restored(session, past)
+        self.conversation = self.past.restored(session, past)
         self.drawer.clear()
         self.update_canvas()
-
-    def _restored(self, session: str, past) -> Conversation:
-        """A past Conversation with its tokens and Program cards, which
-        the Engine's history does not carry and the log does."""
-        return Conversation.restored(
-            past,
-            tokens_spent=self.log.tokens_spent(session),
-            changes=self.log.changes_by_question(session),
-            proposals=self.log.proposals_by_question(session),
-        )
 
     def new_conversation(self, folder: Path | None = None) -> bool:
         """A new Conversation, in ``folder``'s Project or in none; False if the

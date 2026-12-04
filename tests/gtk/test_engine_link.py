@@ -64,7 +64,7 @@ from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
-from thoth.ui import app as main
+from thoth.ui import app as main, past_conversations
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
@@ -403,7 +403,7 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
     app.background = lambda work, then: then(work())
     app.drawer = History()
 
-    app.archive("ses_1")
+    app.past.archive("ses_1")
 
     assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
 
@@ -458,7 +458,7 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         def present(self, _parent: object) -> None:
             pass
 
-    monkeypatch.setattr(main, "deleting_dialog", lambda _view: Dialog())
+    monkeypatch.setattr(past_conversations, "deleting_dialog", lambda _view: Dialog())
     deleted: list[str] = []
     app = history_window(
         SimpleNamespace(
@@ -467,7 +467,7 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         )
     )
 
-    app.ask_to_delete("ses_1", "Make a timer")
+    app.past.ask_to_delete("ses_1", "Make a timer")
     chosen[0](None, "delete")
 
     assert deleted == ["ses_1"]
