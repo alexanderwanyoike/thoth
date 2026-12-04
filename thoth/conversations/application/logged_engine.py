@@ -1,16 +1,21 @@
 from collections.abc import Iterator, Mapping
+from dataclasses import asdict
 from pathlib import Path
 
 from thoth.conversations.ports import Logs
 from thoth.engine import (
+    Answered,
     Engine,
     Event,
+    Failed,
     FormAnswer,
     ModelRef,
     Past,
     PastTurn,
     Reply,
     Revert,
+    Stopped,
+    ToolCalled,
 )
 from thoth.picker import Reference
 
@@ -33,6 +38,7 @@ class LoggedEngine:
     def send(
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
+        self._ours.add(session)
         self._log.write("sent", session=session, text=text)
         return self._engine.send(session, text, references)
 
@@ -40,7 +46,30 @@ class LoggedEngine:
         self._engine.withdraw(session, message)
 
     def events(self) -> Iterator[Event]:
-        return self._engine.events()
+        for event in self._engine.events():
+            if event.session in self._ours:
+                self._logged(event)
+            yield event
+
+    def _logged(self, event: Event) -> None:
+        match event:
+            case Answered(session, model, tokens, cost):
+                self._log.write(
+                    "answered",
+                    session=session,
+                    provider=model.provider,
+                    model=model.model,
+                    tokens=asdict(tokens),
+                    cost=cost,
+                )
+            case ToolCalled(session, call, given, executed):
+                self._log.write(
+                    "tool", session=session, call=call, input=given, executed=executed
+                )
+            case Failed(session, message):
+                self._log.write("failed", session=session, message=message)
+            case Stopped(session):
+                self._log.write("stopped", session=session)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         self._engine.reply(session, request, answer, message)
