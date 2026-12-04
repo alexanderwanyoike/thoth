@@ -313,7 +313,7 @@ def test_a_proposed_skill_is_kept_through_the_tools_use_case() -> None:
     app.drawer = Drawer()
     review = Proposal("review", "Reviews a change", "Read the diff.")
 
-    app.keep_skill(review)
+    app.proposal_cards.keep(review)
 
     assert jobs.kept == [review]
 

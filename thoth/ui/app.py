@@ -50,7 +50,6 @@ from thoth.permissions import (
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
-from thoth.proposals import Proposal
 from thoth.settings import Models, save_models
 from thoth.status import Status, status_of
 from thoth.tools import Servers, SkillDetails, Skills
@@ -69,7 +68,7 @@ from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
-from thoth.ui.proposal_card import ProposalCard
+from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 
@@ -139,6 +138,9 @@ class Application(Adw.Application):
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
+        self.proposal_cards = ProposalCards(
+            given.skill_jobs, redraw=lambda: self._refresh()
+        )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -323,20 +325,6 @@ class Application(Adw.Application):
 
     def load_history(self) -> None:
         self.past.load()
-
-    def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
-        decided = self.skill_jobs.decided(proposal.name)
-        return ProposalCard(
-            proposal, decided, on_keep=self.keep_skill, on_decline=self.decline_skill
-        )
-
-    def keep_skill(self, proposal: Proposal) -> None:
-        self.skill_jobs.keep(proposal)
-        self._refresh()
-
-    def decline_skill(self, proposal: Proposal) -> None:
-        self.skill_jobs.decline(proposal)
-        self._refresh()
 
     def offered(self, sign: str) -> list[Entry]:
         return self.picker_offers.offered(sign)

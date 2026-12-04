@@ -32,7 +32,7 @@ def test_an_answer_that_proposed_a_skill_carries_the_proposal() -> None:
 def test_a_kept_proposal_is_written_as_a_skill_and_the_choice_logged() -> None:
     stand_in, _engine = app()
     files = stand_in.files
-    stand_in.keep_skill(TIDY)
+    stand_in.proposal_cards.keep(TIDY)
     assert files.exists(skill_path(HOME, TIDY))
     assert stand_in.log.decided() == {"tidy-imports": True}
 
@@ -40,6 +40,6 @@ def test_a_kept_proposal_is_written_as_a_skill_and_the_choice_logged() -> None:
 def test_a_declined_proposal_writes_nothing_and_the_choice_is_logged() -> None:
     stand_in, _engine = app()
     files = stand_in.files
-    stand_in.decline_skill(TIDY)
+    stand_in.proposal_cards.decline(TIDY)
     assert not files.exists(skill_path(HOME, TIDY))
     assert stand_in.log.decided() == {"tidy-imports": False}

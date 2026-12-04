@@ -66,6 +66,7 @@ from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_history import ProgramHistory
+from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 
@@ -202,6 +203,9 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.entry_points = EntryPoints(stand_in)
     stand_in.picker_offers = PickerOffers(stand_in)
     stand_in.settings_data = SettingsData(stand_in)
+    stand_in.proposal_cards = ProposalCards(
+        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
+    )
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
