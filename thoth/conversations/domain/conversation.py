@@ -232,17 +232,8 @@ class Conversation:
         ):
             turn.asking, turn.held = turn.queued.pop(0) if turn.queued else (None, None)
         match event:
-            case Asking(_, _, action, resources, call):
-                turn.steps = [step for step in turn.steps if step.call != call]
-                turn.doing = Status.WAITING.value
-                held = Step(action, resources, call=call, input=self._inputs.get(call))
-                waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
-                if any(w is not None and w.request == event.request for w in waiting):
-                    return
-                if turn.asking is None:
-                    turn.asking, turn.held = event, held
-                else:
-                    turn.queued.append((event, held))
+            case Asking():
+                self._asking(turn, event)
             case ToolFinished(_, call, output, error, exit_status):
                 turn.steps = [
                     replace(step, output=output, error=error, exit=exit_status)
@@ -270,6 +261,25 @@ class Conversation:
                     )
                 )
                 turn.doing = THINKING
+
+    def _asking(self, turn: Turn, event: Asking) -> None:
+        """A request for permission: shown now, or queued behind the one on
+        screen, and never twice."""
+        turn.steps = [step for step in turn.steps if step.call != event.call]
+        turn.doing = Status.WAITING.value
+        held = Step(
+            event.action,
+            event.resources,
+            call=event.call,
+            input=self._inputs.get(event.call),
+        )
+        waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
+        if any(w is not None and w.request == event.request for w in waiting):
+            return
+        if turn.asking is None:
+            turn.asking, turn.held = event, held
+        else:
+            turn.queued.append((event, held))
 
     def _streamed(self, turn: Turn, delta: str) -> None:
         if self._step_ended:
