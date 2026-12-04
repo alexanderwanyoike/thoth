@@ -47,6 +47,7 @@ LAUNCHER_PATH = "/usr/bin/osiris-harness"
 # Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
 PANEL_BUTTON = "harness@osiris"
+ICONS = "/usr/share/icons/hicolor/scalable/apps"
 
 LAUNCHER = """#!/usr/bin/env python3
 import runpy
@@ -81,15 +82,21 @@ def write(path: str, text: str, mode: int = 0o644) -> None:
     print(f"  {path}")
 
 
-def install_admin_scripts() -> None:
+def under(root: str, path: str) -> str:
+    """``path``, an absolute path on the machine, inside ``root``."""
+    return os.path.join(root, path.removeprefix("/"))
+
+
+def install_admin_scripts(root: str) -> None:
     """The helper hands a password to sudo and the agent's sudo picks the
     helper, so both, and the folders they sit in, are root's alone: a file the
     person could change would let anything they run read the password."""
-    for folder in sorted({os.path.dirname(HELPER), os.path.dirname(AGENT_SUDO)}):
+    helper, agent_sudo = under(root, HELPER), under(root, AGENT_SUDO)
+    for folder in sorted({os.path.dirname(helper), os.path.dirname(agent_sudo)}):
         os.makedirs(folder, exist_ok=True)
         os.chown(folder, 0, 0)
         os.chmod(folder, 0o755)
-    for path, text in ((HELPER, HELPER_SCRIPT), (AGENT_SUDO, AGENT_SUDO_SCRIPT)):
+    for path, text in ((helper, HELPER_SCRIPT), (agent_sudo, AGENT_SUDO_SCRIPT)):
         write(path, text, 0o755)
         os.chown(path, 0, 0)
 
@@ -105,6 +112,52 @@ def remove_stale_scripts(source: str, target: str) -> None:
             print(f"  removed {path}")
 
 
+def install(repo: str, root: str) -> None:
+    """Lay down the thoth package, the window and their system files."""
+    print("installing the thoth package")
+    package = os.path.join(repo, "thoth")
+    if not os.path.isdir(package):
+        sys.exit(f"missing {package}")
+    lib = under(root, LIB_DIR)
+    target = os.path.join(lib, "thoth")
+    if os.path.isdir(target):
+        shutil.rmtree(target)
+    os.makedirs(lib, exist_ok=True)
+    shutil.copytree(
+        package, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+    )
+    print(f"  {target}")
+
+    print("installing the Harness bar")
+    source = os.path.join(repo, "apps", "harness")
+    harness = under(root, HARNESS_DIR)
+    os.makedirs(harness, exist_ok=True)
+    remove_stale_scripts(source, harness)
+    for name in sorted(os.listdir(source)):
+        if name.endswith(".py"):
+            shutil.copy(os.path.join(source, name), os.path.join(harness, name))
+    skins = os.path.join(harness, "skins")
+    shutil.rmtree(skins, ignore_errors=True)
+    shutil.copytree(os.path.join(source, "skins"), skins)
+    print(f"  {skins}")
+    write(under(root, LAUNCHER_PATH), LAUNCHER, 0o755)
+    write(under(root, "/usr/share/dbus-1/services/dev.osiris.Harness.service"), SERVICE)
+    write(under(root, "/etc/xdg/autostart/osiris-harness.desktop"), AUTOSTART)
+    for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):
+        target = under(root, f"/usr/share/cinnamon/{kind}/{name}")
+        shutil.rmtree(target, ignore_errors=True)
+        shutil.copytree(os.path.join(source, name), target)
+        print(f"  {target}")
+    icons = under(root, ICONS)
+    os.makedirs(icons, exist_ok=True)
+    logos = os.path.join(source, "logos")
+    for name in sorted(os.listdir(logos)):
+        if name.endswith(".svg"):
+            shutil.copy(os.path.join(logos, name), os.path.join(icons, name))
+    shutil.copy(os.path.join(logos, "NOTICE"), os.path.join(harness, "LOGOS-NOTICE"))
+    print(f"  logos -> {icons}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -112,47 +165,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    print("installing the thoth package")
-    package = os.path.join(args.repo, "thoth")
-    if not os.path.isdir(package):
-        sys.exit(f"missing {package}")
-    target = os.path.join(LIB_DIR, "thoth")
-    if os.path.isdir(target):
-        shutil.rmtree(target)
-    os.makedirs(LIB_DIR, exist_ok=True)
-    shutil.copytree(
-        package, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
-    )
-    print(f"  {target}")
-
-    print("installing the Harness bar")
-    source = os.path.join(args.repo, "apps", "harness")
-    os.makedirs(HARNESS_DIR, exist_ok=True)
-    remove_stale_scripts(source, HARNESS_DIR)
-    for name in sorted(os.listdir(source)):
-        if name.endswith(".py"):
-            shutil.copy(os.path.join(source, name), os.path.join(HARNESS_DIR, name))
-    skins = os.path.join(HARNESS_DIR, "skins")
-    shutil.rmtree(skins, ignore_errors=True)
-    shutil.copytree(os.path.join(source, "skins"), skins)
-    print(f"  {skins}")
-    write(LAUNCHER_PATH, LAUNCHER, 0o755)
-    write("/usr/share/dbus-1/services/dev.osiris.Harness.service", SERVICE)
-    write("/etc/xdg/autostart/osiris-harness.desktop", AUTOSTART)
-    for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):
-        target = f"/usr/share/cinnamon/{kind}/{name}"
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(os.path.join(args.repo, "apps", "harness", name), target)
-        print(f"  {target}")
-    icons = "/usr/share/icons/hicolor/scalable/apps"
-    os.makedirs(icons, exist_ok=True)
-    logos = os.path.join(source, "logos")
-    for name in sorted(os.listdir(logos)):
-        if name.endswith(".svg"):
-            shutil.copy(os.path.join(logos, name), os.path.join(icons, name))
-    shutil.copy(
-        os.path.join(logos, "NOTICE"), os.path.join(HARNESS_DIR, "LOGOS-NOTICE")
-    )
+    install(args.repo, "/")
     run_quietly = [
         "gtk-update-icon-cache",
         "-q",
@@ -161,8 +174,7 @@ def main() -> None:
         "/usr/share/icons/hicolor",
     ]
     subprocess.run(run_quietly, check=False)
-    print(f"  logos -> {icons}")
-    install_admin_scripts()
+    install_admin_scripts("/")
     # Last, so a running Thoth that sees it restarts onto finished code.
     mark_setup(RealFileSystem(), time.time_ns())
     print("HARNESS_INSTALLED")
