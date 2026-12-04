@@ -42,9 +42,7 @@ allowed_importers =
     # The composition root builds the upgrade checks and the Programs.
     thoth.bootstrap
 ignore_imports =
-    # The window's Programs and upgrade checks, until they come in through
-    # ports.
-    thoth.ui.given -> osiris.provision.upgrade
+    # The window's Programs, until they come in through a port.
     thoth.ui.app -> osiris.programs.programs
     thoth.ui.canvas -> osiris.programs.programs
     thoth.ui.conversation_side -> osiris.programs.programs

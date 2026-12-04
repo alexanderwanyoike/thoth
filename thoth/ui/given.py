@@ -10,7 +10,6 @@ from pathlib import Path
 from gi.repository import Gio
 from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
-from osiris.provision.upgrade import Upgrade
 
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
@@ -30,6 +29,7 @@ from thoth.ui.placement import Extension
 from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
+from thoth.ui.upgrade_restart import Upgraded
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ class Given:
     #: The helper's D-Bus call, as the use case answers it.
     admin_call_of: Callable[[Gio.DBusMethodInvocation], AdminCall]
     #: What the window restarts after (see thoth/upgrade.py).
-    upgrades: tuple[Upgrade, ...]
+    upgrades: tuple[Upgraded, ...]
     log: HarnessLog
     user_css: UserCss
     #: Built before the Engine connects; each connect gives it the Engine.
