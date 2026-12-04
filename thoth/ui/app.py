@@ -26,46 +26,30 @@ from collections.abc import Callable
 from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
-from osiris.platform import (
-    HttpError,
-)
 from osiris.programs.programs import ProgramError, Programs
 
 from thoth.accounts import Accounts
-from thoth.changes import credit_shell_commits
 from thoth.connectors import (
     State as ConnectorState,
 )
 from thoth.conversations import (
     AskingChange,
-    Change,
     Contexts,
     Conversation,
     HistoryRead,
-    becomes_unread,
 )
 from thoth.engine import (
-    Action,
     Event,
-    Failed,
-    Finished,
-    FormAsked,
     ModelRef,
     PastTurn,
-    Stopped,
-    ToolCalled,
-    ToolFinished,
 )
 from thoth.harness import Harness
 from thoth.history import (
-    CODE_DIR,
     project_program,
 )
-from thoth.notice import notice_of
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
-    Asking,
     Decision,
     Requests,
     SavedRules,
@@ -85,6 +69,7 @@ from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
+from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.given import Given
 from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.look import Look
@@ -131,7 +116,7 @@ class Application(Adw.Application):
             given.admin_requests,
             given.admin_call_of,
             engine_pid=lambda: self.engine_pid,
-            conversation_of=lambda session: self._conversation_of(session),
+            conversation_of=lambda session: self.conversation_of(session),
             bring_up=lambda session: self._bring_up(session),
             redraw=lambda: self.drawer.refresh(),
         )
@@ -140,7 +125,7 @@ class Application(Adw.Application):
             background=lambda work, done: self.background(work, done),
             deliver=lambda decision: self.reports.deliver(decision),
             reload_history=lambda: self.load_history(),
-            conversation_of=lambda session: self._conversation_of(session),
+            conversation_of=lambda session: self.conversation_of(session),
             redraw=lambda: self.drawer.refresh(),
         )
         self.program_cards = ProgramCards(
@@ -167,7 +152,8 @@ class Application(Adw.Application):
         self.history_jobs = given.history_jobs
         self.user_css = given.user_css
         self._use(given.not_connected)
-        self.reports.subscribe(*self._subscribers())
+        self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
+        self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
@@ -650,140 +636,16 @@ class Application(Adw.Application):
         self.problem = message
         GLib.idle_add(self._refresh)
 
-    def _conversation_of(self, session: str) -> Conversation | None:
+    def conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
         one on screen, or none."""
         if session in self.backgrounded:
             return self.backgrounded[session]
         return self.conversation if session == self.session else None
 
-    def _subscribers(self) -> tuple[Callable[[Change], None], ...]:
-        """The jobs that react to a change, in the order they hear it. Why the
-        order matters is in docs/ARCHITECTURE.md, under "How the window hears
-        about changes"."""
-        return (
-            self._draw,
-            self._open_web_page,
-            self._mark_unread,
-            self._notify_change,
-            self._log_steps,
-            self._end_answer,
-        )
-
-    def _looking_at(self, conversation: Conversation) -> bool:
-        return self.open and conversation is self.conversation
-
-    def _draw(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
-        if conversation is None:
-            return
-        conversation.apply(change)
-        self.drawer.refresh()
-
-    def _open_web_page(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
-        if (
-            isinstance(change, ToolCalled)
-            and change.name == Action.FETCH
-            and conversation is self.conversation
-            and isinstance(url := change.input.get("url"), str)
-        ):
-            self.drawer.open_page(url)
-
-    def _mark_unread(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
-        if conversation is not None and isinstance(change, Finished | Stopped | Failed):
-            self.unread.ended(change, looking=self._looking_at(conversation))
-
-    def _notify_change(self, change: Change) -> None:
-        """The desktop is told of a card, or of an answer that ended unread,
-        when the person is not looking; the sidebar is told of a card."""
-        conversation = self._conversation_of(change.session)
-        if conversation is None:
-            return
-        if isinstance(change, Asking | FormAsked):
-            self._waiting(change.session, conversation)
-        elif becomes_unread(change, looking=self._looking_at(conversation)):
-            self._notify(change.session, conversation)
-
-    def _log_steps(self, change: Change) -> None:
-        """The commands each question ran, as the log has them."""
-        conversation = self._conversation_of(change.session)
-        if conversation is not None and isinstance(
-            change, ToolFinished | Finished | Stopped | Failed
-        ):
-            ran = self.log.ran_by_question(change.session)
-            conversation.ran(ran[-1] if ran else [])
-            self._refresh()
-
-    def _end_answer(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
-        if conversation is not None and isinstance(change, Finished | Stopped | Failed):
-            self._ended(change.session, conversation)
-
     def _mark_read(self, session: str) -> None:
         self.unread.read(session)
         self.withdraw_notification(session)
-
-    def _waiting(self, session: str, conversation: Conversation) -> None:
-        """A card opened: the sidebar says so, and so does the desktop when
-        the person is not looking at it."""
-        if not (self.open and conversation is self.conversation):
-            self._notify(session, conversation)
-        self.load_history()
-
-    def _notify(self, session: str, conversation: Conversation) -> None:
-        notice = notice_of(conversation)
-        notification = Gio.Notification.new(notice.title)
-        notification.set_body(notice.body)
-        notification.set_default_action_and_target(
-            "app.open-conversation", GLib.Variant("s", session)
-        )
-        self.send_notification(session, notification)
-
-    def _ended(self, session: str, conversation: Conversation) -> None:
-        """An answer is over. One that ended off screen is let go, for the
-        history to show; the changes and the Canvas are the screen's."""
-        self.admin_cards.answer(session, None)
-        self.backgrounded.pop(session, None)
-        log, harness, home = self.log, self.harness, self.home
-        history = ProgramHistory(self.programs())
-
-        def credit() -> None:
-            try:
-                folder = harness.folder_of(session)
-            except HttpError:
-                folder = None  # Deleted meanwhile: nothing of its own to credit.
-            project = project_program(folder, home) if folder is not None else None
-            credit_shell_commits(log, history, session, project)
-
-        ended = conversation.turns[-1] if conversation.turns else None
-
-        def credited(_result) -> None:
-            # A question asked meanwhile is the latest now; the ended one's
-            # changes come back when the Conversation is opened again.
-            latest = conversation.turns[-1] if conversation.turns else None
-            if conversation is self.conversation and latest is ended:
-                self._changed(session, conversation)
-            self.load_history()
-
-        self.background(credit, credited)
-
-    def _changed(self, session: str, conversation: Conversation) -> None:
-        """Put what the answer on screen changed and proposed under it."""
-        asked = self.log.changes_by_question(session)
-        changes = asked[-1] if asked else []
-        conversation.changed(changes)
-        proposed = self.log.proposals_by_question(session)
-        conversation.proposed(proposed[-1] if proposed else [])
-        worked_on = [c.program for c in changes if c.program]
-        if worked_on:
-            harness, folder = self.harness, self.home / CODE_DIR / worked_on[0]
-            self.background(
-                lambda: harness.worked_on(session, folder),
-                lambda _r: self.load_history(),
-            )
-        self.update_canvas()
 
     def _refresh(self) -> bool:
         self.drawer.refresh()
