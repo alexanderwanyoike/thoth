@@ -125,8 +125,14 @@ class LoggedEngine:
         self._engine.archive(session)
 
     def delete(self, session: str) -> None:
+        mine = session in self._ours
         self._ours.discard(session)
-        self._engine.delete(session)
+        try:
+            self._engine.delete(session)
+        except HttpError:
+            if mine:
+                self._ours.add(session)
+            raise
         self._log.forget(session)
 
     def where(self, session: str) -> Path:
