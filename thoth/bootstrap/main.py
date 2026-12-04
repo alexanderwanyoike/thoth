@@ -98,7 +98,6 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
 def harness(
     files: FileSystem,
     home: Path,
-    log: HarnessLog,
     engine: Engine,
     model: ModelRef | None,
     policy: Callable[[], RequestPolicy],
@@ -106,7 +105,6 @@ def harness(
     """The Harness, built on the stand-in before the Engine connects."""
     return Harness(
         engine,
-        log,
         model,
         directory=home,
         tools=(
@@ -137,9 +135,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     def policy() -> RequestPolicy:
         return policies.current()
 
-    the_harness = harness(
-        files, home, log, not_connected.engine, models.default, policy
-    )
+    the_harness = harness(files, home, not_connected.engine, models.default, policy)
     connection = EngineConnection(
         connect,
         wait=lambda: time.sleep(RECONNECT_SECONDS),

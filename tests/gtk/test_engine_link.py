@@ -12,6 +12,7 @@ from osiris.apps.user_css import UserCss
 from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 
+from tests.test_harness import asking_the_person
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
@@ -90,7 +91,10 @@ def given(
     log = HarnessLog(files, HOME / "log.jsonl")
     not_connected = NotConnected()
     harness = harness or Harness(
-        not_connected.engine, log, directory=HOME, connected=False
+        not_connected.engine,
+        directory=HOME,
+        policy=asking_the_person(log),
+        connected=False,
     )
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()

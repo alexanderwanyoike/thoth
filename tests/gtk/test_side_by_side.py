@@ -10,7 +10,7 @@ from typing import Any
 from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 
-from tests.test_harness import GPT, HOME, FakeEngine
+from tests.test_harness import GPT, HOME, FakeEngine, asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     Archive,
@@ -112,7 +112,12 @@ class App(SimpleNamespace):
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
-    harness = Harness(LoggedEngine(engine, log, set()), log, GPT, directory=HOME)
+    harness = Harness(
+        LoggedEngine(engine, log, set()),
+        GPT,
+        directory=HOME,
+        policy=asking_the_person(log),
+    )
     stand_in = App(
         harness=harness,
         log=log,
@@ -780,9 +785,9 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
     stand_in, engine = app()
     stand_in.harness = Harness(
         LoggedEngine(engine, stand_in.log, set()),
-        stand_in.log,
         GPT,
         directory=HOME,
+        policy=asking_the_person(stand_in.log),
         tools=(("osiris", ["serve"]),),
     )
     asked(stand_in, "build me a timer")

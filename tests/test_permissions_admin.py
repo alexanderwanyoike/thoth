@@ -10,6 +10,7 @@ import pytest
 from osiris.platform import FakeFileSystem
 from osiris.platform.processes import FakeProcesses, Process
 
+from tests.test_harness import asking_the_person
 from thoth import admin
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
@@ -73,7 +74,12 @@ class Call:
 def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / "log.jsonl")
-    harness = Sudo(NotConnected().engine, log, directory=HOME, connected=False)
+    harness = Sudo(
+        NotConnected().engine,
+        directory=HOME,
+        policy=asking_the_person(log),
+        connected=False,
+    )
     requests, call = AdminRequests(PROCESSES, harness, log, uid=ME), Call()
     requests.ask(300, COMMAND, call, engine=50, known=lambda _session: True)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,6 +45,7 @@ from thoth.permissions import (
     Decision,
     Policies,
     Refused,
+    RequestPolicy,
 )
 from thoth.picker import Entry, Reference
 
@@ -174,7 +175,6 @@ def harness(
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(
         LoggedEngine(engine, log, set()),
-        log,
         model,
         directory=HOME,
         tools=(("osiris", ["python3", "tool_server.py"]),),
@@ -183,6 +183,12 @@ def harness(
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
     policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
+
+
+def asking_the_person(log: HarnessLog) -> Callable[[], RequestPolicy]:
+    """Asking the person as the policy in force, as with Auto mode off."""
+    person = AskThePerson(log)
+    return lambda: person
 
 
 def entries(files: FakeFileSystem) -> list[dict[str, object]]:
@@ -743,9 +749,11 @@ def with_both_servers() -> tuple[Harness, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     subject = Harness(
         engine,
-        HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(
+            HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+        ),
         tools=(("osiris", ["serve"]), ("osiris_harness", ["serve-own"])),
     )
     return subject, engine
@@ -1109,9 +1117,9 @@ def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> No
     stand_in, engine = FakeEngine(), FakeEngine()
     subject = Harness(
         stand_in,
-        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
     asking = threading.Thread(target=subject.ask, args=("hello",), daemon=True)
@@ -1180,15 +1188,15 @@ def not_yet_connected() -> Harness:
     """A Harness built before the Engine connects, on a stand-in Engine."""
     return Harness(
         FakeEngine(),
-        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
 
 
 def test_a_request_is_answered_by_the_policy_in_force() -> None:
-    engine, files = FakeEngine(), FakeFileSystem()
+    engine = FakeEngine()
     decided = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     asked: list[ToolRequested] = []
 
@@ -1203,7 +1211,6 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
     policy = Policy()
     subject = Harness(
         engine,
-        HarnessLog(files, HOME / LOG_FILE),
         GPT,
         directory=HOME,
         policy=lambda: policy,
@@ -1219,7 +1226,7 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     """Thoth ADR 0006: on a bare Engine it writes none of it."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, log, GPT, directory=HOME)
+    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
 
     subject.ask("count to sixty")
     subject.send_now("stop at ten")
@@ -1244,7 +1251,7 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     """It wrote both itself when the Engine refused them."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, log, GPT, directory=HOME)
+    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
     subject.ask("what is in /etc")
 
     def busy(*_args: object) -> None:

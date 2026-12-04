@@ -26,12 +26,10 @@ from thoth.engine import (
     ToolCalled,
     ToolRequested,
 )
-from thoth.log import HarnessLog
 from thoth.permissions import (
     Allowed,
     Answer,
     Asking,
-    AskThePerson,
     Decision,
     Refused,
     RequestPolicy,
@@ -58,12 +56,11 @@ class Harness:
     def __init__(
         self,
         engine: Engine,
-        log: HarnessLog,
         model: ModelRef | None = None,
         *,
         directory: Path,
+        policy: Callable[[], RequestPolicy],
         tools: Sequence[tuple[str, list[str]]] = (),
-        policy: Callable[[], RequestPolicy] | None = None,
         connected: bool = True,
     ) -> None:
         """``directory`` is where a Conversation with no Project runs. A
@@ -77,7 +74,6 @@ class Harness:
         self._serving = 0
         if connected:
             self._connected.set()
-        self._log = log
         self._model = model
         self._directory = directory
         #: Where a Conversation with no Project runs.
@@ -93,9 +89,8 @@ class Harness:
         #: Sessions working on a question, served whichever one is on screen,
         #: and the folder each runs in.
         self._running: dict[str, Path] = {}
-        asking = AskThePerson(log)
         #: How a request is answered now: Auto mode or asking the person.
-        self._policy = policy or (lambda: asking)
+        self._policy = policy
         #: Each session's latest command: when it was noted, counted across
         #: sessions, and whether it runs sudo.
         self._last_command: dict[str, tuple[int, bool]] = {}
