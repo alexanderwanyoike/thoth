@@ -138,3 +138,14 @@ def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
     assert on_screen.turns[-1].state is not State.FAILED
+
+
+def test_a_question_not_sent_ends_as_any_answer_does() -> None:
+    """It says when it ended, and leaves no card waiting."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert turn.finished is not None
