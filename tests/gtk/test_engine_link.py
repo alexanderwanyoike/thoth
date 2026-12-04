@@ -20,6 +20,7 @@ from thoth.conversations import (
     Archive,
     Ask,
     AskingJobs,
+    Conversation,
     Delete,
     Hearing,
     HistoryJobs,
@@ -278,7 +279,7 @@ def test_admin_requests_are_checked_against_the_user_the_identity_names() -> Non
     """The uid comes through the Identity port like the home folder."""
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
-    assert vars(app.admin_requests)["_uid"] == 4321
+    assert vars(vars(app.admin_cards)["_requests"])["_uid"] == 4321
 
 
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
@@ -512,6 +513,20 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
     assert reports.delivered == [allowed]
 
 
+def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -> None:
+    """The Engine's process is known only once it connects, and the
+    Conversation on screen changes; the cards must read both when asked."""
+    app = main.Application(FakeConnection(), given())
+    cards = vars(app.admin_cards)
+    app.engine_pid = 4242
+
+    off_screen = Conversation()
+    app.backgrounded["ses_9"] = off_screen
+
+    assert cards["_engine_pid"]() == 4242
+    assert cards["_conversation_of"]("ses_9") is off_screen
+
+
 def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
     delivered: list[object] = []
     reports = SimpleNamespace(
@@ -539,7 +554,7 @@ def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> N
         SimpleNamespace(approval=SimpleNamespace(answer=answer))
     )
 
-    app.answer_card(asking, Answer.ONCE, "")
+    app.permission_cards.answer_card(asking, Answer.ONCE, "")
 
     assert answered == [(asking, Answer.ONCE, "")]
     assert delivered == [allowed]
@@ -554,7 +569,7 @@ def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
 
     app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
 
-    app.answer_form(form, {"color": "blue"})
+    app.permission_cards.answer_form(form, {"color": "blue"})
 
     assert answered == [(form, {"color": "blue"})]
 
@@ -574,3 +589,23 @@ def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
     app.remove_saved_rule(rule)
 
     assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
+
+
+def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:
+    app = main.Application(FakeConnection(), given())
+    results: list[int] = []
+    app.background(lambda: 42, results.append)
+    assert settle(lambda: results == [42])
+
+
+def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
+    app = main.Application(FakeConnection(), given())
+    refreshed: list[bool] = []
+    app._refresh = lambda: refreshed.append(True)
+
+    def failing() -> int:
+        raise OSError("the disk is full")
+
+    app.background(failing, lambda _result: None)
+    assert settle(lambda: refreshed == [True])
+    assert app.problem == "the disk is full"

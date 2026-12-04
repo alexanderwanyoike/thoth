@@ -31,7 +31,7 @@ def test_answering_the_card_reaches_the_engine_and_the_card_goes() -> None:
     asked(stand_in, "make it lavender at dusk")
     heard(stand_in, MOOD)
     turn = stand_in.conversation.turns[-1]
-    card = stand_in.form_card(turn)
+    card = stand_in.permission_cards.form_card(turn)
     choice(card, "Deep dusk").set_active(True)
     send(card)
     assert engine.forms_answered == [("ses_1", "frm_1", {"q0": "Deep dusk"})]
@@ -45,7 +45,8 @@ def test_the_card_is_the_same_one_each_time_it_is_drawn() -> None:
     asked(stand_in, "make it lavender at dusk")
     heard(stand_in, MOOD)
     turn = stand_in.conversation.turns[-1]
-    assert stand_in.form_card(turn) is stand_in.form_card(turn)
+    cards = stand_in.permission_cards
+    assert cards.form_card(turn) is cards.form_card(turn)
 
 
 def test_an_answer_the_engine_refuses_brings_the_same_card_back() -> None:
@@ -54,10 +55,10 @@ def test_an_answer_the_engine_refuses_brings_the_same_card_back() -> None:
     asked(stand_in, "make it lavender at dusk")
     heard(stand_in, MOOD)
     turn = stand_in.conversation.turns[-1]
-    card = stand_in.form_card(turn)
+    card = stand_in.permission_cards.form_card(turn)
     engine.form_refused = HttpError(500, "busy")
     choice(card, "Deep dusk").set_active(True)
     send(card)
     assert turn.form == MOOD
     assert turn.note == "Your answer was not sent: HTTP 500: busy"
-    assert stand_in.form_card(turn) is card
+    assert stand_in.permission_cards.form_card(turn) is card

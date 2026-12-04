@@ -54,9 +54,11 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main
+from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
 
 from .conftest import now
@@ -124,9 +126,6 @@ def app() -> tuple[App, FakeEngine]:
         home=HOME,
         conversation=Conversation(),
         backgrounded={},
-        admin_cards={},
-        approvals={},
-        forms={},
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -201,16 +200,31 @@ def app() -> tuple[App, FakeEngine]:
         archive=Archive(harness_then, stand_in.unread),
         delete=Delete(harness_then, stand_in.unread),
     )
-    stand_in.admin_requests = AdminRequests(
-        FakeProcesses({}),
-        SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
-        log,
-        uid=1000,
+    stand_in.admin_cards = AdminCards(
+        AdminRequests(
+            FakeProcesses({}),
+            SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
+            log,
+            uid=1000,
+        ),
+        lambda _invocation: None,
+        engine_pid=lambda: None,
+        conversation_of=lambda session: stand_in._conversation_of(session),
+        bring_up=lambda _session: None,
+        redraw=lambda: stand_in.drawer.refresh(),
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then, log),
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
+    )
+    stand_in.permission_cards = PermissionCards(
+        stand_in.permission_jobs,
+        background=lambda work, done: stand_in.background(work, done),
+        deliver=lambda decision: stand_in.reports.deliver(decision),
+        reload_history=lambda: stand_in.load_history(),
+        conversation_of=lambda session: stand_in._conversation_of(session),
+        redraw=lambda: stand_in.drawer.refresh(),
     )
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
