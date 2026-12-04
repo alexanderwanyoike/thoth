@@ -78,7 +78,6 @@ thoth/ui/upgrade_restart.py:0: error: Returning Any from function declared to re
 thoth/ui/turn_view.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/turn_view.py:0: error: Call to untyped function "ActivityRecord" in typed context  [no-untyped-call]
 thoth/ui/turn_view.py:0: error: Missing type arguments for generic type "list"  [type-arg]
-thoth/ui/turn_view.py:0: error: Function "_try_again" could always be true in boolean context  [truthy-function]
 thoth/ui/composer.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]

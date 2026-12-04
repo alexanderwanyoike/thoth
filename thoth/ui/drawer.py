@@ -12,6 +12,7 @@ from thoth.ui.canvas import Canvas
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
@@ -19,6 +20,7 @@ from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
 from thoth.ui.top_bar import TopBar
 from thoth.ui.transcript import Transcript
+from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
@@ -352,17 +354,21 @@ class Drawer(Gtk.ApplicationWindow):
     def _turn_view(self, turn: Turn) -> TurnView:
         return TurnView(
             turn,
-            program_card=self.app.program_cards.card,
-            admin_card=self.app.admin_cards.card,
-            approval_card=self.app.permission_cards.approval_card,
-            form_card=self.app.permission_cards.form_card,
-            edit=self.app.question_changes.ask_to_go_back,
-            try_again=lambda shown: self.app.question_changes.ask_to_go_back(
-                shown, True
+            TurnCards(
+                program=self.app.program_cards.card,
+                admin=self.app.admin_cards.card,
+                approval=self.app.permission_cards.approval_card,
+                form=self.app.permission_cards.form_card,
+                proposal=self.app.proposal_cards.card,
             ),
-            may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
-            may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
-            proposal_card=self.app.proposal_cards.card,
+            GoBackChoices(
+                edit=self.app.question_changes.ask_to_go_back,
+                try_again=lambda shown: self.app.question_changes.ask_to_go_back(
+                    shown, True
+                ),
+                may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
+                may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
+            ),
         )
 
     def _place_widgets(self) -> None:

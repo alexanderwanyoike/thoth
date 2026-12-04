@@ -14,12 +14,15 @@ from thoth.markdown import (
     parse,
     unchanged_prefix,
 )
-from thoth.permissions import AdminRequest
-from thoth.proposals import Proposal
 from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.markdown_blocks import block_widget
 from thoth.ui.task_list import task_list
+from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
+
+#: A turn offers neither editing nor trying again unless it is given them.
+_NO_CHOICES = GoBackChoices()
 
 
 class TurnView(Gtk.Box):
@@ -28,28 +31,14 @@ class TurnView(Gtk.Box):
     def __init__(
         self,
         turn: Turn,
-        program_card: Callable[[str], Gtk.Widget],
+        cards: TurnCards,
+        choices: GoBackChoices = _NO_CHOICES,
         clock: Callable[[], float] = time.monotonic,
-        admin_card: Callable[[AdminRequest], Gtk.Widget] | None = None,
-        approval_card: Callable[[Turn], Gtk.Widget] | None = None,
-        form_card: Callable[[Turn], Gtk.Widget] | None = None,
-        edit: Callable[[Turn], None] | None = None,
-        try_again: Callable[[Turn], None] | None = None,
-        may_go_back: Callable[[Turn], bool] = lambda _turn: False,
-        may_try_again: Callable[[Turn], bool] = lambda _turn: False,
-        proposal_card: Callable[[Proposal], Gtk.Widget] | None = None,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
-        self._proposal_card = proposal_card
-        self._program_card = program_card
-        self._admin_card = admin_card
-        self._approval_card = approval_card
-        self._form_card = form_card
-        self._edit = edit
-        self._try_again = try_again
-        self._may_go_back = may_go_back
-        self._may_try_again = may_try_again
+        self._drawn_cards = cards
+        self._choices = choices
         question = Gtk.Label(
             label=turn.question,
             xalign=0,
@@ -71,7 +60,7 @@ class TurnView(Gtk.Box):
         self._pencil.add_css_class("flat")
         self._pencil.add_css_class("harness-quiet")
         self._pencil.connect(
-            "clicked", lambda _b: self._edit and self._edit(self._turn)
+            "clicked", lambda _b: self._choices.edit and self._choices.edit(self._turn)
         )
         asked = Gtk.Box(spacing=4, halign=Gtk.Align.END)
         asked.add_css_class("harness-question-row")
@@ -131,7 +120,8 @@ class TurnView(Gtk.Box):
         meta = Gtk.Label(label=said, xalign=0)
         meta.add_css_class("harness-meta")
         line.append(meta)
-        if self._try_again is not None and self._may_try_again(turn):
+        try_again = self._choices.try_again
+        if try_again is not None and self._choices.may_try_again(turn):
             again = Gtk.Button(
                 icon_name="view-refresh-symbolic",
                 tooltip_text="Try this question again: it goes back "
@@ -139,16 +129,16 @@ class TurnView(Gtk.Box):
             )
             again.add_css_class("flat")
             again.add_css_class("harness-quiet")
-            again.connect(
-                "clicked", lambda _b: self._try_again and self._try_again(turn)
-            )
+            again.connect("clicked", lambda _b: try_again(turn))
             line.append(again)
         return line
 
     def _extras(self, turn: Turn) -> None:
         self._clear_extras()
         self._turn = turn
-        self._pencil.set_visible(self._edit is not None and self._may_go_back(turn))
+        self._pencil.set_visible(
+            self._choices.edit is not None and self._choices.may_go_back(turn)
+        )
         self.record.show(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):
             self.working.show(turn.doing)
@@ -171,15 +161,16 @@ class TurnView(Gtk.Box):
             cards.append(task_list(turn.tasks))
         if turn.changes:
             cards.append(self._changes(turn))
-        cards += [self._program_card(name) for name in turn.programs]
-        if self._proposal_card is not None:
-            cards += [self._proposal_card(proposal) for proposal in turn.proposals]
-        if turn.admin is not None and self._admin_card is not None:
-            cards.append(self._admin_card(turn.admin))
-        if turn.held is not None and self._approval_card is not None:
-            cards.append(self._approval_card(turn))
-        if turn.form is not None and self._form_card is not None:
-            cards.append(self._form_card(turn))
+        drawn = self._drawn_cards
+        cards += [drawn.program(name) for name in turn.programs]
+        if drawn.proposal is not None:
+            cards += [drawn.proposal(proposal) for proposal in turn.proposals]
+        if turn.admin is not None and drawn.admin is not None:
+            cards.append(drawn.admin(turn.admin))
+        if turn.held is not None and drawn.approval is not None:
+            cards.append(drawn.approval(turn))
+        if turn.form is not None and drawn.form is not None:
+            cards.append(drawn.form(turn))
         return cards
 
     def _endings(self, turn: Turn) -> list[Gtk.Widget]:
