@@ -12,7 +12,6 @@ from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
-    Action,
     Answered,
     Delivered,
     Event,
@@ -130,13 +129,6 @@ class Waiting:
     text: str
 
 
-#: Tools whose action, the name the rules and steps use, differs from their own.
-_ACTIONS = {
-    "write": Action.EDIT,
-    "patch": Action.EDIT,
-    "apply_patch": Action.EDIT,
-    "bash": Action.COMMAND,
-}
 #: The input naming what a tool works on, in the order looked for.
 _SUBJECT = (
     "command",
@@ -156,7 +148,7 @@ def _ran(name: str, call: str, arguments: Mapping[str, object]) -> Step:
     if subject is None and isinstance(patch := arguments.get("patchText"), str):
         subject = patched_file(patch)
     resources = (str(subject),) if subject is not None else ()
-    return Step(_ACTIONS.get(name, name), resources, True, call, arguments)
+    return Step(name, resources, True, call, arguments)
 
 
 class Conversation:

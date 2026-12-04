@@ -128,16 +128,13 @@ def _tool(step: Step) -> Detail:
 
 _KINDS: dict[str, Callable[[Step], Detail]] = {
     Action.COMMAND: _command,
-    "bash": _command,
     Action.EDIT: _change,
-    "write": _change,
     Action.READ: _look,
     Action.LIST: _look,
     Action.FIND: _look,
     Action.SEARCH: _look,
     Action.OUTSIDE_FOLDER: _look,
     Action.SEARCH_WEB: _web,
-    "web_search": _web,
     Action.FETCH: _web,
 }
 

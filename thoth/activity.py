@@ -75,7 +75,6 @@ PHRASES: dict[str, Phrase] = {
     Action.SUBAGENT: Phrase(
         "Asking", "Asked", "ask", shown=lambda agent: f"the {agent}", unnamed="a helper"
     ),
-    "bash": _COMMAND,
     Action.COMMAND: _COMMAND,
     "osiris_list_themes": Phrase(
         "Looking at", "Looked at", "look at", what="the themes"

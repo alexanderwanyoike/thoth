@@ -52,7 +52,7 @@ REFUSED = (
 
 #: The Engine's tool for running a command: opencode 2.0 names it shell, and
 #: 1.x named it bash.
-COMMAND_ACTIONS = frozenset({Action.COMMAND, "bash"})
+COMMAND_ACTIONS = frozenset({Action.COMMAND})
 _SUDO = re.compile(r"\bsudo\b")
 
 
