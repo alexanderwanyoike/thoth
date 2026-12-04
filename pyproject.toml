@@ -158,3 +158,9 @@ fail_under = 98
 [tool.vulture]
 paths = ["thoth", "apps", "provision", "packaging"]
 min_confidence = 80
+
+# pyscn check documents its clone threshold as 80 percent similar, but reads
+# 65 from the defaults; below 80 it reports rows of widgets that only look
+# alike.
+[tool.pyscn.clones]
+similarity_threshold = 0.8
