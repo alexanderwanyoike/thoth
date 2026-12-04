@@ -114,6 +114,7 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     state.cards.asked(300, COMMAND, call)
     assert state.conversation.turns[-1].admin == request_of(SUDO_LINE)
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
+    assert (state.brought_up, state.redrawn) == (["ses_1"], [True])
 
 
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:

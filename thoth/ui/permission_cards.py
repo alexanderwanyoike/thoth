@@ -11,6 +11,7 @@ from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking, Decision, PermissionJobs
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
+from thoth.ui.background import Background
 from thoth.ui.form_card import FormCard
 
 
@@ -19,7 +20,7 @@ class PermissionCards:
         self,
         jobs: PermissionJobs,
         *,
-        background: Callable[..., None],
+        background: Background,
         deliver: Callable[[Decision], None],
         reload_history: Callable[[], None],
         conversation_of: Callable[[str], Conversation | None],
@@ -35,8 +36,7 @@ class PermissionCards:
         self._forms: dict[str, FormCard] = {}
 
     def approval_card(self, turn: Turn) -> Gtk.Widget:
-        """The card for a held action, the same one each time it is drawn, so
-        what is typed in it survives a redraw."""
+        """The card for a held action."""
         asking, held = turn.asking, turn.held
         if asking is None or held is None:
             return Gtk.Box()
@@ -62,8 +62,7 @@ class PermissionCards:
         self._background(lambda: approval.answer(asking, answer, reply), answered)
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
-        """The card for what the model asks the person, the same one each time
-        it is drawn, so what is typed in it survives a redraw."""
+        """The card for what the model asks the person."""
         form = turn.form
         if form is None:
             return Gtk.Box()

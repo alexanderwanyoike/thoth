@@ -512,6 +512,17 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
     assert reports.delivered == [allowed]
 
 
+def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -> None:
+    """The Engine's process is known only once it connects, and the
+    Conversation on screen changes; the cards must read both when asked."""
+    app = main.Application(FakeConnection(), given())
+    cards = vars(app.admin_cards)
+    app.engine_pid = 4242
+
+    assert cards["_engine_pid"]() == 4242
+    assert cards["_conversation_of"]("ses_9") is None
+
+
 def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
     delivered: list[object] = []
     reports = SimpleNamespace(

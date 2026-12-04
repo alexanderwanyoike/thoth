@@ -3,7 +3,6 @@ a card in the Conversation whose command asks, answered once, by the person
 or by lapsing (Osiris ADR 0018)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from gi.repository import Gio, GLib, Gtk
 
@@ -18,19 +17,13 @@ from thoth.permissions import (
 )
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view
-
-
-@dataclass
-class AdminShown:
-    """An admin password card on screen: what it asks, the card and the timer
-    that lets it lapse."""
-
-    request: AdminRequest
-    card: AdminCard
-    lapse: int
+from thoth.ui.admin_shown import AdminShown
 
 
 class AdminCards:
+    """The admin password cards on screen, by session; ``shown`` is what is
+    waiting for the person."""
+
     def __init__(
         self,
         requests: AdminRequests,
@@ -51,7 +44,14 @@ class AdminCards:
         self.shown: dict[str, AdminShown] = {}
 
     def method_call(
-        self, connection, sender, _path, _interface, _method, parameters, invocation
+        self,
+        connection: Gio.DBusConnection,
+        sender: str,
+        _path: str,
+        _interface: str,
+        _method: str,
+        parameters: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
     ) -> None:
         """The helper asks; who it is comes from the bus, never from what it
         says about itself."""
@@ -59,7 +59,7 @@ class AdminCards:
 
         call = self._call_of(invocation)
 
-        def identified(bus, result) -> None:
+        def identified(bus: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
             try:
                 (pid,) = bus.call_finish(result).unpack()
             except GLib.Error:
@@ -99,9 +99,13 @@ class AdminCards:
             on_allow=lambda password: self.answer(session, password),
             on_deny=lambda: self.answer(session, None),
         )
-        lapse = GLib.timeout_add_seconds(
-            HARNESS_GIVES_UP, lambda: self.answer(session, None) or False
-        )
+
+        def lapsed() -> bool:
+            self.answer(session, None)
+            # GLib.SOURCE_REMOVE, which GI leaves untyped: the timer runs once.
+            return False
+
+        lapse = GLib.timeout_add_seconds(HARNESS_GIVES_UP, lapsed)
         self.shown[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
         self._bring_up(session)
@@ -110,7 +114,7 @@ class AdminCards:
 
     def card(self, request: AdminRequest) -> Gtk.Widget:
         """The card for a waiting request, the same one each time it is drawn,
-        so what is typed in it survives a redraw."""
+        as a password half typed must survive a redraw."""
         for shown in self.shown.values():
             if shown.request is request:
                 return shown.card
