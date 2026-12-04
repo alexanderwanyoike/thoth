@@ -20,6 +20,7 @@ from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
+    Action,
     Answered,
     Choice,
     Delivered,
@@ -333,7 +334,7 @@ class OpencodeEngine:
         return [
             SavedRule(
                 rule["id"],
-                rule["action"],
+                _osiris_name(rule["action"]),
                 rule["resource"],
                 where.get(rule["projectID"]),
             )
@@ -603,11 +604,41 @@ def _tool(
     return _finished(session, data)
 
 
+#: opencode's tools and permissions, as Osiris names their actions: 1.x
+#: named the command tool bash, and several of its tools edit.
+_OSIRIS_NAMES: dict[str, Action] = {
+    "read": Action.READ,
+    "edit": Action.EDIT,
+    "write": Action.EDIT,
+    "patch": Action.EDIT,
+    "apply_patch": Action.EDIT,
+    "list": Action.LIST,
+    "glob": Action.FIND,
+    "grep": Action.SEARCH,
+    "webfetch": Action.FETCH,
+    "websearch": Action.SEARCH_WEB,
+    "web_search": Action.SEARCH_WEB,
+    "shell": Action.COMMAND,
+    "bash": Action.COMMAND,
+    "external_directory": Action.OUTSIDE_FOLDER,
+    "subagent": Action.SUBAGENT,
+    "todowrite": Action.TASKS,
+    "question": Action.QUESTION,
+    "skill": Action.SKILL,
+}
+
+
+def _osiris_name(name: str) -> str:
+    """Osiris's name for an opencode tool or permission; any other, an
+    Osiris tool or another server's, keeps its own."""
+    return _OSIRIS_NAMES.get(name, name)
+
+
 def _requested(session: str, data: dict[str, Any]) -> ToolRequested:
     return ToolRequested(
         session,
         data["id"],
-        data["action"],
+        _osiris_name(data["action"]),
         tuple(data["resources"]),
         (data.get("source") or {}).get("id", ""),
         tuple(data.get("save") or ()),
@@ -683,7 +714,7 @@ class _Reader:
             ):
                 return _tool(kind, session, data, self._names.pop(data.get("id"), ""))
             case "session.tool.input.started":
-                self._names[data["id"]] = data.get("name", "")
+                self._names[data["id"]] = _osiris_name(data.get("name", ""))
             case "session.step.ended":
                 return self._answered(session, data)
         return None

@@ -267,10 +267,11 @@ def test_the_top_bar_names_the_conversation() -> None:
 
 def test_a_held_action_is_drawn_with_the_apps_approval_card() -> None:
     from thoth.activity import Step
+    from thoth.engine import Action
 
     window, _ = drawer()
     turn = window.app.conversation.asked("list /etc")
-    turn.held = Step("shell", ("ls /etc",))
+    turn.held = Step(Action.COMMAND, ("ls /etc",))
     window.refresh()
     assert "approval card" in texts(window)
 

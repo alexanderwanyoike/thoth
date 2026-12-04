@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from thoth.activity import Step
 from thoth.detail import detail
+from thoth.engine import Action
 from thoth.permissions import Answer
 from thoth.ui.approval_presenter import ApprovalChoice, approval_view, typed_reply
 
-HELD = Step("shell", ("ls /etc",), call="call_1", input={"command": "ls -la /etc"})
+HELD = Step(
+    Action.COMMAND, ("ls /etc",), call="call_1", input={"command": "ls -la /etc"}
+)
 
 
 def test_the_card_shows_the_exact_action_and_three_answers() -> None:

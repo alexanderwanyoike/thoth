@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from thoth.activity import Step
 from thoth.conversations import Turn
-from thoth.engine import FormAsked
+from thoth.engine import Action, FormAsked
 from thoth.log import Change
 from thoth.rail import tone_of
 
@@ -23,7 +23,7 @@ def test_a_question_whose_answer_changed_something_has_its_own_tint() -> None:
 def test_a_question_waiting_on_the_person_outranks_a_change() -> None:
     turn = Turn("list /etc")
     turn.changes.append(Change("Applied Nord", None))
-    turn.held = Step("shell", ("ls /etc",))
+    turn.held = Step(Action.COMMAND, ("ls /etc",))
     assert tone_of(turn) == "waiting"
 
 

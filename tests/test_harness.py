@@ -16,6 +16,7 @@ from osiris.platform import FakeFileSystem, HttpError
 
 from thoth.admin import Request
 from thoth.engine import (
+    Action,
     Answered,
     Event,
     Failed,
@@ -262,11 +263,11 @@ def test_an_answer_is_logged_with_the_model_that_gave_it() -> None:
 def test_an_action_without_a_tier_is_held_and_logged_as_asked() -> None:
     subject, engine, files = harness()
     subject.ask("hello")
-    subject.handle(ToolRequested("ses_1", "per_1", "shell", ("ls /etc",)))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",)))
     assert engine.replies == []
     entry = entries(files)[-1]
     assert entry["kind"] == "asked"
-    assert entry["action"] == "shell"
+    assert entry["action"] == Action.COMMAND
     assert entry["resources"] == ["ls /etc"]
 
 
@@ -294,9 +295,11 @@ def test_an_action_outside_the_tier_waits_for_the_person() -> None:
     subject, engine, files = harness()
     subject.ask("tidy up")
     decision = subject.handle(
-        ToolRequested("ses_1", "per_1", "bash", ("ls",), "call_1", ("ls *",))
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls",), "call_1", ("ls *",))
     )
-    assert decision == Asking("ses_1", "per_1", "bash", ("ls",), "call_1", ("ls *",))
+    assert decision == Asking(
+        "ses_1", "per_1", Action.COMMAND, ("ls",), "call_1", ("ls *",)
+    )
     assert engine.replies == []
     assert entries(files)[-1]["kind"] == "asked"
 
@@ -305,7 +308,9 @@ def asked_to_list_etc() -> tuple[Harness, FakeEngine, FakeFileSystem]:
     subject, engine, files = harness()
     subject.ask("what is in /etc")
     subject.handle(
-        ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1", ("ls *",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1", ("ls *",)
+        )
     )
     return subject, engine, files
 
@@ -314,7 +319,7 @@ def test_allowing_once_runs_the_action_and_is_logged() -> None:
     subject, engine, files = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.ONCE)
     assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
-    assert decision == Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     entry = entries(files)[-1]
     assert (entry["kind"], entry["answer"]) == ("replied", "once")
 
@@ -339,7 +344,7 @@ def test_denying_refuses_the_action_and_thoth_is_told() -> None:
     subject, engine, files = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.DENY)
     assert engine.replies == [("ses_1", "per_1", Reply.REJECT, REFUSED)]
-    assert decision == Refused("ses_1", "shell", ("ls /etc",), "call_1", DENIED)
+    assert decision == Refused("ses_1", Action.COMMAND, ("ls /etc",), "call_1", DENIED)
     assert entries(files)[-1]["answer"] == "deny"
 
 
@@ -364,7 +369,9 @@ def test_always_allowing_leaves_the_engine_to_keep_allowing_it() -> None:
     assert engine.replies == [("ses_1", "per_1", Reply.ALWAYS, "")]
     assert isinstance(decision, Allowed)
     assert entries(files)[-1]["answer"] == "always"
-    again = subject.handle(ToolRequested("ses_1", "per_2", "shell", ("ls /usr",)))
+    again = subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /usr",))
+    )
     assert isinstance(again, Asking)
 
 
@@ -476,7 +483,7 @@ def test_another_programs_sessions_are_left_alone() -> None:
     ones its own terminal app opened. The Harness must not answer or log them."""
     subject, engine, files = harness()
     subject.ask("hello")
-    elsewhere = ToolRequested("ses_tui", "per_9", "shell", ("make",))
+    elsewhere = ToolRequested("ses_tui", "per_9", Action.COMMAND, ("make",))
     assert subject.handle(elsewhere) is None
     subject.handle(Answered("ses_tui", GPT, TOKENS, cost=0.0))
     assert engine.replies == []
@@ -485,7 +492,7 @@ def test_another_programs_sessions_are_left_alone() -> None:
 
 def test_before_anything_is_asked_no_session_is_the_harnesss() -> None:
     subject, engine, files = harness()
-    assert subject.handle(ToolRequested("ses_tui", "per_9", "shell", ())) is None
+    assert subject.handle(ToolRequested("ses_tui", "per_9", Action.COMMAND, ())) is None
     assert engine.replies == []
     assert not files.exists(HOME / LOG_FILE)
 
@@ -512,9 +519,9 @@ def test_a_new_model_mid_conversation_switches_the_open_session() -> None:
         ("read", ("Code/pomodoro/main.py",)),
         ("read", ("Code/pomodoro/../../.ssh/id_ed25519",)),
         ("edit", ("Code/pomodoro/main.py", ".bashrc")),
-        ("external_directory", ("/etc/*",)),
+        (Action.OUTSIDE_FOLDER, ("/etc/*",)),
         ("edit", ("Code/pomodoro-evil/main.py",)),
-        ("bash", ("Code/pomodoro",)),
+        (Action.COMMAND, ("Code/pomodoro",)),
     ],
 )
 def test_files_are_asked_about_wherever_the_engine_asks(
@@ -875,12 +882,16 @@ def test_once_auto_mode_is_on_nothing_waits() -> None:
     allowed = [False]
     subject, engine, _ = harness(allowed=allowed)
     subject.ask("what is in /etc")
-    asked = subject.handle(ToolRequested("ses_1", "per_1", "bash", ("ls /etc",)))
+    asked = subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",))
+    )
     allowed[0] = True
-    decision = subject.handle(ToolRequested("ses_1", "per_2", "bash", ("ls /etc",)))
+    decision = subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /etc",))
+    )
     assert isinstance(asked, Asking)
     assert engine.replies == [("ses_1", "per_2", Reply.ONCE, "")]
-    assert decision == Allowed("ses_1", "bash", ("ls /etc",))
+    assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",))
 
 
 def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
@@ -888,8 +899,8 @@ def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
     allowed = [False]
     subject, engine, _ = harness(allowed=allowed)
     subject.ask("what is in /etc")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("ls /etc",), "c1"))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("ls /usr",), "c2"))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "c1"))
+    subject.handle(ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /usr",), "c2"))
     allowed[0] = True
     decisions = subject.allow_waiting()
     assert engine.replies == [
@@ -897,8 +908,8 @@ def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
         ("ses_1", "per_2", Reply.ONCE, ""),
     ]
     assert decisions == [
-        Allowed("ses_1", "bash", ("ls /etc",), "c1"),
-        Allowed("ses_1", "bash", ("ls /usr",), "c2"),
+        Allowed("ses_1", Action.COMMAND, ("ls /etc",), "c1"),
+        Allowed("ses_1", Action.COMMAND, ("ls /usr",), "c2"),
     ]
     assert subject.allow_waiting() == []
 
@@ -907,7 +918,7 @@ def test_what_auto_mode_allows_is_logged_as_auto_mode() -> None:
     """So the log shows the person did not answer it themselves."""
     subject, _, files = harness(allowed=[True])
     subject.ask("what is in /etc")
-    subject.handle(ToolRequested("ses_1", "per_1", "shell", ("ls /etc",)))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",)))
     entry = entries(files)[-1]
     assert (entry["kind"], entry["by"]) == ("allowed", "auto mode")
 
@@ -929,7 +940,9 @@ def in_auto_mode() -> tuple[Harness, FakeEngine, FakeFileSystem]:
 def test_an_admin_request_belongs_to_the_session_whose_last_command_ran_sudo() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "shell", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert subject.running_sudo() == "ses_1"
 
 
@@ -946,22 +959,30 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
 def test_a_session_whose_last_command_did_not_run_sudo_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("pseudocode --help",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
+    subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("pseudocode --help",))
+    )
     assert subject.running_sudo() is None
 
 
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert subject.running_sudo() is None
 
 
 def test_a_session_that_has_finished_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     subject.handle(Finished("ses_1"))
     assert subject.running_sudo() is None
 
@@ -971,8 +992,12 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
     subject.ask("install cowsay")
     subject.new_conversation()
     subject.ask("restart sshd")
-    subject.handle(ToolRequested("ses_2", "per_1", "bash", ("sudo systemctl stop x",)))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",))
+    )
+    subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert subject.running_sudo() == "ses_1"
 
 
@@ -997,7 +1022,9 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     subject.ask("install cowsay")
     seen: list[str | None] = []
     engine.reply = lambda *_args, **_kwargs: seen.append(subject.running_sudo())
-    subject.handle(ToolRequested("ses_1", "per_1", "shell", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert seen == ["ses_1"]
 
 
@@ -1250,7 +1277,7 @@ def not_yet_connected() -> Harness:
 
 def test_a_request_is_answered_by_the_policy_in_force() -> None:
     engine, files = FakeEngine(), FakeFileSystem()
-    decided = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    decided = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     asked: list[ToolRequested] = []
 
     class Policy:
@@ -1270,7 +1297,7 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
         policy=lambda: policy,
     )
     subject.ask("hello")
-    requested = ToolRequested("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+    requested = ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
 
     assert subject.handle(requested) is decided
     assert asked == [requested]

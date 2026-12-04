@@ -32,7 +32,7 @@ from thoth.conversations import (
     Unread,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import FormAsked, PastTurn
+from thoth.engine import Action, FormAsked, PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -616,8 +616,8 @@ def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
 
 
 def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> None:
-    asking = Asking("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
-    allowed = Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    asking = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
+    allowed = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     answered: list[tuple[Asking, Answer, str]] = []
 
     def answer(asked: Asking, how: Answer, reply: str) -> Allowed:

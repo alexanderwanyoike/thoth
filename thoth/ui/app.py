@@ -51,6 +51,7 @@ from thoth.conversations import (
     becomes_unread,
 )
 from thoth.engine import (
+    Action,
     Event,
     Failed,
     Finished,
@@ -1750,7 +1751,7 @@ class Application(Adw.Application):
         conversation = self._conversation_of(change.session)
         if (
             isinstance(change, ToolCalled)
-            and change.name == "webfetch"
+            and change.name == Action.FETCH
             and conversation is self.conversation
             and isinstance(url := change.input.get("url"), str)
         ):

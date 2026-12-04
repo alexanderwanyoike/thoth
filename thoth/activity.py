@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from thoth.connectors import OWN_SERVERS
+from thoth.engine import Action
 
 
 def _path(resource: str) -> str:
@@ -53,27 +54,28 @@ class Phrase:
 _COMMAND = Phrase("Running", "Ran", "run", shown=_as_written, unnamed="a command")
 
 #: The Engine's actions, as words.
-PHRASES = {
-    "read": Phrase("Reading", "Read", "read", unnamed="a file"),
-    "edit": Phrase("Editing", "Edited", "edit", unnamed="a file"),
-    "list": Phrase("Listing", "Listed", "list", unnamed="a folder"),
-    "external_directory": Phrase(
+PHRASES: dict[str, Phrase] = {
+    Action.READ: Phrase("Reading", "Read", "read", unnamed="a file"),
+    Action.EDIT: Phrase("Editing", "Edited", "edit", unnamed="a file"),
+    Action.LIST: Phrase("Listing", "Listed", "list", unnamed="a folder"),
+    Action.OUTSIDE_FOLDER: Phrase(
         "Looking in", "Looked in", "look in", unnamed="a folder"
     ),
-    "glob": Phrase("Finding", "Found", "find", shown=_as_written),
-    "grep": Phrase("Searching for", "Searched for", "search for", shown=_as_written),
-    "webfetch": Phrase("Fetching", "Fetched", "fetch", shown=_site),
-    "websearch": Phrase(
+    Action.FIND: Phrase("Finding", "Found", "find", shown=_as_written),
+    Action.SEARCH: Phrase(
+        "Searching for", "Searched for", "search for", shown=_as_written
+    ),
+    Action.FETCH: Phrase("Fetching", "Fetched", "fetch", shown=_site),
+    Action.SEARCH_WEB: Phrase(
         "Searching the web for",
         "Searched the web for",
         "search the web for",
         shown=_as_written,
     ),
-    "subagent": Phrase(
+    Action.SUBAGENT: Phrase(
         "Asking", "Asked", "ask", shown=lambda agent: f"the {agent}", unnamed="a helper"
     ),
-    "bash": _COMMAND,
-    "shell": _COMMAND,
+    Action.COMMAND: _COMMAND,
     "osiris_list_themes": Phrase(
         "Looking at", "Looked at", "look at", what="the themes"
     ),

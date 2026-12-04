@@ -13,7 +13,7 @@ from thoth.activity import Step
 from thoth.admin import Request
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import FormAsked, FormField
+from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import Asking
@@ -113,7 +113,7 @@ def test_what_osiris_did_is_kept_folded_under_the_answer() -> None:
     turn = finished()
     turn.steps = [
         Step("edit", ("pomodoro/main.py",)),
-        Step("bash", ("ls /etc",), allowed=False),
+        Step(Action.COMMAND, ("ls /etc",), allowed=False),
     ]
     record = find(drawn(turn), Gtk.Expander)
     assert record.get_label() == "Used 2 tools"
@@ -129,7 +129,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
     turn = finished()
     turn.steps = [
         Step(
-            "shell",
+            Action.COMMAND,
             ("ls /etc",),
             input={"command": "ls /etc | head -2"},
             output="NetworkManager\nUPower\n",
@@ -146,7 +146,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
 
 def test_a_step_shows_its_output_once_it_arrives() -> None:
     turn = Turn("list /etc", "", State.ANSWERING)
-    running = Step("shell", ("ls /etc",), input={"command": "ls /etc"})
+    running = Step(Action.COMMAND, ("ls /etc",), input={"command": "ls /etc"})
     turn.steps = [running]
     view = drawn(turn)
     turn.steps = [replace(running, output="NetworkManager\n")]
@@ -177,7 +177,9 @@ def test_an_edit_step_marks_the_lines_it_removed_and_added() -> None:
 def test_long_output_is_folded_until_asked_for() -> None:
     turn = finished()
     output = "".join(f"line {n}\n" for n in range(40))
-    turn.steps = [Step("shell", ("seq",), input={"command": "seq"}, output=output)]
+    turn.steps = [
+        Step(Action.COMMAND, ("seq",), input={"command": "seq"}, output=output)
+    ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
     assert "line 39" not in texts(step.get_child())
     more = find(step.get_child(), Gtk.Button)
@@ -189,7 +191,7 @@ def test_long_output_is_folded_until_asked_for() -> None:
 def test_a_refused_step_shows_the_rule_that_refused_it() -> None:
     turn = finished()
     turn.steps = [
-        Step("shell", ("ls",), allowed=False, refused_by="Runs only with X on")
+        Step(Action.COMMAND, ("ls",), allowed=False, refused_by="Runs only with X on")
     ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
     note = next(
@@ -209,8 +211,8 @@ def test_a_tool_shows_its_inputs() -> None:
 
 def test_an_action_held_for_the_person_shows_its_card_under_the_answer() -> None:
     turn = Turn("list /etc", "Looking.", State.ANSWERING)
-    turn.asking = Asking("ses_1", "per_1", "shell", ("ls /etc",))
-    turn.held = Step("shell", ("ls /etc",))
+    turn.asking = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",))
+    turn.held = Step(Action.COMMAND, ("ls /etc",))
     asked: list[Turn] = []
 
     def approval_card(held: Turn) -> Gtk.Widget:
@@ -468,7 +470,7 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
         return record.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
 
     tool = Step("osiris_create_theme", ("x",), call="c", input={"code": "x"})
-    command = Step("shell", ("ls",), call="c", input={"command": "ls"})
+    command = Step(Action.COMMAND, ("ls",), call="c", input={"command": "ls"})
     assert narrowest(replace(tool, input={"code": unbroken})) == narrowest(tool)
     assert narrowest(
         replace(command, input={"command": unbroken}, resources=(unbroken,))

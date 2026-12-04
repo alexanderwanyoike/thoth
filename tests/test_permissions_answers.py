@@ -3,10 +3,10 @@ the Harness that passes the answer to the Engine."""
 
 from __future__ import annotations
 
-from thoth.engine import FormAnswer, FormAsked
+from thoth.engine import Action, FormAnswer, FormAsked
 from thoth.permissions import Allowed, Answer, AnswerApproval, AnswerForm, Asking
 
-ASKING = Asking("ses_1", "per_1", "shell", ("ls /etc",), "call_1")
+ASKING = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
 
 
 class Harness:
@@ -17,7 +17,7 @@ class Harness:
         self, session: str, request: str, answer: Answer, reply: str = ""
     ) -> Allowed | None:
         self.answered.append((session, request, answer, reply))
-        return Allowed(session, "shell", ("ls /etc",), "call_1")
+        return Allowed(session, Action.COMMAND, ("ls /etc",), "call_1")
 
 
 def test_answering_an_approval_passes_the_answer_and_gives_the_decision() -> None:
@@ -26,7 +26,7 @@ def test_answering_an_approval_passes_the_answer_and_gives_the_decision() -> Non
     decision = AnswerApproval(harness).answer(ASKING, Answer.ONCE, "")
 
     assert harness.answered == [("ses_1", "per_1", Answer.ONCE, "")]
-    assert decision == Allowed("ses_1", "shell", ("ls /etc",), "call_1")
+    assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
 
 
 class Forms:

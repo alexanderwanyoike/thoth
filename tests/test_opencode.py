@@ -16,6 +16,7 @@ from osiris.platform import (
 )
 
 from thoth.engine import (
+    Action,
     Answered,
     Choice,
     Delivered,
@@ -433,7 +434,7 @@ class TestEvents:
             ToolRequested(
                 SESSION,
                 "per_14b99bc5a001drhmJZhNc5wHRG",
-                "shell",
+                Action.COMMAND,
                 ("ls /etc",),
                 patterns=("ls *",),
             ),
@@ -458,6 +459,61 @@ class TestEvents:
         assert self.events(started, called) == [
             ToolCalled(SESSION, "c1", {"path": "/etc/hostname"}, False, "read")
         ]
+
+    @pytest.mark.parametrize(
+        ("tool", "action"),
+        [
+            ("read", Action.READ),
+            ("edit", Action.EDIT),
+            ("write", Action.EDIT),
+            ("patch", Action.EDIT),
+            ("apply_patch", Action.EDIT),
+            ("list", Action.LIST),
+            ("glob", Action.FIND),
+            ("grep", Action.SEARCH),
+            ("webfetch", Action.FETCH),
+            ("websearch", Action.SEARCH_WEB),
+            ("web_search", Action.SEARCH_WEB),
+            ("shell", Action.COMMAND),
+            ("bash", Action.COMMAND),
+            ("external_directory", Action.OUTSIDE_FOLDER),
+            ("subagent", Action.SUBAGENT),
+            ("todowrite", Action.TASKS),
+            ("question", Action.QUESTION),
+            ("skill", Action.SKILL),
+            ("osiris_apply_theme", "osiris_apply_theme"),
+            ("github_create_issue", "github_create_issue"),
+        ],
+    )
+    def test_a_tool_is_named_as_osiris_names_its_action(
+        self, tool: str, action: str
+    ) -> None:
+        """Osiris owns the action names (ADR 0021): opencode's 1.x and 2.0
+        names, and its several edit tools, become one action each, while
+        Osiris's own tools keep theirs."""
+        started = {
+            "type": "session.tool.input.started",
+            "data": {"sessionID": SESSION, "id": "c1", "name": tool},
+        }
+        called = {
+            "type": "session.tool.called",
+            "data": {"sessionID": SESSION, "id": "c1", "input": {}, "executed": False},
+        }
+        asked = {
+            "type": "permission.asked",
+            "data": {
+                "id": "per_1",
+                "sessionID": SESSION,
+                "action": tool,
+                "resources": [],
+            },
+        }
+
+        [call, request] = self.events(started, called, asked)
+
+        assert isinstance(call, ToolCalled)
+        assert isinstance(request, ToolRequested)
+        assert (call.name, request.action) == (action, action)
 
     def test_a_permission_names_the_tool_call_it_is_for(self) -> None:
         """As opencode 2.2.4 does: ``source.id`` is the call's id."""
@@ -1195,7 +1251,9 @@ class TestSavedRules:
             }
         )
         assert engine(http).saved_rules() == [
-            SavedRule("rule_1", "bash", "npm *", Path("/home/tester/Code/timer"))
+            SavedRule(
+                "rule_1", Action.COMMAND, "npm *", Path("/home/tester/Code/timer")
+            )
         ]
 
     def test_a_saved_rule_is_removed_by_its_id(self) -> None:
@@ -1230,7 +1288,9 @@ class TestWaiting:
         }
         http = waiting_in([waiting], [])
         assert engine(http).waiting(SESSION) == [
-            ToolRequested(SESSION, "per_1", "bash", ("ls /etc",), "call_1", ("ls *",))
+            ToolRequested(
+                SESSION, "per_1", Action.COMMAND, ("ls /etc",), "call_1", ("ls *",)
+            )
         ]
 
     def test_a_form_still_open_in_a_session_is_read_as_asked(self) -> None:
