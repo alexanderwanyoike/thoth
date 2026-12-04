@@ -24,7 +24,7 @@ def test_only_scripts_no_longer_shipped_are_removed_and_named(
         (target / name).touch()
     (target / "skins").mkdir()
 
-    harness_setup().remove_stale_scripts(str(source), str(target))
+    harness_setup().remove_stale_scripts(source, target)
 
     assert sorted(path.name for path in target.iterdir()) == [
         "LOGOS-NOTICE",
