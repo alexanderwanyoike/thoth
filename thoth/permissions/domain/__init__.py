@@ -21,10 +21,10 @@ from thoth.permissions.domain.admin_request import AdminRequest
 from thoth.permissions.domain.allowed import Allowed
 from thoth.permissions.domain.answer import Answer
 from thoth.permissions.domain.asking import Asking
+from thoth.permissions.domain.caller_refused import CallerRefused
 from thoth.permissions.domain.command_kind import SHELLS, Kind
 from thoth.permissions.domain.harness_answer import HarnessAnswer
 from thoth.permissions.domain.not_the_agents import NotTheAgents
-from thoth.permissions.domain.refuse import Refuse
 from thoth.permissions.domain.refused import Refused
 from thoth.permissions.domain.show import Show
 from thoth.permissions.domain.sudo_command_line import request_of
@@ -32,7 +32,7 @@ from thoth.permissions.domain.sudo_command_line import request_of
 #: What the Harness decided about a ``ToolRequested``, passed on in its place.
 Decision = Allowed | Refused | Asking
 #: What the Harness does with an admin password request.
-Verdict = Refuse | NotTheAgents | Show
+Verdict = CallerRefused | NotTheAgents | Show
 
 __all__ = [
     "AGENT_SUDO",
@@ -53,11 +53,11 @@ __all__ = [
     "Allowed",
     "Answer",
     "Asking",
+    "CallerRefused",
     "Decision",
     "HarnessAnswer",
     "Kind",
     "NotTheAgents",
-    "Refuse",
     "Refused",
     "Show",
     "Verdict",

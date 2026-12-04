@@ -31,10 +31,10 @@ from thoth.permissions.domain import (
     NOT_THE_AGENTS,
     REFUSED,
     AdminRequest,
+    CallerRefused,
     HarnessAnswer,
     Kind,
     NotTheAgents,
-    Refuse,
     Show,
     agent_environment,
     asks_itself,
@@ -336,7 +336,7 @@ class TestWhatTheHarnessDoesWithARequest:
             engine=ENGINE.pid,
             session="ses_1",
         )
-        assert isinstance(verdict, Refuse)
+        assert isinstance(verdict, CallerRefused)
 
     def test_attack_a_command_other_than_the_one_sudo_runs_is_refused(self) -> None:
         verdict = judge(
@@ -347,7 +347,7 @@ class TestWhatTheHarnessDoesWithARequest:
             engine=ENGINE.pid,
             session="ses_1",
         )
-        assert isinstance(verdict, Refuse)
+        assert isinstance(verdict, CallerRefused)
 
     def test_a_sudo_outside_the_engine_is_not_the_agents(self) -> None:
         verdict = judge(

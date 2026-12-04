@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class Refuse:
+class CallerRefused:
     """No card and no dialog: the caller is not who it must be."""
 
     reason: str

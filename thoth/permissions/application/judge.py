@@ -14,7 +14,13 @@ from collections.abc import Sequence
 from osiris.platform.processes import Processes
 
 from thoth.permissions.application.sudo_processes import caller_sudo, descends_from
-from thoth.permissions.domain import NotTheAgents, Refuse, Show, Verdict, request_of
+from thoth.permissions.domain import (
+    CallerRefused,
+    NotTheAgents,
+    Show,
+    Verdict,
+    request_of,
+)
 
 
 def judge(
@@ -31,10 +37,10 @@ def judge(
     whose command runs sudo."""
     sudo = caller_sudo(processes, caller, uid=uid)
     if sudo is None:
-        return Refuse("the caller is not the askpass helper of a root sudo")
+        return CallerRefused("the caller is not the askpass helper of a root sudo")
     request = request_of(sudo.cmdline)
     if tuple(sent) != request.command:
-        return Refuse("the command named is not the one sudo runs")
+        return CallerRefused("the command named is not the one sudo runs")
     if session is None or not descends_from(processes, sudo.pid, engine):
         return NotTheAgents(request)
     return Show(request, session)

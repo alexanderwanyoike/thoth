@@ -5,7 +5,13 @@ from osiris.platform.processes import Processes
 
 from thoth.permissions.application.judge import judge
 from thoth.permissions.application.sudo_processes import caller_sudo
-from thoth.permissions.domain import NOT_THE_AGENTS, REFUSED, AdminRequest, Refuse, Show
+from thoth.permissions.domain import (
+    NOT_THE_AGENTS,
+    REFUSED,
+    AdminRequest,
+    CallerRefused,
+    Show,
+)
 from thoth.permissions.ports import AdminCall, Logs, SudoSessions
 
 
@@ -49,7 +55,7 @@ class AdminRequests:
             engine=engine,
             session=self._harness.running_sudo(),
         )
-        if isinstance(verdict, Refuse):
+        if isinstance(verdict, CallerRefused):
             call.refuse(REFUSED, verdict.reason)
             return None
         if not isinstance(verdict, Show) or not known(verdict.session):
