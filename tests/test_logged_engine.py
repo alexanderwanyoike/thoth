@@ -294,3 +294,15 @@ def test_deleting_erases_a_conversation_from_the_engine_and_the_log() -> None:
 
     assert engine.deleted == ["ses_1"]
     assert [entry["session"] for entry in entries(files)] == ["ses_2"]
+
+
+def test_a_deleted_conversation_stays_out_of_the_log() -> None:
+    """The service may still report an answer it cut off."""
+    subject, engine, files = logged()
+    subject.send("ses_1", "hello")
+    subject.delete("ses_1")
+    engine.stream = [Stopped("ses_1")]
+
+    list(subject.events())
+
+    assert entries(files) == []
