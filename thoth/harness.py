@@ -50,9 +50,6 @@ REFUSED = (
 )
 
 
-#: The Engine's tool for running a command: opencode 2.0 names it shell, and
-#: 1.x named it bash.
-COMMAND_ACTIONS = frozenset({Action.COMMAND})
 _SUDO = re.compile(r"\bsudo\b")
 
 
@@ -412,7 +409,7 @@ class Harness:
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
         sudo finds its session as soon as it starts."""
-        if requested.action in COMMAND_ACTIONS:
+        if requested.action == Action.COMMAND:
             self._noted_command(requested.session, requested.resources)
         self._reply(requested.session, requested.request, Reply.ONCE, "")
 
