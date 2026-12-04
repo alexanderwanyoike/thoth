@@ -39,7 +39,8 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
 @pytest.mark.parametrize("marker", [OSIRIS, THOTH])
 def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
     app = harness(upgraded=True, marker=marker)
-    UpgradeRestart(app, app.upgrades).check()
+    # GLib.SOURCE_REMOVE: the timer stops once the Harness quits.
+    assert UpgradeRestart(app, app.upgrades).check() is False
     assert app.quits == 1
 
 
@@ -75,7 +76,8 @@ def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
 
 def test_a_harness_not_upgraded_keeps_running() -> None:
     app = harness(upgraded=False)
-    UpgradeRestart(app, app.upgrades).check()
+    # GLib.SOURCE_CONTINUE: the timer looks again later.
+    assert UpgradeRestart(app, app.upgrades).check() is True
     assert app.quits == 0
 
 
