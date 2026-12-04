@@ -62,6 +62,7 @@ from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.past_conversations import PastConversations
 from thoth.ui.permission_cards import PermissionCards
+from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.question_changes import QuestionChanges
@@ -197,6 +198,7 @@ def app() -> tuple[App, FakeEngine]:
         restore=lambda session, past: stand_in._back_to(session, past),
     )
     stand_in.side = ConversationSide(stand_in)
+    stand_in.picker_offers = PickerOffers(stand_in)
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
