@@ -73,9 +73,6 @@ class AdminRequests:
             waiting.call.deny()
         else:
             waiting.call.allow(password)
-        self._harness.admin_answered(
-            session, waiting.request, approved=password is not None
-        )
         self._log.write(
             "admin",
             session=session,

@@ -198,12 +198,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.admin_requests = AdminRequests(
         FakeProcesses({}),
-        SimpleNamespace(
-            running_sudo=lambda: stand_in.harness.running_sudo(),
-            admin_answered=lambda session, request, approved: (
-                stand_in.harness.admin_answered(session, request, approved=approved)
-            ),
-        ),
+        SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
         log,
         uid=1000,
     )

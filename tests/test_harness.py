@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
-from thoth.admin import Request
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
@@ -942,20 +941,6 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
         ToolRequested("ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",))
     )
     assert subject.running_sudo() == "ses_1"
-
-
-def test_an_admin_password_answer_is_logged_without_the_password() -> None:
-    subject, _, files = in_auto_mode()
-    subject.ask("install cowsay")
-    subject.admin_answered("ses_1", Request(("pacman", "-S", "cowsay")), approved=True)
-    assert entries(files)[-1] == {
-        "time": NOON.isoformat(),
-        "kind": "admin",
-        "session": "ses_1",
-        "command": ["pacman", "-S", "cowsay"],
-        "user": "root",
-        "approved": True,
-    }
 
 
 def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:

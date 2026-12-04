@@ -10,7 +10,6 @@ from pathlib import Path
 
 from osiris.platform import HttpError
 
-from thoth.admin import Request
 from thoth.engine import (
     Action,
     Engine,
@@ -293,15 +292,6 @@ class Harness:
             if sudo and session in running
         ]
         return max(asking)[1] if asking else None
-
-    def admin_answered(self, session: str, request: Request, *, approved: bool) -> None:
-        self._log.write(
-            "admin",
-            session=session,
-            command=list(request.command),
-            user=request.user,
-            approved=approved,
-        )
 
     def _noted_command(self, session: str, resources: tuple[str, ...]) -> None:
         self._commands_noted += 1

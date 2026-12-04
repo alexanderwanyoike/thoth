@@ -65,20 +65,22 @@ class Call:
 class Harness:
     def __init__(self, sudo_session: str | None) -> None:
         self.sudo_session = sudo_session
-        self.answers: list[tuple[str, tuple[str, ...], bool]] = []
 
     def running_sudo(self) -> str | None:
         return self.sudo_session
 
-    def admin_answered(
-        self, session: str, request: admin.Request, *, approved: bool
-    ) -> None:
-        self.answers.append((session, request.command, approved))
-
 
 class Log:
+    def __init__(self) -> None:
+        self.answers: list[tuple[str, tuple[str, ...], bool]] = []
+
     def write(self, kind: str, **fields: object) -> None:
-        pass
+        assert kind == "admin"
+        command = fields["command"]
+        assert isinstance(command, list)
+        self.answers.append(
+            (str(fields["session"]), tuple(command), bool(fields["approved"]))
+        )
 
 
 def app(
@@ -88,12 +90,13 @@ def app(
 ) -> SimpleNamespace:
     talk = Conversation()
     talk.asked("install cowsay")
-    harness = Harness(sudo_session)
+    harness, log = Harness(sudo_session), Log()
     state = SimpleNamespace(
         uid=ME, engine_pid=engine, harness=harness, session="ses_1",
         conversation=talk, backgrounded={}, admin_cards={}, open=True,
         log=object(), home=None,
-        admin_requests=AdminRequests(processes, harness, Log(), uid=ME),
+        admin_requests=AdminRequests(processes, harness, log, uid=ME),
+        admin_log=log,
         drawer=SimpleNamespace(refresh=lambda **_kw: None, summon=lambda: None),
     )  # fmt: skip
     for name in ("_conversation_of", "admin_answer", "admin_card", "_show_admin_card"):
@@ -121,7 +124,7 @@ def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> No
     find(card, Gtk.Button, "Deny").emit("clicked")
     assert (call.allowed, call.denied) == (["hunter2"], 0)
     assert state.conversation.turns[-1].admin is None
-    assert state.harness.answers == [("ses_1", tuple(COMMAND), True)]
+    assert state.admin_log.answers == [("ses_1", tuple(COMMAND), True)]
     assert (state.admin_cards, state.admin_requests.answer("ses_1", None)) == (
         {},
         False,
@@ -134,7 +137,7 @@ def test_deny_refuses_the_helper() -> None:
     card = state.admin_card(state.conversation.turns[-1].admin)
     find(card, Gtk.Button, "Deny").emit("clicked")
     assert (call.allowed, call.denied) == ([], 1)
-    assert state.harness.answers == [("ses_1", tuple(COMMAND), False)]
+    assert state.admin_log.answers == [("ses_1", tuple(COMMAND), False)]
 
 
 def test_a_card_that_lapses_refuses_and_goes_away() -> None:
