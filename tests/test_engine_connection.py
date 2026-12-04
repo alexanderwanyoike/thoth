@@ -1,11 +1,18 @@
 """The Engine connection finds the Engine, says when it cannot, and tries
 again, so the window never builds or finds an Engine itself."""
 
+import json
 from collections.abc import Iterator
 
 import pytest
+from osiris.platform import FakeFileSystem
 
+from tests.test_harness import HOME, NOON
+from tests.test_logged_engine import Streaming
 from thoth.bootstrap.connection import Connected, EngineConnection
+from thoth.conversations import LoggedEngine
+from thoth.engine import Engine, Stopped
+from thoth.log import LOG_FILE, HarnessLog
 
 
 class FakeEngine:
@@ -78,3 +85,66 @@ def test_it_connects_again_each_time_the_engine_goes_away() -> None:
         connection.run(Listener())
 
     assert connects == [0, 1, 2]
+
+
+class FakeHarness:
+    """Asks a question in its session on the first connect it is given."""
+
+    def __init__(self) -> None:
+        self.given: list[tuple[Engine, bool]] = []
+
+    def reconnect(self, engine: Engine, *, restarted: bool) -> None:
+        if not self.given:
+            engine.send("ses_1", "hello")
+        self.given.append((engine, restarted))
+
+
+def test_each_connect_gives_the_harness_the_engine_logged() -> None:
+    """The composition root builds the Harness before the Engine connects,
+    so the first connect is a reconnect too, and the Conversation goes on
+    after the Engine's service restarts."""
+    files, harness = FakeFileSystem(), FakeHarness()
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    first, second = Streaming(), Streaming()
+    connects = iter(
+        [
+            Connected(engine=first, accounts=object(), pid=1),
+            Connected(engine=second, accounts=object(), pid=2, restarted=False),
+        ]
+    )
+    connection = EngineConnection(
+        lambda: next(connects), wait=lambda: None, harness=harness, log=log
+    )
+
+    connection.run_once(Listener())
+    connection.run_once(Listener())
+
+    assert [type(engine) for engine, _ in harness.given] == [LoggedEngine] * 2
+    assert [restarted for _, restarted in harness.given] == [True, False]
+    assert first.sent == [("ses_1", "hello")]
+    assert json.loads(files.read(HOME / LOG_FILE))["kind"] == "sent"
+
+
+def test_the_events_of_a_session_sent_on_before_a_reconnect_are_logged() -> None:
+    """A service that ran on keeps answering across the reconnect."""
+    files, harness = FakeFileSystem(), FakeHarness()
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    after = Streaming(stream=[Stopped("ses_1")])
+    connects = iter(
+        [
+            Connected(engine=Streaming(), accounts=object(), pid=1),
+            Connected(engine=after, accounts=object(), pid=1, restarted=False),
+        ]
+    )
+    connection = EngineConnection(
+        lambda: next(connects), wait=lambda: None, harness=harness, log=log
+    )
+
+    connection.run_once(Listener())
+    connection.run_once(listener := Listener())
+
+    assert listener.seen[1:] == [("event", Stopped("ses_1"))]
+    kinds = [
+        json.loads(line)["kind"] for line in files.read(HOME / LOG_FILE).splitlines()
+    ]
+    assert kinds == ["sent", "stopped"]
