@@ -1,4 +1,4 @@
-"""The drawer's top bar: the sidebar and new Conversation buttons, the
+"""The window's top bar: the sidebar and new Conversation buttons, the
 Conversation's widgets, its title, the Canvas, Expand and settings."""
 
 from collections.abc import Callable
@@ -6,7 +6,7 @@ from collections.abc import Callable
 from gi.repository import Gtk, Pango
 
 
-class DrawerHeader(Gtk.Box):
+class TopBar(Gtk.Box):
     def __init__(
         self,
         *,

@@ -12,12 +12,12 @@ from thoth.ui.canvas import Canvas
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
-from thoth.ui.drawer_header import DrawerHeader
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
+from thoth.ui.top_bar import TopBar
 from thoth.ui.transcript import Transcript
 from thoth.ui.turn_view import TurnView
 from thoth.ui.waiting_list import WaitingList
@@ -56,7 +56,7 @@ class Drawer(Gtk.ApplicationWindow):
 
         # Deep agentic work wants the whole screen; the drawer comes back after.
         self.expanded = False
-        header = self._header = DrawerHeader(
+        header = self._header = TopBar(
             untitled=UNTITLED,
             on_new=lambda: self.app.new_conversation(),
             on_expand=self._toggle_expanded,
