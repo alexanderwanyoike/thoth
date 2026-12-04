@@ -9,6 +9,7 @@ from enum import Enum
 
 from thoth.activity import THINKING, WRITING, Step
 from thoth.admin import Request
+from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
     Answered,
@@ -39,6 +40,19 @@ class State(Enum):
     DONE = "done"
     STOPPED = "stopped"
     FAILED = "failed"
+
+
+#: Where an answer can go from each state: on while it waits or is written,
+#: nowhere once it has ended.
+_MOVES: dict[State, frozenset[State]] = {
+    State.WAITING: frozenset(
+        {State.ANSWERING, State.DONE, State.STOPPED, State.FAILED}
+    ),
+    State.ANSWERING: frozenset({State.DONE, State.STOPPED, State.FAILED}),
+    State.DONE: frozenset(),
+    State.STOPPED: frozenset(),
+    State.FAILED: frozenset(),
+}
 
 
 @dataclass
@@ -92,9 +106,21 @@ class Turn:
         named = (change.program for change in self.changes if change.program)
         return list(dict.fromkeys(named))
 
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "state" and "state" in self.__dict__:
+            raise AttributeError("An answer's state moves only through move")
+        super().__setattr__(name, value)
+
+    def move(self, to: State) -> None:
+        if to not in _MOVES[self.state]:
+            raise MoveNotAllowed(
+                f"An answer cannot go from {self.state.value} to {to.value}"
+            )
+        object.__setattr__(self, "state", to)
+
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
         """An answer that ends leaves no card waiting: the Engine has moved on."""
-        self.state = state
+        self.move(state)
         self.finished = clock()
         self.asking = self.held = self.form = None
         self.queued = []
@@ -357,7 +383,8 @@ class Conversation:
             turn.answer = next_step(turn.answer)
         self._step_ended = False
         turn.answer += delta
-        turn.state = State.ANSWERING
+        if turn.state is State.WAITING:
+            turn.move(State.ANSWERING)
         turn.doing = WRITING
 
     def apply(self, event: Event | Decision) -> None:
