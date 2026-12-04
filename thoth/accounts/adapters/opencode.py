@@ -24,12 +24,13 @@ class OpencodeAccounts:
         self._http = http
         self._service = service
 
-    def providers(self) -> list[Provider]:
-        reply: Any = self._http.request(
-            "GET",
-            self._service.url + "/api/integration",
-            headers=self._service.headers(),
+    def _request(self, method: str, path: str, body: object | None = None) -> Any:
+        return self._http.request(
+            method, self._service.url + path, body=body, headers=self._service.headers()
         )
+
+    def providers(self) -> list[Provider]:
+        reply: Any = self._request("GET", "/api/integration")
         # An MCP server's sign-in is listed too; it belongs to its connector.
         return [
             _provider(entry)
@@ -38,19 +39,11 @@ class OpencodeAccounts:
         ]
 
     def connect_key(self, provider: str, key: str) -> None:
-        self._http.request(
-            "POST",
-            f"{self._service.url}/api/integration/{provider}/connect/key",
-            body={"key": key},
-            headers=self._service.headers(),
-        )
+        self._request("POST", f"/api/integration/{provider}/connect/key", {"key": key})
 
     def start_sign_in(self, provider: str, method: str) -> SignIn:
-        reply: Any = self._http.request(
-            "POST",
-            f"{self._service.url}/api/integration/{provider}/connect/oauth",
-            body={"methodID": method},
-            headers=self._service.headers(),
+        reply: Any = self._request(
+            "POST", f"/api/integration/{provider}/connect/oauth", {"methodID": method}
         )
         attempt = reply["data"]
         return SignIn(
@@ -63,35 +56,26 @@ class OpencodeAccounts:
 
     def connector_sign_in(self, integration: str) -> SignIn:
         """Start signing in to an MCP server, by the sign-in page it offers."""
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/integration/{integration}",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._request("GET", f"/api/integration/{integration}")
         method = next(m for m in reply["data"]["methods"] if m["type"] == "oauth")
         return self.start_sign_in(integration, method["id"])
 
     def sign_in_state(self, provider: str, attempt: str) -> SignInState:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/integration/{provider}/connect/oauth/{attempt}",
-            headers=self._service.headers(),
+        reply: Any = self._request(
+            "GET", f"/api/integration/{provider}/connect/oauth/{attempt}"
         )
         data = reply["data"]
         return SignInState(data["status"], data.get("message", ""))
 
     def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
-        self._http.request(
+        self._request(
             "POST",
-            f"{self._service.url}/api/integration/{provider}/connect/oauth/{attempt}/complete",
-            body={"code": code},
-            headers=self._service.headers(),
+            f"/api/integration/{provider}/connect/oauth/{attempt}/complete",
+            {"code": code},
         )
 
     def models(self) -> list[ModelInfo]:
-        reply: Any = self._http.request(
-            "GET", self._service.url + "/api/model", headers=self._service.headers()
-        )
+        reply: Any = self._request("GET", "/api/model")
         return [
             ModelInfo(
                 ModelRef(entry["providerID"], entry["id"]),
