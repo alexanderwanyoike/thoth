@@ -29,7 +29,8 @@ TREE_BESIDE = "max-width: 900sp"
 
 class Canvas(Gtk.Box):
     """Groups of tabs, one for each kind of thing shown, tiled side by side
-    under a toolbar (#194). ``panels`` decides what is open; this draws it."""
+    (#194); the window places its toolbar. ``panels`` decides what is open;
+    this draws it."""
 
     def __init__(
         self,
