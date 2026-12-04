@@ -16,7 +16,7 @@ from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
-from thoth.ui.render import TurnView
+from thoth.ui.turn_view import TurnView
 
 from .conftest import find, shown, texts, widgets
 

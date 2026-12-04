@@ -125,10 +125,10 @@ from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_card import ProposalCard
 from thoth.ui.providers import ProvidersPage
 from thoth.ui.rail import Rail
-from thoth.ui.render import TurnView
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
+from thoth.ui.turn_view import TurnView
 from thoth.where import branch, project_name
 from thoth.widgets_place import GAP, place
 
