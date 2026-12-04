@@ -136,7 +136,7 @@ class EngineReactions:
     def _waiting(self, session: str, conversation: Conversation) -> None:
         """A card opened: the sidebar says so, and so does the desktop when
         the person is not looking at it."""
-        if not (self._host.open and conversation is self._host.conversation):
+        if not self._looking_at(conversation):
             self._notify(session, conversation)
         self._host.load_history()
 
