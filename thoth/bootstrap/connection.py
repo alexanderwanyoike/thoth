@@ -8,18 +8,19 @@ from typing import TYPE_CHECKING, Protocol
 from thoth.accounts import Accounts
 from thoth.conversations import LoggedEngine, Logs
 from thoth.engine import Engine
-from thoth.engine.adapters.opencode import OpencodeEngine
 
 if TYPE_CHECKING:
     # Only for the type checker: importing the window's package loads GTK.
-    from thoth.ui.engine_link import EngineListener
+    from thoth.ui.engine_link import ConnectedEngine, EngineListener
 
 
 @dataclass(frozen=True)
 class Connected:
     """What one connection to the Engine gives."""
 
-    engine: OpencodeEngine
+    #: Any Engine with the ports the window uses, so each Engine's connector
+    #: can give one.
+    engine: ConnectedEngine
     accounts: Accounts
     #: The Engine's process, which the agent's commands descend from.
     pid: int | None
