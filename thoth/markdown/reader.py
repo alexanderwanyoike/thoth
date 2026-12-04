@@ -18,8 +18,7 @@ from thoth.markdown.blocks import (
     Table,
 )
 from thoth.markdown.inline import InlineStyle, markup
-
-BULLETS = ("•", "◦", "▪")
+from thoth.markdown.open_list import OpenList
 
 
 class BlockReader:
@@ -31,8 +30,7 @@ class BlockReader:
         self._style = style
         self._index = 0
         self._blocks: list[Block] = []
-        # Per open list: whether it is numbered, and its next number.
-        self._lists: list[list[int]] = []
+        self._lists: list[OpenList] = []
         self._items: list[ListItem] = []
         self._quoting = 0
         self._quote_parts: list[str] = []
@@ -79,7 +77,7 @@ class BlockReader:
     def _list_opened(self) -> None:
         token = self._token
         start = int(token.attrs.get("start", 1)) if token.attrs else 1
-        self._lists.append([0 if token.type == "bullet_list_open" else 1, start])
+        self._lists.append(OpenList(token.type == "ordered_list_open", start))
 
     def _list_closed(self) -> None:
         self._lists.pop()
@@ -89,11 +87,7 @@ class BlockReader:
 
     def _list_item(self) -> None:
         depth = len(self._lists) - 1
-        ordered, number = self._lists[-1]
-        marker = f"{number}." if ordered else BULLETS[min(depth, 2)]
-        if ordered:
-            self._lists[-1][1] += 1
-        self._items.append(ListItem(depth, marker, ""))
+        self._items.append(ListItem(depth, self._lists[-1].next_marker(depth), ""))
 
     def _head_opened(self) -> None:
         self._in_head = True
