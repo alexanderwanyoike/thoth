@@ -15,6 +15,7 @@ from thoth.file_tree import Node, tree
 from thoth.panels import Kind, Panels, Tab
 from thoth.review import file_lines
 from thoth.titles import title_of
+from thoth.ui.file_icon import file_icon
 
 #: The Conversation the Canvas is showing, when no other is named.
 SHOWN = object()
@@ -312,7 +313,7 @@ class Canvas(Gtk.Box):
     def _tab_icon(self, page: Adw.TabPage) -> Gtk.Image:
         tab = next((t for t, p in self._pages.items() if p is page), None)
         if tab is not None and tab.kind is Kind.CODE:
-            return _file_icon(tab.title)
+            return file_icon(tab.title)
         return Gtk.Image(
             icon_name=_TAB_ICONS.get(
                 tab.kind if tab else Kind.CODE, "text-x-generic-symbolic"
@@ -515,7 +516,7 @@ class Canvas(Gtk.Box):
         for change in files:
             line = Gtk.Box(spacing=8)
             path = Path(change.path)
-            line.append(_file_icon(path.name))
+            line.append(file_icon(path.name))
             line.append(Gtk.Label(label=path.name, xalign=0))
             folder = Gtk.Label(
                 label=str(path.parent) if path.parent != Path() else "",
@@ -638,7 +639,7 @@ class Canvas(Gtk.Box):
         )
         bar = Gtk.Box(spacing=8)
         bar.add_css_class("harness-path")
-        bar.append(_file_icon(relative.name))
+        bar.append(file_icon(relative.name))
         bar.append(where)
         bar.append(open_code)
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -673,19 +674,13 @@ def _tree_line(node: Node, depth: int) -> Gtk.Widget:
     if node.folder:
         icon = Gtk.Image(icon_name="folder-symbolic")
     else:
-        icon = _file_icon(node.name)
+        icon = file_icon(node.name)
     line = Gtk.Box(spacing=8, margin_start=14 * depth)
     line.append(icon)
     line.append(
         Gtk.Label(label=node.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
     )
     return line
-
-
-def _file_icon(name: str) -> Gtk.Image:
-    """GTK's own symbolic icon for the file's content type."""
-    kind, _uncertain = Gio.content_type_guess(name, None)
-    return Gtk.Image(gicon=Gio.content_type_get_symbolic_icon(kind))
 
 
 def _show_inside(rows: list[Gtk.ListBoxRow], shown: bool) -> None:
