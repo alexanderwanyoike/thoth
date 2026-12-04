@@ -524,7 +524,7 @@ def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -
     app.backgrounded["ses_9"] = off_screen
 
     assert cards["_engine_pid"]() == 4242
-    assert cards["conversation_of"]("ses_9") is off_screen
+    assert cards["_conversation_of"]("ses_9") is off_screen
 
 
 def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
