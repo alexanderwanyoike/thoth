@@ -47,7 +47,8 @@ class PickerOffers:
 
     def refresh(self) -> None:
         """Gather what the picker lists for where the Conversation runs: the
-        Project's files, and the skills a session there can load."""
+        Project's files and connectors, and the skills a session there can
+        load."""
         host = self._host
         directory = host.harness.directory
         here = project_program(directory, host.home)
