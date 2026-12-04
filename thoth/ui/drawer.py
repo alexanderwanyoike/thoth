@@ -7,6 +7,7 @@ from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Gtk
 
 from thoth.conversations import Turn
 from thoth.style import ring_colours, token_colours
+from thoth.ui.breakpoints import responsive
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
 from thoth.ui.canvas_tools import CanvasTools
@@ -36,14 +37,6 @@ WIDTH = 440
 
 #: The widest the conversation grows, in pixels, however wide the drawer.
 READABLE = 820
-
-#: Narrower than this the drawer is Compact: the sidebar folds away behind its
-#: toggle (CONTEXT.md).
-COMPACT_BELOW = "max-width: 760sp"
-
-#: Narrower than this there is no room for the Canvas; the cards under each
-#: answer carry the same things.
-NO_CANVAS_BELOW = "max-width: 1100sp"
 
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
@@ -178,24 +171,18 @@ class Drawer(Gtk.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(header)
         box.append(self.split)
-        layout = Adw.BreakpointBin(child=box, width_request=320, height_request=360)
-        # Of the breakpoints that match, libadwaita applies only the last added,
-        # so the narrower one comes last and repeats the wider one's setters.
-        no_canvas = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(NO_CANVAS_BELOW))
-        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(COMPACT_BELOW))
-        for breakpoint in (no_canvas, compact):
-            breakpoint.add_setter(self.canvas_toggle, "visible", False)
-        compact.add_setter(self.split, "collapsed", True)
-        compact.add_setter(self.sidebar_toggle, "active", False)
-        layout.add_breakpoint(no_canvas)
-        layout.add_breakpoint(compact)
+        layout = responsive(
+            box,
+            canvas_toggle=self.canvas_toggle,
+            split=self.split,
+            sidebar_toggle=self.sidebar_toggle,
+        )
         # The Skin shapes this surface; the window around it stays transparent,
         # and children are clipped to the surface's rounded corners.
         surface = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN
         )
         surface.add_css_class("harness-surface")
-        layout.set_vexpand(True)
         surface.append(layout)
         surface.set_hexpand(True)
         # The drawer is anchored to the right edge, so its left edge resizes
