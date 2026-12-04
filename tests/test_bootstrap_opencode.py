@@ -11,7 +11,7 @@ from thoth.bootstrap.opencode import opencode_connector
 from thoth.engine_config import ENGINE_CONFIG
 from thoth.opencode import SERVICE_FILE
 
-from .test_engine_connection import Listener
+from .test_engine_connection import FakeLog, Idle, Listener
 
 URL = "http://127.0.0.1:4096"
 
@@ -59,6 +59,8 @@ def test_a_config_that_cannot_be_written_is_shown_as_the_engine_problem() -> Non
     connection = EngineConnection(
         opencode_connector(files, FakeIdentity(home=home), runner, FakeHttpClient()),
         wait=lambda: None,
+        harness=Idle(),
+        log=FakeLog(),
     )
 
     connection.run_once(listener := Listener())

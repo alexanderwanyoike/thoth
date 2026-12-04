@@ -3,9 +3,11 @@ connects again when the Engine goes away."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from thoth.accounts import Accounts
+from thoth.conversations import LoggedEngine, Logs
+from thoth.engine import Engine
 from thoth.opencode import OpencodeEngine
 
 if TYPE_CHECKING:
@@ -26,12 +28,27 @@ class Connected:
     restarted: bool = True
 
 
+class Reconnects(Protocol):
+    """The Harness, as each connect gives it the Engine."""
+
+    def reconnect(self, engine: Engine, *, restarted: bool) -> None: ...
+
+
 class EngineConnection:
     def __init__(
-        self, connect: Callable[[], Connected], wait: Callable[[], None]
+        self,
+        connect: Callable[[], Connected],
+        wait: Callable[[], None],
+        *,
+        harness: Reconnects,
+        log: Logs,
     ) -> None:
         self._connect = connect
         self._wait = wait
+        self._harness = harness
+        self._log = log
+        #: The sessions Thoth works in, which outlive a connect.
+        self._ours: set[str] = set()
 
     def run_once(self, listener: EngineListener) -> None:
         """Connect, pass on every event until the stream ends, then wait.
@@ -41,8 +58,10 @@ class EngineConnection:
         """
         try:
             connected = self._connect()
+            engine = LoggedEngine(connected.engine, self._log, self._ours)
+            self._harness.reconnect(engine, restarted=connected.restarted)
             listener.engine_connected(connected)
-            for event in connected.engine.events():
+            for event in engine.events():
                 listener.engine_event(event)
         except Exception as error:  # Any error is shown, then retried.
             listener.engine_unreachable(f"The Engine is not reachable: {error}")

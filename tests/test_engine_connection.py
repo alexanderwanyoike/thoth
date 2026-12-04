@@ -37,8 +37,23 @@ class Listener:
         self.seen.append(("problem", message))
 
 
+class Idle:
+    """A Harness that asks nothing."""
+
+    def reconnect(self, engine: object, *, restarted: bool) -> None:
+        pass
+
+
+class FakeLog:
+    def write(self, kind: str, **fields: object) -> None:
+        pass
+
+    def forget(self, session: str) -> None:
+        pass
+
+
 def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
-    engine = FakeEngine("first event")
+    engine = FakeEngine(Stopped("ses_9"))
     attempts: list[Exception | Connected] = [
         ConnectionRefusedError("refused"),
         Connected(engine=engine, accounts=object(), pid=42),
@@ -51,14 +66,16 @@ def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
         return attempt
 
     listener = Listener()
-    connection = EngineConnection(connect, wait=lambda: None)
+    connection = EngineConnection(
+        connect, wait=lambda: None, harness=Idle(), log=FakeLog()
+    )
     for _ in range(2):
         connection.run_once(listener)
 
     assert listener.seen == [
         ("problem", "The Engine is not reachable: refused"),
         ("connected", 42),
-        ("event", "first event"),
+        ("event", Stopped("ses_9")),
     ]
 
 
@@ -80,7 +97,7 @@ def test_it_connects_again_each_time_the_engine_goes_away() -> None:
         if isinstance(stop := next(waits), Exception):
             raise stop
 
-    connection = EngineConnection(connect, wait=wait)
+    connection = EngineConnection(connect, wait=wait, harness=Idle(), log=FakeLog())
     with pytest.raises(Stopped):
         connection.run(Listener())
 
