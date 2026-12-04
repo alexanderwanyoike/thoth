@@ -9,7 +9,7 @@ from thoth.permissions import Answer
 
 
 @dataclass(frozen=True)
-class Choice:
+class ApprovalChoice:
     label: str
     answer: Answer
     #: The answer most people give, drawn as the one to press.
@@ -18,8 +18,8 @@ class Choice:
 
 
 CHOICES = (
-    Choice("Allow once", Answer.ONCE, suggested=True),
-    Choice(
+    ApprovalChoice("Allow once", Answer.ONCE, suggested=True),
+    ApprovalChoice(
         "Always allow here",
         Answer.ALWAYS,
         tooltip=(
@@ -27,7 +27,7 @@ CHOICES = (
             "on, until you remove it from your rules"
         ),
     ),
-    Choice("Deny", Answer.DENY),
+    ApprovalChoice("Deny", Answer.DENY),
 )
 
 
@@ -35,7 +35,7 @@ CHOICES = (
 class ApprovalView:
     question: str
     shown: Detail
-    choices: tuple[Choice, ...]
+    choices: tuple[ApprovalChoice, ...]
 
 
 def approval_view(held: Step) -> ApprovalView:

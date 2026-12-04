@@ -6,7 +6,7 @@ from __future__ import annotations
 from thoth.activity import Step
 from thoth.detail import detail
 from thoth.permissions import Answer
-from thoth.ui.approval_presenter import Choice, approval_view, typed_reply
+from thoth.ui.approval_presenter import ApprovalChoice, approval_view, typed_reply
 
 HELD = Step("shell", ("ls /etc",), call="call_1", input={"command": "ls -la /etc"})
 
@@ -16,8 +16,8 @@ def test_the_card_shows_the_exact_action_and_three_answers() -> None:
 
     assert (view.question, view.shown) == (HELD.question, detail(HELD))
     assert view.choices == (
-        Choice("Allow once", Answer.ONCE, suggested=True),
-        Choice(
+        ApprovalChoice("Allow once", Answer.ONCE, suggested=True),
+        ApprovalChoice(
             "Always allow here",
             Answer.ALWAYS,
             tooltip=(
@@ -25,7 +25,7 @@ def test_the_card_shows_the_exact_action_and_three_answers() -> None:
                 "on, until you remove it from your rules"
             ),
         ),
-        Choice("Deny", Answer.DENY),
+        ApprovalChoice("Deny", Answer.DENY),
     )
 
 
