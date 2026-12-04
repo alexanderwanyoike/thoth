@@ -1,7 +1,6 @@
 """What a question changed, on the Canvas, and going back to before it."""
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, Turn
 from thoth.engine import PastTurn
@@ -22,34 +21,37 @@ if TYPE_CHECKING:
     from thoth.ui.drawer import Drawer
 
 
+class ChangesHost(Protocol):
+    """What a question's changes and going back read of the application,
+    each time: the Conversation on screen changes."""
+
+    conversation: Conversation
+    background: Background
+
+    @property
+    def session(self) -> str | None: ...
+
+    def window(self) -> Drawer: ...
+
+    def ask(self, text: str) -> None: ...
+
+    def back_to(self, session: str, past: list[PastTurn]) -> None:
+        """Put the Conversation back as it was before a question, from the
+        Engine's history of what is left."""
+
+
 class QuestionChanges:
     def __init__(
-        self,
-        changes: ChangesWork,
-        going_back: BackWork,
-        *,
-        conversation: Callable[[], Conversation],
-        session: Callable[[], str | None],
-        window: Callable[[], Drawer],
-        background: Background,
-        ask: Callable[[str], None],
-        restore: Callable[[str, list[PastTurn]], None],
+        self, changes: ChangesWork, going_back: BackWork, host: ChangesHost
     ) -> None:
-        """``restore`` puts the Conversation back as it was before a question,
-        from the Engine's history of what is left."""
         self._changes = changes
         self._going_back = going_back
-        self._conversation = conversation
-        self._session = session
-        self._window = window
-        self._background = background
-        self._ask = ask
-        self._restore = restore
+        self._host = host
 
     def show_all_changes(self) -> None:
         """Every question's changes that made commits, in the order asked, read
         together so they open in that order; the newest is left on screen."""
-        self._show([t for t in self._conversation().turns if t.commits])
+        self._show([t for t in self._host.conversation.turns if t.commits])
 
     def show_changes(self, turn: Turn) -> None:
         """What a question changed, on the Canvas; a comment on it is asked."""
@@ -57,30 +59,32 @@ class QuestionChanges:
 
     def _show(self, turns: list[Turn]) -> None:
         def commented(path: str, lines: tuple[int, int], text: str) -> None:
-            self._ask(comment(path, lines, text))
+            self._host.ask(comment(path, lines, text))
 
         changes = self._changes
         # Read off the main loop: another Conversation may be on screen by then.
-        session = self._session()
+        session = self._host.session
 
         def shown(reads: list[ChangesRead]) -> None:
             for turn, read in zip(turns, reads, strict=True):
                 note = changes_note(read)
                 if note is not None:
                     turn.note = note
-                    self._window().redraw(turn)
+                    self._host.window().redraw(turn)
                 else:
-                    self._window().show_changes(
+                    self._host.window().show_changes(
                         turn.question, read.files, commented, session
                     )
-            self._window().refresh()
+            self._host.window().refresh()
 
-        self._background(lambda: [changes.read(turn.commits) for turn in turns], shown)
+        self._host.background(
+            lambda: [changes.read(turn.commits) for turn in turns], shown
+        )
 
     def ask_to_go_back(self, turn: Turn, again: bool = False) -> None:
         """Say what going back loses, and go back only on the person's yes."""
         dialog = going_back_dialog(
-            going_back_view(self._conversation().turns, turn, again=again)
+            going_back_view(self._host.conversation.turns, turn, again=again)
         )
 
         def answered(_dialog: object, response: str) -> None:
@@ -88,17 +92,17 @@ class QuestionChanges:
                 self.go_back(turn, again)
 
         dialog.connect("response", answered)
-        dialog.present(self._window())
+        dialog.present(self._host.window())
 
     def go_back(self, turn: Turn, again: bool = False) -> None:
         """Go back to before a question: the Engine puts its files back and
         drops what came after; the question is sent ``again``, or returns to
         the composer to be changed."""
-        session = self._session()
+        session = self._host.session
         if session is None:
             return
         going_back = self._going_back
-        questions = questions_dropped(self._conversation().turns, turn)
+        questions = questions_dropped(self._host.conversation.turns, turn)
 
         def went(result: WentBack) -> None:
             note = went_back_note(result)
@@ -106,13 +110,13 @@ class QuestionChanges:
                 turn.note = note
             # Only an answer that went back has no note, and it has its past.
             elif result.past is not None:
-                self._restore(session, result.past)
+                self._host.back_to(session, result.past)
                 if again:
-                    self._ask(turn.question)
+                    self._host.ask(turn.question)
                 else:
-                    self._window().draft(turn.question)
-            self._window().refresh()
+                    self._host.window().draft(turn.question)
+            self._host.window().refresh()
 
-        self._background(
+        self._host.background(
             lambda: going_back.go_back(session, turn.message, questions), went
         )

@@ -97,16 +97,7 @@ class Application(Adw.Application):
             ask=lambda text: self.ask(text),
             parent=lambda: self.drawer,
         )
-        self.question_changes = QuestionChanges(
-            given.changes,
-            given.going_back,
-            conversation=lambda: self.conversation,
-            session=lambda: self.session,
-            window=lambda: self.window(),
-            background=lambda work, done: self.background(work, done),
-            ask=lambda text: self.ask(text),
-            restore=lambda session, past: self.back_to(session, past),
-        )
+        self.question_changes = QuestionChanges(given.changes, given.going_back, self)
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)

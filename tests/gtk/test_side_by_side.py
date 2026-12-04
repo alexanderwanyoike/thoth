@@ -190,14 +190,7 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.log,
     )
     stand_in.question_changes = QuestionChanges(
-        stand_in.changes,
-        stand_in.going_back,
-        conversation=lambda: stand_in.conversation,
-        session=lambda: stand_in.session,
-        window=lambda: stand_in.drawer,
-        background=lambda work, done: stand_in.background(work, done),
-        ask=lambda text: stand_in.ask(text),
-        restore=lambda session, past: stand_in.back_to(session, past),
+        stand_in.changes, stand_in.going_back, stand_in
     )
     stand_in.side = ConversationSide(stand_in)
     stand_in.entry_points = EntryPoints(stand_in)
