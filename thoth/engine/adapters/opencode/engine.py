@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -37,11 +36,10 @@ from thoth.engine.adapters.opencode.messages import (
     attachments,
     file_changes,
     in_use,
+    past_turns,
     sized,
-    step_time,
 )
 from thoth.engine.adapters.opencode.service import Service, in_folder
-from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
@@ -393,40 +391,7 @@ class OpencodeEngine:
         return messages
 
     def history(self, session: str) -> list[PastTurn]:
-        turns: list[PastTurn] = []
-        for message in self._messages(session):
-            if message.get("type") == "user":
-                turns.append(
-                    PastTurn(
-                        message.get("text", ""),
-                        "",
-                        None,
-                        message.get("id", ""),
-                        step_time(message, None),
-                    )
-                )
-            elif message.get("type") == "assistant" and turns:
-                last = replace(
-                    turns[-1], finished=step_time(message, turns[-1].finished)
-                )
-                turns[-1] = last
-                said = "".join(
-                    part.get("text", "")
-                    for part in message.get("content", [])
-                    if part.get("type") == "text"
-                )
-                if said:
-                    model = message.get("model") or {}
-                    turns[-1] = replace(
-                        last,
-                        answer=next_step(last.answer) + said,
-                        model=(
-                            ModelRef(model["providerID"], model["id"])
-                            if model
-                            else None
-                        ),
-                    )
-        return turns
+        return past_turns(self._messages(session))
 
     def action(self, server: str, tool: str) -> str:
         return f"{server}_{tool}"

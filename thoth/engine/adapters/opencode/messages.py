@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from thoth.engine import (
     FileChange,
+    ModelRef,
+    PastTurn,
 )
+from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
 
 
@@ -81,3 +85,37 @@ def file_changes(files: list[dict[str, Any]]) -> tuple[FileChange, ...]:
         FileChange(f["file"], f["status"], f["additions"], f["deletions"], f["patch"])
         for f in files
     )
+
+
+def past_turns(messages: list[dict[str, Any]]) -> list[PastTurn]:
+    """A session's questions and answers, from its messages oldest first."""
+    turns: list[PastTurn] = []
+    for message in messages:
+        if message.get("type") == "user":
+            turns.append(
+                PastTurn(
+                    message.get("text", ""),
+                    "",
+                    None,
+                    message.get("id", ""),
+                    step_time(message, None),
+                )
+            )
+        elif message.get("type") == "assistant" and turns:
+            last = replace(turns[-1], finished=step_time(message, turns[-1].finished))
+            turns[-1] = last
+            said = "".join(
+                part.get("text", "")
+                for part in message.get("content", [])
+                if part.get("type") == "text"
+            )
+            if said:
+                model = message.get("model") or {}
+                turns[-1] = replace(
+                    last,
+                    answer=next_step(last.answer) + said,
+                    model=(
+                        ModelRef(model["providerID"], model["id"]) if model else None
+                    ),
+                )
+    return turns
