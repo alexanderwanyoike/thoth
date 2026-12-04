@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from gi.repository import Gtk
 
-from thoth.admin import request_of
+from thoth.permissions import request_of
 from thoth.ui import askpass
 from thoth.ui.askpass import AdminDialog
 

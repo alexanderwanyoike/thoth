@@ -31,10 +31,7 @@ from osiris.platform import (
 )
 from osiris.programs.programs import ProgramError, Programs
 
-from thoth import (
-    __version__,
-    admin,
-)
+from thoth import __version__
 from thoth.accounts import Accounts
 from thoth.changes import credit_shell_commits
 from thoth.connectors import (
@@ -69,12 +66,19 @@ from thoth.history import (
 )
 from thoth.notice import notice_of
 from thoth.permissions import (
+    HARNESS_GIVES_UP,
+    INTERFACE_XML,
+    OBJECT_PATH,
+    REFUSED,
     AdminCall,
+    AdminRequest,
     Answer,
     Asking,
     Decision,
     Requests,
     SavedRules,
+    Show,
+    agent_environment,
 )
 from thoth.picker import Entry, Reference, project_files
 from thoth.programs import ChangesRead, ProgramChange, WentBack
@@ -151,7 +155,7 @@ class AdminShown:
     """An admin password card on screen: what it asks, the card and the timer
     that lets it lapse."""
 
-    request: admin.Request
+    request: AdminRequest
     card: AdminCard
     lapse: int
 
@@ -973,7 +977,7 @@ class Application(Adw.Application):
         self.look = Look(self.home, self._restyle)
         # Before the Engine is started, which inherits it, so the agent's sudo
         # asks here.
-        os.environ.update(admin.agent_environment(os.environ))
+        os.environ.update(agent_environment(os.environ))
         self.drawer = Drawer(self)
         self.drawer.refresh()
         threading.Thread(target=self._listen, daemon=True).start()
@@ -999,9 +1003,9 @@ class Application(Adw.Application):
     def do_dbus_register(self, connection, object_path):
         if not Adw.Application.do_dbus_register(self, connection, object_path):
             return False
-        interface = Gio.DBusNodeInfo.new_for_xml(admin.INTERFACE_XML).interfaces[0]
+        interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML).interfaces[0]
         self._admin_object = connection.register_object(
-            admin.OBJECT_PATH, interface, self._admin_call, None, None
+            OBJECT_PATH, interface, self._admin_call, None, None
         )
         return True
 
@@ -1024,7 +1028,7 @@ class Application(Adw.Application):
             try:
                 (pid,) = bus.call_finish(result).unpack()
             except GLib.Error:
-                call.refuse(admin.REFUSED, "the caller is unknown")
+                call.refuse(REFUSED, "the caller is unknown")
                 return
             self.admin_asked(pid, command, call)
 
@@ -1053,7 +1057,7 @@ class Application(Adw.Application):
         if shown is not None and conversation is not None:
             self._show_admin_card(shown, conversation)
 
-    def _show_admin_card(self, shown: admin.Show, conversation: Conversation) -> None:
+    def _show_admin_card(self, shown: Show, conversation: Conversation) -> None:
         session, request = shown.session, shown.request
         card = AdminCard(
             admin_view(request),
@@ -1061,7 +1065,7 @@ class Application(Adw.Application):
             on_deny=lambda: self.admin_answer(session, None),
         )
         lapse = GLib.timeout_add_seconds(
-            admin.HARNESS_GIVES_UP, lambda: self.admin_answer(session, None) or False
+            HARNESS_GIVES_UP, lambda: self.admin_answer(session, None) or False
         )
         self.admin_cards[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
@@ -1072,7 +1076,7 @@ class Application(Adw.Application):
         self.drawer.refresh()
         card.entry.grab_focus()
 
-    def admin_card(self, request: admin.Request) -> Gtk.Widget:
+    def admin_card(self, request: AdminRequest) -> Gtk.Widget:
         """The card for a waiting request, the same one each time it is drawn,
         so what is typed in it survives a redraw."""
         for shown in self.admin_cards.values():

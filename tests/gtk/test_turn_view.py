@@ -10,13 +10,12 @@ from datetime import datetime
 from gi.repository import GLib, Gtk
 
 from thoth.activity import Step
-from thoth.admin import Request
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
 from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
-from thoth.permissions import Asking
+from thoth.permissions import AdminRequest, Asking
 from thoth.ui.render import TurnView
 
 from .conftest import find, shown, texts, widgets
@@ -250,15 +249,15 @@ def test_an_answer_that_took_no_steps_keeps_no_record() -> None:
 
 
 def test_a_command_waiting_for_the_password_shows_its_card_under_the_answer() -> None:
-    asked: list[Request] = []
+    asked: list[AdminRequest] = []
     card = Gtk.Label(label="admin card")
 
-    def admin_card(request: Request) -> Gtk.Widget:
+    def admin_card(request: AdminRequest) -> Gtk.Widget:
         asked.append(request)
         return card
 
     turn = Turn("install cowsay", "Installing.", State.ANSWERING)
-    turn.admin = Request(("pacman", "-S", "cowsay"))
+    turn.admin = AdminRequest(("pacman", "-S", "cowsay"))
     view = TurnView(turn, program_card=Gtk.Label, admin_card=admin_card)
     view.update(turn, STYLE, None)
     view.update(turn, STYLE, None)

@@ -1,10 +1,10 @@
 """What the admin password card says, decided without GTK (Osiris ADR
 0018). What the command is and how it is labelled is decided in
-thoth/admin.py."""
+the permissions module."""
 
 from dataclasses import dataclass
 
-from thoth.admin import Request
+from thoth.permissions import AdminRequest
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class AdminView:
     note: str | None
 
 
-def admin_view(request: Request, *, asker: str = "Osiris") -> AdminView:
+def admin_view(request: AdminRequest, *, asker: str = "Osiris") -> AdminView:
     whom = "" if request.user == "root" else f" as {request.user}"
     return AdminView(
         f"{asker} needs your password to run{whom}:", request.shown, request.note

@@ -8,10 +8,9 @@ from types import SimpleNamespace
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
-from thoth import admin
-from thoth.admin import request_of
 from thoth.conversations import Conversation
-from thoth.permissions import AdminRequests
+from thoth.permissions import AdminRequests, request_of
+from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui import app as main
 
 from .conftest import find
@@ -38,7 +37,7 @@ PROCESSES = FakeProcesses({
     100: process(100, 50, "bash", "/usr/bin/bash", "-c", "sudo pacman -S cowsay",
                  exe="/usr/bin/bash"),
     200: process(200, 100, "sudo", *SUDO_LINE, euid=0),
-    300: process(300, 200, "askpass", *admin.HELPER_ARGV, "[sudo] password: ",
+    300: process(300, 200, "askpass", *HELPER_ARGV, "[sudo] password: ",
                  exe="/usr/bin/python3.14"),
     400: process(400, 100, "steal", "/home/tester/steal", exe="/home/tester/steal"),
 })  # fmt: skip
@@ -151,14 +150,14 @@ def test_a_card_that_lapses_refuses_and_goes_away() -> None:
 def test_attack_a_caller_that_is_not_the_helper_is_refused_with_no_card() -> None:
     state, call = app(), Call()
     main.Application.admin_asked(state, 400, COMMAND, call)
-    assert call.refused == [admin.REFUSED]
+    assert call.refused == [REFUSED]
     assert state.conversation.turns[-1].admin is None
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
     state, call = app(engine=999), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
-    assert call.refused == [admin.NOT_THE_AGENTS]
+    assert call.refused == [NOT_THE_AGENTS]
     assert state.conversation.turns[-1].admin is None
 
 
@@ -236,7 +235,7 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
 def test_attack_a_caller_the_bus_cannot_name_is_refused_through_the_call() -> None:
     made, asked = called(None)
 
-    assert ([call.refused for call in made], asked) == ([[admin.REFUSED]], [])
+    assert ([call.refused for call in made], asked) == ([[REFUSED]], [])
 
 
 def test_the_caller_the_bus_names_is_judged_with_the_same_call() -> None:

@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from thoth.activity import THINKING, Step
-from thoth.admin import Request
 from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.engine import (
@@ -15,7 +14,7 @@ from thoth.engine import (
     ModelRef,
 )
 from thoth.log import Change
-from thoth.permissions import Asking
+from thoth.permissions import AdminRequest, Asking
 from thoth.proposals import Proposal
 from thoth.tasks import Task
 
@@ -36,7 +35,7 @@ class Turn:
     #: Skills proposed while answering, for the person to keep or not.
     proposals: list[Proposal] = field(default_factory=list)
     #: A command of this answer's waiting for the administrator password.
-    admin: Request | None = None
+    admin: AdminRequest | None = None
     #: An action of this answer's waiting for the person to answer its card,
     #: and the step it would be, with the input the model gave it.
     asking: Asking | None = None

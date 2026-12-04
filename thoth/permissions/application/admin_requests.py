@@ -3,14 +3,22 @@ from dataclasses import dataclass
 
 from osiris.platform.processes import Processes
 
-from thoth import admin
+from thoth.permissions.application.judge import judge
+from thoth.permissions.application.sudo_processes import caller_sudo
+from thoth.permissions.domain import (
+    NOT_THE_AGENTS,
+    REFUSED,
+    AdminRequest,
+    CallerRefused,
+    Show,
+)
 from thoth.permissions.ports import AdminCall, Logs, SudoSessions
 
 
 @dataclass(frozen=True)
 class _Waiting:
     call: AdminCall
-    request: admin.Request
+    request: AdminRequest
     #: The helper's process, checked again before the password leaves.
     caller: int
 
@@ -36,10 +44,10 @@ class AdminRequests:
         *,
         engine: int | None,
         known: Callable[[str], bool],
-    ) -> admin.Show | None:
+    ) -> Show | None:
         """Judge a request from the process ``caller``: the card to show in a
         Conversation ``known`` has, or None when it was answered at once."""
-        verdict = admin.judge(
+        verdict = judge(
             self._processes,
             caller,
             command,
@@ -47,11 +55,11 @@ class AdminRequests:
             engine=engine,
             session=self._harness.running_sudo(),
         )
-        if isinstance(verdict, admin.Refuse):
-            call.refuse(admin.REFUSED, verdict.reason)
+        if isinstance(verdict, CallerRefused):
+            call.refuse(REFUSED, verdict.reason)
             return None
-        if not isinstance(verdict, admin.Show) or not known(verdict.session):
-            call.refuse(admin.NOT_THE_AGENTS, "not a command Osiris is running")
+        if not isinstance(verdict, Show) or not known(verdict.session):
+            call.refuse(NOT_THE_AGENTS, "not a command Osiris is running")
             return None
         if verdict.session in self._waiting:
             call.deny()
@@ -67,7 +75,7 @@ class AdminRequests:
         if waiting is None:
             return False
         # The helper may have been attached to while the card waited.
-        if admin.caller_sudo(self._processes, waiting.caller, uid=self._uid) is None:
+        if caller_sudo(self._processes, waiting.caller, uid=self._uid) is None:
             password = None
         if password is None:
             waiting.call.deny()

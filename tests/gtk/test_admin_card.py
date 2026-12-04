@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from gi.repository import Gtk
 
-from thoth.admin import Request, request_of
+from thoth.permissions import AdminRequest, request_of
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view
 
@@ -21,7 +21,7 @@ class Answers:
         self.denied += 1
 
 
-def card(request: Request) -> tuple[AdminCard, Answers]:
+def card(request: AdminRequest) -> tuple[AdminCard, Answers]:
     answers = Answers()
     widget = AdminCard(
         admin_view(request), on_allow=answers.allowed.append, on_deny=answers.deny

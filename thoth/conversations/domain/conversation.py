@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from thoth.activity import THINKING, WRITING, Step
-from thoth.admin import Request
 from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
@@ -27,7 +26,7 @@ from thoth.engine import (
 )
 from thoth.log import Change
 from thoth.markdown import next_step
-from thoth.permissions import Allowed, Asking, Decision, Refused
+from thoth.permissions import AdminRequest, Allowed, Asking, Decision, Refused
 from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, tasks_of
@@ -168,7 +167,7 @@ class Conversation:
             self.turns[-1].end(State.DONE)
         self.asked(text)
 
-    def needs_password(self, request: Request) -> None:
+    def needs_password(self, request: AdminRequest) -> None:
         if self.turns:
             self.turns[-1].admin = request
 

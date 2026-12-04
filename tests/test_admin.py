@@ -12,7 +12,15 @@ from dataclasses import replace
 import pytest
 from osiris.platform.processes import FakeProcesses, Process
 
-from thoth.admin import (
+from thoth.permissions.application.helper_answer import helper_answer
+from thoth.permissions.application.judge import judge
+from thoth.permissions.application.sudo_processes import (
+    asking_program,
+    asking_sudo,
+    caller_sudo,
+    descends_from,
+)
+from thoth.permissions.domain import (
     AGENT_SUDO_SCRIPT,
     ASK_TIMEOUT,
     HARNESS_GIVES_UP,
@@ -22,20 +30,14 @@ from thoth.admin import (
     INTERFACE_XML,
     NOT_THE_AGENTS,
     REFUSED,
+    AdminRequest,
+    CallerRefused,
     HarnessAnswer,
     Kind,
     NotTheAgents,
-    Refuse,
-    Request,
     Show,
     agent_environment,
-    asking_program,
-    asking_sudo,
     asks_itself,
-    caller_sudo,
-    descends_from,
-    helper_answer,
-    judge,
     request_of,
 )
 
@@ -334,7 +336,7 @@ class TestWhatTheHarnessDoesWithARequest:
             engine=ENGINE.pid,
             session="ses_1",
         )
-        assert isinstance(verdict, Refuse)
+        assert isinstance(verdict, CallerRefused)
 
     def test_attack_a_command_other_than_the_one_sudo_runs_is_refused(self) -> None:
         verdict = judge(
@@ -345,7 +347,7 @@ class TestWhatTheHarnessDoesWithARequest:
             engine=ENGINE.pid,
             session="ses_1",
         )
-        assert isinstance(verdict, Refuse)
+        assert isinstance(verdict, CallerRefused)
 
     def test_a_sudo_outside_the_engine_is_not_the_agents(self) -> None:
         verdict = judge(
@@ -471,14 +473,14 @@ class Asked:
     def __init__(self, harness: HarnessAnswer, person: str | None = None) -> None:
         self.harness_answer = harness
         self.person_answer = person
-        self.harness: list[Request] = []
-        self.person: list[tuple[str, Request]] = []
+        self.harness: list[AdminRequest] = []
+        self.person: list[tuple[str, AdminRequest]] = []
 
-    def ask_harness(self, request: Request) -> HarnessAnswer:
+    def ask_harness(self, request: AdminRequest) -> HarnessAnswer:
         self.harness.append(request)
         return self.harness_answer
 
-    def ask_person(self, program: str, request: Request) -> str | None:
+    def ask_person(self, program: str, request: AdminRequest) -> str | None:
         self.person.append((program, request))
         return self.person_answer
 
