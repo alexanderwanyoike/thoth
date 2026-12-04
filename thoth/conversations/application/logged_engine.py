@@ -25,7 +25,9 @@ from thoth.picker import Reference
 class LoggedEngine:
     """Any Engine, with what Thoth sends it and hears from it written to the
     Thoth log. ``ours`` is the sessions Thoth works in, shared by the logged
-    Engine of each connect, as a reconnect keeps them running."""
+    Engine of each connect, as a reconnect keeps them running. It is written
+    from the asking threads and read on the Engine's, with single adds,
+    discards and lookups only, so it needs no lock."""
 
     def __init__(self, engine: Engine, log: Logs, ours: set[str]) -> None:
         self._engine = engine
