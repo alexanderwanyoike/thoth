@@ -1,11 +1,64 @@
 """The permissions module's data: what is decided about a request."""
 
+from thoth.permissions.domain.admin_helper import (
+    AGENT_SUDO,
+    AGENT_SUDO_SCRIPT,
+    ASK_TIMEOUT,
+    BUS_NAME,
+    HARNESS_GIVES_UP,
+    HELPER,
+    HELPER_ARGV,
+    HELPER_SCRIPT,
+    INTERFACE,
+    INTERFACE_XML,
+    NOT_THE_AGENTS,
+    OBJECT_PATH,
+    REFUSED,
+    agent_environment,
+    asks_itself,
+)
+from thoth.permissions.domain.admin_request import Request
 from thoth.permissions.domain.allowed import Allowed
 from thoth.permissions.domain.answer import Answer
 from thoth.permissions.domain.asking import Asking
+from thoth.permissions.domain.command_kind import SHELLS, Kind
+from thoth.permissions.domain.harness_answer import HarnessAnswer
+from thoth.permissions.domain.not_the_agents import NotTheAgents
+from thoth.permissions.domain.refuse import Refuse
 from thoth.permissions.domain.refused import Refused
+from thoth.permissions.domain.show import Show
+from thoth.permissions.domain.sudo_command_line import request_of
 
 #: What the Harness decided about a ``ToolRequested``, passed on in its place.
 Decision = Allowed | Refused | Asking
 
-__all__ = ["Allowed", "Answer", "Asking", "Decision", "Refused"]
+__all__ = [
+    "AGENT_SUDO",
+    "AGENT_SUDO_SCRIPT",
+    "ASK_TIMEOUT",
+    "BUS_NAME",
+    "HARNESS_GIVES_UP",
+    "HELPER",
+    "HELPER_ARGV",
+    "HELPER_SCRIPT",
+    "INTERFACE",
+    "INTERFACE_XML",
+    "NOT_THE_AGENTS",
+    "OBJECT_PATH",
+    "REFUSED",
+    "SHELLS",
+    "Allowed",
+    "Answer",
+    "Asking",
+    "Decision",
+    "HarnessAnswer",
+    "Kind",
+    "NotTheAgents",
+    "Refuse",
+    "Refused",
+    "Request",
+    "Show",
+    "agent_environment",
+    "asks_itself",
+    "request_of",
+]

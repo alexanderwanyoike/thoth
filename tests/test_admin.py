@@ -12,7 +12,15 @@ from dataclasses import replace
 import pytest
 from osiris.platform.processes import FakeProcesses, Process
 
-from thoth.admin import (
+from thoth.permissions.application.helper_answer import helper_answer
+from thoth.permissions.application.judge import judge
+from thoth.permissions.application.sudo_processes import (
+    asking_program,
+    asking_sudo,
+    caller_sudo,
+    descends_from,
+)
+from thoth.permissions.domain import (
     AGENT_SUDO_SCRIPT,
     ASK_TIMEOUT,
     HARNESS_GIVES_UP,
@@ -29,13 +37,7 @@ from thoth.admin import (
     Request,
     Show,
     agent_environment,
-    asking_program,
-    asking_sudo,
     asks_itself,
-    caller_sudo,
-    descends_from,
-    helper_answer,
-    judge,
     request_of,
 )
 

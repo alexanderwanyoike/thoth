@@ -11,11 +11,10 @@ from osiris.platform import FakeFileSystem
 from osiris.platform.processes import FakeProcesses, Process
 
 from tests.test_harness import asking_the_person
-from thoth import admin
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
 from thoth.log import HarnessLog
-from thoth.permissions import AdminRequests
+from thoth.permissions import AdminRequests, domain as admin
 
 HOME = Path("/home/tester")
 ME = 1000

@@ -10,13 +10,12 @@ from datetime import datetime
 from gi.repository import GLib, Gtk
 
 from thoth.activity import Step
-from thoth.admin import Request
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
 from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
-from thoth.permissions import Asking
+from thoth.permissions import Asking, Request
 from thoth.ui.render import TurnView
 
 from .conftest import find, shown, texts, widgets

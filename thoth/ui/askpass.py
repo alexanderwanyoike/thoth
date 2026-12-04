@@ -6,7 +6,7 @@ Conversation whose command it is; when the Harness leaves it to the helper, it
 shows a dialog of its own naming the program that ran sudo. The password is
 written to sudo on standard output and nowhere else.
 
-Whom to answer and what to show is decided in thoth/admin.py, where it
+Whom to answer and what to show is decided in the permissions module, where it
 is tested; this file only asks and draws.
 """
 
@@ -16,13 +16,21 @@ import sys
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from osiris.platform.processes import Processes
 
-from thoth import admin
+from thoth.permissions import (
+    ASK_TIMEOUT,
+    BUS_NAME,
+    INTERFACE,
+    OBJECT_PATH,
+    HarnessAnswer,
+    Request,
+    helper_answer,
+)
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view
 
 
 class AdminDialog(Gtk.Window):
-    def __init__(self, request: admin.Request, *, asker: str, on_answer):
+    def __init__(self, request: Request, *, asker: str, on_answer):
         super().__init__(
             title="Administrator password", resizable=False, default_width=440
         )
@@ -50,31 +58,31 @@ class AdminDialog(Gtk.Window):
         return False
 
 
-def ask_harness(request: admin.Request, prompt: str) -> admin.HarnessAnswer:
+def ask_harness(request: Request, prompt: str) -> HarnessAnswer:
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         reply = bus.call_sync(
-            admin.BUS_NAME,
-            admin.OBJECT_PATH,
-            admin.INTERFACE,
+            BUS_NAME,
+            OBJECT_PATH,
+            INTERFACE,
             "Ask",
             GLib.Variant("(ass)", (list(request.command), prompt)),
             GLib.VariantType("(bs)"),
             # A Harness that is not running is not started for this: the
             # helper asks itself instead.
             Gio.DBusCallFlags.NO_AUTO_START,
-            admin.ASK_TIMEOUT * 1000,
+            ASK_TIMEOUT * 1000,
             None,
         )
     except GLib.Error as error:
-        return admin.HarnessAnswer(
+        return HarnessAnswer(
             error=Gio.DBusError.get_remote_error(error) or error.message
         )
     approved, password = reply.unpack()
-    return admin.HarnessAnswer(password=password if approved else None)
+    return HarnessAnswer(password=password if approved else None)
 
 
-def ask_person(program: str, request: admin.Request) -> str | None:
+def ask_person(program: str, request: Request) -> str | None:
     # Gtk.init_check() succeeds with no display; the display is what counts.
     if not Gtk.init_check() or Gdk.Display.get_default() is None:
         return None
@@ -88,14 +96,14 @@ def ask_person(program: str, request: admin.Request) -> str | None:
 
     window = AdminDialog(request, asker=program, on_answer=answered)
     window.present()
-    GLib.timeout_add_seconds(admin.ASK_TIMEOUT, lambda: window.close() or False)
+    GLib.timeout_add_seconds(ASK_TIMEOUT, lambda: window.close() or False)
     loop.run()
     return answers[0] if answers else None
 
 
 def answer(processes: Processes, prompt: str) -> int:
     """Write the password for sudo, or fail so sudo does not run."""
-    password = admin.helper_answer(
+    password = helper_answer(
         processes,
         os.getpid(),
         ask_harness=lambda request: ask_harness(request, prompt),

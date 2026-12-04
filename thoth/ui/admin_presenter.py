@@ -1,10 +1,10 @@
 """What the admin password card says, decided without GTK (Osiris ADR
 0018). What the command is and how it is labelled is decided in
-thoth/admin.py."""
+the permissions module."""
 
 from dataclasses import dataclass
 
-from thoth.admin import Request
+from thoth.permissions import Request
 
 
 @dataclass(frozen=True)

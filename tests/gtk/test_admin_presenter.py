@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from thoth.admin import Request, request_of
+from thoth.permissions import Request, request_of
 from thoth.ui.admin_presenter import AdminView, admin_view, password_given
 
 PACMAN = Request(("pacman", "-S", "cowsay"))

@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from thoth.activity import THINKING, Step
-from thoth.admin import Request
 from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.engine import (
@@ -15,7 +14,7 @@ from thoth.engine import (
     ModelRef,
 )
 from thoth.log import Change
-from thoth.permissions import Asking
+from thoth.permissions import Asking, Request
 from thoth.proposals import Proposal
 from thoth.tasks import Task
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from thoth.activity import Step
-from thoth.admin import Request
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Action,
@@ -27,7 +26,7 @@ from thoth.engine import (
     ToolRequested,
 )
 from thoth.log import Change
-from thoth.permissions import Allowed, Asking, Refused
+from thoth.permissions import Allowed, Asking, Refused, Request
 from thoth.tasks import Progress, Task
 
 S = "ses_1"

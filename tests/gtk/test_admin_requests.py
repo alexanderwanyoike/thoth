@@ -8,10 +8,8 @@ from types import SimpleNamespace
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
-from thoth import admin
-from thoth.admin import request_of
 from thoth.conversations import Conversation
-from thoth.permissions import AdminRequests
+from thoth.permissions import AdminRequests, domain as admin, request_of
 from thoth.ui import app as main
 
 from .conftest import find

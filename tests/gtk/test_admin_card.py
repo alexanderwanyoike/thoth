@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from gi.repository import Gtk
 
-from thoth.admin import Request, request_of
+from thoth.permissions import Request, request_of
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view
 
