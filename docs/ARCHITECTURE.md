@@ -272,8 +272,9 @@ today.
    the Engine's own rules ask about reaches the Harness under that name and
    is answered like any other.
 3. If it has its own Providers, put an `Accounts` adapter in
-   `thoth/accounts/adapters/`. The engine module sits below accounts, so the
-   Engine adapter may not use the accounts module's types.
+   `thoth/accounts/adapters/`, and add it to `tests/test_ports.py`. The engine
+   module sits below accounts, so the Engine adapter may not use the accounts
+   module's types.
 4. Write its connector in `bootstrap`, as `bootstrap/opencode.py` is: on each
    connect it finds the service and gives back a `Connected`. Register it by
    name in `ENGINES` in `bootstrap/engines.py`, and name it in `ENGINE` in
