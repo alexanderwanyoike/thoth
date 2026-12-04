@@ -43,7 +43,6 @@ def approval_view(held: Step) -> ApprovalView:
 
 
 def typed_reply(text: str) -> tuple[Answer, str] | None:
-    """A typed reply refuses the action and tells Osiris what to do instead;
-    nothing typed is no answer."""
+    """Nothing typed is no answer."""
     reply = text.strip()
     return (Answer.DENY, reply) if reply else None

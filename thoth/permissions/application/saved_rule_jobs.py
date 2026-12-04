@@ -3,9 +3,7 @@ from thoth.saved_rules import SavedRule
 
 
 class SavedRuleJobs:
-    """The rules Always allow here saved. The Engine that keeps them is the
-    one connected now, which changes with each connection, so it is given
-    with each call."""
+    """The rules Always allow here saved."""
 
     def __init__(self, log: Logs) -> None:
         self._log = log
