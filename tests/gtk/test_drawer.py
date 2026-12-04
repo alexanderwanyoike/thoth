@@ -345,10 +345,10 @@ def test_the_answer_a_delivered_message_steered_stops_working() -> None:
     from thoth.engine import Delivered
 
     window = waiting_drawer()
-    assert window.views[0].working.ticking
+    assert window.transcript.views[0].working.ticking
     window.app.conversation.apply(Delivered("ses_1", "msg_2"))
     window.refresh()
-    assert not window.views[0].working.ticking
+    assert not window.transcript.views[0].working.ticking
 
 
 def test_the_composer_takes_more_than_one_line_and_sends_it() -> None:
@@ -719,10 +719,10 @@ def test_the_rail_has_a_tick_per_question_and_a_click_scrolls_to_it() -> None:
         turn.answer = "an answer that runs on\n\n" * 20
     window.refresh()
     settle()
-    assert len(marks(window.rail)) == 3
+    assert len(marks(window.transcript.rail)) == 3
     window.rail_jump(0)
     settle()
-    assert window.scroller.get_vadjustment().get_value() == 0
+    assert window.transcript.scroller.get_vadjustment().get_value() == 0
 
 
 def test_the_current_tick_follows_the_scroll() -> None:
@@ -736,17 +736,17 @@ def test_the_current_tick_follows_the_scroll() -> None:
         turn.answer = "an answer that runs on\n\n" * 20
     window.refresh()
     settle()
-    view = window.scroller.get_vadjustment()
+    view = window.transcript.scroller.get_vadjustment()
     view.set_value(view.get_upper())
     settle()
     window.refresh()
-    at_foot = [tick.current for tick in window.rail._ticks]
+    at_foot = [tick.current for tick in window.transcript.rail._ticks]
     # A refresh near the foot keeps to the newest answer once the loop runs.
     settle()
     view.set_value(0)
     settle()
     window.refresh()
-    at_head = [tick.current for tick in window.rail._ticks]
+    at_head = [tick.current for tick in window.transcript.rail._ticks]
     assert at_foot == [False, False, False, True]
     assert at_head == [True, False, False, False]
 
@@ -755,7 +755,7 @@ def test_the_conversation_keeps_its_scrollbar_beside_the_rail() -> None:
     from gi.repository import Gtk
 
     window, _ = drawer()
-    _across, down = window.scroller.get_policy()
+    _across, down = window.transcript.scroller.get_policy()
     assert down == Gtk.PolicyType.AUTOMATIC
 
 
@@ -770,7 +770,7 @@ def test_a_conversation_that_fits_on_one_screen_has_no_rail() -> None:
     window.refresh()
     settle()
     window.refresh()
-    assert not window.rail.get_visible()
+    assert not window.transcript.rail.get_visible()
 
 
 def shown_widgets(width: int, expanded: bool = True):
@@ -792,9 +792,9 @@ def test_with_room_beside_the_messages_the_widgets_float_there() -> None:
     # Wide enough with the sidebar open beside the Conversation.
     window = shown_widgets(2100)
     overlay = window.conversation_panel.get_ancestor(Gtk.Overlay)
-    assert window.scroller.get_ancestor(Gtk.Overlay) is overlay
+    assert window.transcript.scroller.get_ancestor(Gtk.Overlay) is overlay
     assert window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_with_less_room_the_messages_move_over_for_the_widgets() -> None:
@@ -802,7 +802,7 @@ def test_with_less_room_the_messages_move_over_for_the_widgets() -> None:
 
     window = shown_widgets(1000)
     card = window.conversation_panel.get_size_request()[0]
-    assert window.transcript_clamp.get_margin_start() == card + 2 * GAP
+    assert window.transcript.clamp.get_margin_start() == card + 2 * GAP
     assert window.composer_clamp.get_margin_start() == card + 2 * GAP
 
 
@@ -810,7 +810,7 @@ def test_shrunk_there_are_no_widgets_nor_their_button() -> None:
     window = shown_widgets(440)
     assert not window.conversation_panel.get_visible()
     assert not window.panel_toggle.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_the_drawer_shows_no_widgets_however_wide() -> None:
@@ -830,7 +830,7 @@ def test_with_the_canvas_open_the_widgets_stay_while_there_is_room() -> None:
     settle()
     card = window.conversation_panel.get_size_request()[0]
     assert window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == card + 2 * GAP
+    assert window.transcript.clamp.get_margin_start() == card + 2 * GAP
 
 
 def test_widening_the_canvas_until_there_is_no_room_takes_the_widgets_away() -> None:
@@ -841,7 +841,7 @@ def test_widening_the_canvas_until_there_is_no_room_takes_the_widgets_away() -> 
     window.canvas.get_parent().set_position(500)
     settle()
     assert not window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_each_widget_is_a_card_of_its_own() -> None:
@@ -871,7 +871,7 @@ def test_the_messages_are_never_under_the_cards_however_wide_they_draw() -> None
     settle()
     panel = window.conversation_panel
     right = panel.get_margin_start() + panel.get_width()
-    assert window.transcript_clamp.get_margin_start() >= right + GAP
+    assert window.transcript.clamp.get_margin_start() >= right + GAP
 
 
 def test_settings_hold_the_skills_beside_the_connectors() -> None:

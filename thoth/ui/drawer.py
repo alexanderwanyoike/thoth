@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Graphene, Gtk, Pango
 
 from thoth.conversations import Turn
-from thoth.rail import ticks
 from thoth.style import ring_colours, token_colours
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
@@ -14,11 +13,11 @@ from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.history_presenter import SidebarView
-from thoth.ui.rail import Rail
 from thoth.ui.render import TurnView
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
+from thoth.ui.transcript import Transcript
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
 
@@ -101,23 +100,9 @@ class Drawer(Gtk.ApplicationWindow):
         header.append(self.expand_button)
         header.append(providers_button)
 
-        self.turns = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=18,
-            valign=Gtk.Align.END,
-            vexpand=True,
-            margin_top=12,
-            margin_bottom=12,
+        self.transcript = Transcript(
+            turns=lambda: self.app.conversation.turns, readable=READABLE
         )
-        self.views: list[TurnView] = []
-        # Expanded to the whole screen, lines stay a readable length.
-        self.transcript_clamp = Adw.Clamp(maximum_size=READABLE, child=self.turns)
-        self.scroller = Gtk.ScrolledWindow(
-            child=self.transcript_clamp,
-            vexpand=True,
-            hscrollbar_policy=Gtk.PolicyType.NEVER,
-        )
-
         composer = self.composer = Composer(
             app, on_refresh=self.refresh, on_providers=self.show_providers
         )
@@ -145,14 +130,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.conversation_panel = ConversationPanel()
         self._restyle_colours()
         self.conversation_panel.connect("map", lambda _p: self.app.update_panel())
-        self.rail = Rail(on_jump=self.rail_jump)
-        self.rail.set_halign(Gtk.Align.END)
-        self.rail.set_margin_top(12)
-        self.rail.set_margin_bottom(12)
-        # Clear of the scrollbar, which shows at the very edge while scrolling.
-        self.rail.set_margin_end(10)
-        railed = self._railed = Gtk.Overlay(child=self.scroller, vexpand=True)
-        railed.add_overlay(self.rail)
+        railed = self._railed = self.transcript
         # The Conversation's widgets go where there is room for them, never
         # over the messages: placed by _place_widgets as its size changes or
         # Thoth expands.
@@ -168,9 +146,6 @@ class Drawer(Gtk.ApplicationWindow):
         railed.add_overlay(sized)
         self.panel_toggle.connect("toggled", lambda _b: self._place_widgets())
         chat.append(railed)
-        rail_view = self.scroller.get_vadjustment()
-        rail_view.connect("value-changed", lambda _a: self._update_rail())
-        rail_view.connect("changed", lambda _a: self._update_rail())
         self.composer_clamp = Adw.Clamp(maximum_size=READABLE, child=bottom)
         chat.append(self.composer_clamp)
         self.canvas = Canvas(
@@ -391,9 +366,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.sidebar.show_history(view)
 
     def clear(self) -> None:
-        for view in self.views:
-            self.turns.remove(view)
-        self.views = []
+        self.transcript.clear()
 
     def _restyle_colours(self) -> None:
         """What the Skin's stylesheet cannot colour: the picker's tokens and
@@ -406,10 +379,7 @@ class Drawer(Gtk.ApplicationWindow):
     def redraw(self, turn: Turn) -> None:
         """One answer on screen, which refresh skips once it is not the newest."""
         look = self.app.look
-        # A view and its turn can differ in number for a moment, while one is added.
-        for view, shown in zip(self.views, self.app.conversation.turns, strict=False):
-            if shown is turn:
-                view.update(turn, look.style, look.scheme)
+        self.transcript.redraw(turn, look.style, look.scheme)
 
     def refresh(self, restyle: bool = False) -> None:
         conversation, look = self.app.conversation, self.app.look
@@ -418,33 +388,13 @@ class Drawer(Gtk.ApplicationWindow):
             self.allow_everything.set_active(self.app.in_auto_mode)
         if restyle:
             self._restyle_colours()
-        fresh = len(self.views)
-        while len(self.views) < len(conversation.turns):
-            view = TurnView(
-                conversation.turns[len(self.views)],
-                program_card=self.app.program_card,
-                admin_card=self.app.admin_card,
-                approval_card=self.app.approval_card,
-                form_card=self.app.form_card,
-                edit=self.app.ask_to_go_back,
-                try_again=lambda turn: self.app.ask_to_go_back(turn, True),
-                may_go_back=lambda turn: self.app.conversation.can_go_back(turn),
-                may_try_again=lambda turn: self.app.conversation.can_try_again(turn),
-                proposal_card=self.app.proposal_card,
-            )
-            self.views.append(view)
-            self.turns.append(view)
-        newest = len(self.views) - 1
-        for index, (view, turn) in enumerate(
-            zip(self.views, conversation.turns, strict=False)
-        ):
-            if restyle:
-                view.restyle(turn, look.style, look.scheme)
-            elif index >= min(fresh - 1, newest):
-                # Turns added just now are drawn once; after that only the
-                # newest can still be changing, and the one before it when a
-                # waiting message has just ended it.
-                view.update(turn, look.style, look.scheme)
+        self.transcript.draw(
+            conversation.turns,
+            self._turn_view,
+            look.style,
+            look.scheme,
+            restyle=restyle,
+        )
         busy = conversation.busy
         self.send.set_icon_name(
             "media-playback-stop-symbolic" if busy else "go-up-symbolic"
@@ -455,8 +405,22 @@ class Drawer(Gtk.ApplicationWindow):
         self.model_label.set_text(conversation.model_label(self.app.models.default))
         self.footer.set_text(self.app.footer_line())
         self.waiting.show(conversation.waiting)
-        self._follow()
-        self._update_rail()
+        self.transcript.follow()
+        self.transcript.update_rail()
+
+    def _turn_view(self, turn: Turn) -> TurnView:
+        return TurnView(
+            turn,
+            program_card=self.app.program_card,
+            admin_card=self.app.admin_card,
+            approval_card=self.app.approval_card,
+            form_card=self.app.form_card,
+            edit=self.app.ask_to_go_back,
+            try_again=lambda shown: self.app.ask_to_go_back(shown, True),
+            may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
+            may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
+            proposal_card=self.app.proposal_card,
+        )
 
     def _place_widgets(self) -> None:
         """Float the widgets in the margin the messages leave, move the
@@ -469,33 +433,12 @@ class Drawer(Gtk.ApplicationWindow):
         self.panel_toggle.set_visible(where != "hidden")
         shown = self.panel_toggle.get_active() and where != "hidden"
         aside = card + 2 * GAP if shown and where == "beside" else 0
-        self.transcript_clamp.set_margin_start(aside)
+        self.transcript.clamp.set_margin_start(aside)
         self.composer_clamp.set_margin_start(aside)
         panel.set_visible(shown)
 
-    def _tops(self) -> list[float]:
-        """Where each question starts in the scrolled Conversation."""
-        # Measured from the content the viewport scrolls, not the viewport,
-        # which would give where each is on screen.
-        content = self.scroller.get_child().get_child()
-        return [
-            view.compute_point(content, Graphene.Point())[1].y for view in self.views
-        ]
-
-    def _update_rail(self) -> None:
-        turns = self.app.conversation.turns
-        view = self.scroller.get_vadjustment()
-        total, top, height = view.get_upper(), view.get_value(), view.get_page_size()
-        # Shown where there is a length to find one's way in: questions to tell
-        # apart, more than fits on one screen.
-        shown = len(self.views) == len(turns) > 1 and total > height
-        self.rail.set_visible(shown)
-        if not shown:
-            return
-        self.rail.show_ticks(ticks(turns, self._tops(), total, top, height))
-
     def rail_jump(self, index: int) -> None:
-        self.scroller.get_vadjustment().set_value(max(self._tops()[index] - 12, 0))
+        self.transcript.jump(index)
 
     def _remove_waiting(self, message: str) -> None:
         self.app.unqueue(message)
@@ -504,12 +447,3 @@ class Drawer(Gtk.ApplicationWindow):
     def _edit_waiting(self, message: str) -> None:
         self.entry.get_buffer().set_text(self.app.unqueue(message))
         self.refresh()
-
-    def _follow(self) -> None:
-        """Keep the newest text in view, unless the reader has scrolled up."""
-        adjustment = self.scroller.get_vadjustment()
-        near_bottom = (
-            adjustment.get_upper() - adjustment.get_page_size() - adjustment.get_value()
-        ) < 80
-        if near_bottom:
-            GLib.idle_add(lambda: adjustment.set_value(adjustment.get_upper()))
