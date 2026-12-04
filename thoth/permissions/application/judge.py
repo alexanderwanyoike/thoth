@@ -1,4 +1,11 @@
-"""What the Harness does with an admin password request from the helper."""
+"""What the Harness does with an admin password request from the helper
+(ADR 0018).
+
+The agent's sudo runs with ``-A``, so sudo runs the askpass helper, which asks
+the Harness over D-Bus; the Harness shows an admin password card in the
+Conversation whose command it is. The permissions module decides; the helper
+and the window only draw and carry the answer.
+"""
 
 from __future__ import annotations
 

@@ -1,11 +1,6 @@
-"""Admin password requests: sudo asking the person, through Osiris, for the
-password, and the guards on who may ask (ADR 0018).
-
-The agent's sudo runs with ``-A``, so sudo runs the askpass helper, which asks
-the Harness over D-Bus; the Harness shows an admin password card in the
-Conversation whose command it is. Everything here decides; the helper and the
-Harness only draw and carry the answer.
-"""
+"""Where the askpass helper and the agent's sudo are installed and how they
+run, the D-Bus names the helper asks on, how long it waits, and the
+environment the Engine inherits (ADR 0018)."""
 
 from __future__ import annotations
 
