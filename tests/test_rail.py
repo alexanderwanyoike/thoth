@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from thoth.activity import Step
 from thoth.conversations import Turn
+from thoth.engine import FormAsked
 from thoth.log import Change
 from thoth.rail import tone_of
 
@@ -23,6 +24,13 @@ def test_a_question_waiting_on_the_person_outranks_a_change() -> None:
     turn = Turn("list /etc")
     turn.changes.append(Change("Applied Nord", None))
     turn.held = Step("shell", ("ls /etc",))
+    assert tone_of(turn) == "waiting"
+
+
+def test_a_question_whose_form_waits_on_the_person_is_tinted_waiting() -> None:
+    """As the sidebar counts it: a form is a card the person must answer."""
+    turn = Turn("pick a colour")
+    turn.form = FormAsked("ses_1", "que_1", ())
     assert tone_of(turn) == "waiting"
 
 
