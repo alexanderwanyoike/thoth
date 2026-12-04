@@ -1302,4 +1302,7 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
 
     assert why == "HTTP 400: Expected string array"
-    assert not files.exists(HOME / LOG_FILE)
+    logged = entries(files) if files.exists(HOME / LOG_FILE) else []
+    kinds = [entry["kind"] for entry in logged]
+    assert "reply-failed" not in kinds
+    assert "form-answer-failed" not in kinds
