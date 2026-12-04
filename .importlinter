@@ -39,6 +39,9 @@ ignore_imports =
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
     thoth.ui.program_card -> osiris.programs.manifest
+    thoth.ui.program_card -> osiris.programs.programs
+    thoth.ui.program_card_view -> osiris.programs.programs
+    thoth.ui.program_history -> osiris.programs.programs
     # The Program cards find the Program a card is for; moved from the
     # application, which still builds Programs.
     thoth.ui.program_cards -> osiris.programs.programs
@@ -49,9 +52,6 @@ ignore_imports =
     # made is no Program; moved from the application, which still builds
     # Programs.
     thoth.ui.picker_offers -> osiris.programs.programs
-    thoth.ui.program_card -> osiris.programs.programs
-    thoth.ui.program_card_view -> osiris.programs.programs
-    thoth.ui.program_history -> osiris.programs.programs
     thoth.ui.terminal -> osiris.themes.terminal
     # The composition root builds Osiris's GTK helper, upgrade checks and
     # Programs, and finds Osiris's tool server command for the Harness.

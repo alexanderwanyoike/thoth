@@ -138,9 +138,9 @@ to look again.
   of a Program card's status.
 - Each job that reacts to a change is its own subscriber. In the window
   they are in EngineReactions: drawing, the web page, unread, notices and
-  the log, in that order, and then ending the answer. Drawing comes first, as the others
-  read the Conversation it changes. Ending the answer comes last, as it lets
-  go of a Conversation left working off screen.
+  the log, in that order, and then ending the answer. Drawing comes first,
+  as the others read the Conversation it changes. Ending the answer comes
+  last, as it lets go of a Conversation left working off screen.
 - A GLib adapter passes each report to GTK's main loop. It is the only code
   that passes the Engine's events there. The Engine connection's connect and
   unreachable callbacks still call GLib themselves (see "Where we are").
