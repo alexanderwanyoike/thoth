@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from thoth.conversations.domain.conversation import Turn
+from thoth.conversations.domain.turn import Turn
 
 
 @dataclass(frozen=True)
