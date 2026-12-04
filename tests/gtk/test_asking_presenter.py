@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
-from thoth.engine import Stopped, Text
+from thoth.engine import FormAsked, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
 
@@ -153,9 +153,9 @@ def test_a_question_refused_while_its_answer_is_written_fails() -> None:
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
 
 
-def test_a_question_refused_after_its_answer_ended_keeps_that_ending() -> None:
+def test_a_question_refused_after_its_answer_ended_fails_and_says_why() -> None:
     """The send timed out after the Engine had taken it, or Stop was pressed
-    while it was on its way; the error is still told."""
+    while it was on its way. Only a failed answer shows its error."""
     talk = Conversation()
     turn = talk.asked("make it calm")
     talk.apply(Stopped("ses_1"))
@@ -163,11 +163,23 @@ def test_a_question_refused_after_its_answer_ended_keeps_that_ending() -> None:
 
     subject.shown(NotSent(turn, "HTTP 500: busy"))
 
-    assert (turn.state, turn.error) == (State.STOPPED, "HTTP 500: busy")
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
 
 
-def test_a_question_not_sent_ends_as_any_answer_does() -> None:
-    """It says when it ended, and leaves no card waiting."""
+def test_a_card_the_engine_opened_stays_when_the_send_then_fails() -> None:
+    """The Engine took the question and waits on the card; the person can
+    still answer it."""
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(FormAsked("ses_1", "que_1", ()))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.form) == (State.FAILED, FormAsked("ses_1", "que_1", ()))
+
+
+def test_a_question_not_sent_says_when_it_ended() -> None:
     talk = Conversation()
     turn = talk.asked("make it calm")
     subject, _ = presenter(talk)
