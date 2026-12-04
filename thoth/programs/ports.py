@@ -1,5 +1,6 @@
 """What the programs module needs from outside: Osiris's Programs, a way to
-start one, and where its card's status is reported."""
+start one, where its card's status is reported, and the log Go back writes
+to."""
 
 from pathlib import Path
 from typing import Protocol
@@ -38,10 +39,14 @@ class ProgramHistory(Protocol):
     def patch(self, name: str, commit: str) -> str: ...
 
 
+class Logs(Protocol):
+    def write(self, kind: str, **fields: object) -> None: ...
+
+
 class GoesBack(Protocol):
     """The Harness, as going back uses it."""
 
-    def go_back(self, session: str, message: str, questions: int) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         """None while the session is still answering."""
         ...
 

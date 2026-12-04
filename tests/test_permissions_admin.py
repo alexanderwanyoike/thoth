@@ -6,9 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from osiris.platform import FakeFileSystem
 from osiris.platform.processes import FakeProcesses, Process
 
+from tests.test_harness import asking_the_person
 from thoth import admin
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
@@ -71,13 +73,14 @@ class Call:
 
 def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
     files = FakeFileSystem()
+    log = HarnessLog(files, HOME / "log.jsonl")
     harness = Sudo(
         NotConnected().engine,
-        HarnessLog(files, HOME / "log.jsonl"),
         directory=HOME,
+        policy=asking_the_person(log),
         connected=False,
     )
-    requests, call = AdminRequests(PROCESSES, harness, uid=ME), Call()
+    requests, call = AdminRequests(PROCESSES, harness, log, uid=ME), Call()
     requests.ask(300, COMMAND, call, engine=50, known=lambda _session: True)
 
     requests.answer("ses_1", "hunter2")
@@ -90,15 +93,17 @@ def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
 class Sessions:
     def __init__(self, sudo: str | None = "ses_1") -> None:
         self.sudo = sudo
-        self.answered: list[tuple[str, bool]] = []
 
     def running_sudo(self) -> str | None:
         return self.sudo
 
-    def admin_answered(
-        self, session: str, request: admin.Request, *, approved: bool
-    ) -> None:
-        self.answered.append((session, approved))
+
+class Log:
+    def __init__(self) -> None:
+        self.written: list[tuple[str, dict[str, object]]] = []
+
+    def write(self, kind: str, **fields: object) -> None:
+        self.written.append((kind, fields))
 
 
 def asked(
@@ -107,13 +112,13 @@ def asked(
     engine: int | None = 50,
     known: bool = True,
     processes: FakeProcesses = PROCESSES,
-) -> tuple[AdminRequests, Call, Sessions, admin.Show | None]:
-    sessions, call = Sessions(), Call()
-    requests = AdminRequests(processes, sessions, uid=ME)
+) -> tuple[AdminRequests, Call, Log, admin.Show | None]:
+    log, call = Log(), Call()
+    requests = AdminRequests(processes, Sessions(), log, uid=ME)
     shown = requests.ask(
         caller, COMMAND, call, engine=engine, known=lambda _session: known
     )
-    return requests, call, sessions, shown
+    return requests, call, log, shown
 
 
 def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
@@ -151,16 +156,39 @@ def test_a_second_request_while_one_waits_is_denied() -> None:
 
 
 def test_a_request_is_answered_once() -> None:
-    requests, call, sessions, _ = asked()
+    requests, call, log, _ = asked()
 
     assert requests.answer("ses_1", "hunter2")
     assert not requests.answer("ses_1", "hunter2")
     assert (call.allowed, call.denied) == (["hunter2"], 0)
-    assert sessions.answered == [("ses_1", True)]
+    assert [(f["session"], f["approved"]) for _, f in log.written] == [("ses_1", True)]
+
+
+@pytest.mark.parametrize(("password", "approved"), [("hunter2", True), (None, False)])
+def test_an_answer_is_logged_without_the_password(
+    password: str | None, *, approved: bool
+) -> None:
+    sessions, log = Sessions(), Log()
+    requests = AdminRequests(PROCESSES, sessions, log, uid=ME)
+    requests.ask(300, COMMAND, Call(), engine=50, known=lambda _session: True)
+
+    requests.answer("ses_1", password)
+
+    assert log.written == [
+        (
+            "admin",
+            {
+                "session": "ses_1",
+                "command": COMMAND,
+                "user": "root",
+                "approved": approved,
+            },
+        )
+    ]
 
 
 def test_nothing_waiting_is_no_answer() -> None:
-    requests = AdminRequests(PROCESSES, Sessions(), uid=ME)
+    requests = AdminRequests(PROCESSES, Sessions(), Log(), uid=ME)
 
     assert not requests.answer("ses_1", "hunter2")
 
@@ -169,7 +197,7 @@ def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
     """Checked again before the password leaves: the agent's shell, the
     helper's ancestor, may attach to it while the person reads the card."""
     processes = FakeProcesses(dict(PROCESSES.table))
-    requests, call, sessions, _ = asked(processes=processes)
+    requests, call, log, _ = asked(processes=processes)
     helper = processes.table[300]
     processes.table[300] = Process(
         helper.pid, helper.parent, helper.name, helper.uid, helper.euid,
@@ -179,4 +207,4 @@ def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
     requests.answer("ses_1", "hunter2")
 
     assert (call.allowed, call.denied) == ([], 1)
-    assert sessions.answered == [("ses_1", False)]
+    assert [f["approved"] for _, f in log.written] == [False]

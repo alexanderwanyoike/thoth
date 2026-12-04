@@ -64,6 +64,26 @@ def test_auto_mode_allows_a_request_once_and_logs_it() -> None:
     ]
 
 
+def test_auto_mode_coming_into_force_logs_what_it_allows_of_what_waits() -> None:
+    """The person did not answer those cards; Auto mode allowed them."""
+    harness, log = Harness(), Log()
+
+    allowed = AutoMode(harness, log).came_into_force()
+
+    assert allowed == [Allowed("ses_2", "edit", ("a.txt",))]
+    assert log.lines == [
+        (
+            "allowed",
+            {
+                "session": "ses_2",
+                "action": "edit",
+                "resources": ["a.txt"],
+                "by": "auto mode",
+            },
+        )
+    ]
+
+
 def test_asking_the_person_holds_the_request_for_them_and_logs_it() -> None:
     log = Log()
 

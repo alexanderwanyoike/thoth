@@ -1,5 +1,4 @@
-"""The opencode Engine's calls: the Engine port, and the ports for skills,
-connectors, the context window, saved rules and waiting requests that the
+"""The opencode Engine's calls: the Engine port, and the other ports the
 window uses. What opencode reports is recorded in the note on ADR 0015."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """The programs module owns Programs as Thoth builds them, with their changes,
-Go back, review and the Reviewer.
+Go back, review and asking the Reviewer.
 
 Its public API is what this file exports. Its layers are described in
 docs/ARCHITECTURE.md.
@@ -17,6 +17,7 @@ from thoth.programs.ports import (
     Builds,
     GoesBack,
     Launcher,
+    Logs,
     ProgramHistory,
     ProgramReports,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "GoesBack",
     "LaunchFailed",
     "Launcher",
+    "Logs",
     "ProgramBusy",
     "ProgramChange",
     "ProgramHistory",

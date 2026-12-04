@@ -10,7 +10,6 @@ from pathlib import Path
 
 from osiris.platform import HttpError
 
-from thoth.admin import Request
 from thoth.engine import (
     Action,
     Engine,
@@ -27,12 +26,10 @@ from thoth.engine import (
     ToolCalled,
     ToolRequested,
 )
-from thoth.log import HarnessLog
 from thoth.permissions import (
     Allowed,
     Answer,
     Asking,
-    AskThePerson,
     Decision,
     Refused,
     RequestPolicy,
@@ -59,12 +56,11 @@ class Harness:
     def __init__(
         self,
         engine: Engine,
-        log: HarnessLog,
         model: ModelRef | None = None,
         *,
         directory: Path,
+        policy: Callable[[], RequestPolicy],
         tools: Sequence[tuple[str, list[str]]] = (),
-        policy: Callable[[], RequestPolicy] | None = None,
         connected: bool = True,
     ) -> None:
         """``directory`` is where a Conversation with no Project runs. A
@@ -78,7 +74,6 @@ class Harness:
         self._serving = 0
         if connected:
             self._connected.set()
-        self._log = log
         self._model = model
         self._directory = directory
         #: Where a Conversation with no Project runs.
@@ -94,9 +89,8 @@ class Harness:
         #: Sessions working on a question, served whichever one is on screen,
         #: and the folder each runs in.
         self._running: dict[str, Path] = {}
-        asking = AskThePerson(log)
         #: How a request is answered now: Auto mode or asking the person.
-        self._policy = policy or (lambda: asking)
+        self._policy = policy
         #: Each session's latest command: when it was noted, counted across
         #: sessions, and whether it runs sudo.
         self._last_command: dict[str, tuple[int, bool]] = {}
@@ -253,10 +247,10 @@ class Harness:
         if session in self._running:
             self._running[session] = folder
 
-    def go_back(self, session: str, message: str, questions: int = 1) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         """Go back to before ``message``: its files and the Conversation, which
-        drops ``questions``, that one and those after it. None while the
-        session is still answering, which the Engine refuses."""
+        drops that question and those after it. None while the session is
+        still answering, which the Engine refuses."""
         if session in self._running:
             return None
         try:
@@ -267,16 +261,8 @@ class Harness:
             raise
         if not revert.restorable:
             self._engine.cancel_revert(session)
-            self._log.write("could-not-go-back", session=session, message=message)
             return revert
         self._engine.keep_revert(session)
-        self._log.write(
-            "went-back",
-            session=session,
-            message=message,
-            questions=questions,
-            files=[change.path for change in revert.files],
-        )
         return revert
 
     def use_model(self, model: ModelRef) -> None:
@@ -301,15 +287,6 @@ class Harness:
             if sudo and session in running
         ]
         return max(asking)[1] if asking else None
-
-    def admin_answered(self, session: str, request: Request, *, approved: bool) -> None:
-        self._log.write(
-            "admin",
-            session=session,
-            command=list(request.command),
-            user=request.user,
-            approved=approved,
-        )
 
     def _noted_command(self, session: str, resources: tuple[str, ...]) -> None:
         self._commands_noted += 1
@@ -345,14 +322,6 @@ class Harness:
         else:
             always = answer is Answer.ALWAYS
             self._reply(session, request, Reply.ALWAYS if always else Reply.ONCE, "")
-        self._log.write(
-            "replied",
-            session=session,
-            action=asking.action,
-            resources=list(asking.resources),
-            answer=answer.value,
-            **({"reply": reply} if reply else {}),
-        )
         if allow:
             return Allowed(session, asking.action, asking.resources, asking.call)
         reason = f"You replied: {reply}" if reply else DENIED

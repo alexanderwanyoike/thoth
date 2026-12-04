@@ -8,7 +8,7 @@ from collections.abc import Iterator
 import pytest
 from osiris.platform import FakeFileSystem
 
-from tests.test_harness import HOME, NOON, FakeEngine as Recording
+from tests.test_harness import HOME, NOON, FakeEngine as Recording, asking_the_person
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.conversations import LoggedEngine
 from thoth.engine import Engine, Stopped
@@ -172,7 +172,9 @@ def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> N
     """Thoth ADR 0005: the Harness is built first and holds the question."""
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    harness = Harness(Recording(), log, directory=HOME, connected=False)
+    harness = Harness(
+        Recording(), directory=HOME, policy=asking_the_person(log), connected=False
+    )
     engine = Recording()
     connection = EngineConnection(
         lambda: Connected(engine=engine, accounts=object(), pid=1),

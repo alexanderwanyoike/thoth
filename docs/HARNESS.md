@@ -35,7 +35,8 @@ and the agent loop are rented from an **Engine**, opencode first.
   reaches the model as guidance; Deny tells the model the person said no and
   not to try it another way unasked. A card waits without holding up any other
   Conversation, goes when its answer ends, and every answer is logged
-  (`replied`).
+  (`replied`). A card still waiting when auto mode is turned on is allowed
+  by it and logged as `allowed` by `auto mode`.
 - **Unless the person allows everything.** A switch beside the message box,
   the same one as in Settings, turns on auto mode (`thoth.trust`):
   the Harness answers every request once without a card, logged as `allowed`
