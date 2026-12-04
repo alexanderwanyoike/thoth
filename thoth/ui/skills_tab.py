@@ -66,7 +66,7 @@ class SkillsTab(Gtk.Box):
         picker = Gtk.DropDown.new_from_strings([SAID[c] for c in CHOICES])
         picker.set_valign(Gtk.Align.CENTER)
         picker.skill = skill.id
-        picker.set_selected(skill.choice)
+        picker.set_selected(skill.chosen)
         picker.connect("notify::selected", self._chosen)
         row.add_suffix(picker)
         return row

@@ -19,7 +19,7 @@ class SkillRow:
     about: str
     content: str
     #: The choice kept for it, as its place in CHOICES.
-    choice: int
+    chosen: int
 
 
 def skill_rows(

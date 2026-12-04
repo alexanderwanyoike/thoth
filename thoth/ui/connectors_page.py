@@ -112,12 +112,13 @@ class ConnectorsPage(Gtk.Box):
         self.add.set_visible(False)
 
     def _finish(self) -> None:
-        connector = form_result(
+        result = form_result(
             self.name.get_text(), self.reach.get_text(), editing=self._editing
         )
-        if isinstance(connector, str):
-            self._say(connector)
+        if isinstance(result, str):
+            self._say(result)
             return
+        connector = result
         if not self._save(connector):
             self._say(NOT_KEPT)
             return
@@ -238,9 +239,11 @@ class ConnectorsPage(Gtk.Box):
                 Pango.EllipsizeMode.END if view.cut else Pango.EllipsizeMode.NONE
             )
             label.set_css_classes(["harness-connector-state", f"harness-{view.tone}"])
-            if view.sign_in is not None:
-                self._integrations[connector.name] = view.sign_in
-            self._rows[connector.name].sign_in.set_visible(view.sign_in is not None)
-            label.set_visible(view.sign_in is None)
+            if view.sign_in_through is not None:
+                self._integrations[connector.name] = view.sign_in_through
+            self._rows[connector.name].sign_in.set_visible(
+                view.sign_in_through is not None
+            )
+            label.set_visible(view.sign_in_through is None)
         if settling(self._connectors, states) and self._polls < self.POLLS:
             self._later(self.POLL_SECONDS, self._ask_states)

@@ -17,7 +17,7 @@ class StateView:
     #: Cut at the end, as it is longer than SHORT; shown whole on hover.
     cut: bool
     #: The integration to sign in through, when it needs one and can.
-    sign_in: str | None
+    sign_in_through: str | None
 
 
 def state_view(

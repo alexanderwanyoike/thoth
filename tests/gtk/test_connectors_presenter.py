@@ -55,7 +55,7 @@ def test_a_servers_state_says_how_it_is_and_what_can_be_done(
 def test_a_server_needing_a_sign_in_offers_none_where_signing_in_cannot_start() -> None:
     needs = State("needs_auth", integration="mcp-search")
 
-    assert state_view(SEARCH, needs, can_sign_in=False).sign_in is None
+    assert state_view(SEARCH, needs, can_sign_in=False).sign_in_through is None
 
 
 @pytest.mark.parametrize(
