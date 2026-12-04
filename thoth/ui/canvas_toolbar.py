@@ -1,4 +1,4 @@
-"""The Canvas's toolbar, which the window puts at the top bar's right."""
+"""The Canvas's toolbar: a button for each kind of thing it shows."""
 
 from collections.abc import Callable
 

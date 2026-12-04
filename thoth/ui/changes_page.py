@@ -16,7 +16,7 @@ def changes_page(
     on_comment: Callable[[str, tuple[int, int], str], None],
     scheme: GtkSource.StyleScheme | None,
 ) -> tuple[Gtk.Widget, GtkSource.View]:
-    """A question's changed files, each one's patch beside the list, and a
+    """A question's changed files, each one's patch under the list, and a
     comment on the lines picked."""
     buffer = GtkSource.Buffer(
         language=GtkSource.LanguageManager.get_default().get_language("diff")

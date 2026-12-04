@@ -1,4 +1,5 @@
-"""The Code page of the Canvas: one of a Program's files, read-only."""
+"""The Code page of the Canvas: one of a Program's files, read-only, and
+opening it in Code to edit (ADR 0016)."""
 
 from collections.abc import Callable
 from pathlib import Path
