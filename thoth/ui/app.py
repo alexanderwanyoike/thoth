@@ -239,7 +239,6 @@ class Application(Adw.Application):
         off_main_loop(work, done, self._failed)
 
     def _failed(self, error: Exception) -> None:
-        """Any error off the main loop is shown in the drawer."""
         self.problem = str(error)
         GLib.idle_add(self.refresh)
 

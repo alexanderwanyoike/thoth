@@ -37,7 +37,7 @@ class UpgradeRestart:
 
     def check(self) -> bool:
         """Quit once Osiris or Thoth is upgraded under it and nothing is under
-        way; D-Bus starts the new code on the next Super+A."""
+        way."""
         host = self._host
         in_use = (
             host.open
