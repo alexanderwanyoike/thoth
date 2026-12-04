@@ -1,4 +1,5 @@
-"""Widgets for the blocks of an answer, and for one turn of the conversation.
+"""One turn of a Conversation: the question, its answer's blocks, steps,
+tasks, changes and cards.
 
 What the blocks are, and how inline text becomes Pango markup, is decided in
 thoth/markdown.py, where it is tested. Every widget here only carries
