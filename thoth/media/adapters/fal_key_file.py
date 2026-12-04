@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 from osiris.platform import FileSystem
@@ -5,10 +6,10 @@ from osiris.platform import FileSystem
 from thoth.media.adapters.key import fal_key, remove_fal_key, save_fal_key
 
 
+@dataclass(frozen=True)
 class FileFalKey:
-    def __init__(self, files: FileSystem, home: Path) -> None:
-        self._files = files
-        self._home = home
+    _files: FileSystem
+    _home: Path
 
     def read(self) -> str | None:
         return fal_key(self._files, self._home)
