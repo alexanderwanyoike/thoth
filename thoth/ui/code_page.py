@@ -6,12 +6,12 @@ from pathlib import Path
 
 from gi.repository import Gio, Gtk, GtkSource, Pango
 
-from thoth.ui.code_file import CodeFile
 from thoth.ui.file_icon import file_icon
+from thoth.ui.program_file import ProgramFile
 
 
 def code_page(
-    file: CodeFile,
+    file: ProgramFile,
     *,
     text: str,
     scheme: GtkSource.StyleScheme | None,
