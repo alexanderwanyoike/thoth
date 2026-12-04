@@ -89,14 +89,7 @@ class Application(Adw.Application):
         # Each job's callables look the window's state up when called: the
         # Engine's process and the drawer come later, and tests replace them.
         self.admin_cards = AdminCards(given.admin_requests, given.admin_call_of, self)
-        self.permission_cards = PermissionCards(
-            given.permission_jobs,
-            background=lambda work, done: self.background(work, done),
-            deliver=lambda decision: self.reports.deliver(decision),
-            reload_history=lambda: self.load_history(),
-            conversation_of=lambda session: self.conversation_of(session),
-            redraw=lambda: self.drawer.refresh(),
-        )
+        self.permission_cards = PermissionCards(given.permission_jobs, self)
         self.program_cards = ProgramCards(
             given.program_jobs,
             programs=lambda: self.programs(),

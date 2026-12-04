@@ -249,14 +249,7 @@ def app() -> tuple[App, FakeEngine]:
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
     )
-    stand_in.permission_cards = PermissionCards(
-        stand_in.permission_jobs,
-        background=lambda work, done: stand_in.background(work, done),
-        deliver=lambda decision: stand_in.reports.deliver(decision),
-        reload_history=lambda: stand_in.load_history(),
-        conversation_of=lambda session: stand_in.conversation_of(session),
-        redraw=lambda: stand_in.drawer.refresh(),
-    )
+    stand_in.permission_cards = PermissionCards(stand_in.permission_jobs, stand_in)
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
         setting,
