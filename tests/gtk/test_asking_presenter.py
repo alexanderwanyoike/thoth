@@ -32,7 +32,7 @@ class Jobs:
 
 def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
     jobs = Jobs()
-    each = AskingJobs(ask=jobs, queue=jobs, send_now=jobs, take_back=jobs, stop=jobs)
+    each = AskingJobs(ask=jobs, queue=jobs, take_back=jobs, stop=jobs)
 
     def at_once(work: Callable[[], object]) -> None:
         work()

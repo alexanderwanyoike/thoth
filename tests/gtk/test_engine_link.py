@@ -27,7 +27,6 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
-    SendNow,
     Stop,
     TakeBack,
     Unread,
@@ -154,7 +153,6 @@ def given(**fakes: object) -> Given:
         asking_jobs=AskingJobs(
             ask=Ask(harness, asking),
             queue=Queue(harness, asking),
-            send_now=SendNow(harness, asking),
             take_back=TakeBack(harness),
             stop=Stop(harness),
         ),

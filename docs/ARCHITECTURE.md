@@ -16,7 +16,7 @@ at a time, and every PR that moves code updates the table below.
 
 | Part | State |
 |---|---|
-| `conversations` | Partly: its Engine port for the context window, the Hearing use case with its report port, and asking: Ask, Queue, SendNow, TakeBack and Stop are use cases, with a presenter that has no GTK; the history: LoadHistory, OpenPast, Archive and Delete are use cases over small ports the Harness fits, and unread is a use case over a repository port with a file adapter; a Conversation and its answers are its data, and an answer's state is a state machine that refuses a move it does not allow; whether an answer waits for the person is said once, on the answer, and read by the Conversation, the rail and the sidebar; for the sidebar, working comes from the Harness's running sessions and done from the unread record, each the one that knows it; the logged Engine wraps any Engine and writes what crosses the port to the Thoth log, the questions sent and the events of Thoth's own sessions among it, and what only a use case knows is logged by that use case (see the programs and permissions rows); the Harness writes nothing to the log and is built without it |
+| `conversations` | Partly: its Engine port for the context window, the Hearing use case with its report port, and asking: Ask, Queue (queued or sent now), TakeBack and Stop are use cases, with a presenter that has no GTK; the history: LoadHistory, OpenPast, Archive and Delete are use cases over small ports the Harness fits, and unread is a use case over a repository port with a file adapter; a Conversation and its answers are its data, and an answer's state is a state machine that refuses a move it does not allow; whether an answer waits for the person is said once, on the answer, and read by the Conversation, the rail and the sidebar; for the sidebar, working comes from the Harness's running sessions and done from the unread record, each the one that knows it; the logged Engine wraps any Engine and writes what crosses the port to the Thoth log, the questions sent and the events of Thoth's own sessions among it, and what only a use case knows is logged by that use case (see the programs and permissions rows); the Harness writes nothing to the log and is built without it |
 | `programs` | Partly: Try, Install and Fix are use cases, a Program card's status is a state machine, and the use cases report it through a report port; showing a question's changes and Go back are the ShowChanges and GoBack use cases, worded by a presenter with no GTK, and GoBack logs how far it went back; review is still in the window |
 | `permissions` | Partly: its Engine ports for saved rules and the requests a session waits on; what is decided about a request is its data; how a request is answered is a policy, AutoMode or AskThePerson, which the Harness asks and Policies chooses from the person's Auto mode setting, a port with a file adapter, and TurnAutoMode is a use case; an approval card and a form are answered by the AnswerApproval and AnswerForm use cases, and saved rules are read and taken back through SavedRuleJobs over the Engine's saved rules port; asking for and answering an admin password is the AdminRequests use case, which holds each request until it is answered once and hands the password to the helper's call only, a D-Bus adapter in permissions; judging a request, the process checks behind it and the helper's answer are functions in its application layer, and the request, its command's kind, the verdicts and the helper's paths and D-Bus names are its data; AnswerApproval logs the person's answer, AutoMode what it allows and AdminRequests an admin password answer, without the password |
 | `tools` | Partly: reading, choosing, keeping and declining skills, and reading, saving and removing connectors, are use cases with repository ports, which also give the picker its offers, for the Engine's config, the person's skill files and the decisions in the log; Thoth's own tool servers are still in `thoth/apps` |
@@ -34,7 +34,7 @@ at a time, and every PR that moves code updates the table below.
 | Size limits | Done: complexity 10, statements 50, branches 12, arguments 5 and returns 6 over every folder |
 | No switched-off check without a reason | Done: noqaexplain in CI |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
-| No copied code | Reported by pyscn (1.5 percent duplicated on 2026-12-02), not a gate yet |
+| No copied code | Done: none over pyscn's 80 percent threshold, and CI fails on one |
 
 The diagram below shows the code on 2026-12-02, when this design was
 written. The window was outside the checks and had one 1,927-line file.
@@ -241,11 +241,11 @@ today.
   a reason line that names a waiver needs a reason itself. A rule that does
   not apply to a whole file goes in ruff's per-file exceptions, with the
   reason beside it.
-- **No copied code:** pyscn reports clones. It cannot fail CI on them yet,
-  so reviews hold the line until the copies are gone.
+- **No copied code:** pyscn reports code over 80 percent like other code,
+  and CI fails on any it finds.
 - **Code analysis** by maintained tools, never a script of our own:
-  - pyscn fails CI on dead code or a dependency cycle. It also reports a
-    health score, clones, coupling (CBO), cohesion (LCOM4) and
+  - pyscn fails CI on dead code, a dependency cycle or a clone. It also
+    reports a health score, coupling (CBO), cohesion (LCOM4) and
     dependency-injection findings, in the job summary and an HTML artifact.
   - complexipy fails CI on any function over cognitive complexity 15.
   - diff-cover fails a PR whose changed lines are under 90 percent covered.

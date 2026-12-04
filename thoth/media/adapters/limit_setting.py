@@ -6,16 +6,17 @@ from pathlib import Path
 
 from osiris.platform import FileSystem
 
+from thoth.media.adapters.setting_file import setting_text
+
 LIMIT_FILE = ".config/osiris/media/daily-limit"
 
 
 def daily_limit(files: FileSystem, home: Path) -> int | None:
-    path = home / LIMIT_FILE
-    if not files.exists(path):
-        return None
     # Someone who wrote a limit meant to have one, so a typo must not lift it.
     try:
-        text = files.read(path).strip()
+        text = setting_text(files, home / LIMIT_FILE)
+        if text is None:
+            return None
         return int(text) if text.isascii() and text.isdigit() else 0
     except OSError, ValueError:
         return 0

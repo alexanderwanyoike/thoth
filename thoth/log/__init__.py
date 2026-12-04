@@ -11,7 +11,7 @@ deleting a Conversation, which erases it from here too (CONTEXT.md).
 from __future__ import annotations
 
 import heapq
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -82,26 +82,29 @@ class HarnessLog:
     def programs_worked_on(self) -> list[tuple[str, str]]:
         """Each session that changed a Program, and the first Program it changed."""
         first: dict[str, str] = {}
-        session = ""
-        for entry in self._entries():
-            session = entry.get("session", session)
-            if entry["kind"] == "changed" and entry.get("program"):
-                first.setdefault(session, entry["program"])
+        for session, program in self._program_changes():
+            first.setdefault(session, program)
         return list(first.items())
 
     def programs_of(self, session: str) -> list[str]:
         """The Programs a session changed, each once, in the order it first did."""
-        changed: dict[str, None] = {}
-        current = ""
+        return list(
+            dict.fromkeys(
+                program
+                for changer, program in self._program_changes()
+                if changer == session
+            )
+        )
+
+    def _program_changes(self) -> Iterator[tuple[str, str]]:
+        """Each change to a Program, in order, with the session that made it.
+        An entry without a session belongs to the latest session named before
+        it."""
+        session = ""
         for entry in self._entries():
-            current = entry.get("session", current)
-            if (
-                current == session
-                and entry["kind"] == "changed"
-                and entry.get("program")
-            ):
-                changed.setdefault(entry["program"])
-        return list(changed)
+            session = entry.get("session", session)
+            if entry["kind"] == "changed" and entry.get("program"):
+                yield session, entry["program"]
 
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation, from the log and

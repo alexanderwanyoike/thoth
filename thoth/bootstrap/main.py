@@ -35,7 +35,6 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
-    SendNow,
     Stop,
     TakeBack,
     Unread,
@@ -192,7 +191,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         asking_jobs=AskingJobs(
             ask=Ask(the_harness, asking_reports),
             queue=Queue(the_harness, asking_reports),
-            send_now=SendNow(the_harness, asking_reports),
             take_back=TakeBack(the_harness),
             stop=Stop(the_harness),
         ),
