@@ -1,8 +1,6 @@
-"""The first Engine: opencode 2.0's per-user service, over its HTTP API.
-
-How the service is reached, and what it reports, is recorded in the note on
-ADR 0015.
-"""
+"""The opencode Engine's calls: the Engine port, and the ports for skills,
+connectors, the context window, saved rules and waiting requests that the
+window uses. What opencode reports is recorded in the note on ADR 0015."""
 
 from __future__ import annotations
 
