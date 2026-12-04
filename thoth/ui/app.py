@@ -133,7 +133,7 @@ class Application(Adw.Application):
             given.admin_requests,
             given.admin_call_of,
             engine_pid=lambda: self.engine_pid,
-            conversation_of=lambda session: self._conversation_of(session),
+            conversation_of=lambda session: self.conversation_of(session),
             bring_up=lambda session: self._bring_up(session),
             redraw=lambda: self.drawer.refresh(),
         )
@@ -142,7 +142,7 @@ class Application(Adw.Application):
             background=lambda work, done: self.background(work, done),
             deliver=lambda decision: self.reports.deliver(decision),
             reload_history=lambda: self.load_history(),
-            conversation_of=lambda session: self._conversation_of(session),
+            conversation_of=lambda session: self.conversation_of(session),
             redraw=lambda: self.drawer.refresh(),
         )
         self.program_cards = ProgramCards(
@@ -652,7 +652,7 @@ class Application(Adw.Application):
         self.problem = message
         GLib.idle_add(self._refresh)
 
-    def _conversation_of(self, session: str) -> Conversation | None:
+    def conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
         one on screen, or none."""
         if session in self.backgrounded:
@@ -676,14 +676,14 @@ class Application(Adw.Application):
         return self.open and conversation is self.conversation
 
     def _draw(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if conversation is None:
             return
         conversation.apply(change)
         self.drawer.refresh()
 
     def _open_web_page(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if (
             isinstance(change, ToolCalled)
             and change.name == Action.FETCH
@@ -693,14 +693,14 @@ class Application(Adw.Application):
             self.drawer.open_page(url)
 
     def _mark_unread(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if conversation is not None and isinstance(change, Finished | Stopped | Failed):
             self.unread.ended(change, looking=self._looking_at(conversation))
 
     def _notify_change(self, change: Change) -> None:
         """The desktop is told of a card, or of an answer that ended unread,
         when the person is not looking; the sidebar is told of a card."""
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if conversation is None:
             return
         if isinstance(change, Asking | FormAsked):
@@ -710,7 +710,7 @@ class Application(Adw.Application):
 
     def _log_steps(self, change: Change) -> None:
         """The commands each question ran, as the log has them."""
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if conversation is not None and isinstance(
             change, ToolFinished | Finished | Stopped | Failed
         ):
@@ -719,7 +719,7 @@ class Application(Adw.Application):
             self._refresh()
 
     def _end_answer(self, change: Change) -> None:
-        conversation = self._conversation_of(change.session)
+        conversation = self.conversation_of(change.session)
         if conversation is not None and isinstance(change, Finished | Stopped | Failed):
             self._ended(change.session, conversation)
 

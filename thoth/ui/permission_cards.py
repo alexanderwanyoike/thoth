@@ -30,7 +30,7 @@ class PermissionCards:
         self._background = background
         self._deliver = deliver
         self._reload_history = reload_history
-        self._conversation_of = conversation_of
+        self.conversation_of = conversation_of
         self._redraw = redraw
         self._approvals: dict[tuple[str, str], ApprovalCard] = {}
         self._forms: dict[str, FormCard] = {}
@@ -75,7 +75,7 @@ class PermissionCards:
     def answer_form(self, form: FormAsked, answers: dict[str, FormAnswer]) -> None:
         """The card goes at once and the Engine is answered off the main loop;
         an answer it refuses brings the same card back, as it was left."""
-        conversation = self._conversation_of(form.session)
+        conversation = self.conversation_of(form.session)
         if conversation is not None:
             conversation.form_answered()
             self._redraw()

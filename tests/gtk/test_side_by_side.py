@@ -222,7 +222,7 @@ def app() -> tuple[App, FakeEngine]:
         ),
         lambda _invocation: None,
         engine_pid=lambda: None,
-        conversation_of=lambda session: stand_in._conversation_of(session),
+        conversation_of=lambda session: stand_in.conversation_of(session),
         bring_up=lambda _session: None,
         redraw=lambda: stand_in.drawer.refresh(),
     )
@@ -236,7 +236,7 @@ def app() -> tuple[App, FakeEngine]:
         background=lambda work, done: stand_in.background(work, done),
         deliver=lambda decision: stand_in.reports.deliver(decision),
         reload_history=lambda: stand_in.load_history(),
-        conversation_of=lambda session: stand_in._conversation_of(session),
+        conversation_of=lambda session: stand_in.conversation_of(session),
         redraw=lambda: stand_in.drawer.refresh(),
     )
     setting = stand_in.auto_mode_setting
