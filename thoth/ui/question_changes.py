@@ -7,6 +7,7 @@ from thoth.conversations import Conversation, Turn
 from thoth.engine import PastTurn
 from thoth.programs import ChangesRead, WentBack
 from thoth.review import comment
+from thoth.ui.background import Background
 from thoth.ui.changes_presenter import (
     changes_note,
     going_back_view,
@@ -30,7 +31,7 @@ class QuestionChanges:
         conversation: Callable[[], Conversation],
         session: Callable[[], str | None],
         window: Callable[[], Drawer],
-        background: Callable[..., None],
+        background: Background,
         ask: Callable[[str], None],
         restore: Callable[[str, list[PastTurn]], None],
     ) -> None:

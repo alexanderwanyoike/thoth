@@ -6,6 +6,7 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 from osiris.programs.programs import Programs
 
+from thoth.ui.background import Background
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
 from thoth.ui.program_work import ProgramWork
@@ -17,7 +18,7 @@ class ProgramCards:
         jobs: ProgramWork,
         *,
         programs: Callable[[], Programs],
-        background: Callable[..., None],
+        background: Background,
         ask: Callable[[str], None],
         parent: Callable[[], Gtk.Widget],
     ) -> None:
