@@ -25,7 +25,7 @@ class Tick:
 def tone_of(turn: Turn) -> str:
     """A tick's tint: "waiting" while the answer waits on the person,
     "changed" once it changed something, else "plain"."""
-    if turn.asking or turn.held or turn.admin:
+    if turn.waits_for_person:
         return "waiting"
     if turn.changes:
         return "changed"
