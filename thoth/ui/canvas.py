@@ -240,9 +240,7 @@ class Canvas(Gtk.Box):
         header, self._redraws[kind] = group_header(
             kind,
             view,
-            icon_of=lambda page: tab_icon(
-                next((t for t, p in self._pages.items() if p is page), None)
-            ),
+            icon_of=lambda page: tab_icon(self._tab_of(page)),
             new=lambda: self._new(kind),
             close=lambda: self._close_group(kind),
         )
@@ -270,7 +268,7 @@ class Canvas(Gtk.Box):
         """A tab chosen on screen is the group's selected one, and current."""
         self._focus = kind
         page = view.get_selected_page()
-        tab = next((t for t, p in self._pages.items() if p is page), None)
+        tab = self._tab_of(page)
         if tab is not None:
             self.panels.open(tab)
 
@@ -296,6 +294,9 @@ class Canvas(Gtk.Box):
         narrow.add_setter(self._split, "collapsed", True)
         holder.add_breakpoint(narrow)
         return holder
+
+    def _tab_of(self, page: Adw.TabPage) -> Tab | None:
+        return next((t for t, p in self._pages.items() if p is page), None)
 
     def _closing(self, view: Adw.TabView, page: Adw.TabPage) -> bool:
         tab = next(t for t, p in self._pages.items() if p is page)
