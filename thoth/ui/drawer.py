@@ -9,6 +9,7 @@ from thoth.conversations import Turn
 from thoth.style import ring_colours, token_colours
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
+from thoth.ui.canvas_tools import CanvasTools
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
@@ -121,9 +122,11 @@ class Drawer(Gtk.ApplicationWindow):
             read=lambda path: path.read_text(errors="replace"),
             open_in_code=open_in_code,
             on_changes=lambda: self.app.question_changes.show_all_changes(),
-            terminal=lambda folder: Terminal(folder, self.app.look.theme),
-            page=lambda at, on_title: Page(at, on_title),
-            home=getattr(app, "home", None),
+            tools=CanvasTools(
+                terminal=lambda folder: Terminal(folder, self.app.look.theme),
+                page=lambda at, on_title: Page(at, on_title),
+                home=getattr(app, "home", None),
+            ),
             scheme=app.look.scheme if app.look is not None else None,
         )
         self.canvas.set_visible(False)
