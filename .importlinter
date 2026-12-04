@@ -91,6 +91,7 @@ source_modules =
     thoth.ui.approval_presenter
     thoth.ui.asking_presenter
     thoth.ui.changes_presenter
+    thoth.ui.connectors_presenter
     thoth.ui.form_presenter
     thoth.ui.history_presenter
     thoth.ui.placement
