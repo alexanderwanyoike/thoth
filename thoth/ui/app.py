@@ -43,7 +43,6 @@ from thoth.conversations import (
     Contexts,
     Conversation,
     HistoryRead,
-    Turn,
     becomes_unread,
 )
 from thoth.engine import (
@@ -53,6 +52,7 @@ from thoth.engine import (
     Finished,
     FormAsked,
     ModelRef,
+    PastTurn,
     Stopped,
     ToolCalled,
     ToolFinished,
@@ -73,9 +73,8 @@ from thoth.permissions import (
     agent_environment,
 )
 from thoth.picker import Entry, Reference, project_files
-from thoth.programs import ChangesRead, ProgramChange, WentBack
+from thoth.programs import ProgramChange
 from thoth.proposals import Proposal
-from thoth.review import comment
 from thoth.saved_rules import SavedRule
 from thoth.settings import Models, save_models
 from thoth.skill_rules import SkillInfo
@@ -84,17 +83,10 @@ from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
-from thoth.ui.changes_presenter import (
-    changes_note,
-    going_back_view,
-    questions_dropped,
-    went_back_note,
-)
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.given import Given
-from thoth.ui.going_back import going_back_dialog
 from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.look import Look
 from thoth.ui.permission_cards import PermissionCards
@@ -102,6 +94,7 @@ from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_card import ProposalCard
+from thoth.ui.question_changes import QuestionChanges
 from thoth.where import branch, project_name
 
 APP_ID = "dev.osiris.Harness"
@@ -158,6 +151,16 @@ class Application(Adw.Application):
             background=lambda work, done: self.background(work, done),
             ask=lambda text: self.ask(text),
             parent=lambda: self.drawer,
+        )
+        self.question_changes = QuestionChanges(
+            given.changes,
+            given.going_back,
+            conversation=lambda: self.conversation,
+            session=lambda: self.session,
+            window=lambda: self._window(),
+            background=lambda work, done: self.background(work, done),
+            ask=lambda text: self.ask(text),
+            restore=lambda session, past: self._back_to(session, past),
         )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
@@ -472,7 +475,7 @@ class Application(Adw.Application):
                 for at, turn in enumerate(turns)
                 if turn.commits
             ],
-            lambda at: self.show_changes(turns[at]),
+            lambda at: self.question_changes.show_changes(turns[at]),
         )
         servers, contexts, accounts = self.servers, self.contexts, self.accounts
         connector_jobs = self.connector_jobs
@@ -616,75 +619,6 @@ class Application(Adw.Application):
 
         self.background(heard, lambda _result: None)
 
-    def show_all_changes(self) -> None:
-        """Every question's changes that made commits, in the order asked, read
-        together so they open in that order; the newest is left on screen."""
-        self._show_changes([t for t in self.conversation.turns if t.commits])
-
-    def show_changes(self, turn: Turn) -> None:
-        """What a question changed, on the Canvas; a comment on it is asked."""
-        self._show_changes([turn])
-
-    def _show_changes(self, turns: list[Turn]) -> None:
-        def commented(path: str, lines: tuple[int, int], text: str) -> None:
-            self.ask(comment(path, lines, text))
-
-        changes = self.changes
-        # Read off the main loop: another Conversation may be on screen by then.
-        session = self.session
-
-        def shown(reads: list[ChangesRead]) -> None:
-            for turn, read in zip(turns, reads, strict=True):
-                note = changes_note(read)
-                if note is not None:
-                    turn.note = note
-                    self.drawer.redraw(turn)
-                else:
-                    self.drawer.show_changes(
-                        turn.question, read.files, commented, session
-                    )
-            self.drawer.refresh()
-
-        self.background(lambda: [changes.read(turn.commits) for turn in turns], shown)
-
-    def ask_to_go_back(self, turn: Turn, again: bool = False) -> None:
-        """Say what going back loses, and go back only on the person's yes."""
-        dialog = going_back_dialog(
-            going_back_view(self.conversation.turns, turn, again=again)
-        )
-        dialog.connect(
-            "response",
-            lambda _d, response: response == "back" and self.go_back(turn, again),
-        )
-        dialog.present(self.drawer)
-
-    def go_back(self, turn: Turn, again: bool = False) -> None:
-        """Go back to before a question: the Engine puts its files back and
-        drops what came after; the question is sent ``again``, or returns to
-        the composer to be changed."""
-        if self.session is None:
-            return
-        going_back, session = self.going_back, self.session
-        questions = questions_dropped(self.conversation.turns, turn)
-
-        def went(result: WentBack) -> None:
-            note = went_back_note(result)
-            if note is not None:
-                turn.note = note
-            else:
-                self.conversation = self._restored(session, result.past)
-                self.drawer.clear()
-                self.update_canvas()
-                if again:
-                    self.ask(turn.question)
-                else:
-                    self.drawer.draft(turn.question)
-            self.drawer.refresh()
-
-        self.background(
-            lambda: going_back.go_back(session, turn.message, questions), went
-        )
-
     @property
     def in_auto_mode(self) -> bool:
         return self.auto_mode_setting.auto_mode()
@@ -699,6 +633,18 @@ class Application(Adw.Application):
     def _freed(self, decisions: list[Decision]) -> None:
         for decision in decisions:
             self.reports.deliver(decision)
+
+    def _window(self) -> Drawer:
+        """The window, which exists once the application has started."""
+        if self.drawer is None:
+            raise RuntimeError("the window is drawn only once Thoth has started")
+        return self.drawer
+
+    def _back_to(self, session: str, past: list[PastTurn]) -> None:
+        """The Conversation as it was before a question it went back from."""
+        self.conversation = self._restored(session, past)
+        self.drawer.clear()
+        self.update_canvas()
 
     def _restored(self, session: str, past) -> Conversation:
         """A past Conversation with its tokens and Program cards, which

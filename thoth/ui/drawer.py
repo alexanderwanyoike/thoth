@@ -118,7 +118,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.canvas = Canvas(
             read=lambda path: path.read_text(errors="replace"),
             open_in_code=open_in_code,
-            on_changes=lambda: self.app.show_all_changes(),
+            on_changes=lambda: self.app.question_changes.show_all_changes(),
             terminal=lambda folder: Terminal(folder, self.app.look.theme),
             page=lambda at, on_title: Page(at, on_title),
             home=getattr(app, "home", None),
@@ -354,8 +354,10 @@ class Drawer(Gtk.ApplicationWindow):
             admin_card=self.app.admin_cards.card,
             approval_card=self.app.permission_cards.approval_card,
             form_card=self.app.permission_cards.form_card,
-            edit=self.app.ask_to_go_back,
-            try_again=lambda shown: self.app.ask_to_go_back(shown, True),
+            edit=self.app.question_changes.ask_to_go_back,
+            try_again=lambda shown: self.app.question_changes.ask_to_go_back(
+                shown, True
+            ),
             may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
             may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
             proposal_card=self.app.proposal_card,
