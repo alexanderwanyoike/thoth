@@ -214,6 +214,7 @@ def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
 
     app._listen()
 
+    assert app.engine_reached
     assert app.engine_pid == 7
     assert app.accounts is accounts
     assert app.harness is not None
