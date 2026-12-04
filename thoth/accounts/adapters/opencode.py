@@ -10,7 +10,7 @@ from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import ModelRef
 
 
-class Service(Protocol):
+class ServiceAddress(Protocol):
     """Where the opencode service listens, and how to sign each request."""
 
     @property
@@ -20,7 +20,7 @@ class Service(Protocol):
 
 
 class OpencodeAccounts:
-    def __init__(self, http: HttpClient, service: Service) -> None:
+    def __init__(self, http: HttpClient, service: ServiceAddress) -> None:
         self._http = http
         self._service = service
 
