@@ -1,0 +1,83 @@
+"""What opencode's messages hold, read into what the Engine port gives."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from thoth.engine import (
+    FileChange,
+)
+from thoth.picker import Entry, Reference
+
+
+def sized(message: dict[str, Any]) -> list[tuple[str, str]]:
+    """A context message's parts, each with the kind it counts as."""
+    if message["type"] == "system":
+        return [("instructions", message.get("text", ""))]
+    if message["type"] == "user":
+        return [("questions", message.get("text", ""))]
+    if message["type"] != "assistant":
+        return []
+    return [
+        ("tools", json.dumps(part))
+        if part["type"] == "tool"
+        else ("answers", part.get("text", ""))
+        for part in message.get("content", [])
+    ]
+
+
+def in_use(tokens: dict[str, Any]) -> int:
+    cache = tokens.get("cache", {})
+    return int(
+        tokens["input"]
+        + cache.get("read", 0)
+        + cache.get("write", 0)
+        + tokens["output"]
+    )
+
+
+def step_time(message: dict[str, Any], before: float | None) -> float | None:
+    """When this step ended or, if it never finished, began."""
+    times = message.get("time") or {}
+    ended = times.get("completed", times.get("created"))
+    return ended / 1000 if ended is not None else before
+
+
+def _uri(entry: Entry) -> str:
+    """A Project's file by its path; a server's resource by its own URI."""
+    return f"file://{entry.key}" if entry.kind == "file" else entry.key
+
+
+def attachments(
+    text: str, references: tuple[Reference, ...]
+) -> dict[str, list[dict[str, Any]]]:
+    """Picked files, resources and skills, each with where the text mentions
+    it; a picked server is only named in the text."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for ref in references:
+        mention = {
+            "start": ref.start,
+            "end": ref.end,
+            "text": text[ref.start : ref.end],
+        }
+        if ref.entry.kind in ("file", "resource"):
+            found.setdefault("files", []).append(
+                {
+                    "uri": _uri(ref.entry),
+                    "name": ref.entry.label,
+                    "mention": mention,
+                }
+            )
+        elif ref.entry.kind == "skill":
+            found.setdefault("skills", []).append(
+                {"id": ref.entry.key, "mention": mention}
+            )
+    return found
+
+
+def file_changes(files: list[dict[str, Any]]) -> tuple[FileChange, ...]:
+    return tuple(
+        FileChange(f["file"], f["status"], f["additions"], f["deletions"], f["patch"])
+        for f in files
+    )
