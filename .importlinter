@@ -42,6 +42,9 @@ ignore_imports =
     # The Program cards find the Program a card is for; moved from the
     # application, which still builds Programs.
     thoth.ui.program_cards -> osiris.programs.programs
+    # The Canvas lists the Programs a Conversation touched; moved from the
+    # application, which still builds Programs.
+    thoth.ui.conversation_side -> osiris.programs.programs
     thoth.ui.program_card -> osiris.programs.programs
     thoth.ui.program_card_view -> osiris.programs.programs
     thoth.ui.program_history -> osiris.programs.programs

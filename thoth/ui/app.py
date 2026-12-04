@@ -36,7 +36,6 @@ from thoth.changes import credit_shell_commits
 from thoth.connectors import (
     State as ConnectorState,
 )
-from thoth.context import slices
 from thoth.conversations import (
     AskingChange,
     Change,
@@ -79,10 +78,10 @@ from thoth.saved_rules import SavedRule
 from thoth.settings import Models, save_models
 from thoth.skill_rules import SkillInfo
 from thoth.status import Status, status_of
-from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
+from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
@@ -95,7 +94,6 @@ from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_card import ProposalCard
 from thoth.ui.question_changes import QuestionChanges
-from thoth.where import branch, project_name
 
 APP_ID = "dev.osiris.Harness"
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
@@ -164,6 +162,7 @@ class Application(Adw.Application):
             ask=lambda text: self.ask(text),
             restore=lambda session, past: self._back_to(session, past),
         )
+        self.side = ConversationSide(self)
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -459,94 +458,10 @@ class Application(Adw.Application):
         self.background(gather, found)
 
     def update_panel(self) -> None:
-        """Fill the Conversation panel: what is known at once now, what needs
-        the Engine or git when it comes back."""
-        if self.drawer is None:
-            return
-        panel, conversation = self.drawer.conversation_panel, self.conversation
-        directory, session = self.harness.directory, self.session
-        project = project_name(directory, self.home)
-        model = conversation.model or self.models.default
-        turns = conversation.turns
-        panel.show_where(project, "")
-        panel.show_changes(
-            [
-                (at, title_of(turn.question), len(turn.commits))
-                for at, turn in enumerate(turns)
-                if turn.commits
-            ],
-            lambda at: self.question_changes.show_changes(turns[at]),
-        )
-        servers, contexts, accounts = self.servers, self.contexts, self.accounts
-        connector_jobs = self.connector_jobs
-
-        def gather():
-            states = connector_jobs.states(servers, directory)
-            use = contexts.context_use(session) if session else None
-            window = (
-                next((m.context for m in accounts.models() if m.ref == model), 0)
-                if model and use
-                else 0
-            )
-            return (
-                branch(self.runner, directory),
-                states,
-                use,
-                window,
-            )
-
-        def found(gathered) -> None:
-            if self.session != session:
-                # Another Conversation came on screen meanwhile, such as one
-                # reopening: fill the panel for that one instead.
-                self.update_panel()
-                return
-            checked_out, states, use, window = gathered
-            panel.show_where(project, checked_out)
-            panel.show_connectors(states)
-            if use is not None and window:
-                panel.show_context(
-                    slices(use.sizes, use.used, window), use.used, window
-                )
-            else:
-                panel.show_no_context()
-
-        self.background(gather, found)
+        self.side.update_panel()
 
     def update_canvas(self) -> None:
-        # The panel follows the Conversation while it is on screen.
-        if self.drawer is not None and self.drawer.conversation_panel.get_mapped():
-            self.update_panel()
-        # The picker lists what is where the Conversation runs, which changes
-        # whenever its Canvas does.
-        self.refresh_offers()
-        # What this run changed, and what the Conversation changed before, as
-        # the log has it: a reopened Conversation brings its Canvas back.
-        earlier = self.log.programs_of(self.session) if self.session else []
-        # A Conversation in a Program's Project is about that Program first.
-        here = project_program(self.harness.directory, self.home)
-        names = list(
-            dict.fromkeys(
-                [*([here] if here else []), *earlier, *self.conversation.programs]
-            )
-        )
-        programs = self.programs()
-
-        def gather():
-            known = {p.manifest.name: p for p in programs.programs()}
-            return [
-                (known[name], programs.files(name)) for name in names if name in known
-            ]
-
-        # Gathered off the main loop: by the time it is back another
-        # Conversation may be on screen, and its Canvas is not this one.
-        session = self.session
-
-        def show(found) -> None:
-            if self.session == session:
-                self.drawer.show_canvas(found, session)
-
-        self.background(gather, show)
+        self.side.update_canvas()
 
     def archive(self, session: str) -> None:
         archive = self.history_jobs.archive

@@ -57,6 +57,7 @@ from thoth.ui import app as main
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
+from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
@@ -189,6 +190,7 @@ def app() -> tuple[App, FakeEngine]:
         ask=lambda text: stand_in.ask(text),
         restore=lambda session, past: stand_in._back_to(session, past),
     )
+    stand_in.side = ConversationSide(stand_in)
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
