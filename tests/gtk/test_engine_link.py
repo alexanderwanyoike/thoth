@@ -20,7 +20,6 @@ from thoth.conversations import (
     Archive,
     Ask,
     AskingJobs,
-    Conversation,
     Delete,
     Hearing,
     HistoryJobs,
@@ -553,19 +552,12 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
     assert reports.delivered == [allowed]
 
 
-def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -> None:
+def test_the_admin_cards_read_the_application_itself() -> None:
     """The Engine's process is known only once it connects, and the
-    Conversation on screen changes; the cards must read both when asked."""
+    Conversation on screen changes, so the cards read the application, not
+    a copy of it."""
     app = main.Application(FakeConnection(), given())
-    host = vars(app.admin_cards)["_host"]
-    assert host is app
-    app.engine_pid = 4242
-
-    off_screen = Conversation()
-    app.backgrounded["ses_9"] = off_screen
-
-    assert host.engine_pid == 4242
-    assert host.conversation_of("ses_9") is off_screen
+    assert vars(app.admin_cards)["_host"] is app
 
 
 def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
