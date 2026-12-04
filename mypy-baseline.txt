@@ -37,6 +37,9 @@ thoth/ui/model_menu.py:0: error: Function is missing a type annotation for one o
 thoth/ui/model_menu.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/code_view.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/code_view.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
+thoth/ui/activity_record.py:0: error: Class cannot subclass "Expander" (has type "Any")  [misc]
+thoth/ui/activity_record.py:0: error: Function is missing a return type annotation  [no-untyped-def]
+thoth/ui/activity_record.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/look.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/look.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/look.py:0: error: Missing type arguments for generic type "dict"  [type-arg]
@@ -68,9 +71,6 @@ thoth/ui/askpass.py:0: error: Function is missing a type annotation for one or m
 thoth/ui/askpass.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/program_card.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/program_card.py:0: error: Function is missing a return type annotation  [no-untyped-def]
-thoth/ui/render.py:0: error: Class cannot subclass "Expander" (has type "Any")  [misc]
-thoth/ui/render.py:0: error: Function is missing a return type annotation  [no-untyped-def]
-thoth/ui/render.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/render.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/render.py:0: error: Call to untyped function "ActivityRecord" in typed context  [no-untyped-call]
 thoth/ui/render.py:0: error: Missing type arguments for generic type "list"  [type-arg]
