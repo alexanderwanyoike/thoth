@@ -80,6 +80,8 @@ thoth/ui/rail.py:0: error: Function is missing a type annotation  [no-untyped-de
 thoth/ui/rail.py:0: error: Function is missing a type annotation  [no-untyped-def]
 thoth/ui/rail.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/rail.py:0: note: Use "-> None" if function does not return a value
+thoth/ui/settings_page.py:0: error: Call to untyped function "ProvidersPage" in typed context  [no-untyped-call]
+thoth/ui/settings_page.py:0: error: Function does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/drawer.py:0: error: Class cannot subclass "ApplicationWindow" (has type "Any")  [misc]
 thoth/ui/drawer.py:0: error: Call to untyped function "ConversationPanel" in typed context  [no-untyped-call]
 thoth/ui/drawer.py:0: error: "_place_widgets" of "Drawer" does not return a value (it only ever returns None)  [func-returns-value]
@@ -96,8 +98,6 @@ thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or mo
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
-thoth/ui/drawer.py:0: error: Call to untyped function "ProvidersPage" in typed context  [no-untyped-call]
-thoth/ui/drawer.py:0: error: Function does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]

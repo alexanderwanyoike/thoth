@@ -5,27 +5,21 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Graphene, Gtk, Pango
 
-from thoth import __version__
 from thoth.conversations import Turn
 from thoth.rail import ticks
 from thoth.style import ring_colours, token_colours
-from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer_picker import Picker
-from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.history_presenter import SidebarView
-from thoth.ui.media_section import MediaSection
 from thoth.ui.model_menu import ModelMenu
-from thoth.ui.providers import ProvidersPage
 from thoth.ui.rail import Rail
 from thoth.ui.render import TurnView
+from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
-from thoth.ui.skills_tab import SkillsTab
 from thoth.ui.terminal import Terminal
-from thoth.where import project_name
 from thoth.widgets_place import GAP, place
 
 if TYPE_CHECKING:
@@ -481,92 +475,9 @@ class Drawer(Gtk.ApplicationWindow):
         old = self.pages.get_child_by_name("providers")
         if old is not None:
             self.pages.remove(old)
-        # A button takes an icon or a label, not both; ButtonContent holds both.
-        back = Gtk.Button(
-            child=Adw.ButtonContent(icon_name="go-previous-symbolic", label="Back"),
-            halign=Gtk.Align.START,
+        holder = settings_page(
+            self.app, on_back=lambda: self.pages.set_visible_child_name("chat")
         )
-        back.add_css_class("flat")
-        back.connect("clicked", lambda _b: self.pages.set_visible_child_name("chat"))
-        page = ProvidersPage(
-            self.app.accounts,
-            background=self.app.background,
-            open_page=self.app.open_page,
-            later=lambda seconds, then: GLib.timeout_add_seconds(
-                seconds, lambda: then() or False
-            ),
-            default=self.app.models.default,
-            on_model_chosen=self.app.choose_model,
-            auto_mode_on=self.app.in_auto_mode,
-            on_auto_mode=self.app.set_auto_mode,
-        )
-        page.append(
-            MediaSection(
-                self.app.media_settings.connected,
-                self.app.media_settings.save_key,
-                self.app.media_settings.remove_key,
-                self.app.media_settings.limit,
-                self.app.media_settings.set_limit,
-            )
-        )
-        connector_jobs = self.app.connector_jobs
-        connectors = ConnectorsPage(
-            read=connector_jobs.read,
-            save=connector_jobs.save,
-            remove=connector_jobs.remove,
-            states=self.app.connector_states,
-            background=self.app.background,
-            later=lambda seconds, then: GLib.timeout_add_seconds(
-                seconds, lambda: then() or False
-            ),
-            sign_in=self.app.accounts.connector_sign_in,
-            sign_in_state=lambda attempt: self.app.accounts.sign_in_state(
-                attempt.provider, attempt.attempt
-            ),
-            open_page=self.app.open_page,
-        )
-        tabs = Adw.ViewStack(vhomogeneous=False)
-        tabs.add_titled_with_icon(
-            page, "providers", "Models", "preferences-system-symbolic"
-        )
-        tabs.add_titled_with_icon(
-            connectors, "connectors", "MCP", "network-server-symbolic"
-        )
-        skills = SkillsTab(
-            read=self.app.read_skills,
-            choice=self.app.skill_jobs.choice,
-            choose=self.app.skill_jobs.choose,
-            origin=self.app.skill_origin,
-            background=self.app.background,
-        )
-        tabs.add_titled_with_icon(
-            skills, "skills", "Skills", "applications-science-symbolic"
-        )
-        allowed = AllowedTab(
-            read=self.app.read_saved_rules,
-            remove=self.app.remove_saved_rule,
-            project_name=lambda path: project_name(path, self.app.home),
-            background=self.app.background,
-        )
-        tabs.add_titled_with_icon(
-            allowed, "allowed", "Allowed", "security-high-symbolic"
-        )
-        switcher = Adw.InlineViewSwitcher(stack=tabs, halign=Gtk.Align.CENTER)
-        holder = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=10,
-            margin_start=16,
-            margin_end=16,
-            margin_top=8,
-        )
-        holder.append(back)
-        holder.append(switcher)
-        holder.append(tabs)
-        version = Gtk.Label(
-            label=f"Version {__version__}", margin_top=12, margin_bottom=12
-        )
-        version.add_css_class("harness-meta")
-        holder.append(version)
         self.pages.add_named(
             Gtk.ScrolledWindow(child=holder, vexpand=True), "providers"
         )
