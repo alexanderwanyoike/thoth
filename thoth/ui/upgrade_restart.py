@@ -9,6 +9,9 @@ from gi.repository import GLib
 from thoth.conversations import Conversation
 from thoth.ui.program_work import ProgramWork
 
+#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
+UPGRADE_POLL = 10
+
 
 class Upgraded(Protocol):
     """An upgrade of Osiris or Thoth that may have landed under the window."""

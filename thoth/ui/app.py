@@ -60,11 +60,9 @@ from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
-from thoth.ui.upgrade_restart import UpgradeRestart
+from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
 
 APP_ID = "dev.osiris.Harness"
-#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
-UPGRADE_POLL = 10
 
 
 class Application(Adw.Application):
