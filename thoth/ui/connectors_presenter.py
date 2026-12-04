@@ -23,6 +23,8 @@ class StateView:
 def state_view(
     connector: Connector, state: State | None, *, can_sign_in: bool
 ) -> StateView:
+    """How a server's state reads, as the Engine reported it or as switched
+    off here."""
     # Switched off here, it is off before the Engine has reloaded.
     shown = state if connector.on else State("disabled")
     words, tone = said_of(shown)

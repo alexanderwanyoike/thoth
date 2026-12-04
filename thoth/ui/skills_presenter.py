@@ -28,6 +28,7 @@ def skill_rows(
     origin: Callable[[str], str],
     choice: Callable[[str], str],
 ) -> list[SkillRow]:
+    """A row for each skill, with where it came from and the choice kept."""
     return [
         SkillRow(
             skill.id,
