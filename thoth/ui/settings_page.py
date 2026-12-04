@@ -8,6 +8,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from thoth import __version__
 from thoth.ui.allowed_tab import AllowedTab
+from thoth.ui.connector_sign_in import ConnectorSignIn
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.media_section import MediaSection
 from thoth.ui.providers import ProvidersPage
@@ -48,21 +49,20 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
             app.media_settings.set_limit,
         )
     )
-    connector_jobs = app.connector_jobs
     connectors = ConnectorsPage(
-        read=connector_jobs.read,
-        save=connector_jobs.save,
-        remove=connector_jobs.remove,
+        app.connector_jobs,
         states=app.settings_data.connector_states,
         background=app.background,
         later=lambda seconds, then: GLib.timeout_add_seconds(
             seconds, lambda: then() or False
         ),
-        sign_in=app.accounts.connector_sign_in,
-        sign_in_state=lambda attempt: app.accounts.sign_in_state(
-            attempt.provider, attempt.attempt
+        sign_in=ConnectorSignIn(
+            begin=app.accounts.connector_sign_in,
+            state=lambda attempt: app.accounts.sign_in_state(
+                attempt.provider, attempt.attempt
+            ),
+            open_page=app.open_page,
         ),
-        open_page=app.open_page,
     )
     tabs = Adw.ViewStack(vhomogeneous=False)
     tabs.add_titled_with_icon(

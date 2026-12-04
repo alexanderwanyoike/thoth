@@ -12,12 +12,14 @@ from gi.repository import Adw, Gtk, Pango
 from thoth.accounts import SignIn, SignInState
 from thoth.connectors import Connector, State
 from thoth.ui.config_not_kept import NOT_KEPT
+from thoth.ui.connector_sign_in import ConnectorSignIn
 from thoth.ui.connectors_presenter import (
     form_result,
     reach_of,
     settling,
     state_view,
 )
+from thoth.ui.tool_work import ConnectorStore
 
 
 class ConnectorsPage(Gtk.Box):
@@ -28,22 +30,17 @@ class ConnectorsPage(Gtk.Box):
 
     def __init__(
         self,
-        read: Callable[[], list[Connector]],
-        save: Callable[[Connector], bool],
-        remove: Callable[[str], bool],
+        store: ConnectorStore,
         states: Callable[[], dict[str, State]],
         background,
         later: Callable[[int, Callable[[], None]], None] = lambda _s, _t: None,
-        sign_in: Callable[[str], SignIn] | None = None,
-        sign_in_state: Callable[[SignIn], SignInState] | None = None,
-        open_page: Callable[[str], None] = lambda _url: None,
+        sign_in: ConnectorSignIn | None = None,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-connectors")
-        self._read, self._save, self._remove = read, save, remove
+        self._store = store
         self._states, self._background, self._later = states, background, later
-        self._sign_in, self._sign_in_state = sign_in, sign_in_state
-        self._open_page = open_page
+        self._sign_in = sign_in
         #: The Engine's integration each server signs in through, once known.
         self._integrations: dict[str, str] = {}
         self._connectors: list[Connector] = []
@@ -119,11 +116,11 @@ class ConnectorsPage(Gtk.Box):
             self._say(result)
             return
         connector = result
-        if not self._save(connector):
+        if not self._store.save(connector):
             self._say(NOT_KEPT)
             return
         if self._editing is not None and self._editing.name != connector.name:
-            self._remove(self._editing.name)
+            self._store.remove(self._editing.name)
         self._close_form()
         self.reload()
 
@@ -136,7 +133,7 @@ class ConnectorsPage(Gtk.Box):
         self.connectors.remove_all()
         self._said.clear()
         self._rows.clear()
-        self._connectors = self._read()
+        self._connectors = self._store.read()
         self._polls = 0
         for connector in self._connectors:
             self.connectors.append(self._row(connector))
@@ -190,22 +187,26 @@ class ConnectorsPage(Gtk.Box):
     def _begin_sign_in(self, name: str) -> None:
         integration, sign_in = self._integrations[name], self._sign_in
         if sign_in is not None:
-            self._background(lambda: sign_in(integration), self._signing_in)
-
-    def _signing_in(self, attempt: SignIn) -> None:
-        self._open_page(attempt.url)
-        self._later(self.POLL_SECONDS, lambda: self._check(attempt))
-
-    def _check(self, attempt: SignIn) -> None:
-        state = self._sign_in_state
-        if state is not None:
             self._background(
-                lambda: state(attempt), lambda now: self._checked(attempt, now)
+                lambda: sign_in.begin(integration),
+                lambda attempt: self._signing_in(sign_in, attempt),
             )
 
-    def _checked(self, attempt: SignIn, now: SignInState) -> None:
+    def _signing_in(self, sign_in: ConnectorSignIn, attempt: SignIn) -> None:
+        sign_in.open_page(attempt.url)
+        self._later(self.POLL_SECONDS, lambda: self._check(sign_in, attempt))
+
+    def _check(self, sign_in: ConnectorSignIn, attempt: SignIn) -> None:
+        self._background(
+            lambda: sign_in.state(attempt),
+            lambda now: self._checked(sign_in, attempt, now),
+        )
+
+    def _checked(
+        self, sign_in: ConnectorSignIn, attempt: SignIn, now: SignInState
+    ) -> None:
         if now.status == "pending":
-            self._later(self.POLL_SECONDS, lambda: self._check(attempt))
+            self._later(self.POLL_SECONDS, lambda: self._check(sign_in, attempt))
             return
         self._polls = 0
         self._ask_states()
@@ -214,11 +215,11 @@ class ConnectorsPage(Gtk.Box):
         return self._rows[name]
 
     def _removed(self, name: str) -> None:
-        if self._remove(name):
+        if self._store.remove(name):
             self.reload()
 
     def _switched(self, connector: Connector, on: bool) -> None:
-        if self._save(replace(connector, on=on)):
+        if self._store.save(replace(connector, on=on)):
             self.reload()
 
     def _ask_states(self) -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from gi.repository import Adw, Gdk, Gsk, Gtk
@@ -222,9 +223,9 @@ def test_a_working_connector_says_so_in_the_themes_success_colour_in_every_look(
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
         look = Look(tmp_path, lambda: None)
         page = ConnectorsPage(
-            read=lambda: [wiki],
-            save=lambda _c: True,
-            remove=lambda _n: True,
+            SimpleNamespace(
+                read=lambda: [wiki], save=lambda _c: True, remove=lambda _n: True
+            ),
             states=lambda: {"wiki": State("connected")},
             background=now,
         )
