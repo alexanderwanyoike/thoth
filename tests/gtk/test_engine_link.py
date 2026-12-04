@@ -654,4 +654,4 @@ def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
 def test_the_window_is_reached_only_once_it_is_drawn() -> None:
     app = main.Application(FakeConnection(), given())
     with pytest.raises(RuntimeError):
-        app._window()
+        app.window()

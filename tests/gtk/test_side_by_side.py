@@ -197,7 +197,7 @@ def app() -> tuple[App, FakeEngine]:
         window=lambda: stand_in.drawer,
         background=lambda work, done: stand_in.background(work, done),
         ask=lambda text: stand_in.ask(text),
-        restore=lambda session, past: stand_in._back_to(session, past),
+        restore=lambda session, past: stand_in.back_to(session, past),
     )
     stand_in.side = ConversationSide(stand_in)
     stand_in.entry_points = EntryPoints(stand_in)
