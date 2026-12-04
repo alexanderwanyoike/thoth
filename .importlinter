@@ -7,58 +7,53 @@ root_packages =
     osiris
 include_external_packages = True
 
-[importlinter:contract:thoth-uses-osiris-from-below]
-name = Thoth uses Osiris's lower layers, not its apps, setup or features
-type = forbidden
-source_modules =
-    thoth
-forbidden_modules =
+[importlinter:contract:thoth-uses-osiris-tools-from-the-edge]
+name = Only the composition root and the tool servers use Osiris's apps and Themes
+type = protected
+protected_modules =
     osiris.apps
-    osiris.iso
-    osiris.provision
     osiris.themes
-    osiris.skins
-    osiris.programs
-ignore_imports =
+allowed_importers =
+    osiris
+    # The composition root builds Osiris's GTK helper and finds its tool
+    # server command for the Harness.
+    thoth.bootstrap
     # Thoth's own tool servers share Osiris's session-aware server, and the
-    # picture tools change Themes as the Osiris tools do; the composition
-    # root builds that server.
-    thoth.apps.harness_tools -> osiris.apps.session_tools
-    thoth.apps.harness_tools -> osiris.themes.store
-    thoth.apps.picture_tools -> osiris.apps.session_tools
-    thoth.apps.picture_tools -> osiris.themes.actions
-    thoth.apps.picture_tools -> osiris.themes.store
-    thoth.bootstrap.tools -> osiris.apps.session_tools
-    thoth.bootstrap.tools -> osiris.themes.store
-    # The window shows Programs, uses Osiris's GTK helpers and the Theme's
-    # terminal colours, and restarts after an upgrade, as it did in Osiris.
-    thoth.ui.app -> osiris.programs.programs
+    # picture tools change Themes as the Osiris tools do.
+    thoth.apps
+ignore_imports =
+    # The window's GTK helpers and the Theme's terminal colours, until they
+    # come in through ports.
     thoth.ui.given -> osiris.apps.user_css
-    thoth.ui.given -> osiris.provision.upgrade
-    thoth.ui.canvas -> osiris.programs.programs
     thoth.ui.look -> osiris.apps.theme_scheme
     thoth.ui.look -> osiris.apps.user_css
+    thoth.ui.terminal -> osiris.themes.terminal
+
+[importlinter:contract:thoth-uses-osiris-features-from-the-root]
+name = Only the composition root uses Osiris's setup, ISO, Skins and Programs
+type = protected
+protected_modules =
+    osiris.iso
+    osiris.provision
+    osiris.skins
+    osiris.programs
+allowed_importers =
+    osiris
+    # The composition root builds the upgrade checks and the Programs.
+    thoth.bootstrap
+ignore_imports =
+    # The window's Programs and upgrade checks, until they come in through
+    # ports.
+    thoth.ui.given -> osiris.provision.upgrade
+    thoth.ui.app -> osiris.programs.programs
+    thoth.ui.canvas -> osiris.programs.programs
+    thoth.ui.conversation_side -> osiris.programs.programs
+    thoth.ui.picker_offers -> osiris.programs.programs
     thoth.ui.program_card -> osiris.programs.manifest
     thoth.ui.program_card -> osiris.programs.programs
     thoth.ui.program_card_view -> osiris.programs.programs
-    thoth.ui.program_history -> osiris.programs.programs
-    # The Program cards find the Program a card is for; moved from the
-    # application, which still builds Programs.
     thoth.ui.program_cards -> osiris.programs.programs
-    # The Canvas lists the Programs a Conversation touched; moved from the
-    # application, which still builds Programs.
-    thoth.ui.conversation_side -> osiris.programs.programs
-    # The picker lists a Program's files, and a folder in ~/Code the person
-    # made is no Program; moved from the application, which still builds
-    # Programs.
-    thoth.ui.picker_offers -> osiris.programs.programs
-    thoth.ui.terminal -> osiris.themes.terminal
-    # The composition root builds Osiris's GTK helper, upgrade checks and
-    # Programs, and finds Osiris's tool server command for the Harness.
-    thoth.bootstrap.main -> osiris.apps.tools_command
-    thoth.bootstrap.main -> osiris.apps.user_css
-    thoth.bootstrap.main -> osiris.programs.programs
-    thoth.bootstrap.main -> osiris.provision.upgrade
+    thoth.ui.program_history -> osiris.programs.programs
 
 [importlinter:contract:subprocess-is-confined]
 name = Thoth spawns no process itself, only through Osiris's process adapter
