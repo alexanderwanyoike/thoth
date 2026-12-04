@@ -446,8 +446,9 @@ def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> 
     assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
 
 
+@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
 def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
 ) -> None:
     chosen: list[object] = []
 
@@ -468,9 +469,20 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
     )
 
     app.past.ask_to_delete("ses_1", "Make a timer")
-    chosen[0](None, "delete")
+    chosen[0](None, response)
 
-    assert deleted == ["ses_1"]
+    assert deleted == gone
+
+
+def test_deleting_the_conversation_on_screen_leaves_a_new_one() -> None:
+    app = history_window(
+        SimpleNamespace(load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())))
+    )
+    app.conversation.asked("make a timer")
+
+    app.past.deleted("ses_1", on_screen=True)
+
+    assert app.conversation.turns == []
 
 
 def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
