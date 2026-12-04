@@ -97,8 +97,9 @@ class HarnessLog:
         )
 
     def _program_changes(self) -> Iterator[tuple[str, str]]:
-        """Each change to a Program, in order, with the session that made it:
-        an entry without a session is the latest named one's."""
+        """Each change to a Program, in order, with the session that made it.
+        An entry without a session belongs to the latest session named before
+        it."""
         session = ""
         for entry in self._entries():
             session = entry.get("session", session)
