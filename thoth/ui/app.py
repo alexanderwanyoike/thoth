@@ -29,9 +29,6 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from osiris.programs.programs import Programs
 
 from thoth.accounts import Accounts
-from thoth.connectors import (
-    State as ConnectorState,
-)
 from thoth.conversations import (
     AskingChange,
     Contexts,
@@ -53,10 +50,7 @@ from thoth.permissions import (
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
-from thoth.proposals import Proposal
-from thoth.saved_rules import SavedRule
 from thoth.settings import Models, save_models
-from thoth.skill_rules import SkillInfo
 from thoth.status import Status, status_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
@@ -74,8 +68,9 @@ from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.program_cards import ProgramCards
 from thoth.ui.program_history import ProgramHistory
-from thoth.ui.proposal_card import ProposalCard
+from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
+from thoth.ui.settings_data import SettingsData
 
 APP_ID = "dev.osiris.Harness"
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
@@ -140,6 +135,10 @@ class Application(Adw.Application):
         )
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
+        self.settings_data = SettingsData(self)
+        self.proposal_cards = ProposalCards(
+            given.skill_jobs, redraw=lambda: self._refresh()
+        )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -324,37 +323,6 @@ class Application(Adw.Application):
 
     def load_history(self) -> None:
         self.history.load()
-
-    def proposal_card(self, proposal: Proposal) -> Gtk.Widget:
-        decided = self.skill_jobs.decided(proposal.name)
-        return ProposalCard(
-            proposal, decided, on_keep=self.keep_skill, on_decline=self.decline_skill
-        )
-
-    def keep_skill(self, proposal: Proposal) -> None:
-        self.skill_jobs.keep(proposal)
-        self._refresh()
-
-    def decline_skill(self, proposal: Proposal) -> None:
-        self.skill_jobs.decline(proposal)
-        self._refresh()
-
-    def read_saved_rules(self) -> list[SavedRule]:
-        return self.permission_jobs.saved_rules.rules(self.saved)
-
-    def remove_saved_rule(self, rule: SavedRule) -> None:
-        self.permission_jobs.saved_rules.remove(self.saved, rule)
-
-    def read_skills(self) -> list[SkillInfo]:
-        """The skills a session where the Conversation runs can load."""
-        return self.skill_jobs.skills(self.skill_details, self.harness.directory)
-
-    def skill_origin(self, path: str) -> str:
-        return self.skill_jobs.origin(path, self.harness.directory)
-
-    def connector_states(self) -> dict[str, ConnectorState]:
-        """As the Engine finds each server for the Conversation on screen."""
-        return self.connector_jobs.states(self.servers, self.harness.directory)
 
     def offered(self, sign: str) -> list[Entry]:
         return self.picker_offers.offered(sign)

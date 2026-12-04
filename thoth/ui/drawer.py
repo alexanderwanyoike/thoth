@@ -362,7 +362,7 @@ class Drawer(Gtk.ApplicationWindow):
             ),
             may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
             may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
-            proposal_card=self.app.proposal_card,
+            proposal_card=self.app.proposal_cards.card,
         )
 
     def _place_widgets(self) -> None:

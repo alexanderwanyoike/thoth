@@ -149,7 +149,7 @@ def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -
     wiki = Connector("wiki", url="https://w.example/mcp")
     assert stand_in.connector_jobs.save(wiki)
     assert stand_in.connector_jobs.read() == [wiki]
-    assert stand_in.connector_states() == {"wiki": State("connected")}
+    assert stand_in.settings_data.connector_states() == {"wiki": State("connected")}
     assert asked_in == [project]
     assert stand_in.connector_jobs.remove("wiki")
     assert stand_in.connector_jobs.read() == []

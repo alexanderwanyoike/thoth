@@ -53,7 +53,7 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
         read=connector_jobs.read,
         save=connector_jobs.save,
         remove=connector_jobs.remove,
-        states=app.connector_states,
+        states=app.settings_data.connector_states,
         background=app.background,
         later=lambda seconds, then: GLib.timeout_add_seconds(
             seconds, lambda: then() or False
@@ -72,18 +72,18 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
         connectors, "connectors", "MCP", "network-server-symbolic"
     )
     skills = SkillsTab(
-        read=app.read_skills,
+        read=app.settings_data.read_skills,
         choice=app.skill_jobs.choice,
         choose=app.skill_jobs.choose,
-        origin=app.skill_origin,
+        origin=app.settings_data.skill_origin,
         background=app.background,
     )
     tabs.add_titled_with_icon(
         skills, "skills", "Skills", "applications-science-symbolic"
     )
     allowed = AllowedTab(
-        read=app.read_saved_rules,
-        remove=app.remove_saved_rule,
+        read=app.settings_data.read_saved_rules,
+        remove=app.settings_data.remove_saved_rule,
         project_name=lambda path: project_name(path, app.home),
         background=app.background,
     )
