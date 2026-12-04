@@ -186,10 +186,8 @@ class EngineReactions:
         conversation.proposed(proposed[-1] if proposed else [])
         worked_on = [c.program for c in changes if c.program]
         if worked_on:
-            harness, folder = (
-                self._host.harness,
-                self._host.home / CODE_DIR / worked_on[0],
-            )
+            harness = self._host.harness
+            folder = self._host.home / CODE_DIR / worked_on[0]
             self._host.background(
                 lambda: harness.worked_on(session, folder),
                 lambda _r: self._host.load_history(),
