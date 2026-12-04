@@ -16,6 +16,7 @@ from thoth.titles import title_of
 from thoth.ui.canvas_start import start_page
 from thoth.ui.canvas_toolbar import canvas_toolbar
 from thoth.ui.changes_page import changes_page
+from thoth.ui.code_file import CodeFile
 from thoth.ui.code_page import code_page
 from thoth.ui.group_header import group_header, tab_icon
 from thoth.ui.program_tree import ProgramTree
@@ -133,9 +134,7 @@ class Canvas(Gtk.Box):
         if tab not in self._pages:
             program, _ = self._programs[name]
             content, view = code_page(
-                program.source,
-                program.manifest.label,
-                relative,
+                CodeFile(program.source, program.manifest.label, relative),
                 text=self._read(program.source / relative),
                 scheme=self._scheme,
                 open_in_code=self._open_in_code,
