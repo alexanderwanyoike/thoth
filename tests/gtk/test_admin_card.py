@@ -7,6 +7,7 @@ from gi.repository import Gtk
 
 from thoth.admin import Request, request_of
 from thoth.ui.admin_card import AdminCard
+from thoth.ui.admin_presenter import admin_view
 
 from .conftest import find, texts, widgets
 
@@ -22,7 +23,9 @@ class Answers:
 
 def card(request: Request) -> tuple[AdminCard, Answers]:
     answers = Answers()
-    widget = AdminCard(request, on_allow=answers.allowed.append, on_deny=answers.deny)
+    widget = AdminCard(
+        admin_view(request), on_allow=answers.allowed.append, on_deny=answers.deny
+    )
     return widget, answers
 
 
@@ -91,8 +94,7 @@ def test_deny_refuses() -> None:
 
 def test_the_card_can_name_another_program_asking() -> None:
     widget = AdminCard(
-        request_of(("sudo", "-A", "true")),
-        asker="claude",
+        admin_view(request_of(("sudo", "-A", "true")), asker="claude"),
         on_allow=lambda _p: None,
         on_deny=lambda: None,
     )
