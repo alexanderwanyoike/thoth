@@ -10,6 +10,7 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 
 from thoth.skill_rules import SkillInfo
+from thoth.ui.config_not_kept import NOT_KEPT
 from thoth.ui.skills_presenter import CHOICES, SAID, SkillRow, skill_rows
 
 
@@ -76,10 +77,7 @@ class SkillsTab(Gtk.Box):
         if wanted == kept:
             return
         if not self._choose(picker.skill, wanted):
-            self._problem.set_text(
-                "Your opencode config has comments in it, so "
-                "Osiris leaves it for you to edit by hand."
-            )
+            self._problem.set_text(NOT_KEPT)
             self._problem.set_visible(True)
             # Back to what is kept; this notifies again and returns above.
             picker.set_selected(CHOICES.index(kept))

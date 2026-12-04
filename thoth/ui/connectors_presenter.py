@@ -57,11 +57,6 @@ NAME_TAKEN = "Osiris uses that name for its own tools; give this one another."
 INCOMPLETE = (
     "Give it a name, and the command that starts it or the web address it answers at."
 )
-#: Why a server could not be kept.
-NOT_KEPT = (
-    "Your opencode config has comments in it, so Osiris leaves it for you to "
-    "edit by hand."
-)
 
 
 def form_result(name: str, typed: str, *, editing: Connector | None) -> Connector | str:

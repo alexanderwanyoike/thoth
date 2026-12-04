@@ -11,8 +11,8 @@ from gi.repository import Adw, Gtk, Pango
 
 from thoth.accounts import SignIn, SignInState
 from thoth.connectors import Connector, State
+from thoth.ui.config_not_kept import NOT_KEPT
 from thoth.ui.connectors_presenter import (
-    NOT_KEPT,
     form_result,
     reach_of,
     settling,
