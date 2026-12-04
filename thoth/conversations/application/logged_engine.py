@@ -29,7 +29,8 @@ class LoggedEngine:
     from the asking threads and read on the Engine's, with single adds,
     discards and lookups only, so the set needs no lock. An event checked
     just before a delete may still be written just after the log forgets
-    the session; that window is one log write wide."""
+    the session; that window is one log write wide. While the Engine is asked
+    to delete a session, its events are not logged, even if it refuses."""
 
     def __init__(self, engine: Engine, log: Logs, ours: set[str]) -> None:
         self._engine = engine
