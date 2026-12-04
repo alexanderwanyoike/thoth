@@ -73,21 +73,32 @@ def _table(block: Table) -> Gtk.Widget:
     return grid
 
 
+def _rule() -> Gtk.Widget:
+    rule = Gtk.Box()
+    rule.add_css_class("harness-rule")
+    return rule
+
+
 def block_widget(block, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
-    if isinstance(block, Heading):
-        return _markup_label(block.markup, "harness-heading", f"level-{block.level}")
-    if isinstance(block, Paragraph):
-        return _markup_label(block.markup, "harness-paragraph")
-    if isinstance(block, Code):
-        return CodeView(block, scheme)
-    if isinstance(block, ListBlock):
-        return _list(block)
-    if isinstance(block, Quote):
-        return _markup_label(block.markup, "harness-quote")
-    if isinstance(block, Table):
-        return _table(block)
-    if isinstance(block, Rule):
-        rule = Gtk.Box()
-        rule.add_css_class("harness-rule")
-        return rule
-    return _markup_label(GLib.markup_escape_text(str(block)), "harness-paragraph")
+    match block:
+        case Heading():
+            widget = _markup_label(
+                block.markup, "harness-heading", f"level-{block.level}"
+            )
+        case Paragraph():
+            widget = _markup_label(block.markup, "harness-paragraph")
+        case Code():
+            widget = CodeView(block, scheme)
+        case ListBlock():
+            widget = _list(block)
+        case Quote():
+            widget = _markup_label(block.markup, "harness-quote")
+        case Table():
+            widget = _table(block)
+        case Rule():
+            widget = _rule()
+        case _:
+            widget = _markup_label(
+                GLib.markup_escape_text(str(block)), "harness-paragraph"
+            )
+    return widget
