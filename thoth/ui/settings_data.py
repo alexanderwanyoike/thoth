@@ -1,5 +1,5 @@
 """What the Settings tabs read and change for where the Conversation on
-screen runs: its skills, its connectors' states and the rules the Engine
+screen runs: its Skills, its connectors' states and the rules the Engine
 keeps."""
 
 from typing import Protocol
