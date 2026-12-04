@@ -77,3 +77,9 @@ class UnreadRecord(Protocol):
 
 class AskingReports(Protocol):
     def report(self, change: AskingChange) -> None: ...
+
+
+class Logs(Protocol):
+    """The Thoth log, as the logged Engine writes to it."""
+
+    def write(self, kind: str, **fields: object) -> None: ...
