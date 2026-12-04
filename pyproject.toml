@@ -108,8 +108,6 @@ explain_noqa_pattern = "# Why:"
 [tool.noqaexplain.extend_mapping_suffix]
 ".py" = ["noqa", "NOQA", "Noqa", "NoQA", "# mypy:", "type:", "pragma", "PRAGMA"]
 
-# Functions over the limit today are in complexipy-snapshot.json, so only new
-# or worse ones fail.
 [tool.complexipy]
 paths = ["thoth", "apps", "provision", "packaging"]
 max-complexity-allowed = 15
