@@ -99,6 +99,16 @@ def test_going_back_logs_the_files_put_back_and_the_questions_dropped() -> None:
     ]
 
 
+def test_going_back_where_the_files_cannot_be_put_back_is_logged() -> None:
+    log = Log()
+
+    GoBack(Harness(Revert((), restorable=False)), log).go_back("ses_1", "msg_1", 1)
+
+    assert log.written == [
+        ("could-not-go-back", {"session": "ses_1", "message": "msg_1"})
+    ]
+
+
 def test_going_back_brings_back_the_conversation_before_the_question() -> None:
     harness = Harness(Revert((), restorable=True))
 
