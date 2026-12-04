@@ -1,39 +1,35 @@
 """The admin password card: sudo, run by Osiris in this Conversation, asks for
 the administrator password (ADR 0018).
 
-What the command is and how it is labelled is decided in thoth/admin.py,
-where it is tested. The password goes from the entry to on_allow and nowhere
-else; the entry is emptied as it goes.
+What it says is decided in thoth/ui/admin_presenter.py. The password goes
+from the entry to on_allow and nowhere else; the entry is emptied as it
+goes.
 """
 
 from collections.abc import Callable
 
 from gi.repository import Gtk, Pango
 
-from thoth.admin import Request
+from thoth.ui.admin_presenter import AdminView, password_given
 
 
 class AdminCard(Gtk.Box):
     def __init__(
         self,
-        request: Request,
+        view: AdminView,
         *,
         on_allow: Callable[[str], None],
         on_deny: Callable[[], None],
-        asker: str = "Osiris",
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-admin")
         self._on_allow = on_allow
         self._on_deny = on_deny
-        whom = "" if request.user == "root" else f" as {request.user}"
-        heading = Gtk.Label(
-            label=f"{asker} needs your password to run{whom}:", xalign=0, wrap=True
-        )
+        heading = Gtk.Label(label=view.heading, xalign=0, wrap=True)
         heading.add_css_class("heading")
         self.append(heading)
         command = Gtk.Label(
-            label=request.shown,
+            label=view.command,
             xalign=0,
             wrap=True,
             selectable=True,
@@ -42,8 +38,8 @@ class AdminCard(Gtk.Box):
         command.add_css_class("monospace")
         command.add_css_class("harness-admin-command")
         self.append(command)
-        if request.note is not None:
-            note = Gtk.Label(label=request.note, xalign=0, wrap=True)
+        if view.note is not None:
+            note = Gtk.Label(label=view.note, xalign=0, wrap=True)
             note.add_css_class("harness-meta")
             self.append(note)
 
@@ -61,8 +57,8 @@ class AdminCard(Gtk.Box):
         self.append(actions)
 
     def _allow(self) -> None:
-        password = self.entry.get_text()
-        if not password:
+        password = password_given(self.entry.get_text())
+        if password is None:
             return
         self.entry.set_text("")
         self._on_allow(password)

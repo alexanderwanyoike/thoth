@@ -87,6 +87,7 @@ from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_card import AdminCard
+from thoth.ui.admin_presenter import admin_view
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
@@ -1053,7 +1054,7 @@ class Application(Adw.Application):
     def _show_admin_card(self, shown: admin.Show, conversation: Conversation) -> None:
         session, request = shown.session, shown.request
         card = AdminCard(
-            request,
+            admin_view(request),
             on_allow=lambda password: self.admin_answer(session, password),
             on_deny=lambda: self.admin_answer(session, None),
         )

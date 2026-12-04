@@ -18,6 +18,7 @@ from osiris.platform.processes import Processes
 
 from thoth import admin
 from thoth.ui.admin_card import AdminCard
+from thoth.ui.admin_presenter import admin_view
 
 
 class AdminDialog(Gtk.Window):
@@ -28,8 +29,7 @@ class AdminDialog(Gtk.Window):
         self._on_answer = on_answer
         self._answered = False
         card = AdminCard(
-            request,
-            asker=asker,
+            admin_view(request, asker=asker),
             on_allow=self._answer,
             on_deny=lambda: self._answer(None),
         )
