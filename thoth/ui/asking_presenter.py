@@ -38,8 +38,8 @@ class AskingPresenter:
         self._run(lambda: ask.ask(turn, text, references))
 
     def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
-        conversation, send_now = self._on_screen(), self._jobs.send_now
-        self._run(lambda: send_now.send_now(conversation, text, references))
+        conversation, queue = self._on_screen(), self._jobs.queue
+        self._run(lambda: queue.send_now(conversation, text, references))
 
     def take_back(self, message: str) -> str:
         """Take a waiting message back; its text, or nothing if it has gone."""
