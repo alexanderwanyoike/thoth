@@ -48,9 +48,30 @@ def test_a_declined_proposal_writes_nothing_and_the_choice_is_logged() -> None:
 def test_a_proposal_decided_before_shows_what_was_chosen_not_the_buttons() -> None:
     from gi.repository import Gtk
 
-    from .conftest import widgets
+    from .conftest import texts, widgets
 
     stand_in, _engine = app()
     stand_in.proposal_cards.keep(TIDY)
     card = stand_in.proposal_cards.card(TIDY)
     assert not [w for w in widgets(card) if isinstance(w, Gtk.Button)]
+    assert "Kept among your skills" in texts(card)
+
+
+def test_each_button_on_a_proposals_card_does_what_it_says() -> None:
+    from gi.repository import Gtk
+
+    from .conftest import widgets
+
+    def press(label: str) -> dict[str, bool]:
+        stand_in, _engine = app()
+        card = stand_in.proposal_cards.card(TIDY)
+        button = next(
+            w
+            for w in widgets(card)
+            if isinstance(w, Gtk.Button) and w.get_label() == label
+        )
+        button.emit("clicked")
+        return stand_in.log.decided()
+
+    assert press("Keep it") == {"tidy-imports": True}
+    assert press("No thanks") == {"tidy-imports": False}
