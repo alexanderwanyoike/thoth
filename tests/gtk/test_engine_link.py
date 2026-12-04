@@ -74,31 +74,40 @@ from .conftest import settle
 HOME = Path("/home/tester")
 
 
-def given(
-    harness: object | None = None,
-    hearing: object | None = None,
-    reports: object | None = None,
-    skill_jobs: object | None = None,
-    program_reports: object | None = None,
-    extension: object | None = None,
-    asking_reports: object | None = None,
-    going_back: object | None = None,
-    history_jobs: object | None = None,
-    turn_auto_mode: object | None = None,
-    permission_jobs: object | None = None,
-) -> Given:
-    """What the composition root gives the window, with fakes."""
+#: The parts of what the composition root gives that a test may replace.
+FAKEABLE = frozenset(
+    {
+        "harness",
+        "hearing",
+        "reports",
+        "skill_jobs",
+        "program_reports",
+        "extension",
+        "asking_reports",
+        "going_back",
+        "history_jobs",
+        "turn_auto_mode",
+        "permission_jobs",
+    }
+)
+
+
+def given(**fakes: object) -> Given:
+    """What the composition root gives the window, with fakes; ``fakes``
+    replace the parts of the same names."""
+    unknown = set(fakes) - FAKEABLE
+    assert not unknown, f"no part called {unknown}"
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / "log.jsonl")
     not_connected = NotConnected()
-    harness = harness or Harness(
+    harness = fakes.get("harness") or Harness(
         not_connected.engine,
         directory=HOME,
         policy=asking_the_person(log),
         connected=False,
     )
-    reports = reports or MainLoopReports()
-    asking = asking_reports or MainLoopReports()
+    reports = fakes.get("reports") or MainLoopReports()
+    asking = fakes.get("asking_reports") or MainLoopReports()
     unread = Unread(UnreadFile(files, HOME))
     setting = AutoModeFile(files, HOME)
     return Given(
@@ -110,13 +119,13 @@ def given(
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
         admin_call_of=DBusAdminCall,
-        permission_jobs=permission_jobs
+        permission_jobs=fakes.get("permission_jobs")
         or PermissionJobs(
             approval=AnswerApproval(harness, log),
             form=AnswerForm(harness),
             saved_rules=SavedRuleJobs(log),
         ),
-        turn_auto_mode=turn_auto_mode
+        turn_auto_mode=fakes.get("turn_auto_mode")
         or TurnAutoMode(
             setting,
             harness,
@@ -128,8 +137,8 @@ def given(
         harness=harness,
         not_connected=not_connected,
         reports=reports,
-        hearing=hearing or Hearing(harness, reports),
-        skill_jobs=skill_jobs
+        hearing=fakes.get("hearing") or Hearing(harness, reports),
+        skill_jobs=fakes.get("skill_jobs")
         or SkillJobs(
             EngineConfigFile(files, HOME),
             FileSkillShelf(files, HOME),
@@ -138,11 +147,11 @@ def given(
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
-        program_reports=program_reports or MainLoopReports(),
+        program_reports=fakes.get("program_reports") or MainLoopReports(),
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
         ),
-        extension=extension or CinnamonExtension(lambda: None),
+        extension=fakes.get("extension") or CinnamonExtension(lambda: None),
         asking_jobs=AskingJobs(
             ask=Ask(harness, asking),
             queue=Queue(harness, asking),
@@ -150,7 +159,7 @@ def given(
             take_back=TakeBack(harness),
             stop=Stop(harness),
         ),
-        history_jobs=history_jobs
+        history_jobs=fakes.get("history_jobs")
         or HistoryJobs(
             load=LoadHistory(harness, log, files.exists, HOME),
             open=OpenPast(harness, unread),
@@ -161,7 +170,7 @@ def given(
         changes=ShowChanges(
             SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
         ),
-        going_back=going_back or GoBack(harness, log),
+        going_back=fakes.get("going_back") or GoBack(harness, log),
     )
 
 
