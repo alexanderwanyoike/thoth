@@ -16,6 +16,7 @@ from osiris.platform import (
 )
 
 from thoth.engine import (
+    Action,
     Answered,
     Choice,
     Delivered,
@@ -458,6 +459,48 @@ class TestEvents:
         assert self.events(started, called) == [
             ToolCalled(SESSION, "c1", {"path": "/etc/hostname"}, False, "read")
         ]
+
+    @pytest.mark.parametrize(
+        ("tool", "action"),
+        [
+            ("bash", Action.COMMAND),
+            ("shell", Action.COMMAND),
+            ("apply_patch", Action.EDIT),
+            ("write", Action.EDIT),
+            ("patch", Action.EDIT),
+            ("glob", Action.FIND),
+            ("osiris_apply_theme", "osiris_apply_theme"),
+        ],
+    )
+    def test_a_tool_is_named_as_osiris_names_its_action(
+        self, tool: str, action: str
+    ) -> None:
+        """Osiris owns the action names (ADR 0021): opencode's 1.x and 2.0
+        names, and its several edit tools, become one action each, while
+        Osiris's own tools keep theirs."""
+        started = {
+            "type": "session.tool.input.started",
+            "data": {"sessionID": SESSION, "id": "c1", "name": tool},
+        }
+        called = {
+            "type": "session.tool.called",
+            "data": {"sessionID": SESSION, "id": "c1", "input": {}, "executed": False},
+        }
+        asked = {
+            "type": "permission.asked",
+            "data": {
+                "id": "per_1",
+                "sessionID": SESSION,
+                "action": tool,
+                "resources": [],
+            },
+        }
+
+        [call, request] = self.events(started, called, asked)
+
+        assert isinstance(call, ToolCalled)
+        assert isinstance(request, ToolRequested)
+        assert (call.name, request.action) == (action, action)
 
     def test_a_permission_names_the_tool_call_it_is_for(self) -> None:
         """As opencode 2.2.4 does: ``source.id`` is the call's id."""
