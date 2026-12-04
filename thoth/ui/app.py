@@ -72,6 +72,7 @@ from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
+from thoth.ui.upgrade_restart import UpgradeRestart
 
 APP_ID = "dev.osiris.Harness"
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
@@ -164,7 +165,7 @@ class Application(Adw.Application):
         self.engine_reached = False
         self.problem = "Starting the Engine..."
         self.placement = Placement(lambda: self.drawer, given.extension)
-        self.upgrades = given.upgrades
+        self.upgrade_restart = UpgradeRestart(self, given.upgrades)
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
@@ -184,21 +185,7 @@ class Application(Adw.Application):
         self.drawer = Drawer(self)
         self.drawer.refresh()
         threading.Thread(target=self._listen, daemon=True).start()
-        GLib.timeout_add_seconds(UPGRADE_POLL, self._restart_if_upgraded)
-
-    def _restart_if_upgraded(self) -> bool:
-        """Quit once Osiris or Thoth is upgraded under it and nothing is under
-        way; D-Bus starts the new code on the next Super+A."""
-        in_use = (
-            self.open
-            or self.conversation.busy
-            or bool(self.backgrounded)
-            or self.program_jobs.any_busy()
-        )
-        if not any(each.restart_due(in_use=in_use) for each in self.upgrades):
-            return GLib.SOURCE_CONTINUE
-        self.quit()
-        return GLib.SOURCE_REMOVE
+        GLib.timeout_add_seconds(UPGRADE_POLL, self.upgrade_restart.check)
 
     def do_activate(self):
         self.toggle()
