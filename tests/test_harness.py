@@ -295,9 +295,11 @@ def test_an_action_outside_the_tier_waits_for_the_person() -> None:
     subject, engine, files = harness()
     subject.ask("tidy up")
     decision = subject.handle(
-        ToolRequested("ses_1", "per_1", "bash", ("ls",), "call_1", ("ls *",))
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls",), "call_1", ("ls *",))
     )
-    assert decision == Asking("ses_1", "per_1", "bash", ("ls",), "call_1", ("ls *",))
+    assert decision == Asking(
+        "ses_1", "per_1", Action.COMMAND, ("ls",), "call_1", ("ls *",)
+    )
     assert engine.replies == []
     assert entries(files)[-1]["kind"] == "asked"
 
@@ -519,7 +521,7 @@ def test_a_new_model_mid_conversation_switches_the_open_session() -> None:
         ("edit", ("Code/pomodoro/main.py", ".bashrc")),
         (Action.OUTSIDE_FOLDER, ("/etc/*",)),
         ("edit", ("Code/pomodoro-evil/main.py",)),
-        ("bash", ("Code/pomodoro",)),
+        (Action.COMMAND, ("Code/pomodoro",)),
     ],
 )
 def test_files_are_asked_about_wherever_the_engine_asks(
@@ -880,12 +882,16 @@ def test_once_auto_mode_is_on_nothing_waits() -> None:
     allowed = [False]
     subject, engine, _ = harness(allowed=allowed)
     subject.ask("what is in /etc")
-    asked = subject.handle(ToolRequested("ses_1", "per_1", "bash", ("ls /etc",)))
+    asked = subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",))
+    )
     allowed[0] = True
-    decision = subject.handle(ToolRequested("ses_1", "per_2", "bash", ("ls /etc",)))
+    decision = subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /etc",))
+    )
     assert isinstance(asked, Asking)
     assert engine.replies == [("ses_1", "per_2", Reply.ONCE, "")]
-    assert decision == Allowed("ses_1", "bash", ("ls /etc",))
+    assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",))
 
 
 def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
@@ -893,8 +899,8 @@ def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
     allowed = [False]
     subject, engine, _ = harness(allowed=allowed)
     subject.ask("what is in /etc")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("ls /etc",), "c1"))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("ls /usr",), "c2"))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "c1"))
+    subject.handle(ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /usr",), "c2"))
     allowed[0] = True
     decisions = subject.allow_waiting()
     assert engine.replies == [
@@ -902,8 +908,8 @@ def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
         ("ses_1", "per_2", Reply.ONCE, ""),
     ]
     assert decisions == [
-        Allowed("ses_1", "bash", ("ls /etc",), "c1"),
-        Allowed("ses_1", "bash", ("ls /usr",), "c2"),
+        Allowed("ses_1", Action.COMMAND, ("ls /etc",), "c1"),
+        Allowed("ses_1", Action.COMMAND, ("ls /usr",), "c2"),
     ]
     assert subject.allow_waiting() == []
 
@@ -953,22 +959,30 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
 def test_a_session_whose_last_command_did_not_run_sudo_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
-    subject.handle(ToolRequested("ses_1", "per_2", "bash", ("pseudocode --help",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
+    subject.handle(
+        ToolRequested("ses_1", "per_2", Action.COMMAND, ("pseudocode --help",))
+    )
     assert subject.running_sudo() is None
 
 
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     assert subject.running_sudo() is None
 
 
 def test_a_session_that_has_finished_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask("install cowsay")
-    subject.handle(ToolRequested("ses_1", "per_1", "bash", ("sudo pacman -S cowsay",)))
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+    )
     subject.handle(Finished("ses_1"))
     assert subject.running_sudo() is None
 
