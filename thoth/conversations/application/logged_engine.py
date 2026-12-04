@@ -131,7 +131,7 @@ class LoggedEngine:
         self._ours.discard(session)
         try:
             self._engine.delete(session)
-        except HttpError:
+        except BaseException:
             if mine:
                 self._ours.add(session)
             raise
