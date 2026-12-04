@@ -97,6 +97,13 @@ class Turn:
             )
         object.__setattr__(self, "state", to)
 
+    @property
+    def waits_for_person(self) -> bool:
+        """An approval, form or admin password card is open on it."""
+        return any(
+            card is not None for card in (self.asking, self.held, self.form, self.admin)
+        )
+
     def not_sent(self, error: str) -> None:
         """The Engine refused the question, maybe after it took it and
         began (the send timed out), so a card it opened stays for the
@@ -178,11 +185,8 @@ class Conversation:
 
     @property
     def waits_for_person(self) -> bool:
-        """An approval, admin password or form card is open on its latest answer."""
-        if not self.turns:
-            return False
-        turn = self.turns[-1]
-        return any(w is not None for w in (turn.asking, turn.admin, turn.form))
+        """A card is open on its latest answer."""
+        return bool(self.turns) and self.turns[-1].waits_for_person
 
     def model_label(self, default: ModelRef | None) -> str:
         """The model in play: the last that answered, else the one chosen."""
