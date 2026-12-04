@@ -720,7 +720,7 @@ def test_the_rail_has_a_tick_per_question_and_a_click_scrolls_to_it() -> None:
     window.refresh()
     settle()
     assert len(marks(window.transcript.rail)) == 3
-    window.rail_jump(0)
+    window.transcript.rail._on_jump(0)
     settle()
     assert window.transcript.scroller.get_vadjustment().get_value() == 0
 
