@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, HistoryJobs, HistoryRead
-from thoth.engine import Past
+from thoth.engine import Past, PastTurn
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
 from thoth.status import Status
@@ -87,7 +87,7 @@ class PastConversations:
     def ask_to_delete(self, session: str, title: str) -> None:
         dialog = deleting_dialog(deleting_view(title))
 
-        def chosen(_dialog, response: str) -> None:
+        def chosen(_dialog: object, response: str) -> None:
             if response != "delete":
                 return
             delete, on_screen = self._jobs.delete, session == self._host.session
@@ -122,7 +122,7 @@ class PastConversations:
             self._host.drawer.clear()
             self._host.drawer.refresh()
 
-        def opened(past) -> None:
+        def opened(past: list[PastTurn]) -> None:
             if live is None:
                 self._host.conversation = self.restored(session, past)
                 self._host.drawer.clear()
@@ -146,7 +146,7 @@ class PastConversations:
 
         self._host.background(heard, lambda _result: None)
 
-    def restored(self, session: str, past) -> Conversation:
+    def restored(self, session: str, past: list[PastTurn]) -> Conversation:
         """A past Conversation with its tokens and Program cards, which
         the Engine's history does not carry and the log does."""
         log = self._host.log
