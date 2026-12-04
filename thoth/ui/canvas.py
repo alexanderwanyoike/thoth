@@ -13,6 +13,8 @@ from osiris.programs.programs import Program
 from thoth.engine import FileChange
 from thoth.panels import Kind, Panels, Tab
 from thoth.titles import title_of
+from thoth.ui.canvas_start import start_page
+from thoth.ui.canvas_toolbar import canvas_toolbar
 from thoth.ui.changes_page import changes_page
 from thoth.ui.code_page import code_page
 from thoth.ui.group_header import group_header, tab_icon
@@ -70,31 +72,17 @@ class Canvas(Gtk.Box):
         self._conversation: str | None = None
         self._changes: dict[str | None, dict[str, tuple[Any, Any]]] = {}
         self.tree = ProgramTree(self.open_file)
-        self.toolbar = Gtk.Box(spacing=4, halign=Gtk.Align.END)
-        self.toolbar.add_css_class("harness-canvas-toolbar")
-        files = Gtk.Button(icon_name="folder-symbolic", tooltip_text="Files")
-        files.add_css_class("flat")
-        files.connect("clicked", lambda _b: self.show_files())
-        self.toolbar.append(files)
-        changes = Gtk.Button(
-            icon_name="osiris-changes-symbolic", tooltip_text="Changes"
+        self.toolbar = canvas_toolbar(
+            files=self.show_files,
+            changes=on_changes,
+            terminal=self.open_terminal,
+            browser=self.show_browser,
         )
-        changes.add_css_class("flat")
-        changes.connect("clicked", lambda _b: on_changes())
-        self.toolbar.append(changes)
-        shell = Gtk.Button(
-            icon_name="utilities-terminal-symbolic", tooltip_text="Terminal"
-        )
-        shell.add_css_class("flat")
-        shell.connect("clicked", lambda _b: self.open_terminal())
-        self.toolbar.append(shell)
-        globe = Gtk.Button(icon_name="web-browser-symbolic", tooltip_text="Browser")
-        globe.add_css_class("flat")
-        globe.connect("clicked", lambda _b: self.show_browser())
-        self.toolbar.append(globe)
         self._tiles = Gtk.Box(vexpand=True, hexpand=True)
         self._paneds: list[Gtk.Paned] = []
-        self._start = self._start_page()
+        self._start = start_page(
+            terminal=self.open_terminal, page=lambda: self.open_page("")
+        )
         self.append(self._tiles)
         self._tile()
 
@@ -333,31 +321,6 @@ class Canvas(Gtk.Box):
             self._tiles.remove(child)
         shown = [self._groups[group.kind] for group in self.panels.groups]
         self._tiles.append(self._side_by_side(shown) if shown else self._start)
-
-    def _start_page(self) -> Gtk.Widget:
-        """With nothing open: what can be, and two ways to start."""
-        start = Adw.StatusPage(
-            icon_name="view-dual-symbolic",
-            title="Nothing open yet",
-            description="Files, changes, terminals and pages open "
-            "here, from the toolbar or as Osiris works.",
-            vexpand=True,
-            hexpand=True,
-        )
-        start.add_css_class("compact")
-        start.add_css_class("harness-canvas-start")
-        start.add_css_class("harness-canvas-group")
-        ways = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-        for label, act in (
-            ("Open a terminal", self.open_terminal),
-            ("Open a page", lambda: self.open_page("")),
-        ):
-            button = Gtk.Button(label=label)
-            button.add_css_class("pill")
-            button.connect("clicked", lambda _b, a=act: a())
-            ways.append(button)
-        start.set_child(ways)
-        return start
 
     def _side_by_side(self, shown: list[Gtk.Widget]) -> Gtk.Widget:
         if len(shown) == 1:
