@@ -224,7 +224,10 @@ today.
 
   A contract names the modules a rule is for, or the modules that may import
   a package, so it needs no list of exceptions. Thoth may reach `subprocess`
-  and `http` only through Osiris's adapters, which import them themselves.
+  and `http` only through Osiris's adapters, which import them themselves;
+  Osiris's own contracts keep the rest of Osiris from importing them. Where a
+  part may use some of Osiris, a second contract follows every chain from it,
+  so what it may use cannot lead it further.
 - **Checks over every folder:** ruff, ruff format, mypy strict, vulture and
   pytest with coverage. No folder is excluded.
 - **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
