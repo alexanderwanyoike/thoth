@@ -10,6 +10,7 @@ from thoth.accounts import ModelInfo
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
+from thoth.conversations import LoggedEngine
 from thoth.engine import ModelRef
 from thoth.harness import Harness
 from thoth.log import Change
@@ -45,7 +46,9 @@ class Panel:
 def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> None:
     stand_in, engine = app()
     project = HOME / "Code" / "timer"
-    stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
+    stand_in.harness = Harness(
+        LoggedEngine(engine, stand_in.log, set()), stand_in.log, GPT, directory=project
+    )
     stand_in.harness.ask("make it calm")
     stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()

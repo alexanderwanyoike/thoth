@@ -1,12 +1,11 @@
-"""The Harness: its Conversations, logged, on whichever Engine it is given."""
+"""The Harness: its Conversations, on whichever Engine it is given."""
 
 from __future__ import annotations
 
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
-from dataclasses import asdict
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -14,7 +13,6 @@ from osiris.platform import HttpError
 from thoth.admin import Request
 from thoth.engine import (
     Action,
-    Answered,
     Engine,
     Event,
     Failed,
@@ -122,7 +120,6 @@ class Harness:
                 session = self._session = self._engine.start(self._model, directory)
                 self._engine.rename(session, title_of(text))
             self._running[session] = directory
-            self._log.write("sent", session=session, text=text)
             return self._engine.send(session, text, references)
 
     @contextmanager
@@ -145,7 +142,6 @@ class Harness:
         if session is not None and working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
-            self._log.write("cut-in", session=session)
         return message
 
     def withdraw(self, message: str) -> None:
@@ -153,7 +149,6 @@ class Harness:
         if self._session is None:
             return
         self._engine.withdraw(self._session, message)
-        self._log.write("withdrawn", session=self._session, message=message)
 
     @property
     def session(self) -> str | None:
@@ -235,10 +230,8 @@ class Harness:
         self._engine.archive(session)
 
     def delete(self, session: str) -> None:
-        """Erase a Conversation from the Engine and the Harness log; what it did
-        stays done (CONTEXT.md)."""
+        """Erase a Conversation; what it did stays done (CONTEXT.md)."""
         self._engine.delete(session)
-        self._log.forget(session)
         self._running.pop(session, None)
         if session == self._session:
             self.new_conversation()
@@ -326,14 +319,11 @@ class Harness:
         )
 
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        """Answer a request; one the Engine cannot take is logged, so a single
+        """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
-        try:
+        # The logged Engine has logged it before raising it on.
+        with suppress(HttpError):
             self._engine.reply(session, request, answer, message)
-        except HttpError as error:
-            self._log.write(
-                "reply-failed", session=session, request=request, error=str(error)
-            )
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -376,25 +366,12 @@ class Harness:
         try:
             self._engine.answer_form(session, form, answers)
         except HttpError as error:
-            self._log.write(
-                "form-answer-failed", session=session, form=form, error=str(error)
-            )
             return str(error)
-        self._log.write(
-            "form-answered", session=session, form=form, answers=dict(answers)
-        )
         return None
 
     def _called(self, event: ToolCalled) -> None:
-        """Log a tool call; a command is noted even if the Engine's rules ran
-        it without asking, so its sudo finds its session."""
-        self._log.write(
-            "tool",
-            session=event.session,
-            call=event.call,
-            input=event.input,
-            executed=event.executed,
-        )
+        """A command is noted even if the Engine's rules ran it without
+        asking, so its sudo finds its session."""
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
 
@@ -429,7 +406,7 @@ class Harness:
             self.restart_tools()
 
     def handle(self, event: Event) -> Event | Decision | None:
-        """Log what the Engine reports and apply policy; the event is passed on.
+        """Apply policy to what the Engine reports; the event is passed on.
 
         None for another program's session: the Engine's stream carries them all.
         """
@@ -437,21 +414,8 @@ class Harness:
             return None
         self._ended(event)
         match event:
-            case Answered(session, model, tokens, cost):
-                self._log.write(
-                    "answered",
-                    session=session,
-                    provider=model.provider,
-                    model=model.model,
-                    tokens=asdict(tokens),
-                    cost=cost,
-                )
             case ToolCalled():
                 self._called(event)
             case ToolRequested():
                 return self._requested(event)
-            case Failed(session, message):
-                self._log.write("failed", session=session, message=message)
-            case Stopped(session):
-                self._log.write("stopped", session=session)
         return event

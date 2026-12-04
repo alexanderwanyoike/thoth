@@ -8,8 +8,7 @@ from collections.abc import Iterator
 import pytest
 from osiris.platform import FakeFileSystem
 
-from tests.test_harness import HOME, NOON
-from tests.test_logged_engine import Streaming
+from tests.test_harness import HOME, NOON, FakeEngine as Recording
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.conversations import LoggedEngine
 from thoth.engine import Engine, Stopped
@@ -124,7 +123,7 @@ def test_each_connect_gives_the_harness_the_engine_logged() -> None:
     after the Engine's service restarts."""
     files, harness = FakeFileSystem(), FakeHarness()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    first, second = Streaming(), Streaming()
+    first, second = Recording(), Recording()
     connects = iter(
         [
             Connected(engine=first, accounts=object(), pid=1),
@@ -148,10 +147,10 @@ def test_the_events_of_a_session_sent_on_before_a_reconnect_are_logged() -> None
     """A service that ran on keeps answering across the reconnect."""
     files, harness = FakeFileSystem(), FakeHarness()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    after = Streaming(stream=[Stopped("ses_1")])
+    after = Recording(stream=[Stopped("ses_1")])
     connects = iter(
         [
-            Connected(engine=Streaming(), accounts=object(), pid=1),
+            Connected(engine=Recording(), accounts=object(), pid=1),
             Connected(engine=after, accounts=object(), pid=1, restarted=False),
         ]
     )
@@ -173,8 +172,8 @@ def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> N
     """Thoth ADR 0005: the Harness is built first and holds the question."""
     files = FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    harness = Harness(Streaming(), log, directory=HOME, connected=False)
-    engine = Streaming()
+    harness = Harness(Recording(), log, directory=HOME, connected=False)
+    engine = Recording()
     connection = EngineConnection(
         lambda: Connected(engine=engine, accounts=object(), pid=1),
         wait=lambda: None,

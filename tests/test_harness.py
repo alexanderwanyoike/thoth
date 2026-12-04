@@ -15,6 +15,7 @@ import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
 from thoth.admin import Request
+from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
     Answered,
@@ -82,6 +83,7 @@ class FakeEngine:
     unloaded: set[Path] = field(default_factory=set)
     past: list[PastTurn] = field(default_factory=list)
     referenced: list[tuple[str, tuple[Reference, ...]]] = field(default_factory=list)
+    stream: list[Event] = field(default_factory=list)
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -102,7 +104,7 @@ class FakeEngine:
         self.withdrawn.append((session, message))
 
     def events(self) -> Iterator[Event]:
-        return iter(())
+        return iter(self.stream)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         self.replies.append((session, request, answer, message))
@@ -172,7 +174,7 @@ def harness(
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(
-        engine,
+        LoggedEngine(engine, log, set()),
         log,
         model,
         directory=HOME,
@@ -243,23 +245,6 @@ def test_what_is_sent_is_logged_with_the_time() -> None:
     ]
 
 
-def test_an_answer_is_logged_with_the_model_that_gave_it() -> None:
-    subject, _, files = harness()
-    subject.ask("hello")
-    subject.handle(Answered("ses_1", GPT, TOKENS, cost=0.0))
-    entry = entries(files)[-1]
-    assert entry["kind"] == "answered"
-    assert entry["provider"] == "openai"
-    assert entry["model"] == "gpt-5.5"
-    assert entry["tokens"] == {
-        "input": 10,
-        "output": 4,
-        "reasoning": 2,
-        "cache_read": 0,
-        "cache_write": 0,
-    }
-
-
 def test_an_action_without_a_tier_is_held_and_logged_as_asked() -> None:
     subject, engine, files = harness()
     subject.ask("hello")
@@ -326,9 +311,11 @@ def test_allowing_once_runs_the_action_and_is_logged() -> None:
 
 def test_a_card_answered_leaves_the_tokens_spent_readable() -> None:
     """Reopening the Conversation adds up its tokens from the log."""
-    subject, _, files = asked_to_list_etc()
+    subject, engine, files = asked_to_list_etc()
     subject.answer("ses_1", "per_1", Answer.ONCE)
-    subject.handle(Answered("ses_1", GPT, TOKENS, cost=0.0))
+    engine.stream = [Answered("ses_1", GPT, TOKENS, cost=0.0)]
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    list(LoggedEngine(engine, log, {"ses_1"}).events())
     assert HarnessLog(files, HOME / LOG_FILE).tokens_spent("ses_1") == 16
 
 
@@ -436,25 +423,6 @@ def test_a_denial_tells_the_model_the_person_said_no() -> None:
     assert "cannot run commands" not in REFUSED
 
 
-def test_every_tool_call_is_logged_even_one_that_never_asked() -> None:
-    subject, _, files = harness()
-    subject.ask("hello")
-    subject.handle(ToolCalled("ses_1", "call_1", {"query": "x"}, executed=True))
-    entry = entries(files)[-1]
-    assert entry["kind"] == "tool"
-    assert entry["input"] == {"query": "x"}
-    assert entry["executed"] is True
-
-
-def test_a_failure_is_logged_with_its_reason() -> None:
-    subject, _, files = harness()
-    subject.ask("hello")
-    subject.handle(Failed("ses_1", "no account connected"))
-    entry = entries(files)[-1]
-    assert entry["kind"] == "failed"
-    assert entry["message"] == "no account connected"
-
-
 def test_streamed_text_is_passed_on_but_not_logged_piece_by_piece() -> None:
     subject, _, files = harness()
     subject.ask("hello")
@@ -463,13 +431,11 @@ def test_streamed_text_is_passed_on_but_not_logged_piece_by_piece() -> None:
     assert [entry["kind"] for entry in entries(files)] == ["sent"]
 
 
-def test_stopping_interrupts_the_conversation_and_is_logged() -> None:
-    subject, engine, files = harness()
+def test_stopping_interrupts_the_conversation() -> None:
+    subject, engine, _ = harness()
     subject.ask("hello")
     subject.stop()
     assert engine.stopped == ["ses_1"]
-    subject.handle(Stopped("ses_1"))
-    assert [entry["kind"] for entry in entries(files)] == ["sent", "stopped"]
 
 
 def test_stopping_before_anything_was_asked_does_nothing() -> None:

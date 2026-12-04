@@ -4,8 +4,7 @@ any Engine, so a new Engine is logged with no code of its own."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from collections.abc import Callable
 
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
@@ -27,16 +26,8 @@ from thoth.engine import (
 from thoth.log import LOG_FILE, HarnessLog
 
 
-@dataclass
-class Streaming(FakeEngine):
-    stream: list[Event] = field(default_factory=list)
-
-    def events(self) -> Iterator[Event]:
-        return iter(self.stream)
-
-
-def logged() -> tuple[LoggedEngine, Streaming, FakeFileSystem]:
-    engine, files = Streaming(), FakeFileSystem()
+def logged() -> tuple[LoggedEngine, FakeEngine, FakeFileSystem]:
+    engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     return LoggedEngine(engine, log, set()), engine, files
 
