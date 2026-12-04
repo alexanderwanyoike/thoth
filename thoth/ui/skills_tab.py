@@ -1,8 +1,8 @@
 """The Skills tab (#154): each skill the Engine can load, where it came from,
 what it says, and whether Osiris may use it.
 
-Where a skill came from and how a choice is kept are decided in
-thoth/skill_rules.py; this draws them and passes on a choice.
+What each row says is decided in thoth/ui/skills_presenter.py; this draws
+it and passes on a choice.
 """
 
 from collections.abc import Callable
@@ -10,10 +10,8 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 
 from thoth.skill_rules import SkillInfo
-
-#: The choices for a skill, in the order offered, and how each is said.
-CHOICES = ["on", "ask", "off"]
-SAID = {"on": "On", "ask": "Ask first", "off": "Off"}
+from thoth.ui.config_not_kept import NOT_KEPT
+from thoth.ui.skills_presenter import CHOICES, SAID, SkillRow, skill_rows
 
 
 class SkillsTab(Gtk.Box):
@@ -46,13 +44,12 @@ class SkillsTab(Gtk.Box):
 
     def _show(self, skills: list[SkillInfo]) -> None:
         self._list.remove_all()
-        for skill in skills:
-            self._list.append(self._row(skill))
+        for row in skill_rows(skills, origin=self._origin, choice=self._choice):
+            self._list.append(self._row(row))
 
-    def _row(self, skill: SkillInfo) -> Gtk.Widget:
-        about = " · ".join(filter(None, (self._origin(skill.path), skill.description)))
+    def _row(self, skill: SkillRow) -> Gtk.Widget:
         row = Adw.ExpanderRow(
-            title=skill.name, subtitle=about, use_markup=False, subtitle_lines=2
+            title=skill.name, subtitle=skill.about, use_markup=False, subtitle_lines=2
         )
         says = Gtk.Label(
             label=skill.content,
@@ -69,7 +66,7 @@ class SkillsTab(Gtk.Box):
         picker = Gtk.DropDown.new_from_strings([SAID[c] for c in CHOICES])
         picker.set_valign(Gtk.Align.CENTER)
         picker.skill = skill.id
-        picker.set_selected(CHOICES.index(self._choice(skill.id)))
+        picker.set_selected(skill.chosen)
         picker.connect("notify::selected", self._chosen)
         row.add_suffix(picker)
         return row
@@ -80,10 +77,7 @@ class SkillsTab(Gtk.Box):
         if wanted == kept:
             return
         if not self._choose(picker.skill, wanted):
-            self._problem.set_text(
-                "Your opencode config has comments in it, so "
-                "Osiris leaves it for you to edit by hand."
-            )
+            self._problem.set_text(NOT_KEPT)
             self._problem.set_visible(True)
             # Back to what is kept; this notifies again and returns above.
             picker.set_selected(CHOICES.index(kept))
