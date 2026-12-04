@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk, WebKit
 
+from thoth.ui.flat_button import flat_button
 from thoth.web import address
 
 
@@ -26,10 +27,7 @@ class Page(Gtk.Box):
             ("go-next-symbolic", "Forward", self.view.go_forward),
             ("view-refresh-symbolic", "Reload", self.view.reload),
         ):
-            button = Gtk.Button(icon_name=icon, tooltip_text=tip)
-            button.add_css_class("flat")
-            button.connect("clicked", lambda _b, a=act: a())
-            bar.append(button)
+            bar.append(flat_button(icon, tip, act))
         bar.append(self._entry)
         start = Adw.StatusPage(
             icon_name="web-browser-symbolic",
