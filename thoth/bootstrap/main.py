@@ -122,10 +122,22 @@ def harness(
     return built
 
 
-def build(files: FileSystem, identity: Identity) -> Application:
+def osiris_look_parts() -> LookParts:
+    """What the window's look takes from Osiris."""
     # Osiris's GTK helpers ask only for Gtk 4.0 before they import Gdk, so
     # they are imported here, after thoth.ui has set the Gdk version.
     from osiris.apps.theme_scheme import ThemeScheme
+    from osiris.apps.user_css import UserCss
+
+    return LookParts(
+        user_sheet_priority=UserCss.PRIORITY,
+        light_or_dark=ThemeScheme,
+        palette=palette,
+    )
+
+
+def build(files: FileSystem, identity: Identity) -> Application:
+    # Imported here for the same reason as in osiris_look_parts.
     from osiris.apps.user_css import UserCss
 
     home = identity.home
@@ -176,11 +188,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
-        look_parts=LookParts(
-            user_sheet_priority=UserCss.PRIORITY,
-            light_or_dark=ThemeScheme,
-            palette=palette,
-        ),
+        look_parts=osiris_look_parts(),
         harness=the_harness,
         not_connected=not_connected,
         reports=reports,
