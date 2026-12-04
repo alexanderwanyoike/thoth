@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from osiris.platform import FakeFileSystem
 from osiris.platform.processes import FakeProcesses, Process
 
@@ -101,6 +102,14 @@ class Sessions:
         self.answered.append((session, approved))
 
 
+class Log:
+    def __init__(self) -> None:
+        self.written: list[tuple[str, dict[str, object]]] = []
+
+    def write(self, kind: str, **fields: object) -> None:
+        self.written.append((kind, fields))
+
+
 def asked(
     caller: int = 300,
     *,
@@ -157,6 +166,29 @@ def test_a_request_is_answered_once() -> None:
     assert not requests.answer("ses_1", "hunter2")
     assert (call.allowed, call.denied) == (["hunter2"], 0)
     assert sessions.answered == [("ses_1", True)]
+
+
+@pytest.mark.parametrize(("password", "approved"), [("hunter2", True), (None, False)])
+def test_an_answer_is_logged_without_the_password(
+    password: str | None, *, approved: bool
+) -> None:
+    sessions, log = Sessions(), Log()
+    requests = AdminRequests(PROCESSES, sessions, log, uid=ME)
+    requests.ask(300, COMMAND, Call(), engine=50, known=lambda _session: True)
+
+    requests.answer("ses_1", password)
+
+    assert log.written == [
+        (
+            "admin",
+            {
+                "session": "ses_1",
+                "command": COMMAND,
+                "user": "root",
+                "approved": approved,
+            },
+        )
+    ]
 
 
 def test_nothing_waiting_is_no_answer() -> None:
