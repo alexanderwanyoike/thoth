@@ -1,6 +1,7 @@
 """Where the askpass helper and the agent's sudo are installed and how they
-run, the D-Bus names the helper asks on, how long it waits, and the
-environment the Engine inherits (ADR 0018)."""
+run, the D-Bus names the helper asks on and which errors make it ask
+itself, how long it waits, and the environment the Engine inherits
+(ADR 0018)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,5 @@
-"""The permissions module's data: what is decided about a request."""
+"""The permissions module's data: what is decided about a request, and the
+admin password helper's paths and D-Bus names."""
 
 from thoth.permissions.domain.admin_helper import (
     AGENT_SUDO,
