@@ -50,3 +50,12 @@ def test_taking_back_a_rule_removes_it_at_the_engine_and_logs_it() -> None:
             },
         )
     ]
+
+
+def test_a_rule_with_no_project_is_logged_with_none() -> None:
+    log = Log()
+    anywhere = SavedRule("rul_2", "edit", "*.css", None)
+
+    SavedRuleJobs(log).remove(Engine(), anywhere)
+
+    assert log.lines[0][1]["project"] is None
