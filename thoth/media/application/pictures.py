@@ -5,7 +5,8 @@ from thoth.media.domain.default_image_model import DEFAULT_IMAGE_MODEL
 from thoth.media.domain.image_model import ImageModel
 from thoth.media.ports.image_maker import ImageMaker
 from thoth.media.ports.model_catalog import ModelCatalog
-from thoth.media.ports.pictures import ModelChoice, PictureShelf
+from thoth.media.ports.model_choice import ModelChoice
+from thoth.media.ports.picture_shelf import PictureShelf
 
 
 @dataclass(frozen=True)
