@@ -28,7 +28,7 @@ def test_a_question_waiting_on_the_person_outranks_a_change() -> None:
 
 
 def test_a_question_whose_form_waits_on_the_person_is_tinted_waiting() -> None:
-    """As the sidebar counts it: a form is a card the person must answer."""
+    """A form is a card the person must answer, and the sidebar counts it so."""
     turn = Turn("pick a colour")
     turn.form = FormAsked("ses_1", "que_1", ())
     assert tone_of(turn) == "waiting"
