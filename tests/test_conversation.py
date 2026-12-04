@@ -577,15 +577,16 @@ def test_a_reopened_conversation_still_running_goes_on() -> None:
 @pytest.mark.parametrize(
     ("first", "then", "state"),
     [
-        (Finished(S), Stopped(S), State.DONE),
-        (Stopped(S), Finished(S), State.STOPPED),
-        (Failed(S, "the provider refused"), Finished(S), State.FAILED),
+        (Finished(S), Stopped(S), State.STOPPED),
+        (Stopped(S), Finished(S), State.DONE),
+        (Stopped(S), Failed(S, "rate limited"), State.FAILED),
     ],
 )
-def test_a_second_ending_for_one_answer_changes_nothing(
+def test_the_last_ending_for_one_answer_wins(
     first: Event, then: Event, state: State
 ) -> None:
-    """One ending per answer counts; the Engine has no more to say of it."""
+    """A cut-in's stop can land before the Engine's own ending for the answer
+    it resumes, which may finish or fail with nothing written between."""
     talk = Conversation()
     talk.asked("make it calm")
     talk.apply(first)
@@ -593,6 +594,17 @@ def test_a_second_ending_for_one_answer_changes_nothing(
     talk.apply(then)
 
     assert talk.turns[-1].state is state
+
+
+def test_a_failure_after_a_stop_is_told_and_closes_the_cards() -> None:
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(Stopped(S))
+    turn.form = FormAsked(S, "que_1", ())
+
+    talk.apply(Failed(S, "rate limited"))
+
+    assert (turn.error, turn.form) == ("rate limited", None)
 
 
 def test_a_waiting_message_taken_back_gives_its_text_back() -> None:

@@ -7,6 +7,7 @@ import pytest
 
 from thoth.conversations import MoveNotAllowed, State, Turn
 
+ENDINGS = (State.DONE, State.STOPPED, State.FAILED)
 ALLOWED = [
     (State.WAITING, State.ANSWERING),
     (State.WAITING, State.DONE),
@@ -20,6 +21,9 @@ ALLOWED = [
     (State.DONE, State.ANSWERING),
     (State.STOPPED, State.ANSWERING),
     (State.FAILED, State.ANSWERING),
+    # And it can end an answer again with nothing written between: the last
+    # ending wins.
+    *((start, to) for start in ENDINGS for to in ENDINGS),
 ]
 REFUSED = [(start, to) for start in State for to in State if (start, to) not in ALLOWED]
 
