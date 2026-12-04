@@ -7,17 +7,16 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from gi.repository import Adw, Gio, Gtk, GtkSource, Pango
+from gi.repository import Adw, Gio, Gtk, GtkSource
 from osiris.programs.programs import Program
 
 from thoth.engine import FileChange
-from thoth.file_tree import Node, tree
 from thoth.panels import Kind, Panels, Tab
 from thoth.titles import title_of
 from thoth.ui.changes_page import changes_page
 from thoth.ui.code_page import code_page
-from thoth.ui.file_icon import file_icon
 from thoth.ui.group_header import group_header, tab_icon
+from thoth.ui.program_tree import ProgramTree
 
 #: The Conversation the Canvas is showing, when no other is named.
 SHOWN = object()
@@ -70,9 +69,7 @@ class Canvas(Gtk.Box):
         #: open again when it comes back (#220).
         self._conversation: str | None = None
         self._changes: dict[str | None, dict[str, tuple[Any, Any]]] = {}
-        self.tree = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
-        self.tree.add_css_class("navigation-sidebar")
-        self.tree.connect("row-activated", self._tree_activated)
+        self.tree = ProgramTree(self.open_file)
         self.toolbar = Gtk.Box(spacing=4, halign=Gtk.Align.END)
         self.toolbar.add_css_class("harness-canvas-toolbar")
         files = Gtk.Button(icon_name="folder-symbolic", tooltip_text="Files")
@@ -400,40 +397,12 @@ class Canvas(Gtk.Box):
         return paned
 
     def _fill_tree(self) -> None:
-        self.tree.remove_all()
-        for name, (program, files) in self._programs.items():
-            heading = Gtk.ListBoxRow(
-                activatable=False,
-                selectable=False,
-                child=Gtk.Label(label=program.manifest.label, xalign=0),
-            )
-            heading.add_css_class("harness-tree-heading")
-            self.tree.append(heading)
-            self._add_nodes(name, tree(files), depth=0)
-
-    def _add_nodes(
-        self, name: str, nodes: tuple[Node, ...], depth: int
-    ) -> list[Gtk.ListBoxRow]:
-        """Rows for ``nodes``, a folder's contents hidden until it opens."""
-        rows = []
-        for node in nodes:
-            row = Gtk.ListBoxRow(child=_tree_line(node, depth), visible=depth == 0)
-            self.tree.append(row)
-            rows.append(row)
-            if node.folder:
-                row.inside = self._add_nodes(name, node.children, depth + 1)
-                row.add_css_class("harness-tree-folder")
-            else:
-                row.opens = (name, node.path)
-        return rows
-
-    def _tree_activated(self, _tree, row) -> None:
-        opens = getattr(row, "opens", None)
-        if opens is not None:
-            self.open_file(*opens)
-            return
-        inside = getattr(row, "inside", [])
-        _show_inside(inside, not (inside and inside[0].get_visible()))
+        self.tree.fill(
+            [
+                (name, program.manifest.label, files)
+                for name, (program, files) in self._programs.items()
+            ]
+        )
 
     def current_view(self) -> GtkSource.View | None:
         group = next((g for g in self.panels.groups if g.kind is self._focus), None)
@@ -453,28 +422,6 @@ class Canvas(Gtk.Box):
             follow = getattr(content, "restyle", None)
             if theme is not None and callable(follow):
                 follow(theme)
-
-
-def _tree_line(node: Node, depth: int) -> Gtk.Widget:
-    """A file or folder's icon and name, indented by how deep it is."""
-    if node.folder:
-        icon = Gtk.Image(icon_name="folder-symbolic")
-    else:
-        icon = file_icon(node.name)
-    line = Gtk.Box(spacing=8, margin_start=14 * depth)
-    line.append(icon)
-    line.append(
-        Gtk.Label(label=node.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
-    )
-    return line
-
-
-def _show_inside(rows: list[Gtk.ListBoxRow], shown: bool) -> None:
-    """Open a folder to its own contents, or close it and every folder in it."""
-    for row in rows:
-        row.set_visible(shown)
-        if not shown:
-            _show_inside(getattr(row, "inside", []), False)
 
 
 def _first_file(program: Program, files: list[Path]) -> Path | None:
