@@ -32,6 +32,8 @@ class EntryHost(Protocol):
 
     def start_in(self, folder: Path, draft: str | None = None) -> None: ...
 
+    def start_waiting(self) -> bool: ...
+
     def new_conversation(self, folder: Path | None = None) -> bool: ...
 
 
@@ -80,7 +82,7 @@ class EntryPoints:
         if not self._host.open:
             self._host.summon()
         self._waiting = (folder, draft)
-        self.start_waiting()
+        self._host.start_waiting()
 
     def start_waiting(self) -> bool:
         """Start the Entry point given, once the Conversation on screen can be
