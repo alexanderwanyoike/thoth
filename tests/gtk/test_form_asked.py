@@ -36,7 +36,7 @@ def test_answering_the_card_reaches_the_engine_and_the_card_goes() -> None:
     send(card)
     assert engine.forms_answered == [("ses_1", "frm_1", {"q0": "Deep dusk"})]
     assert turn.form is None
-    assert stand_in.statuses == {"ses_1": Status.WORKING}
+    assert stand_in.history.statuses() == {"ses_1": Status.WORKING}
 
 
 def test_the_card_is_the_same_one_each_time_it_is_drawn() -> None:

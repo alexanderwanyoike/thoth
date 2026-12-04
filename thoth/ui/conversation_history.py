@@ -6,9 +6,10 @@ from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, HistoryJobs, HistoryRead
 from thoth.engine import PastTurn
+from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
-from thoth.status import Status
+from thoth.status import Status, status_of
 from thoth.ui.background import Background
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Hears
@@ -27,6 +28,7 @@ class HistoryHost(Protocol):
     backgrounded: dict[str, Conversation]
     drawer: Drawer | None
     home: Path
+    harness: Harness
     log: HarnessLog
     requests: Requests
     hearing: Hears
@@ -36,7 +38,7 @@ class HistoryHost(Protocol):
     def session(self) -> str | None: ...
 
     @property
-    def statuses(self) -> dict[str, Status]: ...
+    def unread_sessions(self) -> frozenset[str]: ...
 
     def withdraw_notification(self, id: str) -> None: ...
 
@@ -65,13 +67,25 @@ class ConversationHistory:
                     read.pasts,
                     self._host.home,
                     current=self._host.session,
-                    statuses=self._host.statuses,
+                    statuses=self.statuses(),
                 )
             )
             if self._host.session in read.moved:
                 self._host.update_panel()
 
         self._host.background(load.load, show)
+
+    def statuses(self) -> dict[str, Status]:
+        """How each Conversation stands, for the sidebar."""
+        host = self._host
+        running, unread = host.harness.running, host.unread_sessions
+        open_now = [(host.session, host.conversation), *host.backgrounded.items()]
+        waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
+        found = {
+            session: status_of(session, running=running, waiting=waiting, unread=unread)
+            for session in running | unread | waiting
+        }
+        return {session: status for session, status in found.items() if status}
 
     def archive(self, session: str) -> None:
         archive = self._jobs.archive

@@ -40,7 +40,6 @@ from thoth.permissions import (
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models, save_models
-from thoth.status import Status, status_of
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
@@ -263,26 +262,8 @@ class Application(Adw.Application):
         return self.harness.session
 
     @property
-    def running(self) -> frozenset[str]:
-        return self.harness.running
-
-    @property
     def unread_sessions(self) -> frozenset[str]:
         return self.unread.sessions()
-
-    @property
-    def statuses(self) -> dict[str, Status]:
-        """How each Conversation stands, for the sidebar."""
-        unread = self.unread_sessions
-        open_now = [(self.session, self.conversation), *self.backgrounded.items()]
-        waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
-        found = {
-            session: status_of(
-                session, running=self.running, waiting=waiting, unread=unread
-            )
-            for session in self.running | unread | waiting
-        }
-        return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
         self.history.load()
