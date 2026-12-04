@@ -9,7 +9,6 @@ from thoth.conversations import (
     NotSent,
     Queued,
     Sent,
-    State,
 )
 from thoth.picker import Reference
 
@@ -60,8 +59,7 @@ class AskingPresenter:
                 turn.message = message
                 return True
             case NotSent(turn, error):
-                turn.end(State.FAILED)
-                turn.error = error
+                turn.not_sent(error)
                 return True
             case Queued(conversation, message, text):
                 conversation.queued(message, text)

@@ -123,6 +123,14 @@ class Turn:
             )
         object.__setattr__(self, "state", to)
 
+    def not_sent(self, error: str) -> None:
+        """The Engine refused the question. An answer that had already
+        ended (the send timed out after the Engine took it, or it was
+        stopped meanwhile) keeps its ending; the error is told either way."""
+        if self.state is State.WAITING:
+            self.end(State.FAILED)
+        self.error = error
+
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
         """An answer that ends leaves no card waiting: the Engine has moved on."""
         self.move(state)
