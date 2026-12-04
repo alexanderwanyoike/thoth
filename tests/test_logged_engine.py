@@ -306,3 +306,22 @@ def test_a_deleted_conversation_stays_out_of_the_log() -> None:
     list(subject.events())
 
     assert entries(files) == []
+
+
+@pytest.mark.parametrize(
+    ("call", "args"), [("cut_in", ("ses_1",)), ("withdraw", ("ses_1", "msg_2"))]
+)
+def test_a_cut_in_or_message_taken_back_the_engine_refuses_is_not_logged(
+    call: str, args: tuple[str, ...]
+) -> None:
+    subject, engine, files = logged()
+
+    def busy(*_args: object) -> None:
+        raise HttpError(500, "busy")
+
+    setattr(engine, call, busy)
+
+    with pytest.raises(HttpError):
+        getattr(subject, call)(*args)
+
+    assert entries(files) == []
