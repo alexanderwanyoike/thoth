@@ -154,8 +154,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         files=files,
         home=home,
         runner=runner,
-        processes=processes,
-        uid=identity.uid,
         models=models,
         unread=unread,
         auto_mode_setting=auto_mode,

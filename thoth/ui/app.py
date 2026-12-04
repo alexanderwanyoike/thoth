@@ -929,8 +929,6 @@ class Application(Adw.Application):
         self.problem = "Starting the Engine..."
         self.placement = Placement(lambda: self.drawer, given.extension)
         self.upgrades = given.upgrades
-        self.processes = given.processes
-        self.uid = given.uid
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
         #: Admin password requests waiting on the person, by session.

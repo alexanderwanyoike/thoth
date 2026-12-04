@@ -100,8 +100,6 @@ def given(
         files=files,
         home=HOME,
         runner=FakeRunner(),
-        processes=FakeProcesses({}),
-        uid=1000,
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,

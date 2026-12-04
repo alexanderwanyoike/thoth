@@ -10,7 +10,6 @@ from pathlib import Path
 from gi.repository import Gio
 from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
-from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
@@ -38,8 +37,6 @@ class Given:
     files: FileSystem
     home: Path
     runner: CommandRunner
-    processes: Processes
-    uid: int
     #: The Default and Fallback models as saved when Thoth started.
     models: Models
     unread: Unread
