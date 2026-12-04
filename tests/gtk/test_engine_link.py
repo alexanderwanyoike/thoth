@@ -446,10 +446,8 @@ def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> 
     assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
 
 
-@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
-def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
-    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
-) -> None:
+def answering_the_delete_dialog(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """The delete dialog's answer handler, once the dialog is shown."""
     chosen: list[object] = []
 
     class Dialog:
@@ -460,6 +458,14 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
             pass
 
     monkeypatch.setattr(conversation_history, "deleting_dialog", lambda _view: Dialog())
+    return chosen
+
+
+@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
+def test_the_delete_dialog_deletes_through_the_use_case_only_on_yes(
+    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
     deleted: list[str] = []
     app = history_window(
         SimpleNamespace(
