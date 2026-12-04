@@ -53,6 +53,7 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
+from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
 from thoth.saved_rules import SavedRule
@@ -105,6 +106,7 @@ def given(
         unread=unread,
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, uid=1000),
+        admin_call=DBusAdminCall,
         permission_jobs=permission_jobs
         or PermissionJobs(
             approval=AnswerApproval(harness),

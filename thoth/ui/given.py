@@ -3,9 +3,11 @@
 One object, because the window needs a dozen things that all come from the
 same place and change together."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from gi.repository import Gio
 from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
 from osiris.platform.processes import Processes
@@ -15,6 +17,7 @@ from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, U
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import (
+    AdminCall,
     AdminRequests,
     AutoModeSetting,
     PermissionJobs,
@@ -48,6 +51,8 @@ class Given:
     permission_jobs: PermissionJobs
     #: Asks for and answers admin passwords, each once.
     admin_requests: AdminRequests
+    #: The helper's D-Bus call, as the use case answers it.
+    admin_call: Callable[[Gio.DBusMethodInvocation], AdminCall]
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgrade, ...]
     log: HarnessLog

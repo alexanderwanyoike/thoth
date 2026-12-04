@@ -118,7 +118,7 @@ def app() -> tuple[App, FakeEngine]:
         home=HOME,
         conversation=Conversation(),
         backgrounded={},
-        admin_pending={},
+        admin_cards={},
         approvals={},
         forms={},
         drawer=FakeDrawer(),
