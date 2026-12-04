@@ -1,7 +1,7 @@
-"""The desktop's ways into the window, each a Gio action on the application:
-Super+A, a notification clicked, and an Entry point that starts a
-Conversation in a folder, with or without a request written in the message
-box."""
+"""The desktop's ways into the window, each a Gio action on the application.
+Two are Entry points, Super+A and starting a Conversation in a folder with
+or without a request written in the message box; the other is a
+notification clicked, which opens its Conversation."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -14,8 +14,8 @@ if TYPE_CHECKING:
 
 
 class EntryHost(Protocol):
-    """What the Entry points read of the application, each time: the
-    actions call the application's own methods, which tests replace."""
+    """What the Entry points read of the application, each time, as tests
+    replace the application's own methods the actions call."""
 
     drawer: Drawer | None
 
@@ -31,6 +31,8 @@ class EntryHost(Protocol):
     def open_conversation(self, session: str) -> None: ...
 
     def start_in(self, folder: Path, draft: str | None = None) -> None: ...
+
+    def start_waiting(self) -> bool: ...
 
     def new_conversation(self, folder: Path | None = None) -> bool: ...
 
@@ -80,7 +82,7 @@ class EntryPoints:
         if not self._host.open:
             self._host.summon()
         self._waiting = (folder, draft)
-        self.start_waiting()
+        self._host.start_waiting()
 
     def start_waiting(self) -> bool:
         """Start the Entry point given, once the Conversation on screen can be
