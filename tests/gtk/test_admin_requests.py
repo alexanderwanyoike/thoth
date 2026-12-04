@@ -103,10 +103,12 @@ def app(
     state.cards = AdminCards(
         requests,
         lambda _invocation: Call(),
-        engine_pid=lambda: engine,
-        conversation_of=lambda session: talk if session == "ses_1" else None,
-        bring_up=state.brought_up.append,
-        redraw=lambda: state.redrawn.append(True),
+        SimpleNamespace(
+            engine_pid=engine,
+            conversation_of=lambda session: talk if session == "ses_1" else None,
+            bring_up=state.brought_up.append,
+            refresh=lambda: state.redrawn.append(True),
+        ),
     )
     return state
 
@@ -237,10 +239,12 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
     cards = AdminCards(
         state.admin_requests,
         wrapped,
-        engine_pid=lambda: 50,
-        conversation_of=lambda _session: None,
-        bring_up=lambda _session: None,
-        redraw=lambda: None,
+        SimpleNamespace(
+            engine_pid=50,
+            conversation_of=lambda _session: None,
+            bring_up=lambda _session: None,
+            refresh=lambda: None,
+        ),
     )
     cards.asked = lambda caller, command, given: asked.append((caller, command, given))
     parameters = GLib.Variant("(ass)", (COMMAND, "[sudo] password: "))

@@ -86,24 +86,11 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
-        # Each job's callables look the window's state up when called: the
-        # Engine's process and the drawer come later, and tests replace them.
-        self.admin_cards = AdminCards(
-            given.admin_requests,
-            given.admin_call_of,
-            engine_pid=lambda: self.engine_pid,
-            conversation_of=lambda session: self.conversation_of(session),
-            bring_up=lambda session: self._bring_up(session),
-            redraw=lambda: self.drawer.refresh(),
-        )
-        self.permission_cards = PermissionCards(
-            given.permission_jobs,
-            background=lambda work, done: self.background(work, done),
-            deliver=lambda decision: self.reports.deliver(decision),
-            reload_history=lambda: self.load_history(),
-            conversation_of=lambda session: self.conversation_of(session),
-            redraw=lambda: self.drawer.refresh(),
-        )
+        # Each job reads the application, or calls back into it, only when it
+        # needs to, as the Engine's process and the drawer come later and tests
+        # replace them.
+        self.admin_cards = AdminCards(given.admin_requests, given.admin_call_of, self)
+        self.permission_cards = PermissionCards(given.permission_jobs, self)
         self.program_cards = ProgramCards(
             given.program_jobs,
             programs=lambda: self.programs(),
@@ -111,16 +98,7 @@ class Application(Adw.Application):
             ask=lambda text: self.ask(text),
             parent=lambda: self.drawer,
         )
-        self.question_changes = QuestionChanges(
-            given.changes,
-            given.going_back,
-            conversation=lambda: self.conversation,
-            session=lambda: self.session,
-            window=lambda: self._window(),
-            background=lambda work, done: self.background(work, done),
-            ask=lambda text: self.ask(text),
-            restore=lambda session, past: self._back_to(session, past),
-        )
+        self.question_changes = QuestionChanges(given.changes, given.going_back, self)
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
@@ -187,7 +165,7 @@ class Application(Adw.Application):
             self._admin_object = 0
         Adw.Application.do_dbus_unregister(self, connection, object_path)
 
-    def _bring_up(self, session: str) -> None:
+    def bring_up(self, session: str) -> None:
         """A session's Conversation on screen, with the window open."""
         if session != self.session:
             self.open_past(session)
@@ -298,13 +276,13 @@ class Application(Adw.Application):
         for decision in decisions:
             self.reports.deliver(decision)
 
-    def _window(self) -> Drawer:
+    def window(self) -> Drawer:
         """The window, which exists once the application has started."""
         if self.drawer is None:
             raise RuntimeError("the window is drawn only once Thoth has started")
         return self.drawer
 
-    def _back_to(self, session: str, past: list[PastTurn]) -> None:
+    def back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
         self.conversation = self.history.restored(session, past)
         self.drawer.clear()

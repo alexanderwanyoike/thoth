@@ -189,14 +189,7 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.log,
     )
     stand_in.question_changes = QuestionChanges(
-        stand_in.changes,
-        stand_in.going_back,
-        conversation=lambda: stand_in.conversation,
-        session=lambda: stand_in.session,
-        window=lambda: stand_in.drawer,
-        background=lambda work, done: stand_in.background(work, done),
-        ask=lambda text: stand_in.ask(text),
-        restore=lambda session, past: stand_in._back_to(session, past),
+        stand_in.changes, stand_in.going_back, stand_in
     )
     stand_in.side = ConversationSide(stand_in)
     stand_in.entry_points = EntryPoints(stand_in)
@@ -236,24 +229,19 @@ def app() -> tuple[App, FakeEngine]:
             uid=1000,
         ),
         lambda _invocation: None,
-        engine_pid=lambda: None,
-        conversation_of=lambda session: stand_in.conversation_of(session),
-        bring_up=lambda _session: None,
-        redraw=lambda: stand_in.drawer.refresh(),
+        SimpleNamespace(
+            engine_pid=None,
+            conversation_of=lambda session: stand_in.conversation_of(session),
+            bring_up=lambda _session: None,
+            refresh=lambda: stand_in.drawer.refresh(),
+        ),
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then, log),
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
     )
-    stand_in.permission_cards = PermissionCards(
-        stand_in.permission_jobs,
-        background=lambda work, done: stand_in.background(work, done),
-        deliver=lambda decision: stand_in.reports.deliver(decision),
-        reload_history=lambda: stand_in.load_history(),
-        conversation_of=lambda session: stand_in.conversation_of(session),
-        redraw=lambda: stand_in.drawer.refresh(),
-    )
+    stand_in.permission_cards = PermissionCards(stand_in.permission_jobs, stand_in)
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
         setting,

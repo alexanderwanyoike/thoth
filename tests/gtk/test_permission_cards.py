@@ -38,14 +38,14 @@ def cards() -> tuple[PermissionCards, SimpleNamespace]:
         seen.reloaded += 1
 
     jobs = SimpleNamespace(approval=SimpleNamespace(answer=answer))
-    return PermissionCards(
-        jobs,
+    host = SimpleNamespace(
         background=at_once,
-        deliver=seen.delivered.append,
-        reload_history=reload,
+        reports=SimpleNamespace(deliver=seen.delivered.append),
+        load_history=reload,
         conversation_of=lambda _session: None,
-        redraw=lambda: None,
-    ), seen
+        refresh=lambda: None,
+    )
+    return PermissionCards(jobs, host), seen
 
 
 def held() -> Turn:

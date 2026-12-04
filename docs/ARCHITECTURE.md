@@ -31,7 +31,7 @@ at a time, and every PR that moves code updates the table below.
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; its reach into Osiris's apps and Programs is listed as exceptions |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
 | Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
-| Size limits | Partly: complexity 10 over every folder |
+| Size limits | Done: complexity 10, statements 50, branches 12, arguments 5 and returns 6 over every folder |
 | No switched-off check without a reason | Done: noqaexplain in CI |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |
 | No copied code | Done: none over pyscn's 80 percent threshold, and CI fails on one |
