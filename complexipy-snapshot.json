@@ -1,7 +1,7 @@
 [
   {
-    "path": "thoth/markdown.py",
-    "file_name": "markdown.py",
+    "path": "thoth/markdown/__init__.py",
+    "file_name": "__init__.py",
     "functions": [
       {
         "name": "parse",
