@@ -6,6 +6,7 @@ from collections.abc import Callable
 from gi.repository import Gtk
 
 from thoth.proposals import Proposal
+from thoth.ui.proposal_presenter import outcome
 
 #: The tallest the skill's text stands before it scrolls, in pixels.
 TALLEST = 260
@@ -49,10 +50,9 @@ class ProposalCard(Gtk.Box):
         on_keep: Callable[[Proposal], None],
         on_decline: Callable[[Proposal], None],
     ) -> Gtk.Widget:
-        if decided is not None:
-            said = Gtk.Label(
-                label="Kept among your skills" if decided else "Not kept", xalign=0
-            )
+        said_now = outcome(decided)
+        if said_now is not None:
+            said = Gtk.Label(label=said_now, xalign=0)
             said.add_css_class("harness-meta")
             return said
         keep = Gtk.Button(label="Keep it")
