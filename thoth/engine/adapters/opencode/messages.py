@@ -32,6 +32,8 @@ def context_parts(message: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def tokens_in_use(tokens: dict[str, Any]) -> int:
+    """The tokens an answer's context held: its input, what it read from and
+    wrote to the cache, and its output."""
     cache = tokens.get("cache", {})
     return int(
         tokens["input"]
