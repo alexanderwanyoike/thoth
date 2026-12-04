@@ -62,13 +62,13 @@ class OpencodeEngine:
         self._http = http
         self._service = service
 
-    def _post(self, path: str, body: object | None = None) -> Any:
+    def _request(self, method: str, path: str, body: object | None = None) -> Any:
         return self._http.request(
-            "POST",
-            self._service.url + path,
-            body=body,
-            headers=self._service.headers(),
+            method, self._service.url + path, body=body, headers=self._service.headers()
         )
+
+    def _post(self, path: str, body: object | None = None) -> Any:
+        return self._request("POST", path, body)
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -94,11 +94,7 @@ class OpencodeEngine:
         return str((item or {}).get("data", {}).get("id", ""))
 
     def withdraw(self, session: str, message: str) -> None:
-        self._http.request(
-            "DELETE",
-            self._service.url + f"/api/session/{session}/inbox/{message}",
-            headers=self._service.headers(),
-        )
+        self._request("DELETE", f"/api/session/{session}/inbox/{message}")
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         try:
@@ -143,11 +139,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/revert/commit")
 
     def cancel_revert(self, session: str) -> None:
-        self._http.request(
-            "DELETE",
-            self._service.url + f"/api/session/{session}/revert",
-            headers=self._service.headers(),
-        )
+        self._request("DELETE", f"/api/session/{session}/revert")
 
     def stop(self, session: str) -> None:
         self._post(f"/api/session/{session}/interrupt")
@@ -162,27 +154,18 @@ class OpencodeEngine:
         )
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
-        url = f"{self._service.url}/api/experimental/mcp/{name}{in_folder(directory)}"
+        path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
         # opencode keeps a running server whose registration is unchanged, which
         # would keep serving the code from before an update.
         try:
-            self._http.request("DELETE", url, headers=self._service.headers())
+            self._request("DELETE", path)
         except HttpError as error:
             if error.status != 404:
                 raise
-        self._http.request(
-            "PUT",
-            url,
-            body={"config": {"type": "local", "command": command}},
-            headers=self._service.headers(),
-        )
+        self._request("PUT", path, {"config": {"type": "local", "command": command}})
 
     def context_use(self, session: str) -> ContextUse:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/session/{session}/context",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._get(f"/api/session/{session}/context")
         characters = dict.fromkeys(KINDS, 0)
         used = 0
         for message in reply["data"]:
@@ -195,11 +178,7 @@ class OpencodeEngine:
         )
 
     def connector_states(self, directory: Path) -> dict[str, State]:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/mcp{in_folder(directory)}",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._get(f"/api/mcp{in_folder(directory)}")
         return {
             server["name"]: State(
                 server["status"]["status"],
@@ -214,11 +193,7 @@ class OpencodeEngine:
         return state is not None and state.running
 
     def resources(self, directory: Path) -> list[Entry]:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/mcp/resource{in_folder(directory)}",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._get(f"/api/mcp/resource{in_folder(directory)}")
         return [
             Entry(
                 "resource",
@@ -230,11 +205,7 @@ class OpencodeEngine:
         ]
 
     def skill_details(self, directory: Path) -> list[SkillInfo]:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/skill{in_folder(directory)}",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._get(f"/api/skill{in_folder(directory)}")
         return [
             SkillInfo(
                 found["id"],
@@ -247,14 +218,8 @@ class OpencodeEngine:
         ]
 
     def saved_rules(self) -> list[SavedRule]:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/permission/saved",
-            headers=self._service.headers(),
-        )
-        projects: Any = self._http.request(
-            "GET", f"{self._service.url}/api/project", headers=self._service.headers()
-        )
+        reply: Any = self._get("/api/permission/saved")
+        projects: Any = self._get("/api/project")
         where = {project["id"]: Path(project["canonical"]) for project in projects}
         return [
             SavedRule(
@@ -267,62 +232,34 @@ class OpencodeEngine:
         ]
 
     def remove_saved_rule(self, rule: str) -> None:
-        self._http.request(
-            "DELETE",
-            f"{self._service.url}/api/permission/saved/{rule}",
-            headers=self._service.headers(),
-        )
+        self._request("DELETE", f"/api/permission/saved/{rule}")
 
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
-        requests: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/session/{session}/permission",
-            headers=self._service.headers(),
-        )
-        forms: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/session/{session}/form",
-            headers=self._service.headers(),
-        )
+        requests: Any = self._get(f"/api/session/{session}/permission")
+        forms: Any = self._get(f"/api/session/{session}/form")
         return [
             *(tool_requested(session, request) for request in requests["data"]),
             *(form_asked(form) for form in forms["data"]),
         ]
 
     def skills(self, directory: Path) -> list[Entry]:
-        reply: Any = self._http.request(
-            "GET",
-            f"{self._service.url}/api/skill{in_folder(directory)}",
-            headers=self._service.headers(),
-        )
+        reply: Any = self._get(f"/api/skill{in_folder(directory)}")
         return [
             Entry("skill", skill["id"], skill["id"], skill.get("description", ""))
             for skill in reply["data"]
         ]
 
     def rename(self, session: str, title: str) -> None:
-        self._http.request(
-            "PATCH",
-            f"{self._service.url}/api/session/{session}",
-            body={"title": title},
-            headers=self._service.headers(),
-        )
+        self._request("PATCH", f"/api/session/{session}", {"title": title})
 
     def archive(self, session: str) -> None:
-        self._http.request(
-            "PATCH",
-            f"{self._service.url}/api/session/{session}",
-            body={"metadata": {**MINE, "archived": True}},
-            headers=self._service.headers(),
+        self._request(
+            "PATCH", f"/api/session/{session}", {"metadata": {**MINE, "archived": True}}
         )
 
     def delete(self, session: str) -> None:
-        self._http.request(
-            "DELETE",
-            f"{self._service.url}/api/session/{session}",
-            headers=self._service.headers(),
-        )
+        self._request("DELETE", f"/api/session/{session}")
 
     def where(self, session: str) -> Path:
         return Path(
@@ -333,9 +270,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
     def _get(self, path: str) -> Any:
-        return self._http.request(
-            "GET", self._service.url + path, headers=self._service.headers()
-        )
+        return self._request("GET", path)
 
     def conversations(self) -> list[Past]:
         sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]
@@ -369,11 +304,8 @@ class OpencodeEngine:
         if not turns:
             return None
         title = title_of(turns[0].question)
-        self._http.request(
-            "PATCH",
-            f"{self._service.url}/api/session/{session}",
-            body={"title": title, "metadata": MINE},
-            headers=self._service.headers(),
+        self._request(
+            "PATCH", f"/api/session/{session}", {"title": title, "metadata": MINE}
         )
         return title
 
