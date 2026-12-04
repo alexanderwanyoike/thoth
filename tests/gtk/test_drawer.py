@@ -293,7 +293,7 @@ def test_enter_sends_even_while_osiris_is_busy() -> None:
     window.app.conversation.asked("count to sixty")
     window.refresh()
     window.entry.get_buffer().set_text("stop at ten")
-    window._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+    window.composer._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
     assert window.app.asked == ["stop at ten"]
 
 
@@ -618,7 +618,7 @@ def test_what_is_picked_in_the_message_box_goes_with_the_question() -> None:
     window.entry.get_buffer().set_text("fix @RE")
     none = Gdk.ModifierType(0)
     window.picker.key(None, Gdk.KEY_Tab, 0, none)
-    window._composer_key(None, Gdk.KEY_Return, 0, none)
+    window.composer._composer_key(None, Gdk.KEY_Return, 0, none)
     assert window.app.referenced == [(Reference(readme, 4, 14),)]
 
 
@@ -633,7 +633,7 @@ def test_what_is_picked_in_the_message_box_goes_with_a_message_sent_now() -> Non
     window.app.offers["@"] = [readme]
     window.entry.get_buffer().set_text("fix @RE")
     window.picker.key(None, Gdk.KEY_Tab, 0, Gdk.ModifierType(0))
-    window._cut_in(None)
+    window.composer._cut_in(None)
     assert window.app.referenced == [(Reference(readme, 4, 14),)]
 
 

@@ -11,10 +11,9 @@ from thoth.style import ring_colours, token_colours
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
 from thoth.ui.code_page import open_in_code
-from thoth.ui.composer_picker import Picker
+from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.history_presenter import SidebarView
-from thoth.ui.model_menu import ModelMenu
 from thoth.ui.rail import Rail
 from thoth.ui.render import TurnView
 from thoth.ui.settings_page import settings_page
@@ -43,12 +42,6 @@ NO_CANVAS_BELOW = "max-width: 1100sp"
 
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
-
-#: What Allow everything does, said where it is switched.
-ALLOW_EVERYTHING = (
-    "Osiris goes ahead without asking, unless one of your rules "
-    "denies it. A command with sudo still asks for your password."
-)
 
 
 class Drawer(Gtk.ApplicationWindow):
@@ -124,88 +117,16 @@ class Drawer(Gtk.ApplicationWindow):
             hscrollbar_policy=Gtk.PolicyType.NEVER,
         )
 
-        self.entry = Gtk.TextView(
-            wrap_mode=Gtk.WrapMode.WORD_CHAR,
-            accepts_tab=False,
-            hexpand=True,
-            top_margin=6,
-            bottom_margin=6,
+        composer = self.composer = Composer(
+            app, on_refresh=self.refresh, on_providers=self.show_providers
         )
-        self.entry.add_css_class("harness-input")
-        placeholder = Gtk.Label(
-            label="Ask Osiris",
-            xalign=0,
-            valign=Gtk.Align.START,
-            margin_top=6,
-            can_target=False,
-        )
-        placeholder.add_css_class("harness-meta")
-        self.entry.get_buffer().connect(
-            "changed", lambda b: placeholder.set_visible(b.get_char_count() == 0)
-        )
-        enter = Gtk.EventControllerKey()
-        enter.connect("key-pressed", self._composer_key)
-        self.entry.add_controller(enter)
-        typed = Gtk.Overlay(child=self.entry)
-        typed.add_overlay(placeholder)
-
-        self.model_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.START)
-        self.model_label.add_css_class("harness-meta")
-        self.model_list = ModelMenu(
-            on_chosen=self._model_chosen,
-            on_providers=self._providers_chosen,
-            on_close=lambda: self.model_menu.popdown(),
-        )
-        model_face = Gtk.Box(spacing=4)
-        model_face.append(Gtk.Image(icon_name="pan-down-symbolic"))
-        model_face.append(self.model_label)
-        self.model_menu = Gtk.MenuButton(
-            child=model_face,
-            tooltip_text="Model",
-            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END),
-        )
-        self.model_menu.add_css_class("flat")
-        self.model_menu.connect("notify::active", self._models_shown)
-        self.send = Gtk.Button(
-            icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
-        )
-        self.send.add_css_class("harness-send")
-        self.send.connect("clicked", self._send_or_stop)
-        self.send_now = Gtk.Button(
-            icon_name="media-skip-forward-symbolic",
-            valign=Gtk.Align.CENTER,
-            visible=False,
-            tooltip_text="Send now: stop what Osiris is doing and take this instead",
-        )
-        self.send_now.add_css_class("flat")
-        self.send_now.connect("clicked", self._cut_in)
-        self.allow_everything = Gtk.Switch(
-            active=self.app.in_auto_mode, valign=Gtk.Align.CENTER
-        )
-        self._allowing = self.allow_everything.connect(
-            "notify::active", lambda s, _p: self.app.set_auto_mode(s.get_active())
-        )
-        allowing = Gtk.Label(label="Allow everything")
-        allowing.add_css_class("harness-meta")
-        self.allow_line = Gtk.Box(spacing=6, tooltip_text=ALLOW_EVERYTHING)
-        self.allow_line.append(self.allow_everything)
-        self.allow_line.append(allowing)
-        controls = Gtk.Box(spacing=6)
-        controls.append(Gtk.Box(hexpand=True))
-        controls.append(self.allow_line)
-        controls.append(self.model_menu)
-        controls.append(self.send_now)
-        controls.append(self.send)
-        composer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        composer.add_css_class("harness-composer")
-        composer.append(typed)
-        composer.append(controls)
-        self.picker = Picker(
-            self.entry,
-            self.app.offered,
-            anchor=composer,
-            on_open=lambda _sign: self.app.refresh_offers(),
-        )
+        # The window's parts as the application and the tests reach them.
+        self.entry, self.picker = composer.entry, composer.picker
+        self.model_label, self.model_list = composer.model_label, composer.model_list
+        self.model_menu = composer.model_menu
+        self.send, self.send_now = composer.send, composer.send_now
+        self.allow_everything = composer.allow_everything
+        self._allowing, self.allow_line = composer.allowing, composer.allow_line
 
         self.footer = Gtk.Label(xalign=0, wrap=True)
         self.footer.add_css_class("harness-meta")
@@ -344,12 +265,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.connect("close-request", self._close_request)
 
     def draft(self, text: str) -> None:
-        """Write a request in the input, for the person to read and send,
-        after anything they had typed."""
-        buffer = self.entry.get_buffer()
-        typed = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        buffer.set_text(f"{typed.rstrip()}\n\n{text}" if typed.strip() else text)
-        self.entry.grab_focus()
+        self.composer.draft(text)
 
     def _begin_resize(self, gesture, _presses, x, y) -> None:
         surface = self.get_surface()
@@ -404,72 +320,6 @@ class Drawer(Gtk.ApplicationWindow):
     def _close_request(self, _window) -> bool:
         self.app.close_drawer()
         return True
-
-    def _ask(self) -> None:
-        buffer = self.entry.get_buffer()
-        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        if text.strip():
-            buffer.set_text("")
-            self.app.ask(text.strip(), self.picker.references(text.strip()))
-
-    def _composer_key(self, _controller, keyval, _code, state) -> bool:
-        # Enter asks; Shift+Enter starts a new line.
-        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not (
-            state & Gdk.ModifierType.SHIFT_MASK
-        ):
-            self._ask()
-            return True
-        return False
-
-    def _send_or_stop(self, _button) -> None:
-        if self.app.conversation.busy:
-            self._hold_back()
-            self.app.stop()
-        else:
-            self._ask()
-
-    def _cut_in(self, _button) -> None:
-        buffer = self.entry.get_buffer()
-        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        if text.strip():
-            buffer.set_text("")
-            self.app.send_now(text.strip(), self.picker.references(text.strip()))
-
-    def _hold_back(self) -> None:
-        """Messages still waiting go back to the composer, sent to no one."""
-        held = [
-            self.app.unqueue(waiting.message)
-            for waiting in list(self.app.conversation.waiting)
-        ]
-        if held:
-            self.entry.get_buffer().set_text("\n\n".join(held))
-        self.refresh()
-
-    def _models_shown(self, button, _spec) -> None:
-        if not button.get_active():
-            return
-        self.model_list.search.set_text("")
-        self.model_list.search.grab_focus()
-        accounts = self.app.accounts
-        in_use = self.app.conversation.model or self.app.models.default
-
-        def found(gathered) -> None:
-            models, providers = gathered
-            self.model_list.show_models(models, in_use, providers)
-
-        self.app.background(
-            lambda: (accounts.models(), {p.id: p.name for p in accounts.providers()}),
-            found,
-        )
-
-    def _model_chosen(self, chosen) -> None:
-        self.model_menu.popdown()
-        self.app.choose_model(chosen)
-        self.refresh()
-
-    def _providers_chosen(self) -> None:
-        self.model_menu.popdown()
-        self.show_providers()
 
     def show_providers(self) -> None:
         old = self.pages.get_child_by_name("providers")
