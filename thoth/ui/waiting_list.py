@@ -18,7 +18,7 @@ class WaitingList(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self._on_edit, self._on_remove = on_edit, on_remove
 
-    def show(self, waiting: list[Waiting]) -> None:
+    def show_messages(self, waiting: list[Waiting]) -> None:
         while (row := self.get_first_child()) is not None:
             self.remove(row)
         for message in waiting:

@@ -353,7 +353,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.title.set_text(conversation.title or UNTITLED)
         self.model_label.set_text(conversation.model_label(self.app.models.default))
         self.footer.set_text(self.app.footer_line())
-        self.waiting.show(conversation.waiting)
+        self.waiting.show_messages(conversation.waiting)
         self.transcript.follow()
         self.transcript.update_rail()
 
