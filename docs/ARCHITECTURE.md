@@ -235,7 +235,7 @@ today.
   not apply to a whole file goes in ruff's per-file exceptions, with the
   reason beside it.
 - **No copied code:** pyscn reports code over 80 percent like other code,
-  and CI fails on any it finds, as pyscn itself only lists them.
+  and CI fails on any it finds.
 - **Code analysis** by maintained tools, never a script of our own:
   - pyscn fails CI on dead code or a dependency cycle. It also reports a
     health score, clones, coupling (CBO), cohesion (LCOM4) and
