@@ -7,7 +7,7 @@ from osiris.platform import FakeHttpClient
 from thoth.accounts import Accounts
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.engine import Engine
-from thoth.opencode import OpencodeEngine, Service
+from thoth.engine.adapters.opencode import OpencodeEngine, Service
 
 SERVICE = Service("http://127.0.0.1:1", "secret")
 

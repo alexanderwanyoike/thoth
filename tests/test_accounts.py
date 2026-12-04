@@ -8,7 +8,7 @@ from osiris.platform import FakeHttpClient
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.engine import ModelRef
-from thoth.opencode import Service
+from thoth.engine.adapters.opencode import Service
 
 URL = "http://127.0.0.1:49374"
 

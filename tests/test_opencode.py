@@ -37,7 +37,7 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.opencode import (
+from thoth.engine.adapters.opencode import (
     SERVICE_FILE,
     OpencodeEngine,
     Service,

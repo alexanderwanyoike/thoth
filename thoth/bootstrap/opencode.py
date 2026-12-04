@@ -6,7 +6,7 @@ from osiris.platform import CommandRunner, FileSystem, HttpClient, Identity
 
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.bootstrap.connection import Connected
-from thoth.opencode import OpencodeEngine, Service, locate
+from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
 from thoth.reviewer import write_reviewer
 from thoth.rules import switch_on_task_list, write_starting_rules
 
