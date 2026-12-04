@@ -43,3 +43,14 @@ def test_a_declined_proposal_writes_nothing_and_the_choice_is_logged() -> None:
     stand_in.proposal_cards.decline(TIDY)
     assert not files.exists(skill_path(HOME, TIDY))
     assert stand_in.log.decided() == {"tidy-imports": False}
+
+
+def test_a_proposal_decided_before_shows_what_was_chosen_not_the_buttons() -> None:
+    from gi.repository import Gtk
+
+    from .conftest import widgets
+
+    stand_in, _engine = app()
+    stand_in.proposal_cards.keep(TIDY)
+    card = stand_in.proposal_cards.card(TIDY)
+    assert not [w for w in widgets(card) if isinstance(w, Gtk.Button)]
