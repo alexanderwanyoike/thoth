@@ -237,8 +237,8 @@ today.
 - **No copied code:** pyscn reports code over 80 percent like other code,
   and CI fails on any it finds.
 - **Code analysis** by maintained tools, never a script of our own:
-  - pyscn fails CI on dead code or a dependency cycle. It also reports a
-    health score, clones, coupling (CBO), cohesion (LCOM4) and
+  - pyscn fails CI on dead code, a dependency cycle or a clone. It also
+    reports a health score, coupling (CBO), cohesion (LCOM4) and
     dependency-injection findings, in the job summary and an HTML artifact.
   - complexipy fails CI on any function over cognitive complexity 15.
   - diff-cover fails a PR whose changed lines are under 90 percent covered.
