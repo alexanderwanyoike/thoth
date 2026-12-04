@@ -325,3 +325,19 @@ def test_a_cut_in_or_message_taken_back_the_engine_refuses_is_not_logged(
         getattr(subject, call)(*args)
 
     assert entries(files) == []
+
+
+def test_a_conversation_the_engine_refuses_to_delete_is_still_logged() -> None:
+    subject, engine, files = logged()
+    subject.send("ses_1", "hello")
+
+    def busy(*_args: object) -> None:
+        raise HttpError(500, "busy")
+
+    engine.delete = busy
+    with pytest.raises(HttpError):
+        subject.delete("ses_1")
+    engine.stream = [Stopped("ses_1")]
+    list(subject.events())
+
+    assert [entry["kind"] for entry in entries(files)] == ["sent", "stopped"]

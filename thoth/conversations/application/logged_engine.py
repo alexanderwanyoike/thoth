@@ -27,7 +27,9 @@ class LoggedEngine:
     Thoth log. ``ours`` is the sessions Thoth works in, shared by the logged
     Engine of each connect, as a reconnect keeps them running. It is written
     from the asking threads and read on the Engine's, with single adds,
-    discards and lookups only, so it needs no lock."""
+    discards and lookups only, so the set needs no lock. An event checked
+    just before a delete may still be written just after the log forgets
+    the session; that window is one log write wide."""
 
     def __init__(self, engine: Engine, log: Logs, ours: set[str]) -> None:
         self._engine = engine
@@ -125,8 +127,14 @@ class LoggedEngine:
         self._engine.archive(session)
 
     def delete(self, session: str) -> None:
+        mine = session in self._ours
         self._ours.discard(session)
-        self._engine.delete(session)
+        try:
+            self._engine.delete(session)
+        except HttpError:
+            if mine:
+                self._ours.add(session)
+            raise
         self._log.forget(session)
 
     def where(self, session: str) -> Path:

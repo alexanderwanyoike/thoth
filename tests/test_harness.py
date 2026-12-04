@@ -1266,3 +1266,24 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
 
     assert engine.cut == ["ses_1"]
     assert not files.exists(HOME / LOG_FILE)
+
+
+def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engine() -> (
+    None
+):
+    """It wrote both itself when the Engine refused them."""
+    engine, files = FakeEngine(), FakeFileSystem()
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    subject = Harness(engine, log, GPT, directory=HOME)
+    subject.ask("what is in /etc")
+
+    def busy(*_args: object) -> None:
+        raise HttpError(500, "busy")
+
+    engine.reply = busy
+    engine.form_refused = HttpError(400, "Expected string array")
+    subject.allow_once(ToolRequested("ses_1", "per_1", Action.READ, ("/etc",)))
+    why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
+
+    assert why == "HTTP 400: Expected string array"
+    assert not files.exists(HOME / LOG_FILE)
