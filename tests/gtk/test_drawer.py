@@ -92,20 +92,23 @@ class FakeApp(Adw.Application):
     def update_panel(self) -> None:
         self.panel_updates += 1
 
-    def ask_to_go_back(self, turn: object, _again: bool = False) -> None:
-        self.gone_back.append(turn)
-
-    def show_changes(self, turn: object) -> None:
-        self.shown_changes.append(turn)
+    @property
+    def question_changes(self) -> object:
+        return SimpleNamespace(
+            ask_to_go_back=lambda turn, _again=False: self.gone_back.append(turn),
+            show_changes=self.shown_changes.append,
+            show_all_changes=lambda: None,
+        )
 
     def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
         self.sent_now.append(text)
         self.referenced.append(references)
 
-    def program_card(self, name: str) -> object:
+    @property
+    def program_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Label(label=name)
+        return SimpleNamespace(card=lambda name: Gtk.Label(label=name))
 
     @property
     def admin_cards(self) -> object:

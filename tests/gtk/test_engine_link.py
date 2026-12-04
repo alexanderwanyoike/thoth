@@ -378,7 +378,7 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
     turn = app.conversation.asked("make it calm")
     turn.message = "msg_1"
 
-    app.go_back(turn)
+    app.question_changes.go_back(turn)
 
     assert gone_back == [("ses_1", "msg_1", 1)]
     assert turn.note == "Osiris is still answering; go back once it is done."
@@ -609,3 +609,9 @@ def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
     app.background(failing, lambda _result: None)
     assert settle(lambda: refreshed == [True])
     assert app.problem == "the disk is full"
+
+
+def test_the_window_is_reached_only_once_it_is_drawn() -> None:
+    app = main.Application(FakeConnection(), given())
+    with pytest.raises(RuntimeError):
+        app._window()

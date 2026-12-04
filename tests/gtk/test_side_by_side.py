@@ -57,9 +57,11 @@ from thoth.ui import app as main
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
+from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.placement import Placement
+from thoth.ui.question_changes import QuestionChanges
 
 from .conftest import now
 
@@ -178,6 +180,17 @@ def app() -> tuple[App, FakeEngine]:
         ),
         stand_in.log,
     )
+    stand_in.question_changes = QuestionChanges(
+        stand_in.changes,
+        stand_in.going_back,
+        conversation=lambda: stand_in.conversation,
+        session=lambda: stand_in.session,
+        window=lambda: stand_in.drawer,
+        background=lambda work, done: stand_in.background(work, done),
+        ask=lambda text: stand_in.ask(text),
+        restore=lambda session, past: stand_in._back_to(session, past),
+    )
+    stand_in.side = ConversationSide(stand_in)
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
@@ -384,7 +397,7 @@ def test_going_back_reloads_the_conversation_and_puts_the_question_back() -> Non
     ]
     stand_in.open_past("ses_9")
     engine.past = engine.past[:1]
-    stand_in.go_back(stand_in.conversation.turns[1])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[1])
     assert engine.reverted == [("ses_9", "msg_2")]
     assert [turn.question for turn in stand_in.conversation.turns] == ["make x.txt"]
     assert stand_in.drawer.drafts == ["make y.txt"]
@@ -397,7 +410,7 @@ def test_where_the_files_cannot_go_back_the_person_is_told_and_nothing_moves() -
     engine.past = [PastTurn("make x.txt", "Made it.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     engine.revert_gives = Revert((), restorable=False)
-    stand_in.go_back(stand_in.conversation.turns[0])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[0])
     assert [turn.question for turn in stand_in.conversation.turns] == ["make x.txt"]
     assert "git" in stand_in.conversation.turns[0].note
     assert stand_in.drawer.drafts == []
@@ -426,7 +439,7 @@ def test_an_engine_error_while_going_back_is_told_on_the_question() -> None:
         raise HttpError(500, "snapshot store unavailable")
 
     engine.revert = broken
-    stand_in.go_back(stand_in.conversation.turns[0])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[0])
     assert "snapshot store unavailable" in stand_in.conversation.turns[0].note
 
 
@@ -438,7 +451,7 @@ def test_trying_again_goes_back_then_sends_the_question_again() -> None:
     ]
     stand_in.open_past("ses_9")
     engine.past = engine.past[:1]
-    stand_in.go_back(stand_in.conversation.turns[1], again=True)
+    stand_in.question_changes.go_back(stand_in.conversation.turns[1], again=True)
     assert engine.reverted == [("ses_9", "msg_2")]
     assert [turn.question for turn in stand_in.conversation.turns] == [
         "make x.txt",
@@ -479,7 +492,7 @@ def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth()
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     question, files, on_comment = stand_in.drawer.changes[-1]
     assert (question, files) == (
         "tidy main.py",
@@ -525,7 +538,7 @@ def test_changes_from_the_toolbar_open_each_questions_in_order_newest_last() -> 
                 "coin-flip",
             )
         )
-    stand_in.show_all_changes()
+    stand_in.question_changes.show_all_changes()
     assert [question for question, _, _ in stand_in.drawer.changes] == [
         "make a coin flip",
         "add --times",
@@ -559,7 +572,7 @@ def test_changes_whose_program_is_gone_say_so_on_their_question() -> None:
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     assert stand_in.drawer.changes == []
     assert "coin-flip" in turn.note
 
@@ -603,14 +616,14 @@ def replaced_turn(held: str) -> tuple[App, Any]:
 
 def test_changes_leave_out_a_commit_since_replaced() -> None:
     stand_in, turn = replaced_turn("new\n")
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     _, files, _ = stand_in.drawer.changes[-1]
     assert [file.path for file in files] == ["coin-flip/new.py"]
 
 
 def test_changes_all_replaced_say_so_on_their_question() -> None:
     stand_in, turn = replaced_turn("other\n")
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     assert stand_in.drawer.changes == []
     assert "rewritten" in turn.note
     assert stand_in.drawer.redrawn == [turn]
@@ -774,7 +787,7 @@ def test_changes_are_shown_for_the_conversation_they_were_asked_in() -> None:
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     stand_in.harness.new_conversation()
     for work, done in later:
         done(work())

@@ -12,6 +12,7 @@ from osiris.platform import FakeFileSystem
 from thoth.bootstrap.main import watched_upgrades
 from thoth.conversations import Conversation
 from thoth.ui import app as main
+from thoth.ui.program_cards import ProgramCards
 
 OSIRIS = Path("/usr/share/osiris/setup-ran")
 THOTH = Path("/usr/share/thoth/setup-ran")
@@ -95,6 +96,12 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
         ask=sent.append,
     )
 
-    main.Application.fix_program(app, "timer")
+    ProgramCards(
+        app.program_jobs,
+        programs=app.programs,
+        background=lambda _work, _done: None,
+        ask=app.ask,
+        parent=lambda: None,
+    ).fix_program("timer")
 
     assert sent == asked
