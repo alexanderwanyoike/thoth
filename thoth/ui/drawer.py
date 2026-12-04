@@ -19,6 +19,7 @@ from thoth.ui.render import TurnView
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
 from thoth.ui.terminal import Terminal
+from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
 
 if TYPE_CHECKING:
@@ -134,7 +135,9 @@ class Drawer(Gtk.ApplicationWindow):
 
         bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         #: Messages sent while Osiris works, until each reaches it.
-        self.waiting = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.waiting = WaitingList(
+            on_edit=self._edit_waiting, on_remove=self._remove_waiting
+        )
         bottom.append(self.waiting)
         bottom.append(composer)
         bottom.append(self.footer)
@@ -451,7 +454,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.title.set_text(conversation.title or UNTITLED)
         self.model_label.set_text(conversation.model_label(self.app.models.default))
         self.footer.set_text(self.app.footer_line())
-        self._show_waiting(conversation.waiting)
+        self.waiting.show(conversation.waiting)
         self._follow()
         self._update_rail()
 
@@ -493,29 +496,6 @@ class Drawer(Gtk.ApplicationWindow):
 
     def rail_jump(self, index: int) -> None:
         self.scroller.get_vadjustment().set_value(max(self._tops()[index] - 12, 0))
-
-    def _show_waiting(self, waiting) -> None:
-        while (row := self.waiting.get_first_child()) is not None:
-            self.waiting.remove(row)
-        for message in waiting:
-            row = Gtk.Box(spacing=6)
-            row.add_css_class("harness-waiting")
-            label = Gtk.Label(
-                label=message.text,
-                xalign=0,
-                hexpand=True,
-                ellipsize=Pango.EllipsizeMode.END,
-            )
-            row.append(label)
-            for name, act in (
-                ("Edit", self._edit_waiting),
-                ("Remove", self._remove_waiting),
-            ):
-                button = Gtk.Button(label=name)
-                button.add_css_class("flat")
-                button.connect("clicked", lambda _b, m=message.message, a=act: a(m))
-                row.append(button)
-            self.waiting.append(row)
 
     def _remove_waiting(self, message: str) -> None:
         self.app.unqueue(message)
