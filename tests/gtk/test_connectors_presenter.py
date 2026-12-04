@@ -5,7 +5,15 @@ from __future__ import annotations
 import pytest
 
 from thoth.connectors import Connector, State
-from thoth.ui.connectors_presenter import StateView, settling, state_view
+from thoth.ui.connectors_presenter import (
+    INCOMPLETE,
+    NAME_TAKEN,
+    StateView,
+    form_result,
+    reach_of,
+    settling,
+    state_view,
+)
 
 SEARCH = Connector("search", url="https://search.example/mcp")
 
@@ -65,3 +73,40 @@ def test_a_server_switched_off_is_not_waited_for() -> None:
     off = Connector("search", url="https://search.example/mcp", on=False)
 
     assert settling([off], {}) is False
+
+
+@pytest.mark.parametrize(
+    ("name", "typed", "result"),
+    [
+        ("osiris", "https://x.example/mcp", NAME_TAKEN),
+        ("osiris_harness", "https://x.example/mcp", NAME_TAKEN),
+        ("search", "", INCOMPLETE),
+        ("", "https://x.example/mcp", INCOMPLETE),
+        ("search", "https://search.example/mcp", SEARCH),
+    ],
+)
+def test_the_form_makes_a_server_or_says_why_it_cannot(
+    name: str, typed: str, result: Connector | str
+) -> None:
+    assert form_result(name, typed, editing=None) == result
+
+
+def test_a_server_changed_in_the_form_keeps_whether_it_is_on() -> None:
+    off = Connector("search", url="https://old.example/mcp", on=False)
+
+    changed = form_result("search", "https://search.example/mcp", editing=off)
+
+    assert changed == Connector("search", url="https://search.example/mcp", on=False)
+
+
+@pytest.mark.parametrize(
+    ("connector", "typed"),
+    [
+        (SEARCH, "https://search.example/mcp"),
+        (Connector("files", command=("npx", "server files")), "npx 'server files'"),
+    ],
+)
+def test_a_server_is_shown_as_the_person_would_type_it(
+    connector: Connector, typed: str
+) -> None:
+    assert reach_of(connector) == typed
