@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from gi.repository import Adw, Gio, Gtk, GtkSource
+from gi.repository import Adw, Gtk, GtkSource
 from osiris.programs.programs import Program
 
 from thoth.engine import FileChange
@@ -393,10 +393,3 @@ def _first_file(program: Program, files: list[Path]) -> Path | None:
         if Path(word) in files:
             return Path(word)
     return files[0] if files else None
-
-
-def open_in_code(folder: Path, file: Path) -> None:
-    """Code - OSS on the Program's folder, at the file being read."""
-    Gio.Subprocess.new(
-        ["code", str(folder), str(folder / file)], Gio.SubprocessFlags.NONE
-    )

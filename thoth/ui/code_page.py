@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Gtk, GtkSource, Pango
+from gi.repository import Gio, Gtk, GtkSource, Pango
 
 from thoth.ui.file_icon import file_icon
 
@@ -68,3 +68,10 @@ def code_page(
         )
     )
     return page, view
+
+
+def open_in_code(folder: Path, file: Path) -> None:
+    """Code - OSS on the Program's folder, at the file being read."""
+    Gio.Subprocess.new(
+        ["code", str(folder), str(folder / file)], Gio.SubprocessFlags.NONE
+    )

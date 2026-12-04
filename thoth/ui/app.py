@@ -95,13 +95,14 @@ from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.browser import Page
-from thoth.ui.canvas import Canvas, open_in_code
+from thoth.ui.canvas import Canvas
 from thoth.ui.changes_presenter import (
     changes_note,
     going_back_view,
     questions_dropped,
     went_back_note,
 )
+from thoth.ui.code_page import open_in_code
 from thoth.ui.composer_picker import Picker
 from thoth.ui.connectors_page import ConnectorsPage
 from thoth.ui.conversation_panel import ConversationPanel
