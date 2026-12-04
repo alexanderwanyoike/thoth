@@ -41,12 +41,13 @@ from thoth.connectors import (
     State as ConnectorState,
 )
 from thoth.context import slices
-from thoth.conversation import Conversation, Turn
 from thoth.conversations import (
     AskingChange,
     Change,
     Contexts,
+    Conversation,
     HistoryRead,
+    Turn,
     becomes_unread,
 )
 from thoth.engine import (

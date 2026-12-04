@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.engine import (
     Choice,
     Event,

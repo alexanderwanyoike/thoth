@@ -4,7 +4,7 @@ edge, showing its length and the part on screen at a glance."""
 from __future__ import annotations
 
 from thoth.activity import Step
-from thoth.conversation import Turn
+from thoth.conversations import Turn
 from thoth.log import Change
 from thoth.rail import tone_of
 

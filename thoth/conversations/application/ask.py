@@ -1,7 +1,7 @@
 from osiris.platform import HttpError
 
-from thoth.conversation import Turn
 from thoth.conversations.domain import NotSent, Sent
+from thoth.conversations.domain.conversation import Turn
 from thoth.conversations.ports import AskingReports, Asks
 from thoth.picker import Reference
 

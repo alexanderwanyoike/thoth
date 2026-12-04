@@ -12,11 +12,11 @@ from osiris.platform.processes import FakeProcesses
 
 from tests.test_harness import GPT, HOME, FakeEngine
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversation import Conversation
 from thoth.conversations import (
     Archive,
     Ask,
     AskingJobs,
+    Conversation,
     Delete,
     Hearing,
     HistoryJobs,

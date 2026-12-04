@@ -1,6 +1,6 @@
 [
   {
-    "path": "thoth/conversation.py",
+    "path": "thoth/conversations/domain/conversation.py",
     "file_name": "conversation.py",
     "functions": [
       {

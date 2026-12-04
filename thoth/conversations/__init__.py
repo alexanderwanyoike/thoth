@@ -23,10 +23,14 @@ from thoth.conversations.application import (
 from thoth.conversations.domain import (
     AskingChange,
     Change,
+    Conversation,
     HistoryRead,
     NotSent,
     Queued,
     Sent,
+    State,
+    Turn,
+    Waiting,
     becomes_unread,
 )
 from thoth.conversations.ports import (
@@ -53,6 +57,7 @@ __all__ = [
     "Asks",
     "Change",
     "Contexts",
+    "Conversation",
     "Delete",
     "Deletes",
     "Handles",
@@ -69,10 +74,13 @@ __all__ = [
     "Resumes",
     "SendNow",
     "Sent",
+    "State",
     "Stop",
     "TakeBack",
+    "Turn",
     "Unread",
     "UnreadRecord",
+    "Waiting",
     "WorkedOn",
     "becomes_unread",
 ]

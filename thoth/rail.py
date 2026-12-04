@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from thoth.conversation import Turn
+from thoth.conversations import Turn
 from thoth.titles import title_of
 
 

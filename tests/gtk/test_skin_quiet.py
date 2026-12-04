@@ -10,7 +10,7 @@ import pytest
 from gi.repository import Gdk, Gtk
 
 from thoth.activity import Step
-from thoth.conversation import State, Turn
+from thoth.conversations import State, Turn
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.ui.render import TurnView

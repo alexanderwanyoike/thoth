@@ -6,7 +6,7 @@ import pytest
 
 from thoth.activity import Step
 from thoth.admin import Request
-from thoth.conversation import Conversation, State, Turn
+from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Answered,
     Choice,

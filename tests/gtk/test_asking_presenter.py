@@ -5,8 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from thoth.conversation import Conversation, State
-from thoth.conversations import AskingJobs, NotSent, Queued, Sent
+from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
 from thoth.ui.asking_presenter import AskingPresenter
 
 

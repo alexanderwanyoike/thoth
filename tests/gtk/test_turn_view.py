@@ -11,7 +11,7 @@ from gi.repository import GLib, Gtk
 
 from thoth.activity import Step
 from thoth.admin import Request
-from thoth.conversation import State, Turn
+from thoth.conversations import State, Turn
 from thoth.detail import FOLD
 from thoth.engine import FormAsked, FormField
 from thoth.log import Change
