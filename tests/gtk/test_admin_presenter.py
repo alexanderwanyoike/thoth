@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from thoth.permissions import Request, request_of
+from thoth.permissions import AdminRequest, request_of
 from thoth.ui.admin_presenter import AdminView, admin_view, password_given
 
-PACMAN = Request(("pacman", "-S", "cowsay"))
+PACMAN = AdminRequest(("pacman", "-S", "cowsay"))
 
 
 def test_the_card_says_who_asks_and_shows_the_exact_command() -> None:

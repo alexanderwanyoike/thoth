@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import PurePosixPath
 
-from thoth.permissions.domain.admin_request import Request
+from thoth.permissions.domain.admin_request import AdminRequest
 
 #: sudo's options that take a value (sudo 1.9.17, ``sudo -h``), short and long.
 #: ``-h`` takes one only when it is attached, as ``-hhost``.
@@ -73,7 +73,7 @@ class _Options:
             self.values.setdefault(flag, "")
 
 
-def request_of(cmdline: Sequence[str]) -> Request:
+def request_of(cmdline: Sequence[str]) -> AdminRequest:
     """What the sudo with this command line will run."""
     arguments = list(cmdline[1:])
     options = _Options(arguments)
@@ -81,7 +81,7 @@ def request_of(cmdline: Sequence[str]) -> Request:
     command = tuple(arguments[options.at :])
     if "e" in options.values or PurePosixPath(cmdline[0]).name == "sudoedit":
         command = ("sudoedit", *command)
-    return Request(
+    return AdminRequest(
         command=command,
         user=options.values.get("u") or "root",
         shell=bool({"s", "i"} & options.values.keys()),

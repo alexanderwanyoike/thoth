@@ -7,15 +7,20 @@ from collections.abc import Callable
 from osiris.platform.processes import Processes
 
 from thoth.permissions.application.sudo_processes import asking_program, asking_sudo
-from thoth.permissions.domain import HarnessAnswer, Request, asks_itself, request_of
+from thoth.permissions.domain import (
+    AdminRequest,
+    HarnessAnswer,
+    asks_itself,
+    request_of,
+)
 
 
 def helper_answer(
     processes: Processes,
     helper: int,
     *,
-    ask_harness: Callable[[Request], HarnessAnswer],
-    ask_person: Callable[[str, Request], str | None],
+    ask_harness: Callable[[AdminRequest], HarnessAnswer],
+    ask_person: Callable[[str, AdminRequest], str | None],
 ) -> str | None:
     """The password the helper ``helper`` hands to sudo, or None for none."""
     sudo = asking_sudo(processes, helper)

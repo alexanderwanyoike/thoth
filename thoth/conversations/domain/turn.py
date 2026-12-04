@@ -14,7 +14,7 @@ from thoth.engine import (
     ModelRef,
 )
 from thoth.log import Change
-from thoth.permissions import Asking, Request
+from thoth.permissions import AdminRequest, Asking
 from thoth.proposals import Proposal
 from thoth.tasks import Task
 
@@ -35,7 +35,7 @@ class Turn:
     #: Skills proposed while answering, for the person to keep or not.
     proposals: list[Proposal] = field(default_factory=list)
     #: A command of this answer's waiting for the administrator password.
-    admin: Request | None = None
+    admin: AdminRequest | None = None
     #: An action of this answer's waiting for the person to answer its card,
     #: and the step it would be, with the input the model gave it.
     asking: Asking | None = None

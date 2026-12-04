@@ -21,8 +21,8 @@ from thoth.permissions import (
     BUS_NAME,
     INTERFACE,
     OBJECT_PATH,
+    AdminRequest,
     HarnessAnswer,
-    Request,
     helper_answer,
 )
 from thoth.ui.admin_card import AdminCard
@@ -30,7 +30,7 @@ from thoth.ui.admin_presenter import admin_view
 
 
 class AdminDialog(Gtk.Window):
-    def __init__(self, request: Request, *, asker: str, on_answer):
+    def __init__(self, request: AdminRequest, *, asker: str, on_answer):
         super().__init__(
             title="Administrator password", resizable=False, default_width=440
         )
@@ -58,7 +58,7 @@ class AdminDialog(Gtk.Window):
         return False
 
 
-def ask_harness(request: Request, prompt: str) -> HarnessAnswer:
+def ask_harness(request: AdminRequest, prompt: str) -> HarnessAnswer:
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         reply = bus.call_sync(
@@ -82,7 +82,7 @@ def ask_harness(request: Request, prompt: str) -> HarnessAnswer:
     return HarnessAnswer(password=password if approved else None)
 
 
-def ask_person(program: str, request: Request) -> str | None:
+def ask_person(program: str, request: AdminRequest) -> str | None:
     # Gtk.init_check() succeeds with no display; the display is what counts.
     if not Gtk.init_check() or Gdk.Display.get_default() is None:
         return None

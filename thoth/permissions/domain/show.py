@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from thoth.permissions.domain.admin_request import Request
+from thoth.permissions.domain.admin_request import AdminRequest
 
 
 @dataclass(frozen=True)
 class Show:
     """An admin password card, in the Conversation ``session``."""
 
-    request: Request
+    request: AdminRequest
     session: str

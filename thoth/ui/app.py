@@ -71,10 +71,10 @@ from thoth.permissions import (
     OBJECT_PATH,
     REFUSED,
     AdminCall,
+    AdminRequest,
     Answer,
     Asking,
     Decision,
-    Request,
     Requests,
     SavedRules,
     Show,
@@ -155,7 +155,7 @@ class AdminShown:
     """An admin password card on screen: what it asks, the card and the timer
     that lets it lapse."""
 
-    request: Request
+    request: AdminRequest
     card: AdminCard
     lapse: int
 
@@ -1076,7 +1076,7 @@ class Application(Adw.Application):
         self.drawer.refresh()
         card.entry.grab_focus()
 
-    def admin_card(self, request: Request) -> Gtk.Widget:
+    def admin_card(self, request: AdminRequest) -> Gtk.Widget:
         """The card for a waiting request, the same one each time it is drawn,
         so what is typed in it survives a redraw."""
         for shown in self.admin_cards.values():

@@ -26,7 +26,7 @@ from thoth.engine import (
     ToolRequested,
 )
 from thoth.log import Change
-from thoth.permissions import Allowed, Asking, Refused, Request
+from thoth.permissions import AdminRequest, Allowed, Asking, Refused
 from thoth.tasks import Progress, Task
 
 S = "ses_1"
@@ -511,7 +511,7 @@ def test_changes_are_matched_to_the_latest_answers_when_history_is_longer() -> N
     assert [turn.changes for turn in talk.turns] == [[], [MADE]]
 
 
-PACMAN = Request(("pacman", "-S", "cowsay"))
+PACMAN = AdminRequest(("pacman", "-S", "cowsay"))
 
 
 def test_an_admin_password_request_is_shown_under_the_answer_asking() -> None:
@@ -623,7 +623,7 @@ def test_a_conversation_with_a_card_open_waits_for_the_person() -> None:
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.waits_for_person
     talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
-    talk.needs_password(Request(("pacman", "-S", "cowsay")))
+    talk.needs_password(AdminRequest(("pacman", "-S", "cowsay")))
     assert talk.waits_for_person
 
 

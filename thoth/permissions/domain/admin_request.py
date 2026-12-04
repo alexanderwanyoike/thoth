@@ -9,7 +9,7 @@ from thoth.permissions.domain.command_kind import Kind, kind_of
 
 
 @dataclass(frozen=True)
-class Request:
+class AdminRequest:
     """What an asking sudo will run, and as whom."""
 
     command: tuple[str, ...]

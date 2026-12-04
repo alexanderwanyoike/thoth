@@ -5,14 +5,14 @@ from osiris.platform.processes import Processes
 
 from thoth.permissions.application.judge import judge
 from thoth.permissions.application.sudo_processes import caller_sudo
-from thoth.permissions.domain import NOT_THE_AGENTS, REFUSED, Refuse, Request, Show
+from thoth.permissions.domain import NOT_THE_AGENTS, REFUSED, AdminRequest, Refuse, Show
 from thoth.permissions.ports import AdminCall, Logs, SudoSessions
 
 
 @dataclass(frozen=True)
 class _Waiting:
     call: AdminCall
-    request: Request
+    request: AdminRequest
     #: The helper's process, checked again before the password leaves.
     caller: int
 

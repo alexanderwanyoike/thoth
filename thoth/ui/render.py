@@ -27,7 +27,7 @@ from thoth.markdown import (
     parse,
     unchanged_prefix,
 )
-from thoth.permissions import Request
+from thoth.permissions import AdminRequest
 from thoth.proposals import Proposal
 from thoth.tasks import Progress, Task
 from thoth.ui.step_labels import exact_label, input_labels
@@ -398,7 +398,7 @@ class TurnView(Gtk.Box):
         turn: Turn,
         program_card: Callable[[str], Gtk.Widget],
         clock: Callable[[], float] = time.monotonic,
-        admin_card: Callable[[Request], Gtk.Widget] | None = None,
+        admin_card: Callable[[AdminRequest], Gtk.Widget] | None = None,
         approval_card: Callable[[Turn], Gtk.Widget] | None = None,
         form_card: Callable[[Turn], Gtk.Widget] | None = None,
         edit: Callable[[Turn], None] | None = None,

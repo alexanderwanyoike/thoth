@@ -26,7 +26,7 @@ from thoth.engine import (
 )
 from thoth.log import Change
 from thoth.markdown import next_step
-from thoth.permissions import Allowed, Asking, Decision, Refused, Request
+from thoth.permissions import AdminRequest, Allowed, Asking, Decision, Refused
 from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, tasks_of
@@ -167,7 +167,7 @@ class Conversation:
             self.turns[-1].end(State.DONE)
         self.asked(text)
 
-    def needs_password(self, request: Request) -> None:
+    def needs_password(self, request: AdminRequest) -> None:
         if self.turns:
             self.turns[-1].admin = request
 

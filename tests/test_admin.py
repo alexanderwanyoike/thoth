@@ -30,11 +30,11 @@ from thoth.permissions.domain import (
     INTERFACE_XML,
     NOT_THE_AGENTS,
     REFUSED,
+    AdminRequest,
     HarnessAnswer,
     Kind,
     NotTheAgents,
     Refuse,
-    Request,
     Show,
     agent_environment,
     asks_itself,
@@ -473,14 +473,14 @@ class Asked:
     def __init__(self, harness: HarnessAnswer, person: str | None = None) -> None:
         self.harness_answer = harness
         self.person_answer = person
-        self.harness: list[Request] = []
-        self.person: list[tuple[str, Request]] = []
+        self.harness: list[AdminRequest] = []
+        self.person: list[tuple[str, AdminRequest]] = []
 
-    def ask_harness(self, request: Request) -> HarnessAnswer:
+    def ask_harness(self, request: AdminRequest) -> HarnessAnswer:
         self.harness.append(request)
         return self.harness_answer
 
-    def ask_person(self, program: str, request: Request) -> str | None:
+    def ask_person(self, program: str, request: AdminRequest) -> str | None:
         self.person.append((program, request))
         return self.person_answer
 
