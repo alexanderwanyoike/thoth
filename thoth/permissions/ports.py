@@ -1,5 +1,5 @@
 """The Engine ports for saved rules, the requests a session waits on and
-answering them, and the log a policy writes to."""
+answering them, and the log the policies and use cases write to."""
 
 from collections.abc import Mapping
 from typing import Protocol

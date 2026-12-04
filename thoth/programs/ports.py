@@ -1,5 +1,6 @@
 """What the programs module needs from outside: Osiris's Programs, a way to
-start one, and where its card's status is reported."""
+start one, where its card's status is reported, and the log Go back writes
+to."""
 
 from pathlib import Path
 from typing import Protocol
