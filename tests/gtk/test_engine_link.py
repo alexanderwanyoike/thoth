@@ -64,7 +64,7 @@ from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
-from thoth.ui import app as main, past_conversations
+from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
@@ -403,7 +403,7 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
     app.background = lambda work, then: then(work())
     app.drawer = History()
 
-    app.past.archive("ses_1")
+    app.history.archive("ses_1")
 
     assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
 
@@ -446,10 +446,8 @@ def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> 
     assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
 
 
-@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
-def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
-    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
-) -> None:
+def answering_the_delete_dialog(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """The delete dialog's answer handler, once the dialog is shown."""
     chosen: list[object] = []
 
     class Dialog:
@@ -459,7 +457,15 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         def present(self, _parent: object) -> None:
             pass
 
-    monkeypatch.setattr(past_conversations, "deleting_dialog", lambda _view: Dialog())
+    monkeypatch.setattr(conversation_history, "deleting_dialog", lambda _view: Dialog())
+    return chosen
+
+
+@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
+def test_the_delete_dialog_deletes_through_the_use_case_only_on_yes(
+    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
     deleted: list[str] = []
     app = history_window(
         SimpleNamespace(
@@ -468,21 +474,33 @@ def test_choosing_delete_in_the_dialog_goes_through_the_use_case_it_is_given(
         )
     )
 
-    app.past.ask_to_delete("ses_1", "Make a timer")
+    app.history.ask_to_delete("ses_1", "Make a timer")
     chosen[0](None, response)
 
     assert deleted == gone
 
 
-def test_deleting_the_conversation_on_screen_leaves_a_new_one() -> None:
+def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
     app = history_window(
-        SimpleNamespace(load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())))
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=lambda _session: None),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
     )
+    app.harness = SimpleNamespace(session="ses_1", running=frozenset())
+    drawn: list[str] = []
+    app.drawer.clear = lambda: drawn.append("cleared")
+    app.update_canvas = lambda: drawn.append("canvas")
     app.conversation.asked("make a timer")
 
-    app.past.deleted("ses_1", on_screen=True)
+    app.history.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, "delete")
 
     assert app.conversation.turns == []
+    assert drawn == ["cleared", "canvas"]
 
 
 def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
