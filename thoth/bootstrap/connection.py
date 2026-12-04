@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from thoth.accounts import Accounts
 from thoth.conversations import LoggedEngine, Logs
 from thoth.engine import Engine
-from thoth.opencode import OpencodeEngine
+from thoth.engine.adapters.opencode import OpencodeEngine
 
 if TYPE_CHECKING:
     # Only for the type checker: importing the window's package loads GTK.

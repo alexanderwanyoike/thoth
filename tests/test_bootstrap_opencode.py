@@ -8,8 +8,8 @@ from osiris.platform import FakeFileSystem, FakeHttpClient, FakeIdentity, FakeRu
 
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.opencode import opencode_connector
+from thoth.engine.adapters.opencode.service import SERVICE_FILE
 from thoth.engine_config import ENGINE_CONFIG
-from thoth.opencode import SERVICE_FILE
 
 from .test_engine_connection import FakeLog, Idle, Listener
 
