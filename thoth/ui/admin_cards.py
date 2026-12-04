@@ -38,7 +38,7 @@ class AdminCards:
         self._requests = requests
         self._call_of = call_of
         self._engine_pid = engine_pid
-        self.conversation_of = conversation_of
+        self._conversation_of = conversation_of
         self._bring_up = bring_up
         self._redraw = redraw
         self.shown: dict[str, AdminShown] = {}
@@ -86,9 +86,9 @@ class AdminCards:
             command,
             call,
             engine=self._engine_pid(),
-            known=lambda session: self.conversation_of(session) is not None,
+            known=lambda session: self._conversation_of(session) is not None,
         )
-        conversation = None if shown is None else self.conversation_of(shown.session)
+        conversation = None if shown is None else self._conversation_of(shown.session)
         if shown is not None and conversation is not None:
             self._show(shown, conversation)
 
@@ -126,7 +126,7 @@ class AdminCards:
             GLib.source_remove(shown.lapse)
         if not self._requests.answer(session, password):
             return
-        conversation = self.conversation_of(session)
+        conversation = self._conversation_of(session)
         if conversation is not None:
             conversation.password_answered()
         self._redraw()
