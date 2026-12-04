@@ -23,7 +23,7 @@ at a time, and every PR that moves code updates the table below.
 | `accounts` | Partly: the opencode Engine's Providers are an adapter in it; the port and its data are still in its `__init__.py`, and the settings and the model menu are still apart |
 | `media` | Partly: its files are in its layers, the daily limit wraps any image maker (LimitedMaker, with NotSpent for a picture refused before spending), and the FAL key and the limit are set through the MediaSettings use case; `Pictures` is still an adapter that also does a use case's work |
 | `log` | Not yet |
-| `engine` | Partly: Osiris's action names are its data (`Action`), and the opencode adapter translates its tool and permission names into them, so the Harness, the phrases, the step details and the Conversation see only Osiris's action names, though the step details, the Conversation, the Harness's sudo check, the task list and the window's page opening still read opencode's input keys, and the Conversation skips its `execute` tool by name; the opencode adapter is in `thoth/engine/adapters/opencode`, split by job: finding its service, reading its event stream, reading its messages, the Engine's calls, and the starting rules and the Reviewer it writes into opencode's own config; the Engine port and its events are still in `thoth/engine/__init__.py`, and the reader of opencode's config file is still `thoth/engine_config.py`, shared with the tools module's config adapter; it could go in the engine module's domain, but would bring an opencode path into the engine module's public API |
+| `engine` | Partly: Engines register by name in `bootstrap/engines.py`, and the composition root rents the one it names; Osiris's action names are its data (`Action`), and the opencode adapter translates its tool and permission names into them, so the Harness, the phrases, the step details and the Conversation see only Osiris's action names, though the step details, the Conversation, the Harness's sudo check, the task list and the window's page opening still read opencode's input keys, and the Conversation skips its `execute` tool by name; the opencode adapter is in `thoth/engine/adapters/opencode`, split by job: finding its service, reading its event stream, reading its messages, the Engine's calls, and the starting rules and the Reviewer it writes into opencode's own config; the Engine port and its events are still in `thoth/engine/__init__.py`, and the reader of opencode's config file is still `thoth/engine_config.py`, shared with the tools module's config adapter; it could go in the engine module's domain, but would bring an opencode path into the engine module's public API |
 | `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it asks the Engine only through ports and imports no Thoth adapter; the Program card's, asking's, changes', the history's, the approval card's, the form card's and the admin card's presenters, and placement, are plain Python whose modules import no GTK, which a contract holds, though the package's `__init__` sets the GTK versions, so their tests run with the GTK tests; the Go back dialog only draws the view the changes presenter words, and the sidebar and the delete dialog only draw the history presenter's views; the Cinnamon extension's D-Bus calls are one adapter, which the composition root builds; the other views and presenters are not split yet |
 | `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server, the Engine connection, the stand-in connection and the Harness, on the stand-in Engine until the Engine connects; on each connect the Engine connection gives the Harness the new Engine, wrapped in the logged Engine, and reads the Engine's events through the same wrapper ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md), [Thoth ADR 0006](adr/0006-the-engine-connection-gives-the-harness-its-engine.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle, and the Programs and their history from the adapters it is given |
 | `packaging` (build and setup) | Not yet |
@@ -156,9 +156,10 @@ to look again.
 | Skin | a CSS file | Bubbles, Transcript, Studio | more Skins |
 | Tool server | an MCP command | the Osiris tools, Thoth's own tools | the person's connectors |
 
-Engines and Media providers register in `bootstrap` under a name, in a typed
-registry. Skins and tool servers are data, read from files. What a person adds
-arrives as MCP servers and Skill files.
+Engines register in `bootstrap` under a name, in a typed registry
+(`bootstrap/engines.py`). Media providers are to do the same once there is a
+second; FAL, the only one, is built directly. Skins and tool servers are data,
+read from files. What a person adds arrives as MCP servers and Skill files.
 [Thoth ADR 0003](adr/0003-extension-points-are-typed-registries.md) says why
 there is no plugin API.
 
@@ -258,14 +259,30 @@ today.
 
 ### Add an Engine
 
-1. Run the shared Engine contract tests against a new package under the
-   `engine` module's `adapters`, with a fake of its service, and see them
-   fail.
-2. Implement the `Engine` port, and the `Accounts` port if it has its own
-   Providers. Translate its tool names into Osiris's action names inside the
-   adapter. An action it cannot name asks.
-3. Register it by name in `bootstrap`'s Engine registry.
-4. Update the extension points table above.
+1. Write the adapter's tests first, against a fake of its service, as
+   `tests/test_opencode.py` does with Osiris's fake HTTP client, and see them
+   fail. Add it to `tests/test_ports.py`, which checks that it has the
+   `Engine` port's calls; mypy checks it has every port of `ConnectedEngine`,
+   the ones the window uses, where its connector builds a `Connected`.
+2. Put it in a package under `thoth/engine/adapters/`, split by job as
+   `opencode` is: finding its service, reading its events, reading its
+   messages, the Engine's calls, and any config it writes into the Engine's
+   own files. Translate its tool names into Osiris's action names inside the
+   adapter; a name it cannot translate passes through as it is, and a request
+   the Engine's own rules ask about reaches the Harness under that name and
+   is answered like any other.
+3. If it has its own Providers, put an `Accounts` adapter in
+   `thoth/accounts/adapters/`, and add it to `tests/test_ports.py`. The engine
+   module sits below accounts, so the Engine adapter may not use the accounts
+   module's types.
+4. Write its connector in `bootstrap`, as `bootstrap/opencode.py` is: on each
+   connect it finds the service and gives back a `Connected`. Register it by
+   name in `ENGINES` in `bootstrap/engines.py`, and name it in `ENGINE` in
+   `bootstrap/main.py` to rent it.
+5. Nothing more for the Thoth log: the Engine connection wraps every Engine
+   in the logged Engine ([Thoth ADR
+   0006](adr/0006-the-engine-connection-gives-the-harness-its-engine.md)).
+6. Update the extension points table above.
 
 ### Add a use case
 
