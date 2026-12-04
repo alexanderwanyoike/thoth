@@ -25,11 +25,16 @@ from thoth.permissions.domain import (
 
 
 def judge(
-    processes: Processes, caller: int, sent: Sequence[str], running: Running
+    processes: Processes,
+    caller: int,
+    sent: Sequence[str],
+    uid: int,
+    running: Running,
 ) -> Verdict:
     """What the Harness does with a request from the D-Bus caller ``caller``
-    naming the command ``sent``, given what is ``running``."""
-    sudo = caller_sudo(processes, caller, uid=running.uid)
+    naming the command ``sent``, for the person ``uid``, given what is
+    ``running``."""
+    sudo = caller_sudo(processes, caller, uid=uid)
     if sudo is None:
         return CallerRefused("the caller is not the askpass helper of a root sudo")
     request = request_of(sudo.cmdline)
