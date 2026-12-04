@@ -86,8 +86,9 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
-        # Each job's callables look the window's state up when called: the
-        # Engine's process and the drawer come later, and tests replace them.
+        # Each job reads the application, or calls back into it, only when it
+        # needs to: the Engine's process and the drawer come later, and tests
+        # replace them.
         self.admin_cards = AdminCards(given.admin_requests, given.admin_call_of, self)
         self.permission_cards = PermissionCards(given.permission_jobs, self)
         self.program_cards = ProgramCards(

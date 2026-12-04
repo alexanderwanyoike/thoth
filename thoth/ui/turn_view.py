@@ -21,7 +21,6 @@ from thoth.ui.task_list import task_list
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
 
-#: A turn offers neither editing nor trying again unless it is given them.
 _NO_CHOICES = GoBackChoices()
 
 

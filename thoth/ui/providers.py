@@ -32,7 +32,6 @@ def _featured_first(providers):
     return sorted(providers, key=lambda p: rank.get(p.id, len(FEATURED)))
 
 
-#: With no choices given, the page shows no default model and Auto mode off.
 _AS_THEY_ARE = SettingChoices()
 
 

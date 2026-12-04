@@ -28,7 +28,6 @@ SHOWN = object()
 #: sitting beside it.
 TREE_BESIDE = "max-width: 900sp"
 
-#: A Canvas given no tools offers no terminal and no web pages.
 _NO_TOOLS = CanvasTools()
 
 
