@@ -9,7 +9,7 @@ from osiris.platform import FakeFileSystem
 from tests.test_picture_theme_tool import Catalog
 from thoth.media import Pictures
 from thoth.media.adapters.model_choice_file import FileModelChoice
-from thoth.media.adapters.picture_folder import PictureFolder, keep_picture
+from thoth.media.adapters.picture_folder import PictureFolder
 
 HOME = Path("/home/tester")
 FOLDER = HOME / "Pictures/Osiris"
@@ -18,7 +18,7 @@ FOLDER = HOME / "Pictures/Osiris"
 def test_a_picture_is_kept_under_the_themes_name() -> None:
     files = FakeFileSystem()
 
-    path = keep_picture(files, HOME, "misty-forest", b"picture")
+    path = PictureFolder(files, HOME).keep("misty-forest", b"picture")
 
     assert path == FOLDER / "misty-forest.png"
     assert files.blobs[path] == b"picture"
@@ -26,10 +26,10 @@ def test_a_picture_is_kept_under_the_themes_name() -> None:
 
 def test_an_older_picture_of_that_name_is_never_overwritten() -> None:
     files = FakeFileSystem()
-    first = keep_picture(files, HOME, "misty-forest", b"first")
+    first = PictureFolder(files, HOME).keep("misty-forest", b"first")
 
-    second = keep_picture(files, HOME, "misty-forest", b"second")
-    third = keep_picture(files, HOME, "misty-forest", b"third")
+    second = PictureFolder(files, HOME).keep("misty-forest", b"second")
+    third = PictureFolder(files, HOME).keep("misty-forest", b"third")
 
     assert second == FOLDER / "misty-forest-2.png"
     assert third == FOLDER / "misty-forest-3.png"
