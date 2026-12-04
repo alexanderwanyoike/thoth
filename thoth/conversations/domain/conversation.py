@@ -98,11 +98,12 @@ class Turn:
         object.__setattr__(self, "state", to)
 
     def not_sent(self, error: str) -> None:
-        """The Engine refused the question. An answer that had already
-        ended (the send timed out after the Engine took it, or it was
-        stopped meanwhile) keeps its ending; the error is told either way."""
-        if self.state in (State.WAITING, State.ANSWERING):
-            self.end(State.FAILED)
+        """The Engine refused the question, maybe after it took it and
+        began (the send timed out), so a card it opened stays for the
+        person to answer."""
+        self.move(State.FAILED)
+        if self.finished is None:
+            self.finished = time.time()
         self.error = error
 
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
