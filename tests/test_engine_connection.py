@@ -2,6 +2,7 @@
 again, so the window never builds or finds an Engine itself."""
 
 import json
+import threading
 from collections.abc import Iterator
 
 import pytest
@@ -12,6 +13,7 @@ from tests.test_logged_engine import Streaming
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.conversations import LoggedEngine
 from thoth.engine import Engine, Stopped
+from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 
 
@@ -165,3 +167,24 @@ def test_the_events_of_a_session_sent_on_before_a_reconnect_are_logged() -> None
         json.loads(line)["kind"] for line in files.read(HOME / LOG_FILE).splitlines()
     ]
     assert kinds == ["sent", "stopped"]
+
+
+def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> None:
+    """Thoth ADR 0005: the Harness is built first and holds the question."""
+    files = FakeFileSystem()
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    harness = Harness(Streaming(), log, directory=HOME, connected=False)
+    engine = Streaming()
+    connection = EngineConnection(
+        lambda: Connected(engine=engine, accounts=object(), pid=1),
+        wait=lambda: None,
+        harness=harness,
+        log=log,
+    )
+    asking = threading.Thread(target=harness.ask, args=("hello",))
+    asking.start()
+
+    connection.run_once(Listener())
+    asking.join(timeout=5)
+
+    assert engine.sent == [("ses_1", "hello")]

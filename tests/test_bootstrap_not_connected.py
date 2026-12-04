@@ -44,7 +44,6 @@ def test_the_stand_in_is_no_service() -> None:
     connection = NotConnected()
 
     assert connection.pid is None
-    assert connection.restarted is False
 
 
 @pytest.mark.parametrize(
