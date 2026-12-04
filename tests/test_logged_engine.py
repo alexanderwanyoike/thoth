@@ -198,3 +198,30 @@ def test_the_events_of_a_conversation_opened_again_are_logged() -> None:
     list(subject.events())
 
     assert [entry["kind"] for entry in entries(files)] == ["stopped"]
+
+
+def test_a_cut_in_is_logged_once_the_engine_has_it() -> None:
+    subject, engine, files = logged()
+
+    subject.cut_in("ses_1")
+
+    assert engine.cut == ["ses_1"]
+    assert entries(files)[-1] == {
+        "time": "2026-10-17T12:00:00+00:00",
+        "kind": "cut-in",
+        "session": "ses_1",
+    }
+
+
+def test_a_message_taken_back_is_logged_once_the_engine_has_it() -> None:
+    subject, engine, files = logged()
+
+    subject.withdraw("ses_1", "msg_2")
+
+    assert engine.withdrawn == [("ses_1", "msg_2")]
+    assert entries(files)[-1] == {
+        "time": "2026-10-17T12:00:00+00:00",
+        "kind": "withdrawn",
+        "session": "ses_1",
+        "message": "msg_2",
+    }
