@@ -558,6 +558,7 @@ def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -
     Conversation on screen changes; the cards must read both when asked."""
     app = main.Application(FakeConnection(), given())
     host = vars(app.admin_cards)["_host"]
+    assert host is app
     app.engine_pid = 4242
 
     off_screen = Conversation()
