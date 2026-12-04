@@ -8,21 +8,10 @@ from osiris.platform import CommandRunner, FileSystem, HttpClient, Identity
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.opencode import opencode_connector
 
-#: What each connect to an Engine gives, from what the composition root has.
+#: Builds an Engine's connect, which each time finds the Engine and gives
+#: what it connected to.
 type Connector = Callable[
     [FileSystem, Identity, CommandRunner, HttpClient], Callable[[], Connected]
 ]
 
 ENGINES: Mapping[str, Connector] = {"opencode": opencode_connector}
-
-
-class UnknownEngine(LookupError):
-    pass
-
-
-def engine_named(name: str) -> Connector:
-    try:
-        return ENGINES[name]
-    except KeyError:
-        known = ", ".join(sorted(ENGINES))
-        raise UnknownEngine(f"No Engine is called {name}; there is {known}") from None

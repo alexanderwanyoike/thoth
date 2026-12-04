@@ -20,7 +20,7 @@ from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth.bootstrap.connection import EngineConnection
-from thoth.bootstrap.engines import engine_named
+from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
@@ -125,7 +125,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
 
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
-    connect = engine_named(ENGINE)(files, identity, runner, UrllibClient())
+    connect = ENGINES[ENGINE](files, identity, runner, UrllibClient())
     log = HarnessLog(
         files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
     )
