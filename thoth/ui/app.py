@@ -15,8 +15,9 @@ with --gapplication-service, and Super+A runs
 `gapplication action dev.osiris.Harness show`.
 
 The conversation logic lives in thoth, where it is tested; this file
-only draws it. The Engine's events arrive on a thread and are handed to the
-main loop one at a time.
+holds the application, which passes the person's input to it and its
+reports to the window (thoth/ui/drawer.py). The Engine's events arrive on
+a thread and are handed to the main loop one at a time.
 """
 
 import os
