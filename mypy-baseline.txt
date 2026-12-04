@@ -60,7 +60,6 @@ thoth/ui/conversation_panel.py:0: error: Returning Any from function declared to
 thoth/ui/canvas.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/canvas.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/canvas.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
-thoth/ui/canvas.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/approval_card.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/program_card.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/program_card.py:0: error: Function is missing a return type annotation  [no-untyped-def]

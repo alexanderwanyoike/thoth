@@ -17,6 +17,7 @@ from thoth.titles import title_of
 from thoth.ui.changes_page import changes_page
 from thoth.ui.code_page import code_page
 from thoth.ui.file_icon import file_icon
+from thoth.ui.group_header import group_header, tab_icon
 
 #: The Conversation the Canvas is showing, when no other is named.
 SHOWN = object()
@@ -251,7 +252,16 @@ class Canvas(Gtk.Box):
         view.connect("close-page", self._closing)
         view.connect("notify::selected-page", lambda v, _p: self._chosen(kind, v))
         group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        group.append(self._header(kind, view))
+        header, self._redraws[kind] = group_header(
+            kind,
+            view,
+            icon_of=lambda page: tab_icon(
+                next((t for t, p in self._pages.items() if p is page), None)
+            ),
+            new=lambda: self._new(kind),
+            close=lambda: self._close_group(kind),
+        )
+        group.append(header)
         group.append(view)
         # The frame is the whole panel: for code, its file tree as well.
         frame = self._beside_tree(group) if kind is Kind.CODE else group
@@ -260,73 +270,6 @@ class Canvas(Gtk.Box):
         self.views[kind] = view
         self._groups[kind] = frame
         return view
-
-    def _header(self, kind: Kind, view: Adw.TabView) -> Gtk.Widget:
-        """The group's tabs, small and left-aligned, and its own actions."""
-        header = Gtk.Box(spacing=2)
-        header.add_css_class("harness-group-header")
-        tabs = Gtk.Box(spacing=2, hexpand=True)
-        header.append(tabs)
-        new = _NEW.get(kind)
-        if new is not None:
-            icon, tip = new
-            more = Gtk.Button(icon_name=icon, tooltip_text=tip)
-            more.add_css_class("flat")
-            more.connect("clicked", lambda _b: self._new(kind))
-            header.append(more)
-        close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Close")
-        close.add_css_class("flat")
-        close.connect("clicked", lambda _b: self._close_group(kind))
-        header.append(close)
-
-        def redraw(*_args) -> None:
-            while (child := tabs.get_first_child()) is not None:
-                tabs.remove(child)
-            for index in range(view.get_n_pages()):
-                tabs.append(self._header_tab(view, view.get_nth_page(index)))
-
-        for signal in ("page-attached", "page-detached", "notify::selected-page"):
-            view.connect(signal, redraw)
-        self._redraws[kind] = redraw
-        view.connect(
-            "page-attached", lambda _v, page, _i: page.connect("notify::title", redraw)
-        )
-        return header
-
-    def _header_tab(self, view: Adw.TabView, page: Adw.TabPage) -> Gtk.Widget:
-        tab = Gtk.Box(valign=Gtk.Align.CENTER)
-        tab.add_css_class("harness-group-tab")
-        if view.get_selected_page() is page:
-            tab.add_css_class("selected")
-        named = Gtk.Box(spacing=6)
-        named.append(self._tab_icon(page))
-        named.append(
-            Gtk.Label(
-                label=page.get_title(),
-                max_width_chars=24,
-                ellipsize=Pango.EllipsizeMode.END,
-            )
-        )
-        title = Gtk.Button(child=named)
-        title.add_css_class("flat")
-        title.connect("clicked", lambda _b: view.set_selected_page(page))
-        shut = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Close tab")
-        shut.add_css_class("flat")
-        shut.add_css_class("harness-tab-close")
-        shut.connect("clicked", lambda _b: view.close_page(page))
-        tab.append(title)
-        tab.append(shut)
-        return tab
-
-    def _tab_icon(self, page: Adw.TabPage) -> Gtk.Image:
-        tab = next((t for t, p in self._pages.items() if p is page), None)
-        if tab is not None and tab.kind is Kind.CODE:
-            return file_icon(tab.title)
-        return Gtk.Image(
-            icon_name=_TAB_ICONS.get(
-                tab.kind if tab else Kind.CODE, "text-x-generic-symbolic"
-            )
-        )
 
     def _new(self, kind: Kind) -> None:
         if kind is Kind.TERMINAL:
@@ -510,20 +453,6 @@ class Canvas(Gtk.Box):
             follow = getattr(content, "restyle", None)
             if theme is not None and callable(follow):
                 follow(theme)
-
-
-#: The icon on each kind of tab but code, whose files show their own.
-_TAB_ICONS = {
-    Kind.CHANGES: "osiris-changes-symbolic",
-    Kind.TERMINAL: "utilities-terminal-symbolic",
-    Kind.BROWSER: "web-browser-symbolic",
-}
-
-#: The group headers that open another tab of their kind: icon and tooltip.
-_NEW = {
-    Kind.TERMINAL: ("list-add-symbolic", "New terminal"),
-    Kind.BROWSER: ("list-add-symbolic", "New page"),
-}
 
 
 def _tree_line(node: Node, depth: int) -> Gtk.Widget:
