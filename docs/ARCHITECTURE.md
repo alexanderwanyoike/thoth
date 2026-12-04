@@ -180,7 +180,7 @@ planned feature brings.
 | Pattern | Where | Why |
 |---|---|---|
 | Observer | The report ports | The ports are the seam for D-Bus. |
-| State | A Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
+| State | An answer's state, a Conversation's status, the status on a Program's card | A small state machine allows only the moves that make sense, and tests can list them. |
 | Strategy | How a request is answered | Asking the person and Auto mode are two policies behind one port, with no `if auto_mode` checks. |
 | Command | Ask, Stop, Go back, Answer an approval | Each use case is a command. Commands that share one state, such as Try, Install and Fix on a Program's card, are methods of one object that holds it. Queued messages are a command queue. |
 | Null Object | No Engine yet | A not-connected Engine and Accounts list nothing, do nothing and refuse what needs a service until the real ones connect, so no code checks for `None`. |
