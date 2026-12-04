@@ -7,9 +7,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Running:
-    """The person's uid, the Engine's process, and the session whose command
-    runs sudo, if any: what a request is judged against."""
+    """The Engine's process, and the session of the Conversation whose
+    command runs sudo, if any: both read when a request comes in."""
 
-    uid: int
     engine: int | None
     session: str | None
