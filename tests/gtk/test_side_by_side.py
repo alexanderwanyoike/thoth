@@ -59,6 +59,7 @@ from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
+from thoth.ui.entry_points import EntryPoints
 from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.past_conversations import PastConversations
 from thoth.ui.permission_cards import PermissionCards
@@ -140,7 +141,6 @@ def app() -> tuple[App, FakeEngine]:
         auto_mode_setting=AutoModeFile(files, HOME),
         sent=[],
         withdrawn=[],
-        waiting=None,
         problem=None,
         servers=NotConnected().engine,
         saved=NotConnected().engine,
@@ -198,6 +198,7 @@ def app() -> tuple[App, FakeEngine]:
         restore=lambda session, past: stand_in._back_to(session, past),
     )
     stand_in.side = ConversationSide(stand_in)
+    stand_in.entry_points = EntryPoints(stand_in)
     stand_in.picker_offers = PickerOffers(stand_in)
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
