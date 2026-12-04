@@ -15,7 +15,7 @@ from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
 
 
-def sized(message: dict[str, Any]) -> list[tuple[str, str]]:
+def context_parts(message: dict[str, Any]) -> list[tuple[str, str]]:
     """A context message's parts, each with the kind it counts as."""
     if message["type"] == "system":
         return [("instructions", message.get("text", ""))]
@@ -31,7 +31,7 @@ def sized(message: dict[str, Any]) -> list[tuple[str, str]]:
     ]
 
 
-def in_use(tokens: dict[str, Any]) -> int:
+def tokens_in_use(tokens: dict[str, Any]) -> int:
     cache = tokens.get("cache", {})
     return int(
         tokens["input"]

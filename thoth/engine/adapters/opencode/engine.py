@@ -34,10 +34,10 @@ from thoth.engine.adapters.opencode.events import (
 )
 from thoth.engine.adapters.opencode.messages import (
     attachments,
+    context_parts,
     file_changes,
-    in_use,
     past_turns,
-    sized,
+    tokens_in_use,
 )
 from thoth.engine.adapters.opencode.service import Service, in_folder
 from thoth.picker import Entry, Reference
@@ -169,10 +169,10 @@ class OpencodeEngine:
         characters = dict.fromkeys(KINDS, 0)
         used = 0
         for message in reply["data"]:
-            for kind, text in sized(message):
+            for kind, text in context_parts(message):
                 characters[kind] += len(text)
             if message["type"] == "assistant" and "tokens" in message:
-                used = in_use(message["tokens"])
+                used = tokens_in_use(message["tokens"])
         return ContextUse(
             {kind: count // CHARACTERS for kind, count in characters.items()}, used
         )
