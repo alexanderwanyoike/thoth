@@ -115,11 +115,13 @@ def test_a_copied_code_block_offers_to_copy_again_after_a_moment() -> None:
     copy = next(w for w in widgets(widget) if isinstance(w, Gtk.Button))
 
     copy.emit("clicked")
+    assert copy.get_label() == "Copied"
 
     assert settle(lambda: copy.get_label() == "Copy", seconds=COPIED_MS / 1000 + 1)
 
 
 def test_a_block_osiris_does_not_know_is_shown_as_its_text() -> None:
-    label = block_widget("<odd> & block", None)
+    label = block_widget("<b>odd</b>", None)
 
-    assert label.get_text() == "<odd> & block"
+    assert label.get_text() == "<b>odd</b>"
+    assert label.has_css_class("harness-paragraph")
