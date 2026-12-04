@@ -1,6 +1,7 @@
 """Setup lays down the thoth package, the window and their system files under
 the root it is given, so a test can run it into a folder of its own."""
 
+import shutil
 from pathlib import Path
 from types import ModuleType
 
@@ -17,14 +18,21 @@ def test_the_package_and_the_window_are_laid_down_under_the_root(
     tmp_path: Path,
 ) -> None:
     setup = harness_setup()
+    repo = tmp_path / "repo"
+    shutil.copytree(ROOT / "thoth", repo / "thoth")
+    shutil.copytree(ROOT / "apps", repo / "apps")
+    (repo / "thoth/__pycache__").mkdir(exist_ok=True)
+    (repo / "thoth/__pycache__/compiled.pyc").touch()
+    (repo / "thoth/compiled.pyc").touch()
 
-    setup.install(ROOT, tmp_path)
+    setup.install(repo, tmp_path)
 
     package = tmp_path / "usr/share/thoth/lib/thoth"
     assert (package / "__init__.py").read_text() == (
         ROOT / "thoth/__init__.py"
     ).read_text()
     assert not list(package.rglob("__pycache__"))
+    assert not list(package.rglob("*.pyc"))
     window = tmp_path / "usr/share/osiris/harness"
     assert (window / "main.py").is_file()
     assert (window / "skins").is_dir()
