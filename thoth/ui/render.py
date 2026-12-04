@@ -14,7 +14,7 @@ from gi.repository import GLib, Gtk, GtkSource, Pango
 
 from thoth.activity import Step, elapsed, summary
 from thoth.admin import Request
-from thoth.conversation import State, Turn
+from thoth.conversations import State, Turn
 from thoth.detail import Kind, Line, detail, folded
 from thoth.markdown import (
     Code,

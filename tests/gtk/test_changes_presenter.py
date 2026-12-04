@@ -3,7 +3,7 @@ decided without GTK."""
 
 from __future__ import annotations
 
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.engine import FileChange
 from thoth.programs import BackOutcome, ChangesRead, WentBack
 from thoth.ui.changes_presenter import (

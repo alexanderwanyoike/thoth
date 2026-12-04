@@ -4,7 +4,7 @@ decided without GTK."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from thoth.conversation import Turn
+from thoth.conversations import Turn
 from thoth.programs import BackOutcome, ChangesRead, WentBack
 
 _WHY_NOT_BACK = {

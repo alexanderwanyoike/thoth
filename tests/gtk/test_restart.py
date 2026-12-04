@@ -10,7 +10,7 @@ import pytest
 from osiris.platform import FakeFileSystem
 
 from thoth.bootstrap.main import watched_upgrades
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.ui import app as main
 
 OSIRIS = Path("/usr/share/osiris/setup-ran")

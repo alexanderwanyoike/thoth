@@ -3,9 +3,9 @@ one method. Each reports what happened, for the window to show."""
 
 from osiris.platform import HttpError
 
-from thoth.conversation import Conversation
 from thoth.conversations import (
     Ask,
+    Conversation,
     NotSent,
     Queue,
     Queued,

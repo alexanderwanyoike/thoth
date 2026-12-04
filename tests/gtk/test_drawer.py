@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from gi.repository import Adw, GLib, Gtk
 
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
@@ -565,12 +565,12 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
 
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
     """No icon by its time: Changes is opened from the Canvas (#195)."""
-    from thoth.conversation import State
+    from thoth.conversations import State
     from thoth.log import Change
 
     window, _ = drawer()
     turn = window.app.conversation.asked("add --times")
-    turn.state = State.DONE
+    turn.end(State.DONE)
     turn.changes.append(
         Change(
             "coin-flip: change",

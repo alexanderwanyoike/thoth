@@ -10,7 +10,7 @@ from osiris.platform.processes import FakeProcesses, Process
 
 from thoth import admin
 from thoth.admin import request_of
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.permissions import AdminRequests
 from thoth.ui import app as main
 

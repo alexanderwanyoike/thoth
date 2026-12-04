@@ -1,7 +1,10 @@
 """The conversations module's data."""
 
+from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.change import Change
+from thoth.conversations.domain.conversation import Conversation, Turn, Waiting
 from thoth.conversations.domain.history_read import HistoryRead
+from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
 from thoth.conversations.domain.queued import Queued
 from thoth.conversations.domain.sent import Sent
@@ -13,9 +16,14 @@ AskingChange = Sent | NotSent | Queued
 __all__ = [
     "AskingChange",
     "Change",
+    "Conversation",
     "HistoryRead",
+    "MoveNotAllowed",
     "NotSent",
     "Queued",
     "Sent",
+    "State",
+    "Turn",
+    "Waiting",
     "becomes_unread",
 ]

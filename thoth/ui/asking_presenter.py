@@ -2,8 +2,14 @@
 
 from collections.abc import Callable
 
-from thoth.conversation import Conversation, State
-from thoth.conversations import AskingChange, AskingJobs, NotSent, Queued, Sent
+from thoth.conversations import (
+    AskingChange,
+    AskingJobs,
+    Conversation,
+    NotSent,
+    Queued,
+    Sent,
+)
 from thoth.picker import Reference
 
 
@@ -53,7 +59,7 @@ class AskingPresenter:
                 turn.message = message
                 return True
             case NotSent(turn, error):
-                turn.state, turn.error = State.FAILED, error
+                turn.not_sent(error)
                 return True
             case Queued(conversation, message, text):
                 conversation.queued(message, text)

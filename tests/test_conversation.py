@@ -6,11 +6,12 @@ import pytest
 
 from thoth.activity import Step
 from thoth.admin import Request
-from thoth.conversation import Conversation, State, Turn
+from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Answered,
     Choice,
     Delivered,
+    Event,
     Failed,
     Finished,
     FormAsked,
@@ -544,6 +545,66 @@ def test_a_message_sent_while_busy_waits_until_it_reaches_thoth() -> None:
     assert talk.waiting == []
     assert talk.turns[-1].question == "stop at ten"
     assert first.state is State.DONE
+
+
+def test_a_cut_in_that_stops_the_delivered_question_goes_on_with_it() -> None:
+    """The Engine takes the message in, the stop meant for the first answer
+    lands on the new one, and the Engine resumes it at once."""
+    talk = Conversation()
+    talk.asked("count to sixty")
+    talk.apply(Text(S, "1, 2"))
+    talk.queued("msg_2", "stop at ten")
+    talk.apply(Delivered(S, "msg_2"))
+    talk.apply(Stopped(S))
+
+    talk.apply(Text(S, "Stopping at ten."))
+    talk.apply(Finished(S))
+
+    assert [turn.state for turn in talk.turns] == [State.DONE, State.DONE]
+
+
+def test_a_reopened_conversation_still_running_goes_on() -> None:
+    """Thoth was restarted while the Engine ran on."""
+    talk = Conversation.restored([PastTurn("make a timer", "Making", GPT)])
+
+    talk.apply(Text(S, " it."))
+    assert talk.busy
+    talk.apply(Finished(S))
+
+    assert (talk.turns[-1].state, talk.turns[-1].answer) == (State.DONE, "Making it.")
+
+
+@pytest.mark.parametrize(
+    ("first", "then", "state"),
+    [
+        (Finished(S), Stopped(S), State.STOPPED),
+        (Stopped(S), Finished(S), State.DONE),
+        (Stopped(S), Failed(S, "rate limited"), State.FAILED),
+    ],
+)
+def test_the_last_ending_for_one_answer_wins(
+    first: Event, then: Event, state: State
+) -> None:
+    """A cut-in's stop can land before the Engine's own ending for the answer
+    it resumes, which may finish or fail with nothing written between."""
+    talk = Conversation()
+    talk.asked("make it calm")
+    talk.apply(first)
+
+    talk.apply(then)
+
+    assert talk.turns[-1].state is state
+
+
+def test_a_failure_after_a_stop_is_told_and_closes_the_cards() -> None:
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(Stopped(S))
+    turn.form = FormAsked(S, "que_1", ())
+
+    talk.apply(Failed(S, "rate limited"))
+
+    assert (turn.error, turn.form) == ("rate limited", None)
 
 
 def test_a_waiting_message_taken_back_gives_its_text_back() -> None:

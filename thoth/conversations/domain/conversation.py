@@ -5,10 +5,11 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from enum import Enum
 
 from thoth.activity import THINKING, WRITING, Step
 from thoth.admin import Request
+from thoth.conversations.domain.answer_state import MOVES, State
+from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
     Answered,
@@ -31,14 +32,6 @@ from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, Task, tasks_of
 from thoth.titles import title_of
-
-
-class State(Enum):
-    WAITING = "waiting"
-    ANSWERING = "answering"
-    DONE = "done"
-    STOPPED = "stopped"
-    FAILED = "failed"
 
 
 @dataclass
@@ -92,9 +85,30 @@ class Turn:
         named = (change.program for change in self.changes if change.program)
         return list(dict.fromkeys(named))
 
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "state" and "state" in self.__dict__:
+            raise AttributeError("An answer's state moves only through move")
+        super().__setattr__(name, value)
+
+    def move(self, to: State) -> None:
+        if to not in MOVES[self.state]:
+            raise MoveNotAllowed(
+                f"An answer cannot go from {self.state.value} to {to.value}"
+            )
+        object.__setattr__(self, "state", to)
+
+    def not_sent(self, error: str) -> None:
+        """The Engine refused the question, maybe after it took it and
+        began (the send timed out), so a card it opened stays for the
+        person to answer."""
+        self.move(State.FAILED)
+        if self.finished is None:
+            self.finished = time.time()
+        self.error = error
+
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
         """An answer that ends leaves no card waiting: the Engine has moved on."""
-        self.state = state
+        self.move(state)
         self.finished = clock()
         self.asking = self.held = self.form = None
         self.queued = []
@@ -357,8 +371,19 @@ class Conversation:
             turn.answer = next_step(turn.answer)
         self._step_ended = False
         turn.answer += delta
-        turn.state = State.ANSWERING
+        if turn.state is not State.ANSWERING:
+            turn.move(State.ANSWERING)
         turn.doing = WRITING
+
+    def _ended(self, turn: Turn, event: Finished | Stopped | Failed) -> None:
+        match event:
+            case Finished():
+                turn.end(State.DONE)
+            case Stopped():
+                turn.end(State.STOPPED)
+            case Failed(_, message):
+                turn.end(State.FAILED)
+                turn.error = message
 
     def apply(self, event: Event | Decision) -> None:
         if not self.turns:
@@ -379,10 +404,5 @@ class Conversation:
                 turn.doing = Status.WAITING.value
             case Delivered(_, message):
                 self._delivered(message)
-            case Finished():
-                turn.end(State.DONE)
-            case Stopped():
-                turn.end(State.STOPPED)
-            case Failed(_, message):
-                turn.end(State.FAILED)
-                turn.error = message
+            case Finished() | Stopped() | Failed():
+                self._ended(turn, event)

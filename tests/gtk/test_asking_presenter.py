@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from thoth.conversation import Conversation, State
-from thoth.conversations import AskingJobs, NotSent, Queued, Sent
+from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
+from thoth.engine import FormAsked, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
 
@@ -139,3 +139,51 @@ def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
     assert on_screen.turns[-1].state is not State.FAILED
+
+
+def test_a_question_refused_while_its_answer_is_written_fails() -> None:
+    """As on origin/dev: the Engine took it and began, then the send failed."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    talk.apply(Text("ses_1", "Calmer"))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+
+
+def test_a_question_refused_after_its_answer_ended_fails_and_says_why() -> None:
+    """The send timed out after the Engine had taken it, or Stop was pressed
+    while it was on its way. Only a failed answer shows its error."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    talk.apply(Stopped("ses_1"))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+
+
+def test_a_card_the_engine_opened_stays_when_the_send_then_fails() -> None:
+    """The Engine took the question and waits on the card; the person can
+    still answer it."""
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(FormAsked("ses_1", "que_1", ()))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.form) == (State.FAILED, FormAsked("ses_1", "que_1", ()))
+
+
+def test_a_question_not_sent_says_when_it_ended() -> None:
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert turn.finished is not None
