@@ -327,15 +327,22 @@ def test_a_cut_in_or_message_taken_back_the_engine_refuses_is_not_logged(
     assert entries(files) == []
 
 
-def test_a_conversation_the_engine_refuses_to_delete_is_still_logged() -> None:
+@pytest.mark.parametrize(
+    "refusal",
+    [HttpError(500, "busy"), TimeoutError("the read timed out")],
+)
+def test_a_conversation_the_engine_fails_to_delete_is_still_logged(
+    refusal: Exception,
+) -> None:
+    """The HTTP client can fail with more than HttpError, as on a timeout."""
     subject, engine, files = logged()
     subject.send("ses_1", "hello")
 
     def busy(*_args: object) -> None:
-        raise HttpError(500, "busy")
+        raise refusal
 
     engine.delete = busy
-    with pytest.raises(HttpError):
+    with pytest.raises(type(refusal)):
         subject.delete("ses_1")
     engine.stream = [Stopped("ses_1")]
     list(subject.events())
