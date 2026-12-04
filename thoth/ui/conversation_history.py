@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, HistoryJobs, HistoryRead
-from thoth.engine import Past, PastTurn
+from thoth.engine import PastTurn
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
 from thoth.status import Status
@@ -19,14 +19,13 @@ if TYPE_CHECKING:
     from thoth.ui.drawer import Drawer
 
 
-class PastHost(Protocol):
+class HistoryHost(Protocol):
     """What the past Conversations read and change of the application, each
     time, as the Conversation on screen and the Engine's ports change."""
 
     conversation: Conversation
     backgrounded: dict[str, Conversation]
     drawer: Drawer | None
-    pasts: list[Past]
     home: Path
     log: HarnessLog
     requests: Requests
@@ -52,8 +51,8 @@ class PastHost(Protocol):
     def update_canvas(self) -> None: ...
 
 
-class PastConversations:
-    def __init__(self, host: PastHost, jobs: HistoryJobs) -> None:
+class ConversationHistory:
+    def __init__(self, host: HistoryHost, jobs: HistoryJobs) -> None:
         self._host = host
         self._jobs = jobs
 
@@ -61,7 +60,6 @@ class PastConversations:
         load = self._jobs.load
 
         def show(read: HistoryRead) -> None:
-            self._host.pasts = read.pasts
             self._host.drawer.show_history(
                 sidebar_view(
                     read.pasts,

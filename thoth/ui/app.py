@@ -48,6 +48,7 @@ from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
+from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
@@ -55,7 +56,6 @@ from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
 from thoth.ui.look import Look
-from thoth.ui.past_conversations import PastConversations
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
@@ -86,8 +86,6 @@ class Application(Adw.Application):
         self.hearing = given.hearing
         self.reports = given.reports
         self.log = given.log
-        #: The past Conversations the sidebar shows, newest first.
-        self.pasts: list = []
         self.look: Look | None = None
         self.files = given.files
         self.home = given.home
@@ -138,7 +136,7 @@ class Application(Adw.Application):
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
-        self.past = PastConversations(self, given.history_jobs)
+        self.history = ConversationHistory(self, given.history_jobs)
         self.user_css = given.user_css
         self._use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
@@ -292,7 +290,7 @@ class Application(Adw.Application):
         return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
-        self.past.load()
+        self.history.load()
 
     def offered(self, sign: str) -> list[Entry]:
         return self.picker_offers.offered(sign)
@@ -307,10 +305,10 @@ class Application(Adw.Application):
         self.side.update_canvas()
 
     def open_past(self, session: str) -> None:
-        self.past.open_past(session)
+        self.history.open_past(session)
 
     def restore_waiting(self, session: str) -> None:
-        self.past.restore_waiting(session)
+        self.history.restore_waiting(session)
 
     @property
     def in_auto_mode(self) -> bool:
@@ -335,7 +333,7 @@ class Application(Adw.Application):
 
     def _back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
-        self.conversation = self.past.restored(session, past)
+        self.conversation = self.history.restored(session, past)
         self.drawer.clear()
         self.update_canvas()
 
