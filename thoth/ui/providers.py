@@ -56,8 +56,8 @@ class ProvidersPage(Gtk.Box):
         self._list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._problem = Gtk.Label(xalign=0, wrap=True, visible=False)
         self._problem.add_css_class("harness-error")
-        self._default = choices.model
-        self._on_model_chosen = choices.on_model
+        self._default = choices.default_model
+        self._on_model_chosen = choices.on_default_model
         self._models: list[ModelInfo] = []
         self._picker_handler = 0
         self._picker = Gtk.DropDown()

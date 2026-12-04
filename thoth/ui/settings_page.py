@@ -37,8 +37,8 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
             seconds, lambda: then() or False
         ),
         choices=SettingChoices(
-            model=app.models.default,
-            on_model=app.choose_model,
+            default_model=app.models.default,
+            on_default_model=app.choose_model,
             auto_mode=app.in_auto_mode,
             on_auto_mode=app.set_auto_mode,
         ),

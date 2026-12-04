@@ -147,7 +147,8 @@ def test_the_default_model_is_chosen_from_the_models_the_engine_can_reach() -> N
         FakeAccounts(),
         background=now,
         choices=SettingChoices(
-            model=ModelRef("opencode", "big-pickle"), on_model=chosen.append
+            default_model=ModelRef("opencode", "big-pickle"),
+            on_default_model=chosen.append,
         ),
     )
     picker = find(page, Gtk.DropDown)
