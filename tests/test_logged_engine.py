@@ -187,3 +187,14 @@ def test_another_programs_sessions_are_passed_on_but_not_logged() -> None:
 
     assert list(subject.events()) == engine.stream
     assert entries(files) == []
+
+
+def test_the_events_of_a_conversation_opened_again_are_logged() -> None:
+    """Thoth may have closed while the service ran on, still answering."""
+    subject, engine, files = logged()
+    subject.history("ses_old")
+    engine.stream = [Stopped("ses_old")]
+
+    list(subject.events())
+
+    assert [entry["kind"] for entry in entries(files)] == ["stopped"]
