@@ -462,7 +462,7 @@ def answering_the_delete_dialog(monkeypatch: pytest.MonkeyPatch) -> list[object]
 
 
 @pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
-def test_the_delete_dialog_deletes_through_the_use_case_only_on_yes(
+def test_the_delete_dialog_deletes_through_the_use_case_only_on_delete(
     monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
 ) -> None:
     chosen = answering_the_delete_dialog(monkeypatch)
