@@ -98,8 +98,6 @@ class Application(Adw.Application):
         self.hearing = given.hearing
         self.reports = given.reports
         self.log = given.log
-        #: The past Conversations the sidebar shows, newest first.
-        self.pasts: list = []
         self.look: Look | None = None
         #: What the message box's picker lists, by the sign that opens it.
         self.offers: dict[str, list[Entry]] = {}

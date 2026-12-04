@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, HistoryJobs, HistoryRead
-from thoth.engine import Past, PastTurn
+from thoth.engine import PastTurn
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
 from thoth.status import Status
@@ -26,7 +26,6 @@ class PastHost(Protocol):
     conversation: Conversation
     backgrounded: dict[str, Conversation]
     drawer: Drawer | None
-    pasts: list[Past]
     home: Path
     log: HarnessLog
     requests: Requests
@@ -61,7 +60,6 @@ class PastConversations:
         load = self._jobs.load
 
         def show(read: HistoryRead) -> None:
-            self._host.pasts = read.pasts
             self._host.drawer.show_history(
                 sidebar_view(
                     read.pasts,
