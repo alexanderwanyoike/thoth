@@ -156,7 +156,7 @@ def given(
         changes=ShowChanges(
             SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
         ),
-        going_back=going_back or GoBack(harness),
+        going_back=going_back or GoBack(harness, log),
     )
 
 

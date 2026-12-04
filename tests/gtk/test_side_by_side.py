@@ -173,7 +173,8 @@ def app() -> tuple[App, FakeEngine]:
                 session, message, questions
             ),
             resume=lambda session: stand_in.harness.resume(session),
-        )
+        ),
+        stand_in.log,
     )
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),

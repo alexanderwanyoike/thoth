@@ -17,6 +17,7 @@ from thoth.programs.ports import (
     Builds,
     GoesBack,
     Launcher,
+    Logs,
     ProgramHistory,
     ProgramReports,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "GoesBack",
     "LaunchFailed",
     "Launcher",
+    "Logs",
     "ProgramBusy",
     "ProgramChange",
     "ProgramHistory",

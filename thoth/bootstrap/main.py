@@ -183,7 +183,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
         changes=ShowChanges(programs),
-        going_back=GoBack(the_harness),
+        going_back=GoBack(the_harness, log),
         program_reports=program_reports,
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)

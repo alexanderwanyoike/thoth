@@ -102,7 +102,7 @@ def test_going_back_logs_the_files_put_back_and_the_questions_dropped() -> None:
 def test_going_back_brings_back_the_conversation_before_the_question() -> None:
     harness = Harness(Revert((), restorable=True))
 
-    went = GoBack(harness).go_back("ses_1", "msg_1", 1)
+    went = GoBack(harness, Log()).go_back("ses_1", "msg_1", 1)
 
     assert went == WentBack(BackOutcome.WENT_BACK, past=BEFORE)
 
@@ -110,19 +110,19 @@ def test_going_back_brings_back_the_conversation_before_the_question() -> None:
 def test_a_folder_that_cannot_be_put_back_changes_nothing() -> None:
     harness = Harness(Revert((), restorable=False))
 
-    went = GoBack(harness).go_back("ses_1", "msg_1", 1)
+    went = GoBack(harness, Log()).go_back("ses_1", "msg_1", 1)
 
     assert went == WentBack(BackOutcome.NOT_RESTORABLE)
     assert harness.resumed == []
 
 
 def test_an_answer_still_running_cannot_be_gone_back_from() -> None:
-    went = GoBack(Harness(None)).go_back("ses_1", "msg_1", 1)
+    went = GoBack(Harness(None), Log()).go_back("ses_1", "msg_1", 1)
 
     assert went == WentBack(BackOutcome.STILL_ANSWERING)
 
 
 def test_an_engine_error_is_told() -> None:
-    went = GoBack(Harness(HttpError(500, "no"))).go_back("ses_1", "msg_1", 1)
+    went = GoBack(Harness(HttpError(500, "no")), Log()).go_back("ses_1", "msg_1", 1)
 
     assert went == WentBack(BackOutcome.FAILED, error=str(HttpError(500, "no")))

@@ -38,6 +38,10 @@ class ProgramHistory(Protocol):
     def patch(self, name: str, commit: str) -> str: ...
 
 
+class Logs(Protocol):
+    def write(self, kind: str, **fields: object) -> None: ...
+
+
 class GoesBack(Protocol):
     """The Harness, as going back uses it."""
 

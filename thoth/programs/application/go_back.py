@@ -2,15 +2,16 @@ from osiris.platform import HttpError
 
 from thoth.programs.domain.back_outcome import BackOutcome
 from thoth.programs.domain.went_back import WentBack
-from thoth.programs.ports import GoesBack
+from thoth.programs.ports import GoesBack, Logs
 
 
 class GoBack:
     """Go back to before a question: the Engine puts its files back and the
     Conversation drops it and those after it."""
 
-    def __init__(self, harness: GoesBack) -> None:
+    def __init__(self, harness: GoesBack, log: Logs) -> None:
         self._harness = harness
+        self._log = log
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         try:
@@ -21,4 +22,11 @@ class GoBack:
             return WentBack(BackOutcome.STILL_ANSWERING)
         if not revert.restorable:
             return WentBack(BackOutcome.NOT_RESTORABLE)
+        self._log.write(
+            "went-back",
+            session=session,
+            message=message,
+            questions=questions,
+            files=[change.path for change in revert.files],
+        )
         return WentBack(BackOutcome.WENT_BACK, past=self._harness.resume(session))
