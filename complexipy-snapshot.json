@@ -1,12 +1,1 @@
-[
-  {
-    "path": "thoth/markdown/__init__.py",
-    "file_name": "__init__.py",
-    "functions": [
-      {
-        "name": "parse",
-        "complexity": 46
-      }
-    ]
-  }
-]
+[]
