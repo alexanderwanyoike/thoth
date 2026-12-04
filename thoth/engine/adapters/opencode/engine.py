@@ -6,14 +6,13 @@ ADR 0015.
 
 from __future__ import annotations
 
-import base64
 import json
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from osiris.platform import CommandRunner, FileSystem, HttpClient, HttpError, Identity
+from osiris.platform import HttpClient, HttpError
 
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
@@ -35,14 +34,12 @@ from thoth.engine.adapters.opencode.events import (
     osiris_name,
     tool_requested,
 )
+from thoth.engine.adapters.opencode.service import Service, in_folder
 from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
 from thoth.titles import title_of
-
-#: Where the service records its URL and password, relative to the home.
-SERVICE_FILE = ".local/state/opencode/service.json"
 
 #: Marks a session as the Harness's, so its history leaves out the sessions
 #: opencode's own terminal application opens on the same service.
@@ -54,36 +51,6 @@ HISTORY_LIMIT = 200
 UNMARKED_TITLE = "Osiris Harness"
 #: opencode serves at most this many messages a page.
 MESSAGE_LIMIT = 200
-
-
-@dataclass(frozen=True)
-class Service:
-    url: str
-    password: str
-    #: The service's process, which the agent's commands descend from.
-    pid: int | None = None
-
-    def headers(self) -> dict[str, str]:
-        token = base64.b64encode(f"opencode:{self.password}".encode()).decode()
-        return {"Authorization": f"Basic {token}"}
-
-
-def locate(files: FileSystem, identity: Identity, runner: CommandRunner) -> Service:
-    """The running service, started first if it is not.
-
-    Starting is idempotent, and it rewrites the state file when an earlier
-    service died, so it runs every time rather than trusting a file that may
-    name a dead process.
-    """
-    runner.run("opencode", "service", "start", quiet=True)
-    state = json.loads(files.read(identity.home / SERVICE_FILE))
-    return Service(state["url"], state["password"], state.get("pid"))
-
-
-#: Characters a URL query carries as they are; everything else is escaped.
-_UNRESERVED = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-)
 
 
 def _sized(message: dict[str, Any]) -> list[tuple[str, str]]:
@@ -109,18 +76,6 @@ def _in_use(tokens: dict[str, Any]) -> int:
         + cache.get("read", 0)
         + cache.get("write", 0)
         + tokens["output"]
-    )
-
-
-def _in(directory: Path) -> str:
-    """The query naming the folder a request is about."""
-    return f"?location%5Bdirectory%5D={_quoted(str(directory))}"
-
-
-def _quoted(text: str) -> str:
-    return "".join(
-        chr(byte) if chr(byte) in _UNRESERVED else f"%{byte:02X}"
-        for byte in text.encode()
     )
 
 
@@ -229,7 +184,7 @@ class OpencodeEngine:
         )
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
-        url = f"{self._service.url}/api/experimental/mcp/{name}{_in(directory)}"
+        url = f"{self._service.url}/api/experimental/mcp/{name}{in_folder(directory)}"
         # opencode keeps a running server whose registration is unchanged, which
         # would keep serving the code from before an update.
         try:
@@ -264,7 +219,7 @@ class OpencodeEngine:
     def connector_states(self, directory: Path) -> dict[str, State]:
         reply: Any = self._http.request(
             "GET",
-            f"{self._service.url}/api/mcp{_in(directory)}",
+            f"{self._service.url}/api/mcp{in_folder(directory)}",
             headers=self._service.headers(),
         )
         return {
@@ -283,7 +238,7 @@ class OpencodeEngine:
     def resources(self, directory: Path) -> list[Entry]:
         reply: Any = self._http.request(
             "GET",
-            f"{self._service.url}/api/mcp/resource{_in(directory)}",
+            f"{self._service.url}/api/mcp/resource{in_folder(directory)}",
             headers=self._service.headers(),
         )
         return [
@@ -299,7 +254,7 @@ class OpencodeEngine:
     def skill_details(self, directory: Path) -> list[SkillInfo]:
         reply: Any = self._http.request(
             "GET",
-            f"{self._service.url}/api/skill{_in(directory)}",
+            f"{self._service.url}/api/skill{in_folder(directory)}",
             headers=self._service.headers(),
         )
         return [
@@ -360,7 +315,7 @@ class OpencodeEngine:
     def skills(self, directory: Path) -> list[Entry]:
         reply: Any = self._http.request(
             "GET",
-            f"{self._service.url}/api/skill{_in(directory)}",
+            f"{self._service.url}/api/skill{in_folder(directory)}",
             headers=self._service.headers(),
         )
         return [
