@@ -123,7 +123,7 @@ class Composer(Gtk.Box):
         self.allow_everything = Gtk.Switch(
             active=app.in_auto_mode, valign=Gtk.Align.CENTER
         )
-        self.allowing = self.allow_everything.connect(
+        self._allowing = self.allow_everything.connect(
             "notify::active", lambda s, _p: self._app.set_auto_mode(s.get_active())
         )
         allowing = Gtk.Label(label="Allow everything")
@@ -151,7 +151,7 @@ class Composer(Gtk.Box):
         """Send is Stop while Osiris works, when Send now shows too; the model
         in use and Allow everything as they are now."""
         # Settings may have turned it; following is not turning it again.
-        with self.allow_everything.handler_block(self.allowing):
+        with self.allow_everything.handler_block(self._allowing):
             self.allow_everything.set_active(auto_mode)
         self.send.set_icon_name(
             "media-playback-stop-symbolic" if busy else "go-up-symbolic"
