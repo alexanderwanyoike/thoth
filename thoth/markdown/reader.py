@@ -109,7 +109,7 @@ class BlockReader:
         self._blocks.append(Table(self._header, tuple(self._rows)))
         self._header, self._rows = (), []
 
-    def _inline(self) -> None:
+    def _paragraph(self) -> None:
         """A paragraph's text: a list item's first, a quote's next line, or a
         paragraph of its own outside lists."""
         if self._tokens[self._index - 1].type != "paragraph_open":
@@ -142,5 +142,5 @@ _STEPS: dict[str, Callable[[BlockReader], None]] = {
     "th_open": BlockReader._cell,
     "td_open": BlockReader._cell,
     "table_close": BlockReader._table_closed,
-    "inline": BlockReader._inline,
+    "inline": BlockReader._paragraph,
 }
