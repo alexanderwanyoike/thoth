@@ -5,10 +5,10 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from enum import Enum
 
 from thoth.activity import THINKING, WRITING, Step
 from thoth.admin import Request
+from thoth.conversations.domain.answer_state import ENDED, MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
@@ -32,32 +32,6 @@ from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, Task, tasks_of
 from thoth.titles import title_of
-
-
-class State(Enum):
-    WAITING = "waiting"
-    ANSWERING = "answering"
-    DONE = "done"
-    STOPPED = "stopped"
-    FAILED = "failed"
-
-
-#: Where an answer can go from each state: on while it waits or is written,
-#: and back to being written when the Engine goes on with one it ended (a
-#: cut-in resumes it, a session still running after a restart goes on).
-_MOVES: dict[State, frozenset[State]] = {
-    State.WAITING: frozenset(
-        {State.ANSWERING, State.DONE, State.STOPPED, State.FAILED}
-    ),
-    State.ANSWERING: frozenset({State.DONE, State.STOPPED, State.FAILED}),
-    State.DONE: frozenset({State.ANSWERING}),
-    State.STOPPED: frozenset({State.ANSWERING}),
-    State.FAILED: frozenset({State.ANSWERING}),
-}
-
-
-#: An answer that has ended; one ending counts, a second says nothing new.
-_ENDED = frozenset({State.DONE, State.STOPPED, State.FAILED})
 
 
 @dataclass
@@ -117,7 +91,7 @@ class Turn:
         super().__setattr__(name, value)
 
     def move(self, to: State) -> None:
-        if to not in _MOVES[self.state]:
+        if to not in MOVES[self.state]:
             raise MoveNotAllowed(
                 f"An answer cannot go from {self.state.value} to {to.value}"
             )
@@ -401,7 +375,7 @@ class Conversation:
         turn.doing = WRITING
 
     def _ended(self, turn: Turn, event: Finished | Stopped | Failed) -> None:
-        if turn.state in _ENDED:
+        if turn.state in ENDED:
             return
         match event:
             case Finished():

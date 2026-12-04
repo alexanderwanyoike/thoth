@@ -1,7 +1,8 @@
 """The conversations module's data."""
 
+from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.change import Change
-from thoth.conversations.domain.conversation import Conversation, State, Turn, Waiting
+from thoth.conversations.domain.conversation import Conversation, Turn, Waiting
 from thoth.conversations.domain.history_read import HistoryRead
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
