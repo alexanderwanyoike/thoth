@@ -3,7 +3,6 @@ a card in the Conversation whose command asks, answered once, by the person
 or by lapsing (Osiris ADR 0018)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from gi.repository import Gio, GLib, Gtk
 
@@ -18,19 +17,13 @@ from thoth.permissions import (
 )
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view
-
-
-@dataclass
-class AdminShown:
-    """An admin password card on screen: what it asks, the card and the timer
-    that lets it lapse."""
-
-    request: AdminRequest
-    card: AdminCard
-    lapse: int
+from thoth.ui.admin_shown import AdminShown
 
 
 class AdminCards:
+    """The admin password cards on screen, by session; ``shown`` is what is
+    waiting for the person."""
+
     def __init__(
         self,
         requests: AdminRequests,
