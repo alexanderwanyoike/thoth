@@ -11,3 +11,7 @@ class ProgramFile:
     folder: Path
     label: str
     relative: Path
+
+    @property
+    def path(self) -> Path:
+        return self.folder / self.relative

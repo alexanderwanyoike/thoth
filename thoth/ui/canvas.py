@@ -133,9 +133,10 @@ class Canvas(Gtk.Box):
         tab = Tab(Kind.CODE, f"{name}/{relative}", relative.name)
         if tab not in self._pages:
             program, _ = self._programs[name]
+            file = ProgramFile(program.source, program.manifest.label, relative)
             content, view = code_page(
-                ProgramFile(program.source, program.manifest.label, relative),
-                text=self._read(program.source / relative),
+                file,
+                text=self._read(file.path),
                 scheme=self._scheme,
                 open_in_code=self._open_in_code,
             )
