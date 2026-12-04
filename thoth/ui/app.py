@@ -931,7 +931,7 @@ class Application(Adw.Application):
         self.upgrades = given.upgrades
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
-        #: Admin password requests waiting on the person, by session.
+        #: The admin password cards on screen and their lapse timers, by session.
         self.admin_cards: dict[str, AdminShown] = {}
         #: Each approval card waiting for the person, by session and request.
         self.approvals: dict[tuple[str, str], ApprovalCard] = {}
