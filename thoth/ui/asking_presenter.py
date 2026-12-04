@@ -60,7 +60,7 @@ class AskingPresenter:
                 turn.message = message
                 return True
             case NotSent(turn, error):
-                turn.move(State.FAILED)
+                turn.end(State.FAILED)
                 turn.error = error
                 return True
             case Queued(conversation, message, text):
