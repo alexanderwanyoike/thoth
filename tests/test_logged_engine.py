@@ -62,33 +62,37 @@ def test_it_has_every_call_of_the_engine_port() -> None:
     assert port <= set(dir(LoggedEngine))
 
 
-@pytest.mark.parametrize(
-    ("name", "args"),
-    [
-        ("start", (GPT, HOME)),
-        ("revert", ("ses_1", "msg_1")),
-        ("keep_revert", ("ses_1",)),
-        ("cancel_revert", ("ses_1",)),
-        ("stop", ("ses_1",)),
-        ("switch_model", ("ses_1", GPT)),
-        ("rename", ("ses_1", "Calm")),
-        ("archive", ("ses_1",)),
-        ("where", ("ses_1",)),
-        ("move", ("ses_1", HOME)),
-        ("conversations", ()),
-        ("history", ("ses_1",)),
-        ("attach_tools", ("osiris", ["tool_server"], HOME)),
-        ("has_tools", ("osiris", HOME)),
-        ("action", ("osiris", "apply_theme")),
-    ],
-)
+#: Each call the logged Engine passes on unlogged, and whether it gives
+#: something back.
+PASSED_ON = [
+    ("start", (GPT, HOME), True),
+    ("revert", ("ses_1", "msg_1"), True),
+    ("keep_revert", ("ses_1",), False),
+    ("cancel_revert", ("ses_1",), False),
+    ("stop", ("ses_1",), False),
+    ("switch_model", ("ses_1", GPT), False),
+    ("rename", ("ses_1", "Calm"), False),
+    ("archive", ("ses_1",), False),
+    ("where", ("ses_1",), True),
+    ("move", ("ses_1", HOME), False),
+    ("conversations", (), True),
+    ("history", ("ses_1",), True),
+    ("attach_tools", ("osiris", ["tool_server"], HOME), False),
+    ("has_tools", ("osiris", HOME), True),
+    ("action", ("osiris", "apply_theme"), True),
+]
+
+
+@pytest.mark.parametrize(("name", "args", "gives"), PASSED_ON)
 def test_a_call_it_does_not_log_is_passed_on_as_it_is(
-    name: str, args: tuple[object, ...]
+    name: str, args: tuple[object, ...], *, gives: bool
 ) -> None:
     spy, files = Spy(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = LoggedEngine(spy, log, set())
 
-    assert getattr(subject, name)(*args) == (name, args)
+    given = getattr(subject, name)(*args)
+
     assert spy.calls == [(name, args)]
+    assert given == ((name, args) if gives else None)
     assert entries(files) == []
