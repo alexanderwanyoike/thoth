@@ -39,8 +39,8 @@ class UpgradeRestart:
         self._upgrades = tuple(upgrades)
 
     def check(self) -> bool:
-        """Quit once Osiris or Thoth is upgraded under it and nothing is under
-        way."""
+        """Quit once Osiris or Thoth is upgraded under the window and nothing
+        is under way."""
         host = self._host
         in_use = (
             host.open

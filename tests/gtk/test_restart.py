@@ -39,7 +39,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
 @pytest.mark.parametrize("marker", [OSIRIS, THOTH])
 def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
     app = harness(upgraded=True, marker=marker)
-    # GLib.SOURCE_REMOVE: the timer stops once the Harness quits.
+    # GLib.SOURCE_REMOVE: the timer stops once Thoth quits.
     assert UpgradeRestart(app, app.upgrades).check() is False
     assert app.quits == 1
 
