@@ -55,6 +55,7 @@ from thoth.status import Status, status_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
+from thoth.ui.background import off_main_loop
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
@@ -264,24 +265,12 @@ class Application(Adw.Application):
         return f"{spent:,} tokens  ·  allowance not reported"
 
     def background[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
-        """Run work off the main loop and hand its result back to it."""
+        off_main_loop(work, done, self._failed)
 
-        def run() -> None:
-            try:
-                result = work()
-            except Exception as error:  # Any error is shown in the drawer.
-                self.problem = str(error)
-                GLib.idle_add(self._refresh)
-                return
-
-            def finish() -> bool:
-                done(result)
-                # GLib.SOURCE_REMOVE, which GI leaves untyped: it runs once.
-                return False
-
-            GLib.idle_add(finish)
-
-        threading.Thread(target=run, daemon=True).start()
+    def _failed(self, error: Exception) -> None:
+        """Any error off the main loop is shown in the drawer."""
+        self.problem = str(error)
+        GLib.idle_add(self._refresh)
 
     def open_page(self, url: str) -> None:
         Gtk.UriLauncher.new(url).launch(self.drawer, None, None, None)
