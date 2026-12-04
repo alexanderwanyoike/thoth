@@ -221,6 +221,10 @@ today.
     - processes and HTTP only through Osiris's adapters;
   - MCP only in Thoth's tool servers;
   - Osiris's packages only from the list Thoth may use.
+
+  A contract names the modules a rule is for, or the modules that may import
+  a package, so it needs no list of exceptions. Thoth may reach `subprocess`
+  and `http` only through Osiris's adapters, which import them themselves.
 - **Checks over every folder:** ruff, ruff format, mypy strict, vulture and
   pytest with coverage. No folder is excluded.
 - **Size limits:** complexity 10, statements 50, branches 12, arguments 5 and
