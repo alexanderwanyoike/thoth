@@ -15,6 +15,7 @@ from thoth.markdown import (
     Quote,
     Rule,
     Table,
+    first_line,
     parse,
     unchanged_prefix,
 )
@@ -109,6 +110,22 @@ class TestBlocks:
     def test_a_quote(self) -> None:
         assert only("> careful *now*") == Quote("careful <i>now</i>")
 
+    def test_a_quote_inside_a_quote_is_one_quote_line_by_line(self) -> None:
+        assert only("> one\n>\n> > two\n>\n> three") == Quote("one\ntwo\nthree")
+
+    def test_only_the_first_paragraph_of_a_list_item_is_shown(self) -> None:
+        assert only("- first\n\n  second\n- next") == ListBlock(
+            (ListItem(0, "•", "first"), ListItem(0, "•", "next"))
+        )
+
+    def test_a_list_in_a_quote_comes_first_and_its_later_paragraphs_quote(
+        self,
+    ) -> None:
+        assert parse("> - a\n>\n>   b\n> - c", STYLE) == [
+            ListBlock((ListItem(0, "•", "a"), ListItem(0, "•", "c"))),
+            Quote("b"),
+        ]
+
     def test_a_table(self) -> None:
         assert only("| Package | Size |\n|---|---:|\n| gimp | 210 MB |") == Table(
             ("Package", "Size"), (("gimp", "210 MB"),)
@@ -127,3 +144,8 @@ class TestStreaming:
     def test_identical_answers_need_nothing_redrawn(self) -> None:
         blocks = parse("a\n\nb", STYLE)
         assert unchanged_prefix(blocks, list(blocks)) == 2
+
+
+class TestFirstLine:
+    def test_an_answer_with_only_code_has_no_first_line(self) -> None:
+        assert first_line("```\nls\n```") == ""
