@@ -20,8 +20,8 @@ from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth.bootstrap.connection import EngineConnection
+from thoth.bootstrap.engines import engine_named
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.bootstrap.opencode import opencode_connector
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
     Archive,
@@ -75,6 +75,8 @@ from thoth.ui.main_loop import MainLoopReports
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
+#: The Engine Thoth rents, until the Engine router chooses one per Conversation.
+ENGINE = "opencode"
 
 # The repository, or /usr/share/thoth/lib on a machine.
 REPO = Path(__file__).resolve().parents[2]
@@ -125,7 +127,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
 
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
-    connect = opencode_connector(files, identity, runner, UrllibClient())
+    connect = engine_named(ENGINE)(files, identity, runner, UrllibClient())
     log = HarnessLog(
         files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
     )
