@@ -1,0 +1,90 @@
+"""Setup lays down the thoth package, the window and their system files under
+the root it is given, so a test can run it into a folder of its own."""
+
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+from .scripts import ROOT, load
+
+
+def harness_setup() -> ModuleType:
+    return load("provision/harness.py", "harness_setup")
+
+
+def test_the_package_and_the_window_are_laid_down_under_the_root(
+    tmp_path: Path,
+) -> None:
+    setup = harness_setup()
+
+    setup.install(ROOT, tmp_path)
+
+    package = tmp_path / "usr/share/thoth/lib/thoth"
+    assert (package / "__init__.py").read_text() == (
+        ROOT / "thoth/__init__.py"
+    ).read_text()
+    assert not list(package.rglob("__pycache__"))
+    window = tmp_path / "usr/share/osiris/harness"
+    assert (window / "main.py").is_file()
+    assert (window / "skins").is_dir()
+    assert (window / "LOGOS-NOTICE").is_file()
+    for kind, name in (
+        ("extensions", "harness-drawer@osiris"),
+        ("applets", "harness@osiris"),
+    ):
+        assert (tmp_path / "usr/share/cinnamon" / kind / name).is_dir()
+    icons = tmp_path / "usr/share/icons/hicolor/scalable/apps"
+    assert (icons / "osiris-ask-symbolic.svg").is_file()
+
+
+def test_the_launcher_and_its_service_files_are_written_under_the_root(
+    tmp_path: Path,
+) -> None:
+    setup = harness_setup()
+
+    setup.install(ROOT, tmp_path)
+
+    launcher = tmp_path / "usr/bin/osiris-harness"
+    assert launcher.read_text() == setup.LAUNCHER
+    assert launcher.stat().st_mode & 0o777 == 0o755
+    service = tmp_path / "usr/share/dbus-1/services/dev.osiris.Harness.service"
+    assert service.read_text() == setup.SERVICE
+    autostart = tmp_path / "etc/xdg/autostart/osiris-harness.desktop"
+    assert autostart.read_text() == setup.AUTOSTART
+    assert autostart.stat().st_mode & 0o777 == 0o644
+
+
+def test_a_second_install_replaces_what_the_first_laid_down(
+    tmp_path: Path,
+) -> None:
+    setup = harness_setup()
+    setup.install(ROOT, tmp_path)
+    left = tmp_path / "usr/share/thoth/lib/thoth/gone.py"
+    left.touch()
+
+    setup.install(ROOT, tmp_path)
+
+    assert not left.exists()
+
+
+def test_the_admin_scripts_and_their_folders_are_roots_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    setup = harness_setup()
+    owned: list[tuple[Path, int, int]] = []
+    monkeypatch.setattr(
+        setup.os,
+        "chown",
+        lambda path, uid, gid: owned.append((Path(path), uid, gid)),
+    )
+
+    setup.install_admin_scripts(tmp_path)
+
+    helper = tmp_path / setup.HELPER.removeprefix("/")
+    agent_sudo = tmp_path / setup.AGENT_SUDO.removeprefix("/")
+    assert helper.read_text() == setup.HELPER_SCRIPT
+    assert agent_sudo.read_text() == setup.AGENT_SUDO_SCRIPT
+    for path in (helper, agent_sudo, helper.parent, agent_sudo.parent):
+        assert path.stat().st_mode & 0o777 == 0o755
+        assert (path, 0, 0) in owned
