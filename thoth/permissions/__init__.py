@@ -6,6 +6,7 @@ docs/ARCHITECTURE.md.
 """
 
 from thoth.permissions.application import (
+    AdminRequests,
     AnswerApproval,
     AnswerForm,
     AskThePerson,
@@ -17,6 +18,7 @@ from thoth.permissions.application import (
 )
 from thoth.permissions.domain import Allowed, Answer, Asking, Decision, Refused
 from thoth.permissions.ports import (
+    AdminCall,
     Allows,
     AnswersForms,
     AnswersRequests,
@@ -26,9 +28,12 @@ from thoth.permissions.ports import (
     Requests,
     RestartsTools,
     SavedRules,
+    SudoSessions,
 )
 
 __all__ = [
+    "AdminCall",
+    "AdminRequests",
     "Allowed",
     "Allows",
     "Answer",
@@ -50,5 +55,6 @@ __all__ = [
     "RestartsTools",
     "SavedRuleJobs",
     "SavedRules",
+    "SudoSessions",
     "TurnAutoMode",
 ]
