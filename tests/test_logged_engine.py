@@ -291,3 +291,15 @@ def test_a_reply_the_engine_takes_is_left_to_whoever_decided_it() -> None:
 
     assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
     assert entries(files) == []
+
+
+def test_deleting_erases_a_conversation_from_the_engine_and_the_log() -> None:
+    """What it did stays done (CONTEXT.md)."""
+    subject, engine, files = logged()
+    subject.send("ses_1", "hello")
+    subject.send("ses_2", "something else")
+
+    subject.delete("ses_1")
+
+    assert engine.deleted == ["ses_1"]
+    assert [entry["session"] for entry in entries(files)] == ["ses_2"]
