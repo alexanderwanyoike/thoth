@@ -114,7 +114,7 @@ class AdminCards:
 
     def card(self, request: AdminRequest) -> Gtk.Widget:
         """The card for a waiting request, the same one each time it is drawn,
-        so what is typed in it survives a redraw."""
+        as a password half typed must survive a redraw."""
         for shown in self.shown.values():
             if shown.request is request:
                 return shown.card
