@@ -14,9 +14,7 @@ from collections.abc import Sequence
 from osiris.platform.processes import Processes
 
 from thoth.permissions.application.sudo_processes import caller_sudo, descends_from
-from thoth.permissions.domain import NotTheAgents, Refuse, Show, request_of
-
-Verdict = Refuse | NotTheAgents | Show
+from thoth.permissions.domain import NotTheAgents, Refuse, Show, Verdict, request_of
 
 
 def judge(

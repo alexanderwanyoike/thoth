@@ -31,6 +31,8 @@ from thoth.permissions.domain.sudo_command_line import request_of
 
 #: What the Harness decided about a ``ToolRequested``, passed on in its place.
 Decision = Allowed | Refused | Asking
+#: What the Harness does with an admin password request.
+Verdict = Refuse | NotTheAgents | Show
 
 __all__ = [
     "AGENT_SUDO",
@@ -58,6 +60,7 @@ __all__ = [
     "Refused",
     "Request",
     "Show",
+    "Verdict",
     "agent_environment",
     "asks_itself",
     "request_of",
