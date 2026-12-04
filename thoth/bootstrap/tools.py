@@ -17,13 +17,14 @@ from osiris.themes.store import ThemeStore
 
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, HarnessLog
-from thoth.media import LimitedMaker
+from thoth.media import LimitedMaker, Pictures
 from thoth.media.adapters.catalog import FalCatalog
 from thoth.media.adapters.connected import ConnectedFal
 from thoth.media.adapters.fal import FalImages
 from thoth.media.adapters.key import fal_key
 from thoth.media.adapters.limit import todays_limit
-from thoth.media.adapters.pictures import Pictures
+from thoth.media.adapters.model_choice_file import FileModelChoice
+from thoth.media.adapters.picture_folder import PictureFolder
 from thoth.media.domain.model_spec import ModelSpec
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.proposals import SKILLS
@@ -53,7 +54,9 @@ def build(
         skill_taken=lambda name: files.exists(home / SKILLS / name),
         auto_mode=AutoModeFile(files, home).auto_mode(),
         store=store,
-        pictures=Pictures(fal, files, home, catalog),
+        pictures=Pictures(
+            fal, catalog, FileModelChoice(files, home), PictureFolder(files, home)
+        ),
     )
 
 

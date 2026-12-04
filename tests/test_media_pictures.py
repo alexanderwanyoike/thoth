@@ -7,7 +7,9 @@ from pathlib import Path
 from osiris.platform import FakeFileSystem
 
 from tests.test_picture_theme_tool import Catalog
-from thoth.media.adapters.pictures import Pictures, keep_picture
+from thoth.media import Pictures
+from thoth.media.adapters.model_choice_file import FileModelChoice
+from thoth.media.adapters.picture_folder import PictureFolder, keep_picture
 
 HOME = Path("/home/tester")
 FOLDER = HOME / "Pictures/Osiris"
@@ -40,7 +42,9 @@ def test_pictures_are_made_by_the_maker_and_kept_in_the_persons_folder() -> None
             return f"{description}{model}".encode()
 
     files = FakeFileSystem()
-    pictures = Pictures(Maker(), files, HOME, Catalog())
+    pictures = Pictures(
+        Maker(), Catalog(), FileModelChoice(files, HOME), PictureFolder(files, HOME)
+    )
 
     data = pictures.make("forest", "")
     path = pictures.keep("misty-forest", data)

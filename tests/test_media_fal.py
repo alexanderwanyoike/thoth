@@ -10,9 +10,8 @@ import pytest
 from osiris.platform import FakeHttpClient, HttpError
 from osiris.platform.http import Body
 
-from thoth.media import NotSpent
+from thoth.media import DEFAULT_IMAGE_MODEL, NotSpent
 from thoth.media.adapters.fal import RUN, FalImages
-from thoth.media.adapters.model_setting import DEFAULT_IMAGE_MODEL
 from thoth.media.domain.error import MediaError
 from thoth.media.domain.model_spec import ModelSpec
 from thoth.media.domain.wide_size import FULL_HD
