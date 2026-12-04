@@ -1259,3 +1259,26 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
 
     assert subject.handle(requested) is decided
     assert asked == [requested]
+
+
+def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() -> None:
+    """Thoth ADR 0006: on a bare Engine it writes none of it."""
+    engine, files = FakeEngine(), FakeFileSystem()
+    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+    subject = Harness(engine, log, GPT, directory=HOME)
+
+    subject.ask("count to sixty")
+    subject.send_now("stop at ten")
+    subject.withdraw("msg_2")
+    subject.answer_form("ses_1", "frm_1", {"q0": "Deep dusk"})
+    for event in (
+        Answered("ses_1", GPT, TOKENS, cost=0.0),
+        ToolCalled("ses_1", "call_1", {"query": "x"}, executed=True),
+        Failed("ses_1", "no account connected"),
+        Stopped("ses_1"),
+    ):
+        subject.handle(event)
+    subject.delete("ses_1")
+
+    assert engine.cut == ["ses_1"]
+    assert not files.exists(HOME / LOG_FILE)
