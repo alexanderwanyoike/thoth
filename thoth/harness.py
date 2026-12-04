@@ -321,8 +321,7 @@ class Harness:
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
-        # Only the logged Engine records it (Thoth ADR 0006); the Engine
-        # connection gives the Harness no other.
+        # The logged Engine records a refused reply (Thoth ADR 0006).
         with suppress(HttpError):
             self._engine.reply(session, request, answer, message)
 
