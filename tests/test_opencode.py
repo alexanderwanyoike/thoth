@@ -37,12 +37,8 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.engine.adapters.opencode import (
-    SERVICE_FILE,
-    OpencodeEngine,
-    Service,
-    locate,
-)
+from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
+from thoth.engine.adapters.opencode.service import SERVICE_FILE
 from thoth.picker import Entry, Reference
 
 URL = "http://127.0.0.1:49374"
