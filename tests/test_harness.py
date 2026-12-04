@@ -175,11 +175,12 @@ def harness(
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(
         LoggedEngine(engine, log, set()),
-        model,
         directory=HOME,
         tools=(("osiris", ["python3", "tool_server.py"]),),
         policy=lambda: policies.current(),
     )
+    if model is not None:
+        subject.use_model(model)
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
     policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
@@ -749,13 +750,13 @@ def with_both_servers() -> tuple[Harness, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     subject = Harness(
         engine,
-        GPT,
         directory=HOME,
         policy=asking_the_person(
             HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
         ),
         tools=(("osiris", ["serve"]), ("osiris_harness", ["serve-own"])),
     )
+    subject.use_model(GPT)
     return subject, engine
 
 
@@ -1117,11 +1118,11 @@ def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> No
     stand_in, engine = FakeEngine(), FakeEngine()
     subject = Harness(
         stand_in,
-        GPT,
         directory=HOME,
         policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
+    subject.use_model(GPT)
     asking = threading.Thread(target=subject.ask, args=("hello",), daemon=True)
 
     asking.start()
@@ -1186,13 +1187,14 @@ def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> Non
 
 def not_yet_connected() -> Harness:
     """A Harness built before the Engine connects, on a stand-in Engine."""
-    return Harness(
+    subject = Harness(
         FakeEngine(),
-        GPT,
         directory=HOME,
         policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
+    subject.use_model(GPT)
+    return subject
 
 
 def test_a_request_is_answered_by_the_policy_in_force() -> None:
@@ -1209,12 +1211,8 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
             return []
 
     policy = Policy()
-    subject = Harness(
-        engine,
-        GPT,
-        directory=HOME,
-        policy=lambda: policy,
-    )
+    subject = Harness(engine, directory=HOME, policy=lambda: policy)
+    subject.use_model(GPT)
     subject.ask("hello")
     requested = ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
 
@@ -1226,7 +1224,8 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     """Thoth ADR 0006: on a bare Engine it writes none of it."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
+    subject = Harness(engine, directory=HOME, policy=asking_the_person(log))
+    subject.use_model(GPT)
 
     subject.ask("count to sixty")
     subject.send_now("stop at ten")
@@ -1251,7 +1250,8 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     """It wrote both itself when the Engine refused them."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
+    subject = Harness(engine, directory=HOME, policy=asking_the_person(log))
+    subject.use_model(GPT)
     subject.ask("what is in /etc")
 
     def busy(*_args: object) -> None:

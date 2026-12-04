@@ -56,7 +56,6 @@ class Harness:
     def __init__(
         self,
         engine: Engine,
-        model: ModelRef | None = None,
         *,
         directory: Path,
         policy: Callable[[], RequestPolicy],
@@ -74,7 +73,7 @@ class Harness:
         self._serving = 0
         if connected:
             self._connected.set()
-        self._model = model
+        self._model: ModelRef | None = None
         self._directory = directory
         #: Where a Conversation with no Project runs.
         self._home = directory

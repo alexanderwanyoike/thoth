@@ -125,10 +125,10 @@ def app() -> tuple[App, FakeEngine]:
     log = HarnessLog(files, HOME / LOG_FILE)
     harness = Harness(
         LoggedEngine(engine, log, set()),
-        GPT,
         directory=HOME,
         policy=asking_the_person(log),
     )
+    harness.use_model(GPT)
     stand_in = App(
         harness=harness,
         log=log,
@@ -828,11 +828,11 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
     stand_in, engine = app()
     stand_in.harness = Harness(
         LoggedEngine(engine, stand_in.log, set()),
-        GPT,
         directory=HOME,
         policy=asking_the_person(stand_in.log),
         tools=(("osiris", ["serve"]),),
     )
+    stand_in.harness.use_model(GPT)
     asked(stand_in, "build me a timer")
     attached = len(engine.attached)
     stand_in.set_auto_mode(True)

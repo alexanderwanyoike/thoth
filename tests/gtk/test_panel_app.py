@@ -48,10 +48,10 @@ def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> N
     project = HOME / "Code" / "timer"
     stand_in.harness = Harness(
         LoggedEngine(engine, stand_in.log, set()),
-        GPT,
         directory=project,
         policy=asking_the_person(stand_in.log),
     )
+    stand_in.harness.use_model(GPT)
     stand_in.harness.ask("make it calm")
     stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()
