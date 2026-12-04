@@ -48,6 +48,7 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AdminRequests,
     AnswerApproval,
     AnswerForm,
     AskThePerson,
@@ -59,6 +60,7 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
+from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
@@ -147,16 +149,17 @@ def build(files: FileSystem, identity: Identity) -> Application:
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
     unread = Unread(UnreadFile(files, home))
+    processes = ProcFs()
     given = Given(
         files=files,
         home=home,
         runner=runner,
-        processes=ProcFs(),
-        uid=identity.uid,
         models=models,
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
+        admin_requests=AdminRequests(processes, the_harness, uid=identity.uid),
+        admin_call_of=DBusAdminCall,
         permission_jobs=PermissionJobs(
             approval=AnswerApproval(the_harness),
             form=AnswerForm(the_harness),

@@ -3,18 +3,25 @@
 One object, because the window needs a dozen things that all come from the
 same place and change together."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from gi.repository import Gio
 from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
-from osiris.platform.processes import Processes
 from osiris.provision.upgrade import Upgrade
 
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
-from thoth.permissions import AutoModeSetting, PermissionJobs, TurnAutoMode
+from thoth.permissions import (
+    AdminCall,
+    AdminRequests,
+    AutoModeSetting,
+    PermissionJobs,
+    TurnAutoMode,
+)
 from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
@@ -30,8 +37,6 @@ class Given:
     files: FileSystem
     home: Path
     runner: CommandRunner
-    processes: Processes
-    uid: int
     #: The Default and Fallback models as saved when Thoth started.
     models: Models
     unread: Unread
@@ -41,6 +46,10 @@ class Given:
     turn_auto_mode: TurnAutoMode
     #: Answers approval and form cards, and reads and takes back saved rules.
     permission_jobs: PermissionJobs
+    #: Asks for and answers admin passwords, each once.
+    admin_requests: AdminRequests
+    #: The helper's D-Bus call, as the use case answers it.
+    admin_call_of: Callable[[Gio.DBusMethodInvocation], AdminCall]
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgrade, ...]
     log: HarnessLog

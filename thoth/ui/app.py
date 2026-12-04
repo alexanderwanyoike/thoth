@@ -66,7 +66,14 @@ from thoth.history import (
     project_program,
 )
 from thoth.notice import notice_of
-from thoth.permissions import Answer, Asking, Decision, Requests, SavedRules
+from thoth.permissions import (
+    AdminCall,
+    Answer,
+    Asking,
+    Decision,
+    Requests,
+    SavedRules,
+)
 from thoth.picker import Entry, Reference, project_files
 from thoth.programs import ChangesRead, ProgramChange, WentBack
 from thoth.proposals import Proposal
@@ -80,6 +87,7 @@ from thoth.style import ring_colours, token_colours
 from thoth.titles import title_of
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_card import AdminCard
+from thoth.ui.admin_presenter import admin_view
 from thoth.ui.allowed_tab import AllowedTab
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
@@ -137,16 +145,13 @@ UNTITLED = "New conversation"
 
 
 @dataclass
-class AdminPending:
-    """An admin password request waiting on the person: the D-Bus call to
-    answer, what it asks, its card and the timer that lets it lapse."""
+class AdminShown:
+    """An admin password card on screen: what it asks, the card and the timer
+    that lets it lapse."""
 
-    invocation: Gio.DBusMethodInvocation
     request: admin.Request
     card: AdminCard
     lapse: int
-    #: The helper's process, checked again before the password leaves.
-    caller: int
 
 
 #: What Allow everything does, said where it is switched.
@@ -900,6 +905,8 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
+        self.admin_requests = given.admin_requests
+        self.admin_call_of = given.admin_call_of
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
@@ -922,12 +929,10 @@ class Application(Adw.Application):
         self.problem = "Starting the Engine..."
         self.placement = Placement(lambda: self.drawer, given.extension)
         self.upgrades = given.upgrades
-        self.processes = given.processes
-        self.uid = given.uid
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
-        #: Admin password requests waiting on the person, by session.
-        self.admin_pending: dict[str, AdminPending] = {}
+        #: The admin password cards on screen and their lapse timers, by session.
+        self.admin_cards: dict[str, AdminShown] = {}
         #: Each approval card waiting for the person, by session and request.
         self.approvals: dict[tuple[str, str], ApprovalCard] = {}
         #: Each form card waiting for the person, by form.
@@ -1011,13 +1016,15 @@ class Application(Adw.Application):
         says about itself."""
         command, _prompt = parameters.unpack()
 
+        call = self.admin_call_of(invocation)
+
         def identified(bus, result) -> None:
             try:
                 (pid,) = bus.call_finish(result).unpack()
             except GLib.Error:
-                invocation.return_dbus_error(admin.REFUSED, "the caller is unknown")
+                call.refuse(admin.REFUSED, "the caller is unknown")
                 return
-            self.admin_asked(pid, command, invocation)
+            self.admin_asked(pid, command, call)
 
         connection.call(
             "org.freedesktop.DBus",
@@ -1032,50 +1039,29 @@ class Application(Adw.Application):
             identified,
         )
 
-    def admin_asked(self, caller: int, command, invocation) -> None:
-        """Judge a request from the process ``caller``; show its card, or answer
-        at once."""
-        session = self.harness.running_sudo()
-        verdict = admin.judge(
-            self.processes,
+    def admin_asked(self, caller: int, command: list[str], call: AdminCall) -> None:
+        shown = self.admin_requests.ask(
             caller,
             command,
-            uid=self.uid,
+            call,
             engine=self.engine_pid,
-            session=session,
+            known=lambda session: self._conversation_of(session) is not None,
         )
-        if isinstance(verdict, admin.Refuse):
-            invocation.return_dbus_error(admin.REFUSED, verdict.reason)
-            return
-        conversation = (
-            self._conversation_of(verdict.session)
-            if isinstance(verdict, admin.Show)
-            else None
-        )
-        if conversation is None:
-            invocation.return_dbus_error(
-                admin.NOT_THE_AGENTS, "not a command Osiris is running"
-            )
-        elif verdict.session in self.admin_pending:
-            invocation.return_value(GLib.Variant("(bs)", (False, "")))
-        else:
-            self._show_admin_card(verdict, conversation, invocation, caller)
+        conversation = None if shown is None else self._conversation_of(shown.session)
+        if shown is not None and conversation is not None:
+            self._show_admin_card(shown, conversation)
 
-    def _show_admin_card(
-        self, shown, conversation: Conversation, invocation, caller: int
-    ) -> None:
+    def _show_admin_card(self, shown: admin.Show, conversation: Conversation) -> None:
         session, request = shown.session, shown.request
         card = AdminCard(
-            request,
+            admin_view(request),
             on_allow=lambda password: self.admin_answer(session, password),
             on_deny=lambda: self.admin_answer(session, None),
         )
         lapse = GLib.timeout_add_seconds(
             admin.HARNESS_GIVES_UP, lambda: self.admin_answer(session, None) or False
         )
-        self.admin_pending[session] = AdminPending(
-            invocation, request, card, lapse, caller
-        )
+        self.admin_cards[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
         if session != self.session:
             self.open_past(session)
@@ -1087,9 +1073,9 @@ class Application(Adw.Application):
     def admin_card(self, request: admin.Request) -> Gtk.Widget:
         """The card for a waiting request, the same one each time it is drawn,
         so what is typed in it survives a redraw."""
-        for pending in self.admin_pending.values():
-            if pending.request is request:
-                return pending.card
+        for shown in self.admin_cards.values():
+            if shown.request is request:
+                return shown.card
         return Gtk.Box()
 
     def approval_card(self, turn: Turn) -> Gtk.Widget:
@@ -1151,21 +1137,11 @@ class Application(Adw.Application):
         self.background(lambda: form_answer.answer(form, answers), sent)
 
     def admin_answer(self, session: str, password: str | None) -> None:
-        """Answer a waiting request once: with the password, or refused when
-        it is None. The password goes to the helper and is not kept."""
-        pending = self.admin_pending.pop(session, None)
-        if pending is None:
+        shown = self.admin_cards.pop(session, None)
+        if shown is not None:
+            GLib.source_remove(shown.lapse)
+        if not self.admin_requests.answer(session, password):
             return
-        GLib.source_remove(pending.lapse)
-        # The helper may have been attached to while the card waited.
-        if admin.caller_sudo(self.processes, pending.caller, uid=self.uid) is None:
-            password = None
-        pending.invocation.return_value(
-            GLib.Variant("(bs)", (password is not None, password or ""))
-        )
-        self.harness.admin_answered(
-            session, pending.request, approved=password is not None
-        )
         conversation = self._conversation_of(session)
         if conversation is not None:
             conversation.password_answered()

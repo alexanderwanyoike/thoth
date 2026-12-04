@@ -11,6 +11,7 @@ from osiris.platform.processes import FakeProcesses, Process
 from thoth import admin
 from thoth.admin import request_of
 from thoth.conversation import Conversation
+from thoth.permissions import AdminRequests
 from thoth.ui import app as main
 
 from .conftest import find
@@ -43,16 +44,22 @@ PROCESSES = FakeProcesses({
 })  # fmt: skip
 
 
-class Invocation:
+class Call:
+    """The helper's waiting call, as the use case answers it."""
+
     def __init__(self) -> None:
-        self.values: list[tuple[bool, str]] = []
-        self.errors: list[str] = []
+        self.allowed: list[str] = []
+        self.denied = 0
+        self.refused: list[str] = []
 
-    def return_value(self, value: GLib.Variant) -> None:
-        self.values.append(value.unpack())
+    def allow(self, password: str) -> None:
+        self.allowed.append(password)
 
-    def return_dbus_error(self, name: str, _message: str) -> None:
-        self.errors.append(name)
+    def deny(self) -> None:
+        self.denied += 1
+
+    def refuse(self, error: str, _reason: str) -> None:
+        self.refused.append(error)
 
 
 class Harness:
@@ -69,13 +76,19 @@ class Harness:
         self.answers.append((session, request.command, approved))
 
 
-def app(sudo_session: str | None = "ses_1", engine: int | None = 50) -> SimpleNamespace:
+def app(
+    sudo_session: str | None = "ses_1",
+    engine: int | None = 50,
+    processes: FakeProcesses = PROCESSES,
+) -> SimpleNamespace:
     talk = Conversation()
     talk.asked("install cowsay")
+    harness = Harness(sudo_session)
     state = SimpleNamespace(
-        processes=PROCESSES, uid=ME, engine_pid=engine,
-        harness=Harness(sudo_session), session="ses_1", conversation=talk,
-        backgrounded={}, admin_pending={}, open=True, log=object(), home=None,
+        uid=ME, engine_pid=engine, harness=harness, session="ses_1",
+        conversation=talk, backgrounded={}, admin_cards={}, open=True,
+        log=object(), home=None,
+        admin_requests=AdminRequests(processes, harness, uid=ME),
         drawer=SimpleNamespace(refresh=lambda **_kw: None, summon=lambda: None),
     )  # fmt: skip
     for name in ("_conversation_of", "admin_answer", "admin_card", "_show_admin_card"):
@@ -88,83 +101,138 @@ def app(sudo_session: str | None = "ses_1", engine: int | None = 50) -> SimpleNa
 
 
 def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
     assert state.conversation.turns[-1].admin == request_of(SUDO_LINE)
-    assert (call.values, call.errors) == ([], [])
+    assert (call.allowed, call.denied, call.refused) == ([], 0, [])
 
 
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
     card = state.admin_card(state.conversation.turns[-1].admin)
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
     find(card, Gtk.Button, "Deny").emit("clicked")
-    assert call.values == [(True, "hunter2")]
+    assert (call.allowed, call.denied) == (["hunter2"], 0)
     assert state.conversation.turns[-1].admin is None
     assert state.harness.answers == [("ses_1", tuple(COMMAND), True)]
-    assert state.admin_pending == {}
+    assert (state.admin_cards, state.admin_requests.answer("ses_1", None)) == (
+        {},
+        False,
+    )
 
 
 def test_deny_refuses_the_helper() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
     card = state.admin_card(state.conversation.turns[-1].admin)
     find(card, Gtk.Button, "Deny").emit("clicked")
-    assert call.values == [(False, "")]
+    assert (call.allowed, call.denied) == ([], 1)
     assert state.harness.answers == [("ses_1", tuple(COMMAND), False)]
 
 
 def test_a_card_that_lapses_refuses_and_goes_away() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
     main.Application.admin_answer(state, "ses_1", None)
-    assert call.values == [(False, "")]
+    assert (call.allowed, call.denied) == ([], 1)
     assert state.conversation.turns[-1].admin is None
 
 
 def test_attack_a_caller_that_is_not_the_helper_is_refused_with_no_card() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 400, COMMAND, call)
-    assert call.errors == [admin.REFUSED]
+    assert call.refused == [admin.REFUSED]
     assert state.conversation.turns[-1].admin is None
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
-    state, call = app(engine=999), Invocation()
+    state, call = app(engine=999), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
-    assert call.errors == [admin.NOT_THE_AGENTS]
+    assert call.refused == [admin.NOT_THE_AGENTS]
     assert state.conversation.turns[-1].admin is None
 
 
 def test_a_second_request_while_one_waits_is_refused() -> None:
-    state, first, second = app(), Invocation(), Invocation()
+    state, first, second = app(), Call(), Call()
     main.Application.admin_asked(state, 300, COMMAND, first)
     main.Application.admin_asked(state, 300, COMMAND, second)
-    assert second.values == [(False, "")]
-    assert first.values == []
+    assert (second.allowed, second.denied) == ([], 1)
+    assert (first.allowed, first.denied) == ([], 0)
 
 
 def test_an_answer_that_ends_lets_its_card_lapse() -> None:
-    state, call = app(), Invocation()
+    state, call = app(), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
     main.Application._ended(state, "ses_1", Conversation())
-    assert call.values == [(False, "")]
+    assert (call.allowed, call.denied) == ([], 1)
 
 
 def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> None:
     """Checked again when the person allows: the helper waits for minutes, and
     the agent's shell, its ancestor, may attach to it meanwhile."""
-    state, call = app(), Invocation()
-    state.processes = FakeProcesses(dict(PROCESSES.table))
+    processes = FakeProcesses(dict(PROCESSES.table))
+    state, call = app(processes=processes), Call()
     main.Application.admin_asked(state, 300, COMMAND, call)
-    helper = state.processes.table[300]
-    state.processes.table[300] = Process(
+    helper = processes.table[300]
+    processes.table[300] = Process(
         helper.pid, helper.parent, helper.name, helper.uid, helper.euid,
         helper.cmdline, helper.exe, tracer=100,
     )  # fmt: skip
     card = state.admin_card(state.conversation.turns[-1].admin)
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
-    assert call.values == [(False, "")]
+    assert (call.allowed, call.denied) == ([], 1)
+
+
+class Bus:
+    """The session bus, saying which process ``pid`` sent the call, or failing
+    to when it is None."""
+
+    def __init__(self, pid: int | None) -> None:
+        self.pid = pid
+
+    def call(self, *args: object) -> None:
+        identified = args[-1]
+        assert callable(identified)
+        identified(self, "result")
+
+    def call_finish(self, _result: object) -> GLib.Variant:
+        if self.pid is None:
+            raise GLib.Error("the sender has gone")
+        return GLib.Variant("(u)", (self.pid,))
+
+
+def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], object]]]:
+    """The helper's D-Bus call, through the window's handler; each call the
+    window wraps is one more in the list."""
+    state, made = app(), []
+    asked: list[tuple[int, list[str], object]] = []
+
+    def wrapped(_invocation: object) -> Call:
+        made.append(Call())
+        return made[-1]
+
+    state.admin_call_of = wrapped
+    state.admin_asked = lambda caller, command, given: asked.append(
+        (caller, command, given)
+    )
+    parameters = GLib.Variant("(ass)", (COMMAND, "[sudo] password: "))
+    main.Application._admin_call(
+        state, Bus(pid), ":1.42", "/", "iface", "AskPassword", parameters, object()
+    )
+    return made, asked
+
+
+def test_attack_a_caller_the_bus_cannot_name_is_refused_through_the_call() -> None:
+    made, asked = called(None)
+
+    assert ([call.refused for call in made], asked) == ([[admin.REFUSED]], [])
+
+
+def test_the_caller_the_bus_names_is_judged_with_the_same_call() -> None:
+    made, asked = called(300)
+
+    assert asked == [(300, COMMAND, made[0])]
+    assert len(made) == 1

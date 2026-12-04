@@ -39,6 +39,7 @@ from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
+    AdminRequests,
     Allowed,
     Answer,
     AnswerApproval,
@@ -52,6 +53,7 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
+from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.proposals import Proposal
 from thoth.saved_rules import SavedRule
@@ -98,11 +100,11 @@ def given(
         files=files,
         home=HOME,
         runner=FakeRunner(),
-        processes=FakeProcesses({}),
-        uid=1000,
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,
+        admin_requests=AdminRequests(FakeProcesses({}), harness, uid=1000),
+        admin_call_of=DBusAdminCall,
         permission_jobs=permission_jobs
         or PermissionJobs(
             approval=AnswerApproval(harness),
@@ -268,12 +270,11 @@ def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
     assert isinstance(app.connection, EngineConnection)
 
 
-def test_the_window_acts_for_the_user_the_identity_names() -> None:
-    """Admin requests are checked against this uid, so it comes through the
-    Identity port like the home folder."""
+def test_admin_requests_are_checked_against_the_user_the_identity_names() -> None:
+    """The uid comes through the Identity port like the home folder."""
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
-    assert app.uid == 4321
+    assert vars(app.admin_requests)["_uid"] == 4321
 
 
 def test_each_connect_gives_the_same_harness_the_new_engine() -> None:
