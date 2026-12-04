@@ -167,7 +167,7 @@ class EngineReactions:
 
         ended = conversation.turns[-1] if conversation.turns else None
 
-        def credited(_result) -> None:
+        def credited(_result: None) -> None:
             # A question asked meanwhile is the latest now; the ended one's
             # changes come back when the Conversation is opened again.
             latest = conversation.turns[-1] if conversation.turns else None
