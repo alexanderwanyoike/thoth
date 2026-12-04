@@ -151,8 +151,10 @@ class Drawer(Gtk.ApplicationWindow):
             on_open=lambda session: self._chosen(self.app.open_past, session),
             on_new=lambda: self._chosen(self.app.new_conversation),
             on_new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
-            on_archive=lambda session: self.app.archive(session),
-            on_delete=lambda session, title: self.app.ask_to_delete(session, title),
+            on_archive=lambda session: self.app.history.archive(session),
+            on_delete=lambda session, title: self.app.history.ask_to_delete(
+                session, title
+            ),
         )
         self.split = Adw.OverlaySplitView(
             sidebar=self.sidebar,

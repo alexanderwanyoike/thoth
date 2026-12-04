@@ -1,0 +1,156 @@
+"""The past Conversations the sidebar lists: loading them, opening one,
+archiving and deleting, and bringing back the cards one still waits on."""
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
+
+from thoth.conversations import Conversation, HistoryJobs, HistoryRead
+from thoth.engine import PastTurn
+from thoth.log import HarnessLog
+from thoth.permissions import Requests
+from thoth.status import Status
+from thoth.ui.background import Background
+from thoth.ui.deleting import deleting_dialog
+from thoth.ui.engine_link import Hears
+from thoth.ui.history_presenter import deleting_view, sidebar_view
+
+if TYPE_CHECKING:
+    # Only for the type checker: the application imports the window.
+    from thoth.ui.drawer import Drawer
+
+
+class HistoryHost(Protocol):
+    """What the past Conversations read and change of the application, each
+    time, as the Conversation on screen and the Engine's ports change."""
+
+    conversation: Conversation
+    backgrounded: dict[str, Conversation]
+    drawer: Drawer | None
+    home: Path
+    log: HarnessLog
+    requests: Requests
+    hearing: Hears
+    background: Background
+
+    @property
+    def session(self) -> str | None: ...
+
+    @property
+    def statuses(self) -> dict[str, Status]: ...
+
+    def withdraw_notification(self, id: str) -> None: ...
+
+    def leave(self) -> bool: ...
+
+    def load_history(self) -> None: ...
+
+    def restore_waiting(self, session: str) -> None: ...
+
+    def update_panel(self) -> None: ...
+
+    def update_canvas(self) -> None: ...
+
+
+class ConversationHistory:
+    def __init__(self, host: HistoryHost, jobs: HistoryJobs) -> None:
+        self._host = host
+        self._jobs = jobs
+
+    def load(self) -> None:
+        load = self._jobs.load
+
+        def show(read: HistoryRead) -> None:
+            self._host.drawer.show_history(
+                sidebar_view(
+                    read.pasts,
+                    self._host.home,
+                    current=self._host.session,
+                    statuses=self._host.statuses,
+                )
+            )
+            if self._host.session in read.moved:
+                self._host.update_panel()
+
+        self._host.background(load.load, show)
+
+    def archive(self, session: str) -> None:
+        archive = self._jobs.archive
+
+        def archived(_result: None) -> None:
+            self._host.withdraw_notification(session)
+            self._host.load_history()
+
+        self._host.background(lambda: archive.archive(session), archived)
+
+    def ask_to_delete(self, session: str, title: str) -> None:
+        dialog = deleting_dialog(deleting_view(title))
+
+        def chosen(_dialog: object, response: str) -> None:
+            if response != "delete":
+                return
+            delete, on_screen = self._jobs.delete, session == self._host.session
+            self._host.background(
+                lambda: delete.delete(session),
+                lambda _r: self.deleted(session, on_screen=on_screen),
+            )
+
+        dialog.connect("response", chosen)
+        dialog.present(self._host.drawer)
+
+    def deleted(self, session: str, *, on_screen: bool) -> None:
+        self._host.backgrounded.pop(session, None)
+        self._host.withdraw_notification(session)
+        if on_screen:
+            self._host.conversation = Conversation()
+            self._host.drawer.clear()
+            self._host.drawer.refresh()
+            self._host.update_canvas()
+        self._host.load_history()
+
+    def open_past(self, session: str) -> None:
+        if session == self._host.session or not self._host.leave():
+            return
+        self._host.withdraw_notification(session)
+        past_open = self._jobs.open
+        # Shown at once and kept by its session until the Harness has made it
+        # current, so its events reach it while resume is under way.
+        live = self._host.backgrounded.get(session)
+        if live is not None:
+            self._host.conversation = live
+            self._host.drawer.clear()
+            self._host.drawer.refresh()
+
+        def opened(past: list[PastTurn]) -> None:
+            if live is None:
+                self._host.conversation = self.restored(session, past)
+                self._host.drawer.clear()
+            else:
+                self._host.backgrounded.pop(session, None)
+            self._host.drawer.refresh()
+            self._host.load_history()
+            self._host.update_canvas()
+            self._host.restore_waiting(session)
+
+        self._host.background(lambda: past_open.open(session), opened)
+
+    def restore_waiting(self, session: str) -> None:
+        """Bring back the cards of requests and forms the Engine still waits
+        on, which a restart of the drawer lost while the Engine kept them."""
+        requests, hearing = self._host.requests, self._host.hearing
+
+        def heard() -> None:
+            for event in requests.waiting(session):
+                hearing.heard(event)
+
+        self._host.background(heard, lambda _result: None)
+
+    def restored(self, session: str, past: list[PastTurn]) -> Conversation:
+        """A past Conversation with its tokens and Program cards, which
+        the Engine's history does not carry and the log does."""
+        log = self._host.log
+        return Conversation.restored(
+            past,
+            tokens_spent=log.tokens_spent(session),
+            changes=log.changes_by_question(session),
+            proposals=log.proposals_by_question(session),
+        )
