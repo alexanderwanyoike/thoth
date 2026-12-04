@@ -13,8 +13,8 @@ from osiris.programs.programs import Program
 from thoth.engine import FileChange
 from thoth.file_tree import Node, tree
 from thoth.panels import Kind, Panels, Tab
-from thoth.review import file_lines
 from thoth.titles import title_of
+from thoth.ui.changes_page import changes_page
 from thoth.ui.file_icon import file_icon
 
 #: The Conversation the Canvas is showing, when no other is named.
@@ -166,7 +166,7 @@ class Canvas(Gtk.Box):
         tab = Tab(Kind.CHANGES, question, title_of(question))
         if tab in self._pages:
             self.close(tab)
-        content, view = self._changes_page(files, on_comment)
+        content, view = changes_page(files, on_comment, self._scheme)
         self._add(tab, content, view)
         self._opened(tab)
 
@@ -483,103 +483,6 @@ class Canvas(Gtk.Box):
             return
         inside = getattr(row, "inside", [])
         _show_inside(inside, not (inside and inside[0].get_visible()))
-
-    def _changes_page(
-        self,
-        files: tuple[FileChange, ...],
-        on_comment: Callable[[str, tuple[int, int], str], None],
-    ) -> tuple[Gtk.Widget, GtkSource.View]:
-        buffer = GtkSource.Buffer(
-            language=GtkSource.LanguageManager.get_default().get_language("diff")
-        )
-        if self._scheme is not None:
-            buffer.set_style_scheme(self._scheme)
-        view = GtkSource.View(
-            buffer=buffer,
-            editable=False,
-            monospace=True,
-            left_margin=12,
-            right_margin=12,
-            top_margin=12,
-            bottom_margin=12,
-            wrap_mode=Gtk.WrapMode.WORD_CHAR,
-        )
-        view.add_css_class("harness-code")
-        shown: list[FileChange] = []
-
-        def show(change: FileChange) -> None:
-            shown[:] = [change]
-            buffer.set_text(change.patch)
-
-        listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
-        listing.add_css_class("navigation-sidebar")
-        for change in files:
-            line = Gtk.Box(spacing=8)
-            path = Path(change.path)
-            line.append(file_icon(path.name))
-            line.append(Gtk.Label(label=path.name, xalign=0))
-            folder = Gtk.Label(
-                label=str(path.parent) if path.parent != Path() else "",
-                xalign=0,
-                hexpand=True,
-                ellipsize=Pango.EllipsizeMode.START,
-            )
-            folder.add_css_class("harness-meta")
-            line.append(folder)
-            for text, kind in (
-                (f"+{change.additions}", "harness-count-added"),
-                (f"\N{MINUS SIGN}{change.deletions}", "harness-count-removed"),
-            ):
-                count = Gtk.Label(label=text)
-                count.add_css_class(kind)
-                line.append(count)
-            row = Gtk.ListBoxRow(child=line)
-            row.change = change
-            listing.append(row)
-        listing.connect("row-activated", lambda _l, row: show(row.change))
-
-        entry = Gtk.Entry(placeholder_text="Comment on the picked lines")
-
-        def commented(_entry) -> None:
-            text = entry.get_text().strip()
-            picked = buffer.get_selection_bounds()
-            if not text or not shown:
-                return
-            if picked:
-                first, last = picked[0].get_line() + 1, picked[1].get_line() + 1
-            else:
-                first = last = (
-                    buffer.get_iter_at_mark(buffer.get_insert()).get_line() + 1
-                )
-            lines = file_lines(shown[0].patch, first, last)
-            if lines is None:
-                return
-            on_comment(shown[0].path, lines, text)
-            entry.set_text("")
-
-        entry.connect("activate", commented)
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        page.append(
-            Gtk.ScrolledWindow(
-                child=listing,
-                max_content_height=160,
-                propagate_natural_height=True,
-                hscrollbar_policy=Gtk.PolicyType.NEVER,
-            )
-        )
-        page.append(
-            Gtk.ScrolledWindow(
-                child=view,
-                vexpand=True,
-                hexpand=True,
-                hscrollbar_policy=Gtk.PolicyType.NEVER,
-            )
-        )
-        page.append(entry)
-        if files:
-            show(files[0])
-            listing.select_row(listing.get_row_at_index(0))
-        return page, view
 
     def current_view(self) -> GtkSource.View | None:
         group = next((g for g in self.panels.groups if g.kind is self._focus), None)
