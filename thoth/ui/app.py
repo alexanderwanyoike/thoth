@@ -137,6 +137,8 @@ class Application(Adw.Application):
         self.runner = given.runner
         self.models: Models = given.models
         self.unread = given.unread
+        # Each job's callables look the window's state up when called: the
+        # Engine's process and the drawer come later, and tests replace them.
         self.admin_cards = AdminCards(
             given.admin_requests,
             given.admin_call_of,
@@ -177,9 +179,7 @@ class Application(Adw.Application):
         self.upgrades = given.upgrades
         #: The Engine's process, which the agent's commands descend from.
         self.engine_pid: int | None = None
-        #: The admin password cards on screen and their lapse timers, by session.
-        #: Each approval card waiting for the person, by session and request.
-        #: Each form card waiting for the person, by form.
+        #: The admin object registered on the bus, or 0 while there is none.
         self._admin_object = 0
         #: An Entry point's folder and draft, until it can be started.
         self.waiting: tuple[Path, str | None] | None = None
