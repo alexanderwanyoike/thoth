@@ -10,7 +10,10 @@ from thoth.programs.domain.back_outcome import BackOutcome
 from thoth.programs.domain.busy import ProgramBusy
 from thoth.programs.domain.change import ProgramChange
 from thoth.programs.domain.changes_read import ChangesRead
+from thoth.programs.domain.installed import Installed
 from thoth.programs.domain.launch_failed import LaunchFailed
+from thoth.programs.domain.no_such_program import NoSuchProgram
+from thoth.programs.domain.program import Program
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.domain.went_back import WentBack
 from thoth.programs.ports import (
@@ -28,9 +31,12 @@ __all__ = [
     "ChangesRead",
     "GoBack",
     "GoesBack",
+    "Installed",
     "LaunchFailed",
     "Launcher",
     "Logs",
+    "NoSuchProgram",
+    "Program",
     "ProgramBusy",
     "ProgramChange",
     "ProgramHistory",

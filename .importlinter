@@ -35,6 +35,8 @@ allowed_importers =
     osiris
     # The composition root builds the upgrade checks and the Programs.
     thoth.bootstrap
+    # The adapter that reads Osiris's Programs into Thoth's own values.
+    thoth.programs.adapters
 ignore_imports =
     # The window's Programs, until they come in through a port.
     thoth.ui.app -> osiris.programs.programs
