@@ -13,7 +13,7 @@ def test_a_conversation_waiting_for_the_person_says_so() -> None:
     stand_in, _ = app()
     asked(stand_in, "list /etc")
     heard(stand_in, ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",)))
-    assert stand_in.statuses == {"ses_1": Status.WAITING}
+    assert stand_in.history.statuses() == {"ses_1": Status.WAITING}
 
 
 def test_a_conversation_starting_to_wait_unseen_is_told_on_the_desktop() -> None:
@@ -41,5 +41,5 @@ def test_answering_a_card_tells_the_sidebar_the_conversation_stopped_waiting() -
     asking = stand_in.conversation.turns[-1].asking
     assert asking is not None
     stand_in.permission_cards.answer_card(asking, Answer.ONCE, "")
-    assert stand_in.statuses == {"ses_1": Status.WORKING}
+    assert stand_in.history.statuses() == {"ses_1": Status.WORKING}
     assert stand_in.histories > seen

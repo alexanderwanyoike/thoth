@@ -73,6 +73,8 @@ thoth/ui/askpass.py:0: error: Function is missing a type annotation for one or m
 thoth/ui/program_card.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/program_card.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/waiting_list.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
+thoth/ui/upgrade_restart.py:0: error: Returning Any from function declared to return "bool"  [no-any-return]
+thoth/ui/upgrade_restart.py:0: error: Returning Any from function declared to return "bool"  [no-any-return]
 thoth/ui/turn_view.py:0: error: Class cannot subclass "Box" (has type "Any")  [misc]
 thoth/ui/turn_view.py:0: error: Call to untyped function "ActivityRecord" in typed context  [no-untyped-call]
 thoth/ui/turn_view.py:0: error: Missing type arguments for generic type "list"  [type-arg]
@@ -90,6 +92,8 @@ thoth/ui/rail.py:0: error: Function is missing a type annotation  [no-untyped-de
 thoth/ui/rail.py:0: error: Function is missing a type annotation  [no-untyped-def]
 thoth/ui/rail.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/rail.py:0: note: Use "-> None" if function does not return a value
+thoth/ui/engine_events.py:0: error: "refresh_offers" of "EventsHost" does not return a value (it only ever returns None)  [func-returns-value]
+thoth/ui/engine_events.py:0: error: "load_history" of "EventsHost" does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/transcript.py:0: error: Class cannot subclass "Overlay" (has type "Any")  [misc]
 thoth/ui/settings_page.py:0: error: Call to untyped function "ProvidersPage" in typed context  [no-untyped-call]
 thoth/ui/settings_page.py:0: error: Function does not return a value (it only ever returns None)  [func-returns-value]
@@ -130,8 +134,6 @@ thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refre
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/app.py:0: note: Use "-> None" if function does not return a value
-thoth/ui/app.py:0: error: Returning Any from function declared to return "bool"  [no-any-return]
-thoth/ui/app.py:0: error: Returning Any from function declared to return "bool"  [no-any-return]
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/app.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/app.py:0: error: Function is missing a type annotation  [no-untyped-def]
@@ -142,8 +144,6 @@ thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "clear
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "entry"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
-thoth/ui/app.py:0: error: "refresh_offers" of "Application" does not return a value (it only ever returns None)  [func-returns-value]
-thoth/ui/app.py:0: error: "load_history" of "Application" does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Look | None" has no attribute "scheme"  [union-attr]
 thoth/ui/app.py:0: error: Item "None" of "Look | None" has no attribute "theme"  [union-attr]

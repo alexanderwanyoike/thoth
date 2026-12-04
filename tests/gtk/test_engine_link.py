@@ -192,12 +192,12 @@ def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
     app = main.Application(
         FakeConnection(("problem", "The Engine is not reachable: refused")), given()
     )
-    called = recording(app, "_refresh")
+    called = recording(app, "refresh")
 
     app._listen()
 
     assert app.problem == "The Engine is not reachable: refused"
-    assert settle(lambda: called == ["_refresh"])
+    assert settle(lambda: called == ["refresh"])
 
 
 def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
@@ -209,18 +209,19 @@ def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
         given(),
     )
     called = recording(
-        app, "_refresh", "refresh_offers", "start_waiting", "load_history"
+        app, "refresh", "refresh_offers", "start_waiting", "load_history"
     )
 
     app._listen()
 
+    assert app.engine_reached
     assert app.engine_pid == 7
     assert app.accounts is accounts
     assert app.harness is not None
     assert settle(lambda: len(called) == 4)
     assert sorted(called) == [
-        "_refresh",
         "load_history",
+        "refresh",
         "refresh_offers",
         "start_waiting",
     ]
@@ -631,7 +632,7 @@ def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:
 def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
     app = main.Application(FakeConnection(), given())
     refreshed: list[bool] = []
-    app._refresh = lambda: refreshed.append(True)
+    app.refresh = lambda: refreshed.append(True)
 
     def failing() -> int:
         raise OSError("the disk is full")

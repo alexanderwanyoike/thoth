@@ -28,37 +28,26 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, Gtk
 from osiris.programs.programs import Programs
 
-from thoth.accounts import Accounts
-from thoth.conversations import (
-    AskingChange,
-    Contexts,
-    Conversation,
-)
-from thoth.engine import (
-    Event,
-    ModelRef,
-    PastTurn,
-)
+from thoth.conversations import AskingChange, Conversation
+from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
     Decision,
-    Requests,
-    SavedRules,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models, save_models
-from thoth.status import Status, status_of
-from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
+from thoth.ui.background import off_main_loop
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
-from thoth.ui.engine_link import Connection, EngineLink
+from thoth.ui.engine_events import EngineEvents
+from thoth.ui.engine_link import EngineLink
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
@@ -71,10 +60,9 @@ from thoth.ui.program_history import ProgramHistory
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
+from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
 
 APP_ID = "dev.osiris.Harness"
-#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
-UPGRADE_POLL = 10
 
 
 class Application(Adw.Application):
@@ -137,14 +125,15 @@ class Application(Adw.Application):
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
         self.proposal_cards = ProposalCards(
-            given.skill_jobs, redraw=lambda: self._refresh()
+            given.skill_jobs, redraw=lambda: self.refresh()
         )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
         self.history = ConversationHistory(self, given.history_jobs)
         self.user_css = given.user_css
-        self._use(given.not_connected)
+        self.engine_events = EngineEvents(self)
+        self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
         self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
@@ -156,13 +145,10 @@ class Application(Adw.Application):
         )
         given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
-        #: Whether the Engine has connected once; until then the footer says
-        #: what holds it up.
         self.engine_reached = False
         self.problem = "Starting the Engine..."
         self.placement = Placement(lambda: self.drawer, given.extension)
-        self.upgrades = given.upgrades
-        #: The Engine's process, which the agent's commands descend from.
+        self.upgrade_restart = UpgradeRestart(self, given.upgrades)
         self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
         self._admin_object = 0
@@ -181,21 +167,7 @@ class Application(Adw.Application):
         self.drawer = Drawer(self)
         self.drawer.refresh()
         threading.Thread(target=self._listen, daemon=True).start()
-        GLib.timeout_add_seconds(UPGRADE_POLL, self._restart_if_upgraded)
-
-    def _restart_if_upgraded(self) -> bool:
-        """Quit once Osiris or Thoth is upgraded under it and nothing is under
-        way; D-Bus starts the new code on the next Super+A."""
-        in_use = (
-            self.open
-            or self.conversation.busy
-            or bool(self.backgrounded)
-            or self.program_jobs.any_busy()
-        )
-        if not any(each.restart_due(in_use=in_use) for each in self.upgrades):
-            return GLib.SOURCE_CONTINUE
-        self.quit()
-        return GLib.SOURCE_REMOVE
+        GLib.timeout_add_seconds(UPGRADE_POLL, self.upgrade_restart.check)
 
     def do_activate(self):
         self.toggle()
@@ -262,24 +234,11 @@ class Application(Adw.Application):
         return f"{spent:,} tokens  ·  allowance not reported"
 
     def background[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
-        """Run work off the main loop and hand its result back to it."""
+        off_main_loop(work, done, self._failed)
 
-        def run() -> None:
-            try:
-                result = work()
-            except Exception as error:  # Any error is shown in the drawer.
-                self.problem = str(error)
-                GLib.idle_add(self._refresh)
-                return
-
-            def finish() -> bool:
-                done(result)
-                # GLib.SOURCE_REMOVE, which GI leaves untyped: it runs once.
-                return False
-
-            GLib.idle_add(finish)
-
-        threading.Thread(target=run, daemon=True).start()
+    def _failed(self, error: Exception) -> None:
+        self.problem = str(error)
+        GLib.idle_add(self.refresh)
 
     def open_page(self, url: str) -> None:
         Gtk.UriLauncher.new(url).launch(self.drawer, None, None, None)
@@ -300,26 +259,8 @@ class Application(Adw.Application):
         return self.harness.session
 
     @property
-    def running(self) -> frozenset[str]:
-        return self.harness.running
-
-    @property
     def unread_sessions(self) -> frozenset[str]:
         return self.unread.sessions()
-
-    @property
-    def statuses(self) -> dict[str, Status]:
-        """How each Conversation stands, for the sidebar."""
-        unread = self.unread_sessions
-        open_now = [(self.session, self.conversation), *self.backgrounded.items()]
-        waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
-        found = {
-            session: status_of(
-                session, running=self.running, waiting=waiting, unread=unread
-            )
-            for session in self.running | unread | waiting
-        }
-        return {session: status for session, status in found.items() if status}
 
     def load_history(self) -> None:
         self.history.load()
@@ -412,37 +353,11 @@ class Application(Adw.Application):
         if self.asking.shown(change):
             self.load_history()
             self.start_waiting()
-        self._refresh()
+        self.refresh()
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        self.connection.run(self)
-
-    def engine_connected(self, connected: Connection) -> None:
-        self.engine_reached = True
-        self.engine_pid = connected.pid
-        self._use(connected)
-        GLib.idle_add(self._refresh)
-        GLib.idle_add(lambda: self.refresh_offers() or False)
-        GLib.idle_add(self.start_waiting)
-        GLib.idle_add(lambda: self.load_history() or False)
-
-    def _use(self, connection: Connection) -> None:
-        engine = connection.engine
-        self.accounts: Accounts = connection.accounts
-        self.skills: Skills = engine
-        self.servers: Servers = engine
-        self.contexts: Contexts = engine
-        self.skill_details: SkillDetails = engine
-        self.saved: SavedRules = engine
-        self.requests: Requests = engine
-
-    def engine_event(self, event: Event) -> None:
-        self.hearing.heard(event)
-
-    def engine_unreachable(self, message: str) -> None:
-        self.problem = message
-        GLib.idle_add(self._refresh)
+        self.connection.run(self.engine_events)
 
     def conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
@@ -455,7 +370,7 @@ class Application(Adw.Application):
         self.unread.read(session)
         self.withdraw_notification(session)
 
-    def _refresh(self) -> bool:
+    def refresh(self) -> bool:
         self.drawer.refresh()
         return False
 
