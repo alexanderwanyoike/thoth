@@ -133,7 +133,7 @@ class Application(Adw.Application):
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
         self.proposal_cards = ProposalCards(
-            given.skill_jobs, redraw=lambda: self._refresh()
+            given.skill_jobs, redraw=lambda: self.refresh()
         )
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
@@ -249,7 +249,7 @@ class Application(Adw.Application):
     def _failed(self, error: Exception) -> None:
         """Any error off the main loop is shown in the drawer."""
         self.problem = str(error)
-        GLib.idle_add(self._refresh)
+        GLib.idle_add(self.refresh)
 
     def open_page(self, url: str) -> None:
         Gtk.UriLauncher.new(url).launch(self.drawer, None, None, None)
@@ -382,7 +382,7 @@ class Application(Adw.Application):
         if self.asking.shown(change):
             self.load_history()
             self.start_waiting()
-        self._refresh()
+        self.refresh()
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
@@ -392,7 +392,7 @@ class Application(Adw.Application):
         self.engine_reached = True
         self.engine_pid = connected.pid
         self._use(connected)
-        GLib.idle_add(self._refresh)
+        GLib.idle_add(self.refresh)
         GLib.idle_add(lambda: self.refresh_offers() or False)
         GLib.idle_add(self.start_waiting)
         GLib.idle_add(lambda: self.load_history() or False)
@@ -412,7 +412,7 @@ class Application(Adw.Application):
 
     def engine_unreachable(self, message: str) -> None:
         self.problem = message
-        GLib.idle_add(self._refresh)
+        GLib.idle_add(self.refresh)
 
     def conversation_of(self, session: str) -> Conversation | None:
         """The Conversation an event is for: one kept working off screen, the
@@ -425,7 +425,7 @@ class Application(Adw.Application):
         self.unread.read(session)
         self.withdraw_notification(session)
 
-    def _refresh(self) -> bool:
+    def refresh(self) -> bool:
         self.drawer.refresh()
         return False
 
