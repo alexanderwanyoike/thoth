@@ -488,7 +488,7 @@ class Application(Adw.Application):
         self.load_history()
 
     def open_past(self, session: str) -> None:
-        if session == self.session or not self._leave():
+        if session == self.session or not self.leave():
             return
         self.withdraw_notification(session)
         past_open = self.history_jobs.open
@@ -564,7 +564,7 @@ class Application(Adw.Application):
     def new_conversation(self, folder: Path | None = None) -> bool:
         """A new Conversation, in ``folder``'s Project or in none; False if the
         one on screen cannot be left yet."""
-        if not self._leave():
+        if not self.leave():
             return False
         self.conversation = Conversation()
         self.harness.new_conversation(folder)
@@ -575,7 +575,7 @@ class Application(Adw.Application):
         self.update_canvas()
         return True
 
-    def _leave(self) -> bool:
+    def leave(self) -> bool:
         """Keep the Conversation on screen while Osiris still works on it;
         False while its first question is on the way, as it has no session
         to be kept by until the Engine opens one."""
