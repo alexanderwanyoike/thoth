@@ -30,8 +30,8 @@ dev = [
     "vulture>=2.11",
     # 2.5 brought the protected contract type.
     "import-linter>=2.5",
-    # Capped below the next major version, which may change the default
-    # threshold this gate relies on.
+    # Capped: a major release may change how it scores a function or the
+    # settings it reads.
     "complexipy>=9.0,<10",
     # Capped: a major release may change the rule codes or the settings.
     "noqaexplain>=2.0,<3",
