@@ -12,6 +12,7 @@ from osiris.apps.user_css import UserCss
 from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 
+from tests.test_harness import asking_the_person
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
@@ -90,7 +91,10 @@ def given(
     log = HarnessLog(files, HOME / "log.jsonl")
     not_connected = NotConnected()
     harness = harness or Harness(
-        not_connected.engine, log, directory=HOME, connected=False
+        not_connected.engine,
+        directory=HOME,
+        policy=asking_the_person(log),
+        connected=False,
     )
     reports = reports or MainLoopReports()
     asking = asking_reports or MainLoopReports()
@@ -103,11 +107,11 @@ def given(
         models=Models(default=None, fallback=None),
         unread=unread,
         auto_mode_setting=setting,
-        admin_requests=AdminRequests(FakeProcesses({}), harness, uid=1000),
+        admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
         admin_call_of=DBusAdminCall,
         permission_jobs=permission_jobs
         or PermissionJobs(
-            approval=AnswerApproval(harness),
+            approval=AnswerApproval(harness, log),
             form=AnswerForm(harness),
             saved_rules=SavedRuleJobs(log),
         ),
@@ -156,7 +160,7 @@ def given(
         changes=ShowChanges(
             SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
         ),
-        going_back=going_back or GoBack(harness),
+        going_back=going_back or GoBack(harness, log),
     )
 
 

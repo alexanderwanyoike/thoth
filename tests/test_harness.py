@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
-from thoth.admin import Request
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
@@ -46,6 +45,7 @@ from thoth.permissions import (
     Decision,
     Policies,
     Refused,
+    RequestPolicy,
 )
 from thoth.picker import Entry, Reference
 
@@ -175,7 +175,6 @@ def harness(
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(
         LoggedEngine(engine, log, set()),
-        log,
         model,
         directory=HOME,
         tools=(("osiris", ["python3", "tool_server.py"]),),
@@ -184,6 +183,12 @@ def harness(
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
     policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
+
+
+def asking_the_person(log: HarnessLog) -> Callable[[], RequestPolicy]:
+    """Asking the person as the policy in force, as with Auto mode off."""
+    person = AskThePerson(log)
+    return lambda: person
 
 
 def entries(files: FakeFileSystem) -> list[dict[str, object]]:
@@ -300,23 +305,11 @@ def asked_to_list_etc() -> tuple[Harness, FakeEngine, FakeFileSystem]:
     return subject, engine, files
 
 
-def test_allowing_once_runs_the_action_and_is_logged() -> None:
-    subject, engine, files = asked_to_list_etc()
+def test_allowing_once_runs_the_action() -> None:
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.ONCE)
     assert engine.replies == [("ses_1", "per_1", Reply.ONCE, "")]
     assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
-    entry = entries(files)[-1]
-    assert (entry["kind"], entry["answer"]) == ("replied", "once")
-
-
-def test_a_card_answered_leaves_the_tokens_spent_readable() -> None:
-    """Reopening the Conversation adds up its tokens from the log."""
-    subject, engine, files = asked_to_list_etc()
-    subject.answer("ses_1", "per_1", Answer.ONCE)
-    engine.stream = [Answered("ses_1", GPT, TOKENS, cost=0.0)]
-    log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    list(LoggedEngine(engine, log, {"ses_1"}).events())
-    assert HarnessLog(files, HOME / LOG_FILE).tokens_spent("ses_1") == 16
 
 
 def test_a_card_left_open_when_its_answer_ends_answers_nothing() -> None:
@@ -328,15 +321,14 @@ def test_a_card_left_open_when_its_answer_ends_answers_nothing() -> None:
 
 
 def test_denying_refuses_the_action_and_thoth_is_told() -> None:
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.DENY)
     assert engine.replies == [("ses_1", "per_1", Reply.REJECT, REFUSED)]
     assert decision == Refused("ses_1", Action.COMMAND, ("ls /etc",), "call_1", DENIED)
-    assert entries(files)[-1]["answer"] == "deny"
 
 
 def test_a_typed_reply_refuses_the_action_and_reaches_thoth() -> None:
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer(
         "ses_1", "per_1", Answer.DENY, reply="Look in /etc/osiris only"
     )
@@ -345,17 +337,15 @@ def test_a_typed_reply_refuses_the_action_and_reaches_thoth() -> None:
     ]
     assert isinstance(decision, Refused)
     assert decision.reason == "You replied: Look in /etc/osiris only"
-    assert entries(files)[-1]["reply"] == "Look in /etc/osiris only"
 
 
 def test_always_allowing_leaves_the_engine_to_keep_allowing_it() -> None:
     """The Engine saves the rule for the Project, so the Harness keeps none and
     the Engine stops asking (ADR 0020)."""
-    subject, engine, files = asked_to_list_etc()
+    subject, engine, _ = asked_to_list_etc()
     decision = subject.answer("ses_1", "per_1", Answer.ALWAYS)
     assert engine.replies == [("ses_1", "per_1", Reply.ALWAYS, "")]
     assert isinstance(decision, Allowed)
-    assert entries(files)[-1]["answer"] == "always"
     again = subject.handle(
         ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /usr",))
     )
@@ -759,9 +749,11 @@ def with_both_servers() -> tuple[Harness, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     subject = Harness(
         engine,
-        HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(
+            HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
+        ),
         tools=(("osiris", ["serve"]), ("osiris_harness", ["serve-own"])),
     )
     return subject, engine
@@ -959,20 +951,6 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
     assert subject.running_sudo() == "ses_1"
 
 
-def test_an_admin_password_answer_is_logged_without_the_password() -> None:
-    subject, _, files = in_auto_mode()
-    subject.ask("install cowsay")
-    subject.admin_answered("ses_1", Request(("pacman", "-S", "cowsay")), approved=True)
-    assert entries(files)[-1] == {
-        "time": NOON.isoformat(),
-        "kind": "admin",
-        "session": "ses_1",
-        "command": ["pacman", "-S", "cowsay"],
-        "user": "root",
-        "approved": True,
-    }
-
-
 def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     """The helper can ask as soon as the command starts, which is as soon as
     the Engine has the reply."""
@@ -986,9 +964,8 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     assert seen == ["ses_1"]
 
 
-def test_going_back_keeps_the_engines_revert_and_is_logged() -> None:
-
-    subject, engine, files = harness()
+def test_going_back_keeps_the_engines_revert() -> None:
+    subject, engine, _ = harness()
     subject.ask("make y.txt")
     subject.handle(Finished("ses_1"))
     change = FileChange("y.txt", "deleted", 0, 1, "-y\n")
@@ -996,24 +973,17 @@ def test_going_back_keeps_the_engines_revert_and_is_logged() -> None:
     assert subject.go_back("ses_1", "msg_1") == Revert((change,), restorable=True)
     assert engine.reverted == [("ses_1", "msg_1")]
     assert engine.reverts_kept == ["ses_1"]
-    entry = entries(files)[-1]
-    assert (entry["kind"], entry["message"], entry["files"]) == (
-        "went-back",
-        "msg_1",
-        ["y.txt"],
-    )
 
 
 def test_where_the_files_cannot_be_restored_nothing_goes_back() -> None:
     """Rather than the Conversation going back while its files stay changed."""
-    subject, engine, files = harness()
+    subject, engine, _ = harness()
     subject.ask("make y.txt")
     subject.handle(Finished("ses_1"))
     engine.revert_gives = Revert((), restorable=False)
     assert subject.go_back("ses_1", "msg_1").restorable is False
     assert engine.reverts_kept == []
     assert engine.reverts_cancelled == ["ses_1"]
-    assert entries(files)[-1]["kind"] == "could-not-go-back"
 
 
 def test_a_conversation_still_answering_does_not_go_back() -> None:
@@ -1022,14 +992,6 @@ def test_a_conversation_still_answering_does_not_go_back() -> None:
     subject.ask("make y.txt")
     assert subject.go_back("ses_1", "msg_1") is None
     assert engine.reverted == []
-
-
-def test_going_back_logs_how_many_questions_it_dropped() -> None:
-    subject, _, files = harness()
-    subject.ask("make y.txt")
-    subject.handle(Finished("ses_1"))
-    subject.go_back("ses_1", "msg_1", questions=3)
-    assert entries(files)[-1]["questions"] == 3
 
 
 def test_a_session_the_engine_says_is_busy_does_not_go_back() -> None:
@@ -1155,9 +1117,9 @@ def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> No
     stand_in, engine = FakeEngine(), FakeEngine()
     subject = Harness(
         stand_in,
-        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
     asking = threading.Thread(target=subject.ask, args=("hello",), daemon=True)
@@ -1226,15 +1188,15 @@ def not_yet_connected() -> Harness:
     """A Harness built before the Engine connects, on a stand-in Engine."""
     return Harness(
         FakeEngine(),
-        HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON),
         GPT,
         directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
 
 
 def test_a_request_is_answered_by_the_policy_in_force() -> None:
-    engine, files = FakeEngine(), FakeFileSystem()
+    engine = FakeEngine()
     decided = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     asked: list[ToolRequested] = []
 
@@ -1249,7 +1211,6 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
     policy = Policy()
     subject = Harness(
         engine,
-        HarnessLog(files, HOME / LOG_FILE),
         GPT,
         directory=HOME,
         policy=lambda: policy,
@@ -1265,7 +1226,7 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     """Thoth ADR 0006: on a bare Engine it writes none of it."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, log, GPT, directory=HOME)
+    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
 
     subject.ask("count to sixty")
     subject.send_now("stop at ten")
@@ -1290,7 +1251,7 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     """It wrote both itself when the Engine refused them."""
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
-    subject = Harness(engine, log, GPT, directory=HOME)
+    subject = Harness(engine, GPT, directory=HOME, policy=asking_the_person(log))
     subject.ask("what is in /etc")
 
     def busy(*_args: object) -> None:

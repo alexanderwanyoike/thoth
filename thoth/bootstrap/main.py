@@ -98,7 +98,6 @@ def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
 def harness(
     files: FileSystem,
     home: Path,
-    log: HarnessLog,
     engine: Engine,
     model: ModelRef | None,
     policy: Callable[[], RequestPolicy],
@@ -106,7 +105,6 @@ def harness(
     """The Harness, built on the stand-in before the Engine connects."""
     return Harness(
         engine,
-        log,
         model,
         directory=home,
         tools=(
@@ -137,9 +135,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     def policy() -> RequestPolicy:
         return policies.current()
 
-    the_harness = harness(
-        files, home, log, not_connected.engine, models.default, policy
-    )
+    the_harness = harness(files, home, not_connected.engine, models.default, policy)
     connection = EngineConnection(
         connect,
         wait=lambda: time.sleep(RECONNECT_SECONDS),
@@ -163,10 +159,10 @@ def build(files: FileSystem, identity: Identity) -> Application:
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
-        admin_requests=AdminRequests(processes, the_harness, uid=identity.uid),
+        admin_requests=AdminRequests(processes, the_harness, log, uid=identity.uid),
         admin_call_of=DBusAdminCall,
         permission_jobs=PermissionJobs(
-            approval=AnswerApproval(the_harness),
+            approval=AnswerApproval(the_harness, log),
             form=AnswerForm(the_harness),
             saved_rules=SavedRuleJobs(log),
         ),
@@ -183,7 +179,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
         changes=ShowChanges(programs),
-        going_back=GoBack(the_harness),
+        going_back=GoBack(the_harness, log),
         program_reports=program_reports,
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)

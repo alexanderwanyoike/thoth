@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.test_harness import GPT, HOME
+from tests.test_harness import GPT, HOME, asking_the_person
 from thoth.accounts import ModelInfo
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import State
@@ -47,7 +47,10 @@ def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> N
     stand_in, engine = app()
     project = HOME / "Code" / "timer"
     stand_in.harness = Harness(
-        LoggedEngine(engine, stand_in.log, set()), stand_in.log, GPT, directory=project
+        LoggedEngine(engine, stand_in.log, set()),
+        GPT,
+        directory=project,
+        policy=asking_the_person(stand_in.log),
     )
     stand_in.harness.ask("make it calm")
     stand_in.models = SimpleNamespace(default=GPT)

@@ -1,10 +1,9 @@
 """The Engine ports for saved rules, the requests a session waits on and
-answering them, and the log a policy writes to."""
+answering them, and the log the policies and use cases write to."""
 
 from collections.abc import Mapping
 from typing import Protocol
 
-from thoth.admin import Request
 from thoth.engine import FormAnswer, FormAsked, ToolRequested
 from thoth.permissions.domain import Answer, Decision
 from thoth.saved_rules import SavedRule
@@ -26,10 +25,6 @@ class SudoSessions(Protocol):
     """The Harness, as admin password requests use it."""
 
     def running_sudo(self) -> str | None: ...
-
-    def admin_answered(
-        self, session: str, request: Request, *, approved: bool
-    ) -> None: ...
 
 
 class SavedRules(Protocol):
