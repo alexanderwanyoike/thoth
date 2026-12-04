@@ -10,6 +10,7 @@ from tests.gtk.conftest import find, now, shown, texts, widgets
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import ModelRef
 from thoth.ui.providers import ProvidersPage
+from thoth.ui.setting_choices import SettingChoices
 
 KEY = Method(id=None, kind="key", label="API key")
 CHATGPT = Method(id="chatgpt-token-sharing", kind="oauth", label="Sign in with ChatGPT")
@@ -145,8 +146,10 @@ def test_the_default_model_is_chosen_from_the_models_the_engine_can_reach() -> N
     page = ProvidersPage(
         FakeAccounts(),
         background=now,
-        default=ModelRef("opencode", "big-pickle"),
-        on_model_chosen=chosen.append,
+        choices=SettingChoices(
+            default_model=ModelRef("opencode", "big-pickle"),
+            on_default_model=chosen.append,
+        ),
     )
     picker = find(page, Gtk.DropDown)
     assert picker.get_selected() == 0
@@ -224,7 +227,9 @@ def test_a_connected_provider_wears_a_connected_chip_with_a_check() -> None:
 def test_the_page_offers_auto_mode_and_shows_the_choice() -> None:
     """It answers every request the rules ask about; a deny still holds. It
     is called Allow everything here as beside the message box (#228)."""
-    page = ProvidersPage(FakeAccounts(), background=now, auto_mode_on=True)
+    page = ProvidersPage(
+        FakeAccounts(), background=now, choices=SettingChoices(auto_mode=True)
+    )
     shown = texts(page)
     assert "Allow everything" in shown
     assert any("denies" in text for text in shown)
@@ -233,7 +238,11 @@ def test_the_page_offers_auto_mode_and_shows_the_choice() -> None:
 
 def test_turning_on_auto_mode_is_passed_on() -> None:
     chosen: list[bool] = []
-    page = ProvidersPage(FakeAccounts(), background=now, on_auto_mode=chosen.append)
+    page = ProvidersPage(
+        FakeAccounts(),
+        background=now,
+        choices=SettingChoices(on_auto_mode=chosen.append),
+    )
     switch = find(page, Gtk.Switch)
     assert not switch.get_active()
     switch.set_active(True)

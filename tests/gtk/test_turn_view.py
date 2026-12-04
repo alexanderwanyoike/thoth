@@ -16,6 +16,8 @@ from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
+from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 
 from .conftest import find, shown, texts, widgets
@@ -34,11 +36,7 @@ def drawn(
         (cards if cards is not None else []).append(name)
         return Gtk.Label(label=f"card for {name}")
 
-    view = TurnView(
-        turn,
-        program_card=card,
-        clock=clock,
-    )
+    view = TurnView(turn, TurnCards(program=card), clock=clock)
     view.update(turn, STYLE, None)
     return view
 
@@ -219,9 +217,7 @@ def test_an_action_held_for_the_person_shows_its_card_under_the_answer() -> None
         return Gtk.Label(label="approval card")
 
     view = TurnView(
-        turn,
-        program_card=lambda _n: Gtk.Box(),
-        approval_card=approval_card,
+        turn, TurnCards(program=lambda _n: Gtk.Box(), approval=approval_card)
     )
     view.update(turn, STYLE, None)
     assert asked == [turn]
@@ -237,7 +233,7 @@ def test_what_the_model_asks_shows_its_card_under_the_answer() -> None:
         asked.append(waiting)
         return Gtk.Label(label="form card")
 
-    view = TurnView(turn, program_card=lambda _n: Gtk.Box(), form_card=form_card)
+    view = TurnView(turn, TurnCards(program=lambda _n: Gtk.Box(), form=form_card))
     view.update(turn, STYLE, None)
     assert asked == [turn]
     assert "form card" in texts(view)
@@ -258,7 +254,7 @@ def test_a_command_waiting_for_the_password_shows_its_card_under_the_answer() ->
 
     turn = Turn("install cowsay", "Installing.", State.ANSWERING)
     turn.admin = AdminRequest(("pacman", "-S", "cowsay"))
-    view = TurnView(turn, program_card=Gtk.Label, admin_card=admin_card)
+    view = TurnView(turn, TurnCards(program=Gtk.Label, admin=admin_card))
     view.update(turn, STYLE, None)
     view.update(turn, STYLE, None)
     assert asked[-1] == turn.admin
@@ -333,10 +329,12 @@ def going_back(may: bool, state: State = State.DONE) -> tuple[TurnView, Turn, li
     turn = Turn("make y.txt", "Made it.", state, message="msg_2")
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        edit=lambda t: asked.append(("edit", t)),
-        try_again=lambda t: asked.append(("again", t)),
-        may_go_back=lambda _t: may,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda t: asked.append(("edit", t)),
+            try_again=lambda t: asked.append(("again", t)),
+            may_go_back=lambda _t: may,
+        ),
     )
     view.update(turn, STYLE, None)
     return view, turn, asked
@@ -365,9 +363,8 @@ def tried(may: bool) -> tuple[TurnView, Turn, list[Turn]]:
     turn = Turn("make y.txt", "Made it.", State.DONE, message="msg_2")
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        try_again=again.append,
-        may_try_again=lambda _t: may,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(try_again=again.append, may_try_again=lambda _t: may),
     )
     view.update(turn, STYLE, None)
     return view, turn, again
@@ -423,11 +420,13 @@ def test_an_answer_has_no_row_of_text_buttons_for_going_back_or_changes() -> Non
     turn = edited(State.DONE)
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        edit=lambda _t: None,
-        try_again=lambda _t: None,
-        may_go_back=lambda _t: True,
-        may_try_again=lambda _t: True,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda _t: None,
+            try_again=lambda _t: None,
+            may_go_back=lambda _t: True,
+            may_try_again=lambda _t: True,
+        ),
     )
     view.update(turn, STYLE, None)
     labels = {w.get_label() for w in widgets(view) if isinstance(w, Gtk.Button)}
@@ -441,8 +440,10 @@ def test_a_skill_proposed_while_answering_has_its_card_under_the_answer() -> Non
     turn = Turn("tidy my imports", "Done.", State.DONE, proposals=[tidy])
     view = TurnView(
         turn,
-        program_card=lambda name: Gtk.Label(label=name),
-        proposal_card=lambda p: Gtk.Label(label=f"card for {p.name}"),
+        TurnCards(
+            program=lambda name: Gtk.Label(label=name),
+            proposal=lambda p: Gtk.Label(label=f"card for {p.name}"),
+        ),
     )
     view.update(turn, STYLE, None)
     assert "card for tidy-imports" in texts(view)

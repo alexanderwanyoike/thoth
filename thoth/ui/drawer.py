@@ -7,18 +7,23 @@ from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Gtk
 
 from thoth.conversations import Turn
 from thoth.style import ring_colours, token_colours
+from thoth.ui.breakpoints import responsive
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
+from thoth.ui.canvas_tools import CanvasTools
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.surface import surface
 from thoth.ui.terminal import Terminal
 from thoth.ui.top_bar import TopBar
 from thoth.ui.transcript import Transcript
+from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
@@ -34,14 +39,6 @@ WIDTH = 440
 #: The widest the conversation grows, in pixels, however wide the drawer.
 READABLE = 820
 
-#: Narrower than this the drawer is Compact: the sidebar folds away behind its
-#: toggle (CONTEXT.md).
-COMPACT_BELOW = "max-width: 760sp"
-
-#: Narrower than this there is no room for the Canvas; the cards under each
-#: answer carry the same things.
-NO_CANVAS_BELOW = "max-width: 1100sp"
-
 #: The top bar's title before the first question.
 UNTITLED = "New conversation"
 
@@ -56,21 +53,7 @@ class Drawer(Gtk.ApplicationWindow):
 
         # Deep agentic work wants the whole screen; the drawer comes back after.
         self.expanded = False
-        header = self._header = TopBar(
-            untitled=UNTITLED,
-            on_new=lambda: self.app.new_conversation(),
-            on_expand=self._toggle_expanded,
-            on_settings=self.show_providers,
-        )
-        # The header's parts the window itself works with.
-        self.sidebar_toggle, self.title = header.sidebar_toggle, header.title
-        self.panel_toggle, self.canvas_toggle = (
-            header.panel_toggle,
-            header.canvas_toggle,
-        )
-        self.expand_button = header.expand_button
-        self.canvas_toggle.connect("toggled", self._canvas_toggled)
-        self.canvas_toggle.connect("notify::visible", self._show_canvas_if_toggled)
+        header = self._header = self._top_bar()
 
         self.transcript = Transcript(
             turns=lambda: self.app.conversation.turns, readable=READABLE
@@ -115,26 +98,7 @@ class Drawer(Gtk.ApplicationWindow):
         chat.append(railed)
         self.composer_clamp = Adw.Clamp(maximum_size=READABLE, child=bottom)
         chat.append(self.composer_clamp)
-        self.canvas = Canvas(
-            read=lambda path: path.read_text(errors="replace"),
-            open_in_code=open_in_code,
-            on_changes=lambda: self.app.question_changes.show_all_changes(),
-            terminal=lambda folder: Terminal(folder, self.app.look.theme),
-            page=lambda at, on_title: Page(at, on_title),
-            home=getattr(app, "home", None),
-            scheme=app.look.scheme if app.look is not None else None,
-        )
-        self.canvas.set_visible(False)
-        # The Canvas's toolbar sits at the top bar's right, shown with the
-        # Canvas toggle; any of its buttons opens the Canvas.
-        self._header.insert_child_after(self.canvas.toolbar, self.title)
-        self.canvas_toggle.bind_property(
-            "visible", self.canvas.toolbar, "visible", GObject.BindingFlags.SYNC_CREATE
-        )
-        button = self.canvas.toolbar.get_first_child()
-        while button is not None:
-            button.connect("clicked", lambda _b: self._open_canvas())
-            button = button.get_next_sibling()
+        self.canvas = self._canvas()
         body = Gtk.Paned(
             start_child=chat,
             end_child=self.canvas,
@@ -147,6 +111,75 @@ class Drawer(Gtk.ApplicationWindow):
             vexpand=True, transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT
         )
         self.pages.add_named(body, "chat")
+        self.split = self._split_with_sidebar()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(header)
+        box.append(self.split)
+        layout = responsive(
+            box,
+            canvas_toggle=self.canvas_toggle,
+            split=self.split,
+            sidebar_toggle=self.sidebar_toggle,
+        )
+        # The drawer is anchored to the right edge, so its left edge resizes
+        # it; the window manager does the dragging.
+        self.resize_handle = ResizeEdge(self)
+        frame = Gtk.Box()
+        frame.append(self.resize_handle)
+        frame.append(surface(layout))
+        self.set_child(frame)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._key)
+        self.add_controller(keys)
+        self.connect("close-request", self._close_request)
+
+    def _top_bar(self) -> TopBar:
+        """The top bar, and its parts the window itself works with."""
+        header = TopBar(
+            untitled=UNTITLED,
+            on_new=lambda: self.app.new_conversation(),
+            on_expand=self._toggle_expanded,
+            on_settings=self.show_providers,
+        )
+        self.sidebar_toggle, self.title = header.sidebar_toggle, header.title
+        self.panel_toggle, self.canvas_toggle = (
+            header.panel_toggle,
+            header.canvas_toggle,
+        )
+        self.expand_button = header.expand_button
+        self.canvas_toggle.connect("toggled", self._canvas_toggled)
+        self.canvas_toggle.connect("notify::visible", self._show_canvas_if_toggled)
+        return header
+
+    def _canvas(self) -> Canvas:
+        """The Canvas, hidden until opened. Its toolbar sits at the top bar's
+        right, shown with the Canvas toggle; any of its buttons opens it."""
+        canvas = Canvas(
+            read=lambda path: path.read_text(errors="replace"),
+            open_in_code=open_in_code,
+            on_changes=lambda: self.app.question_changes.show_all_changes(),
+            tools=CanvasTools(
+                terminal=lambda folder: Terminal(folder, self.app.look.theme),
+                page=lambda at, on_title: Page(at, on_title),
+                home=getattr(self.app, "home", None),
+            ),
+            scheme=self.app.look.scheme if self.app.look is not None else None,
+        )
+        canvas.set_visible(False)
+        self._header.insert_child_after(canvas.toolbar, self.title)
+        self.canvas_toggle.bind_property(
+            "visible", canvas.toolbar, "visible", GObject.BindingFlags.SYNC_CREATE
+        )
+        button = canvas.toolbar.get_first_child()
+        while button is not None:
+            button.connect("clicked", lambda _b: self._open_canvas())
+            button = button.get_next_sibling()
+        return canvas
+
+    def _split_with_sidebar(self) -> Adw.OverlaySplitView:
+        """The pages beside the sidebar of past Conversations, which the
+        sidebar toggle shows and hides."""
         self.sidebar = Sidebar(
             on_open=lambda session: self._chosen(self.app.open_past, session),
             on_new=lambda: self._chosen(self.app.new_conversation),
@@ -156,7 +189,7 @@ class Drawer(Gtk.ApplicationWindow):
                 session, title
             ),
         )
-        self.split = Adw.OverlaySplitView(
+        split = Adw.OverlaySplitView(
             sidebar=self.sidebar,
             content=self.pages,
             min_sidebar_width=220,
@@ -165,46 +198,12 @@ class Drawer(Gtk.ApplicationWindow):
         )
         self.sidebar_toggle.bind_property(
             "active",
-            self.split,
+            split,
             "show-sidebar",
             GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
         )
         self.sidebar_toggle.set_active(True)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(header)
-        box.append(self.split)
-        layout = Adw.BreakpointBin(child=box, width_request=320, height_request=360)
-        # Of the breakpoints that match, libadwaita applies only the last added,
-        # so the narrower one comes last and repeats the wider one's setters.
-        no_canvas = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(NO_CANVAS_BELOW))
-        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(COMPACT_BELOW))
-        for breakpoint in (no_canvas, compact):
-            breakpoint.add_setter(self.canvas_toggle, "visible", False)
-        compact.add_setter(self.split, "collapsed", True)
-        compact.add_setter(self.sidebar_toggle, "active", False)
-        layout.add_breakpoint(no_canvas)
-        layout.add_breakpoint(compact)
-        # The Skin shapes this surface; the window around it stays transparent,
-        # and children are clipped to the surface's rounded corners.
-        surface = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN
-        )
-        surface.add_css_class("harness-surface")
-        layout.set_vexpand(True)
-        surface.append(layout)
-        surface.set_hexpand(True)
-        # The drawer is anchored to the right edge, so its left edge resizes
-        # it; the window manager does the dragging.
-        self.resize_handle = ResizeEdge(self)
-        frame = Gtk.Box()
-        frame.append(self.resize_handle)
-        frame.append(surface)
-        self.set_child(frame)
-
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-pressed", self._key)
-        self.add_controller(keys)
-        self.connect("close-request", self._close_request)
+        return split
 
     def draft(self, text: str) -> None:
         self.composer.draft(text)
@@ -352,17 +351,21 @@ class Drawer(Gtk.ApplicationWindow):
     def _turn_view(self, turn: Turn) -> TurnView:
         return TurnView(
             turn,
-            program_card=self.app.program_cards.card,
-            admin_card=self.app.admin_cards.card,
-            approval_card=self.app.permission_cards.approval_card,
-            form_card=self.app.permission_cards.form_card,
-            edit=self.app.question_changes.ask_to_go_back,
-            try_again=lambda shown: self.app.question_changes.ask_to_go_back(
-                shown, True
+            TurnCards(
+                program=self.app.program_cards.card,
+                admin=self.app.admin_cards.card,
+                approval=self.app.permission_cards.approval_card,
+                form=self.app.permission_cards.form_card,
+                proposal=self.app.proposal_cards.card,
             ),
-            may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
-            may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
-            proposal_card=self.app.proposal_cards.card,
+            GoBackChoices(
+                edit=self.app.question_changes.ask_to_go_back,
+                try_again=lambda shown: self.app.question_changes.ask_to_go_back(
+                    shown, True
+                ),
+                may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
+                may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
+            ),
         )
 
     def _place_widgets(self) -> None:

@@ -11,6 +11,7 @@ from osiris.programs.programs import Program
 
 from thoth.panels import Kind
 from thoth.ui.canvas import Canvas
+from thoth.ui.canvas_tools import CanvasTools
 
 from .conftest import find, texts, widgets
 
@@ -334,7 +335,7 @@ def with_terminals() -> tuple[Canvas, list[FakeTerminal]]:
     widget = Canvas(
         read=lambda path: SOURCES[path.name],
         open_in_code=lambda _f, _p: None,
-        terminal=terminal,
+        tools=CanvasTools(terminal=terminal),
     )
     widget.show([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
     return widget, made
@@ -392,7 +393,7 @@ def with_pages() -> tuple[Canvas, list[FakePage]]:
     widget = Canvas(
         read=lambda path: SOURCES[path.name],
         open_in_code=lambda _f, _p: None,
-        page=page,
+        tools=CanvasTools(page=page),
     )
     return widget, made
 
@@ -503,8 +504,10 @@ def test_stacked_panels_share_their_column_evenly() -> None:
     widget = Canvas(
         read=lambda path: SOURCES[path.name],
         open_in_code=lambda _f, _p: None,
-        terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
-        page=lambda at, on_title: made.append(FakePage(at, on_title)) or made[-1],
+        tools=CanvasTools(
+            terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
+            page=lambda at, on_title: made.append(FakePage(at, on_title)) or made[-1],
+        ),
     )
     widget.show([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
     widget.show_changes("tidy", (), on_comment=lambda *_: None)
@@ -553,8 +556,10 @@ def test_with_no_program_a_terminal_opens_in_the_home_folder() -> None:
     widget = Canvas(
         read=lambda _p: "",
         open_in_code=lambda _f, _p: None,
-        terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
-        home=Path("/home/tester"),
+        tools=CanvasTools(
+            terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
+            home=Path("/home/tester"),
+        ),
     )
     widget.open_terminal()
     assert [t.folder for t in made] == [Path("/home/tester")]
@@ -566,9 +571,11 @@ def test_an_empty_canvas_shows_where_to_start() -> None:
     widget = Canvas(
         read=lambda _p: "",
         open_in_code=lambda _f, _p: None,
-        terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
-        page=lambda at, on_title: made.append(FakePage(at, on_title)) or made[-1],
-        home=Path("/home/tester"),
+        tools=CanvasTools(
+            terminal=lambda folder: made.append(FakeTerminal(folder)) or made[-1],
+            page=lambda at, on_title: made.append(FakePage(at, on_title)) or made[-1],
+            home=Path("/home/tester"),
+        ),
     )
     start = widget._tiles.get_first_child()
     assert "harness-canvas-start" in start.get_css_classes()

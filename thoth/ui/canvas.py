@@ -15,6 +15,7 @@ from thoth.panels import Kind, Panels, Tab
 from thoth.titles import title_of
 from thoth.ui.canvas_start import start_page
 from thoth.ui.canvas_toolbar import canvas_toolbar
+from thoth.ui.canvas_tools import CanvasTools
 from thoth.ui.changes_page import changes_page
 from thoth.ui.code_page import code_page
 from thoth.ui.group_header import group_header, tab_icon
@@ -26,6 +27,8 @@ SHOWN = object()
 #: Narrower than this a Program's file tree slides over its code instead of
 #: sitting beside it.
 TREE_BESIDE = "max-width: 900sp"
+
+_NO_TOOLS = CanvasTools()
 
 
 class Canvas(Gtk.Box):
@@ -40,9 +43,7 @@ class Canvas(Gtk.Box):
         open_in_code: Callable[[Path, Path], None],
         scheme: GtkSource.StyleScheme | None = None,
         on_changes: Callable[[], None] = lambda: None,
-        terminal: Callable[[Path], Gtk.Widget] | None = None,
-        page: Callable[[str, Callable[[str], None]], Gtk.Widget] | None = None,
-        home: Path | None = None,
+        tools: CanvasTools = _NO_TOOLS,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.add_css_class("harness-canvas")
@@ -58,9 +59,7 @@ class Canvas(Gtk.Box):
         #: The group last opened or chosen in, whose code is current.
         self._focus: Kind | None = None
         self._programs: dict[str, tuple[Program, list[Path]]] = {}
-        self._terminal = terminal
-        self._home = home
-        self._page = page
+        self._tools = tools
         #: Pages opened so far, which keys each one's tab.
         self._pages_opened = 0
         #: Terminals opened so far, which names each one's tab.
@@ -168,11 +167,11 @@ class Canvas(Gtk.Box):
     def open_terminal(self) -> None:
         """A new terminal, in the folder of the Program being read."""
         folder = self._folder()
-        if self._terminal is None or folder is None:
+        if self._tools.terminal is None or folder is None:
             return
         self._shells += 1
         tab = Tab(Kind.TERMINAL, f"terminal-{self._shells}", folder.name)
-        self._add(tab, self._terminal(folder), None)
+        self._add(tab, self._tools.terminal(folder), None)
         self._opened(tab)
 
     def show_browser(self) -> None:
@@ -184,7 +183,7 @@ class Canvas(Gtk.Box):
 
     def open_page(self, at: str) -> None:
         """A page in a tab of its own, named by its title once it has one."""
-        if self._page is None:
+        if self._tools.page is None:
             return
         self._pages_opened += 1
         tab = Tab(Kind.BROWSER, f"page-{self._pages_opened}", "New page")
@@ -193,7 +192,7 @@ class Canvas(Gtk.Box):
             if title and tab in self._pages:
                 self._pages[tab].set_title(title)
 
-        self._add(tab, self._page(at, titled), None)
+        self._add(tab, self._tools.page(at, titled), None)
         self._opened(tab)
 
     def _folder(self) -> Path | None:
@@ -204,7 +203,7 @@ class Canvas(Gtk.Box):
             name = code.selected.key.split("/", 1)[0]
             if name in self._programs:
                 return self._programs[name][0].source
-        return next((p.source for p, _ in self._programs.values()), self._home)
+        return next((p.source for p, _ in self._programs.values()), self._tools.home)
 
     def close(self, tab: Tab) -> None:
         page = self._pages.get(tab)
