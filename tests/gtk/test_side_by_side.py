@@ -169,9 +169,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.going_back = GoBack(
         SimpleNamespace(
-            go_back=lambda session, message, questions: stand_in.harness.go_back(
-                session, message, questions
-            ),
+            go_back=lambda session, message: stand_in.harness.go_back(session, message),
             resume=lambda session: stand_in.harness.resume(session),
         ),
         stand_in.log,

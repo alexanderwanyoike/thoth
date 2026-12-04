@@ -986,9 +986,8 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     assert seen == ["ses_1"]
 
 
-def test_going_back_keeps_the_engines_revert_and_is_logged() -> None:
-
-    subject, engine, files = harness()
+def test_going_back_keeps_the_engines_revert() -> None:
+    subject, engine, _ = harness()
     subject.ask("make y.txt")
     subject.handle(Finished("ses_1"))
     change = FileChange("y.txt", "deleted", 0, 1, "-y\n")
@@ -996,24 +995,17 @@ def test_going_back_keeps_the_engines_revert_and_is_logged() -> None:
     assert subject.go_back("ses_1", "msg_1") == Revert((change,), restorable=True)
     assert engine.reverted == [("ses_1", "msg_1")]
     assert engine.reverts_kept == ["ses_1"]
-    entry = entries(files)[-1]
-    assert (entry["kind"], entry["message"], entry["files"]) == (
-        "went-back",
-        "msg_1",
-        ["y.txt"],
-    )
 
 
 def test_where_the_files_cannot_be_restored_nothing_goes_back() -> None:
     """Rather than the Conversation going back while its files stay changed."""
-    subject, engine, files = harness()
+    subject, engine, _ = harness()
     subject.ask("make y.txt")
     subject.handle(Finished("ses_1"))
     engine.revert_gives = Revert((), restorable=False)
     assert subject.go_back("ses_1", "msg_1").restorable is False
     assert engine.reverts_kept == []
     assert engine.reverts_cancelled == ["ses_1"]
-    assert entries(files)[-1]["kind"] == "could-not-go-back"
 
 
 def test_a_conversation_still_answering_does_not_go_back() -> None:
@@ -1022,14 +1014,6 @@ def test_a_conversation_still_answering_does_not_go_back() -> None:
     subject.ask("make y.txt")
     assert subject.go_back("ses_1", "msg_1") is None
     assert engine.reverted == []
-
-
-def test_going_back_logs_how_many_questions_it_dropped() -> None:
-    subject, _, files = harness()
-    subject.ask("make y.txt")
-    subject.handle(Finished("ses_1"))
-    subject.go_back("ses_1", "msg_1", questions=3)
-    assert entries(files)[-1]["questions"] == 3
 
 
 def test_a_session_the_engine_says_is_busy_does_not_go_back() -> None:

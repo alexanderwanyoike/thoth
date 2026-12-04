@@ -59,7 +59,7 @@ class Harness:
         self._revert = revert
         self.resumed: list[str] = []
 
-    def go_back(self, session: str, message: str, questions: int) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         if isinstance(self._revert, HttpError):
             raise self._revert
         return self._revert

@@ -253,10 +253,10 @@ class Harness:
         if session in self._running:
             self._running[session] = folder
 
-    def go_back(self, session: str, message: str, questions: int = 1) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         """Go back to before ``message``: its files and the Conversation, which
-        drops ``questions``, that one and those after it. None while the
-        session is still answering, which the Engine refuses."""
+        drops that question and those after it. None while the session is
+        still answering, which the Engine refuses."""
         if session in self._running:
             return None
         try:
@@ -267,16 +267,8 @@ class Harness:
             raise
         if not revert.restorable:
             self._engine.cancel_revert(session)
-            self._log.write("could-not-go-back", session=session, message=message)
             return revert
         self._engine.keep_revert(session)
-        self._log.write(
-            "went-back",
-            session=session,
-            message=message,
-            questions=questions,
-            files=[change.path for change in revert.files],
-        )
         return revert
 
     def use_model(self, model: ModelRef) -> None:

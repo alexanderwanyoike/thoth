@@ -45,7 +45,7 @@ class Logs(Protocol):
 class GoesBack(Protocol):
     """The Harness, as going back uses it."""
 
-    def go_back(self, session: str, message: str, questions: int) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         """None while the session is still answering."""
         ...
 

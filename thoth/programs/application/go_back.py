@@ -15,7 +15,7 @@ class GoBack:
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         try:
-            revert = self._harness.go_back(session, message, questions)
+            revert = self._harness.go_back(session, message)
         except HttpError as error:
             return WentBack(BackOutcome.FAILED, error=str(error))
         if revert is None:
