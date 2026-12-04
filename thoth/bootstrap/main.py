@@ -105,9 +105,8 @@ def harness(
     policy: Callable[[], RequestPolicy],
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
-    return Harness(
+    built = Harness(
         engine,
-        model,
         directory=home,
         tools=(
             (TOOLS, tools_command.command(files, sys.executable, REPO)),
@@ -116,6 +115,9 @@ def harness(
         policy=policy,
         connected=False,
     )
+    if model is not None:
+        built.use_model(model)
+    return built
 
 
 def build(files: FileSystem, identity: Identity) -> Application:

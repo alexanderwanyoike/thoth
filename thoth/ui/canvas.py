@@ -18,6 +18,7 @@ from thoth.ui.canvas_toolbar import canvas_toolbar
 from thoth.ui.changes_page import changes_page
 from thoth.ui.code_page import code_page
 from thoth.ui.group_header import group_header, tab_icon
+from thoth.ui.program_file import ProgramFile
 from thoth.ui.program_tree import ProgramTree
 
 #: The Conversation the Canvas is showing, when no other is named.
@@ -132,11 +133,10 @@ class Canvas(Gtk.Box):
         tab = Tab(Kind.CODE, f"{name}/{relative}", relative.name)
         if tab not in self._pages:
             program, _ = self._programs[name]
+            file = ProgramFile(program.source, program.manifest.label, relative)
             content, view = code_page(
-                program.source,
-                program.manifest.label,
-                relative,
-                text=self._read(program.source / relative),
+                file,
+                text=self._read(file.path),
                 scheme=self._scheme,
                 open_in_code=self._open_in_code,
             )

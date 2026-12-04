@@ -10,6 +10,7 @@ from thoth.permissions.domain import (
     REFUSED,
     AdminRequest,
     CallerRefused,
+    Running,
     Show,
 )
 from thoth.permissions.ports import AdminCall, Logs, SudoSessions
@@ -52,8 +53,7 @@ class AdminRequests:
             caller,
             command,
             uid=self._uid,
-            engine=engine,
-            session=self._harness.running_sudo(),
+            running=Running(engine, self._harness.running_sudo()),
         )
         if isinstance(verdict, CallerRefused):
             call.refuse(REFUSED, verdict.reason)

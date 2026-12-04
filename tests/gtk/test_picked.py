@@ -52,8 +52,9 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, GPT, directory=project, policy=asking_the_person(stand_in.log)
+        engine, directory=project, policy=asking_the_person(stand_in.log)
     )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     review = Entry("skill", "review", "review", "Review the changes")
     asked_in: list[Path] = []
@@ -81,10 +82,10 @@ def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
     stand_in, engine = app()
     stand_in.harness = Harness(
         engine,
-        GPT,
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=no_program)
     stand_in.skills = NotConnected().engine
     stand_in.refresh_offers()
@@ -113,8 +114,9 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, GPT, directory=project, policy=asking_the_person(stand_in.log)
+        engine, directory=project, policy=asking_the_person(stand_in.log)
     )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     stand_in.skills = NotConnected().engine
     home = Entry("resource", "wiki://home", "Home", "wiki")
@@ -140,8 +142,9 @@ def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, GPT, directory=project, policy=asking_the_person(stand_in.log)
+        engine, directory=project, policy=asking_the_person(stand_in.log)
     )
+    stand_in.harness.use_model(GPT)
     asked_in: list[object] = []
     stand_in.servers = SimpleNamespace(
         connector_states=lambda d: asked_in.append(d) or {"wiki": State("connected")}
@@ -187,10 +190,10 @@ def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
     stand_in.refresh_offers()
     stand_in.harness = Harness(
         engine,
-        GPT,
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
+    stand_in.harness.use_model(GPT)
     ((work, done),) = later
     done(work())
     assert stand_in.offered("/") == []

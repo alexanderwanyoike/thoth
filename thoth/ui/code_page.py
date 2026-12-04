@@ -7,23 +7,21 @@ from pathlib import Path
 from gi.repository import Gio, Gtk, GtkSource, Pango
 
 from thoth.ui.file_icon import file_icon
+from thoth.ui.program_file import ProgramFile
 
 
 def code_page(
-    folder: Path,
-    label: str,
-    relative: Path,
+    file: ProgramFile,
     *,
     text: str,
     scheme: GtkSource.StyleScheme | None,
     open_in_code: Callable[[Path, Path], None],
 ) -> tuple[Gtk.Widget, GtkSource.View]:
-    """A file of the Program ``label`` in ``folder``, read-only in the
-    Theme's colours, under the path to it and a button that opens it in Code
-    (ADR 0016)."""
+    """A Program's file, read-only in the Theme's colours, under the path to
+    it and a button that opens it in Code (ADR 0016)."""
     buffer = GtkSource.Buffer(
         language=GtkSource.LanguageManager.get_default().guess_language(
-            relative.name, None
+            file.relative.name, None
         )
     )
     if scheme is not None:
@@ -43,7 +41,7 @@ def code_page(
         wrap_mode=Gtk.WrapMode.WORD_CHAR,
     )
     view.add_css_class("harness-code")
-    trail = " \u203a ".join((label, *relative.parts))
+    trail = " \u203a ".join((file.label, *file.relative.parts))
     where = Gtk.Label(
         label=trail, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.START
     )
@@ -52,10 +50,10 @@ def code_page(
         icon_name="document-edit-symbolic", tooltip_text="Open in Code"
     )
     open_code.add_css_class("flat")
-    open_code.connect("clicked", lambda _b: open_in_code(folder, relative))
+    open_code.connect("clicked", lambda _b: open_in_code(file.folder, file.relative))
     bar = Gtk.Box(spacing=8)
     bar.add_css_class("harness-path")
-    bar.append(file_icon(relative.name))
+    bar.append(file_icon(file.relative.name))
     bar.append(where)
     bar.append(open_code)
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
