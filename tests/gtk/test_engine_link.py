@@ -557,14 +557,14 @@ def test_the_admin_cards_see_the_engine_and_the_conversation_as_they_are_now() -
     """The Engine's process is known only once it connects, and the
     Conversation on screen changes; the cards must read both when asked."""
     app = main.Application(FakeConnection(), given())
-    cards = vars(app.admin_cards)
+    host = vars(app.admin_cards)["_host"]
     app.engine_pid = 4242
 
     off_screen = Conversation()
     app.backgrounded["ses_9"] = off_screen
 
-    assert cards["_engine_pid"]() == 4242
-    assert cards["_conversation_of"]("ses_9") is off_screen
+    assert host.engine_pid == 4242
+    assert host.conversation_of("ses_9") is off_screen
 
 
 def answering_window(jobs: object) -> tuple[main.Application, list[object]]:

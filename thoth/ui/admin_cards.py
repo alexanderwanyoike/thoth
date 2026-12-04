@@ -3,6 +3,7 @@ a card in the Conversation whose command asks, answered once, by the person
 or by lapsing (Osiris ADR 0018)."""
 
 from collections.abc import Callable
+from typing import Protocol
 
 from gi.repository import Gio, GLib, Gtk
 
@@ -20,6 +21,20 @@ from thoth.ui.admin_presenter import admin_view
 from thoth.ui.admin_shown import AdminShown
 
 
+class AdminHost(Protocol):
+    """What the admin cards read of the application, each time: the Engine's
+    process changes on each connect."""
+
+    engine_pid: int | None
+
+    def conversation_of(self, session: str) -> Conversation | None: ...
+
+    def bring_up(self, session: str) -> None:
+        """Show a session's Conversation, with the window open."""
+
+    def refresh(self) -> object: ...
+
+
 class AdminCards:
     """The admin password cards on screen, by session; ``shown`` is what is
     waiting for the person."""
@@ -28,19 +43,11 @@ class AdminCards:
         self,
         requests: AdminRequests,
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
-        *,
-        engine_pid: Callable[[], int | None],
-        conversation_of: Callable[[str], Conversation | None],
-        bring_up: Callable[[str], None],
-        redraw: Callable[[], None],
+        host: AdminHost,
     ) -> None:
-        """``bring_up`` shows a session's Conversation and opens the window."""
         self._requests = requests
         self._call_of = call_of
-        self._engine_pid = engine_pid
-        self._conversation_of = conversation_of
-        self._bring_up = bring_up
-        self._redraw = redraw
+        self._host = host
         self.shown: dict[str, AdminShown] = {}
 
     def method_call(
@@ -85,10 +92,12 @@ class AdminCards:
             caller,
             command,
             call,
-            engine=self._engine_pid(),
-            known=lambda session: self._conversation_of(session) is not None,
+            engine=self._host.engine_pid,
+            known=lambda session: self._host.conversation_of(session) is not None,
         )
-        conversation = None if shown is None else self._conversation_of(shown.session)
+        conversation = (
+            None if shown is None else self._host.conversation_of(shown.session)
+        )
         if shown is not None and conversation is not None:
             self._show(shown, conversation)
 
@@ -108,8 +117,8 @@ class AdminCards:
         lapse = GLib.timeout_add_seconds(HARNESS_GIVES_UP, lapsed)
         self.shown[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
-        self._bring_up(session)
-        self._redraw()
+        self._host.bring_up(session)
+        self._host.refresh()
         card.entry.grab_focus()
 
     def card(self, request: AdminRequest) -> Gtk.Widget:
@@ -126,7 +135,7 @@ class AdminCards:
             GLib.source_remove(shown.lapse)
         if not self._requests.answer(session, password):
             return
-        conversation = self._conversation_of(session)
+        conversation = self._host.conversation_of(session)
         if conversation is not None:
             conversation.password_answered()
-        self._redraw()
+        self._host.refresh()

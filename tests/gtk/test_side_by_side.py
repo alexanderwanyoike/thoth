@@ -237,10 +237,12 @@ def app() -> tuple[App, FakeEngine]:
             uid=1000,
         ),
         lambda _invocation: None,
-        engine_pid=lambda: None,
-        conversation_of=lambda session: stand_in.conversation_of(session),
-        bring_up=lambda _session: None,
-        redraw=lambda: stand_in.drawer.refresh(),
+        SimpleNamespace(
+            engine_pid=None,
+            conversation_of=lambda session: stand_in.conversation_of(session),
+            bring_up=lambda _session: None,
+            refresh=lambda: stand_in.drawer.refresh(),
+        ),
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then, log),
