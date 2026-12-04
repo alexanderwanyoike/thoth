@@ -2,16 +2,48 @@
 Send now, and the picker that offers what can be mentioned."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
+from thoth.accounts import Accounts
+from thoth.conversations import Conversation
+from thoth.engine import ModelRef
+from thoth.picker import Entry, Reference
+from thoth.settings import Models
 from thoth.ui.composer_picker import Picker
 from thoth.ui.model_menu import ModelMenu
 
-if TYPE_CHECKING:
-    # Only for the type checker: the application imports the window.
-    from thoth.ui.app import Application
+
+class ComposerHost(Protocol):
+    """What the composer needs of the application."""
+
+    conversation: Conversation
+    accounts: Accounts
+    models: Models
+
+    @property
+    def in_auto_mode(self) -> bool: ...
+
+    def set_auto_mode(self, on: bool) -> None: ...
+
+    def offered(self, sign: str) -> list[Entry]: ...
+
+    def refresh_offers(self) -> None: ...
+
+    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None: ...
+
+    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None: ...
+
+    def stop(self) -> None: ...
+
+    def unqueue(self, message: str) -> str: ...
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
+
+    def choose_model(self, model: ModelRef) -> None: ...
 
 
 #: What Allow everything does, said where it is switched.
@@ -24,7 +56,7 @@ ALLOW_EVERYTHING = (
 class Composer(Gtk.Box):
     def __init__(
         self,
-        app: Application,
+        app: ComposerHost,
         *,
         on_refresh: Callable[[], None],
         on_providers: Callable[[], None],
