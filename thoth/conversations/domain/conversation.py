@@ -12,6 +12,7 @@ from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.detail import patched_file
 from thoth.engine import (
+    Action,
     Answered,
     Delivered,
     Event,
@@ -130,7 +131,12 @@ class Waiting:
 
 
 #: Tools whose action, the name the rules and steps use, differs from their own.
-_ACTIONS = {"write": "edit", "patch": "edit", "apply_patch": "edit", "bash": "shell"}
+_ACTIONS = {
+    "write": Action.EDIT,
+    "patch": Action.EDIT,
+    "apply_patch": Action.EDIT,
+    "bash": Action.COMMAND,
+}
 #: The input naming what a tool works on, in the order looked for.
 _SUBJECT = (
     "command",

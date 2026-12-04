@@ -13,6 +13,7 @@ from osiris.platform import HttpError
 
 from thoth.admin import Request
 from thoth.engine import (
+    Action,
     Answered,
     Engine,
     Event,
@@ -51,7 +52,7 @@ REFUSED = (
 
 #: The Engine's tool for running a command: opencode 2.0 names it shell, and
 #: 1.x named it bash.
-COMMAND_ACTIONS = frozenset({"shell", "bash"})
+COMMAND_ACTIONS = frozenset({Action.COMMAND, "bash"})
 _SUDO = re.compile(r"\bsudo\b")
 
 

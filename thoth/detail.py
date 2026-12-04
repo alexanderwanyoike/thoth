@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from thoth.activity import Step, tool_name
+from thoth.engine import Action
 
 
 class Kind(Enum):
@@ -126,18 +127,18 @@ def _tool(step: Step) -> Detail:
 
 
 _KINDS: dict[str, Callable[[Step], Detail]] = {
-    "shell": _command,
+    Action.COMMAND: _command,
     "bash": _command,
-    "edit": _change,
+    Action.EDIT: _change,
     "write": _change,
-    "read": _look,
-    "list": _look,
-    "glob": _look,
-    "grep": _look,
-    "external_directory": _look,
-    "websearch": _web,
+    Action.READ: _look,
+    Action.LIST: _look,
+    Action.FIND: _look,
+    Action.SEARCH: _look,
+    Action.OUTSIDE_FOLDER: _look,
+    Action.SEARCH_WEB: _web,
     "web_search": _web,
-    "webfetch": _web,
+    Action.FETCH: _web,
 }
 
 
