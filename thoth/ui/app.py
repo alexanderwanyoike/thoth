@@ -110,6 +110,7 @@ class Application(Adw.Application):
         self.permission_jobs = given.permission_jobs
         self.history = ConversationHistory(self, given.history_jobs)
         self.user_css = given.user_css
+        self.theme_parts = given.theme_parts
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: ProgramHistory(self.programs()))
@@ -138,7 +139,7 @@ class Application(Adw.Application):
         Adw.Application.do_startup(self)
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
-        self.look = Look(self.home, self._restyle)
+        self.look = Look(self.home, self._restyle, self.theme_parts)
         # Before the Engine is started, which inherits it, so the agent's sudo
         # asks here.
         os.environ.update(agent_environment(os.environ))

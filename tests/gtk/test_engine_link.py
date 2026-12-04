@@ -68,7 +68,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
 
-from .conftest import settle
+from .conftest import settle, theme_parts
 
 HOME = Path("/home/tester")
 
@@ -133,6 +133,7 @@ def given(**fakes: object) -> Given:
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
+        theme_parts=theme_parts(),
         harness=harness,
         not_connected=not_connected,
         reports=reports,

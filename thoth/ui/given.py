@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gi.repository import Gio
-from osiris.apps.user_css import UserCss
 from osiris.platform import CommandRunner, FileSystem
 
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
@@ -28,6 +27,7 @@ from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
 from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
+from thoth.ui.theme_parts import ThemeParts
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
 
@@ -53,7 +53,9 @@ class Given:
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgraded, ...]
     log: HarnessLog
-    user_css: UserCss
+    #: Osiris's user sheet, kept loaded while the window runs.
+    user_css: object
+    theme_parts: ThemeParts
     #: Built before the Engine connects; each connect gives it the Engine.
     harness: Harness
     #: What the window uses until the Engine connects.

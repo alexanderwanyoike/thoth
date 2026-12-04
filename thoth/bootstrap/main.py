@@ -18,6 +18,7 @@ from osiris.platform import (
 from osiris.programs.programs import Programs
 from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
+from osiris.themes.terminal import palette
 
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.engines import ENGINES
@@ -72,6 +73,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.theme_parts import ThemeParts
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
@@ -121,8 +123,9 @@ def harness(
 
 
 def build(files: FileSystem, identity: Identity) -> Application:
-    # Osiris's user_css asks only for Gtk 4.0 before it imports Gdk, so it is
-    # imported here, after thoth.ui has set the Gdk version.
+    # Osiris's GTK helpers ask only for Gtk 4.0 before they import Gdk, so
+    # they are imported here, after thoth.ui has set the Gdk version.
+    from osiris.apps.theme_scheme import ThemeScheme
     from osiris.apps.user_css import UserCss
 
     home = identity.home
@@ -173,6 +176,11 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
+        theme_parts=ThemeParts(
+            user_sheet_priority=UserCss.PRIORITY,
+            light_or_dark=ThemeScheme,
+            palette=palette,
+        ),
         harness=the_harness,
         not_connected=not_connected,
         reports=reports,

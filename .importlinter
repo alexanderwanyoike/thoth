@@ -15,19 +15,13 @@ protected_modules =
     osiris.themes
 allowed_importers =
     osiris
-    # The composition root builds Osiris's GTK helper and finds its tool
-    # server command for the Harness.
+    # The composition root builds Osiris's GTK helpers, gives the window the
+    # Theme's terminal colours and finds Osiris's tool server command for the
+    # Harness.
     thoth.bootstrap
     # Thoth's own tool servers share Osiris's session-aware server, and the
     # picture tools change Themes as the Osiris tools do.
     thoth.apps
-ignore_imports =
-    # The window's GTK helpers and the Theme's terminal colours, until they
-    # come in through ports.
-    thoth.ui.given -> osiris.apps.user_css
-    thoth.ui.look -> osiris.apps.theme_scheme
-    thoth.ui.look -> osiris.apps.user_css
-    thoth.ui.terminal -> osiris.themes.terminal
 
 [importlinter:contract:thoth-uses-osiris-features-from-the-root]
 name = Only the composition root uses Osiris's setup, ISO, Skins and Programs

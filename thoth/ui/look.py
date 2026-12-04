@@ -12,8 +12,6 @@ from pathlib import Path
 
 import engine
 from gi.repository import Gdk, Gio, Gtk, GtkSource
-from osiris.apps.theme_scheme import ThemeScheme
-from osiris.apps.user_css import UserCss
 
 from thoth.style import (
     HELD_CSS,
@@ -26,6 +24,7 @@ from thoth.style import (
     skin_name,
     source_scheme,
 )
+from thoth.ui.theme_parts import ThemeParts
 
 # The repository, or /usr/share/thoth/lib on a machine.
 REPO = Path(__file__).resolve().parents[2]
@@ -34,17 +33,16 @@ FALLBACK_THEME = "osiris-obsidian"
 
 
 class Look:
-    #: Above the user sheet, so a Skin's whole-window rules cannot undo the glass.
-    PRIORITY = UserCss.PRIORITY + 1
-
-    def __init__(self, home: Path, changed):
+    def __init__(self, home: Path, changed, parts: ThemeParts):
         self._home = home
         self._changed = changed
         self._provider = Gtk.CssProvider()
         display = Gdk.Display.get_default()
         if display is not None:
+            # Above the user sheet, so a Skin's whole-window rules cannot undo
+            # the glass.
             Gtk.StyleContext.add_provider_for_display(
-                display, self._provider, self.PRIORITY
+                display, self._provider, parts.user_sheet_priority + 1
             )
         self.style = None
         self.scheme: GtkSource.StyleScheme | None = None
@@ -54,7 +52,7 @@ class Look:
         ]
         # libadwaita draws what the drawer's colours leave alone, such as a
         # message box's text, in its own light or dark.
-        self._light_or_dark = ThemeScheme(Path(engine.STATE), engine.load)
+        self._light_or_dark = parts.light_or_dark(Path(engine.STATE), engine.load)
         self.reload()
 
     def _watch(self, path: Path) -> Gio.FileMonitor:
