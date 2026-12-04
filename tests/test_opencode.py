@@ -1238,7 +1238,9 @@ class TestSavedRules:
             }
         )
         assert engine(http).saved_rules() == [
-            SavedRule("rule_1", "bash", "npm *", Path("/home/tester/Code/timer"))
+            SavedRule(
+                "rule_1", Action.COMMAND, "npm *", Path("/home/tester/Code/timer")
+            )
         ]
 
     def test_a_saved_rule_is_removed_by_its_id(self) -> None:
@@ -1273,7 +1275,9 @@ class TestWaiting:
         }
         http = waiting_in([waiting], [])
         assert engine(http).waiting(SESSION) == [
-            ToolRequested(SESSION, "per_1", "bash", ("ls /etc",), "call_1", ("ls *",))
+            ToolRequested(
+                SESSION, "per_1", Action.COMMAND, ("ls /etc",), "call_1", ("ls *",)
+            )
         ]
 
     def test_a_form_still_open_in_a_session_is_read_as_asked(self) -> None:
