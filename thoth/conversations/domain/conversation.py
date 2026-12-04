@@ -101,7 +101,7 @@ class Turn:
         """The Engine refused the question. An answer that had already
         ended (the send timed out after the Engine took it, or it was
         stopped meanwhile) keeps its ending; the error is told either way."""
-        if self.state is State.WAITING:
+        if self.state in (State.WAITING, State.ANSWERING):
             self.end(State.FAILED)
         self.error = error
 
