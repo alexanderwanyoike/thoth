@@ -30,8 +30,8 @@ dev = [
     "vulture>=2.11",
     # 2.5 brought the protected contract type.
     "import-linter>=2.5",
-    # Capped below the next major version, which may change the snapshot
-    # format or the default thresholds these gates rely on.
+    # Capped: a major release may change how it scores a function or the
+    # settings it reads.
     "complexipy>=9.0,<10",
     # Capped: a major release may change the rule codes or the settings.
     "noqaexplain>=2.0,<3",
@@ -105,8 +105,6 @@ explain_noqa_pattern = "# Why:"
 [tool.noqaexplain.extend_mapping_suffix]
 ".py" = ["noqa", "NOQA", "Noqa", "NoQA", "# mypy:", "type:", "pragma", "PRAGMA"]
 
-# Functions over the limit today are in complexipy-snapshot.json, so only new
-# or worse ones fail.
 [tool.complexipy]
 paths = ["thoth", "apps", "provision", "packaging"]
 max-complexity-allowed = 15

@@ -1,7 +1,7 @@
 """The widgets for an answer's markdown blocks.
 
 What the blocks are, and how inline text becomes Pango markup, is decided in
-thoth/markdown.py, where it is tested. These widgets only carry CSS classes;
+thoth/markdown, where it is tested. These widgets only carry CSS classes;
 how they look is the Skin's, in which colour the Theme's.
 """
 

@@ -52,8 +52,8 @@ class AdminRequests:
             self._processes,
             caller,
             command,
-            self._uid,
-            Running(engine, self._harness.running_sudo()),
+            uid=self._uid,
+            running=Running(engine, self._harness.running_sudo()),
         )
         if isinstance(verdict, CallerRefused):
             call.refuse(REFUSED, verdict.reason)

@@ -313,7 +313,7 @@ has.
 
 ### How answers are drawn
 
-Answers are Markdown. `thoth/markdown.py` parses them with
+Answers are Markdown. `thoth/markdown` parses them with
 markdown-it-py (CommonMark with tables and strikethrough, raw HTML off) into
 blocks: headings, paragraphs, lists, quotes, tables, rules and fenced code.
 Inline text becomes Pango markup with everything from the model escaped, so

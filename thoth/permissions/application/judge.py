@@ -28,6 +28,7 @@ def judge(
     processes: Processes,
     caller: int,
     sent: Sequence[str],
+    *,
     uid: int,
     running: Running,
 ) -> Verdict:
