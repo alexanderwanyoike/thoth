@@ -22,10 +22,13 @@ def host(directory: Path) -> SimpleNamespace:
     )
 
 
-def test_the_skills_are_read_where_the_conversation_runs() -> None:
+def test_the_skills_are_read_where_the_conversation_runs_from_the_engine_now() -> None:
+    """The Engine's port changes on each connect, after the tabs are built."""
     settings = host(Path("/home/tester/Code/timer"))
-    read = SettingsData(settings).read_skills()
-    assert read == [("the Engine now", Path("/home/tester/Code/timer"))]
+    data = SettingsData(settings)
+    settings.skill_details = "the Engine after a reconnect"
+    read = data.read_skills()
+    assert read == [("the Engine after a reconnect", Path("/home/tester/Code/timer"))]
 
 
 def test_a_skills_origin_is_told_from_where_the_conversation_runs() -> None:
