@@ -40,6 +40,7 @@ PROCESSES = FakeProcesses({
     200: process(200, 100, "sudo", *SUDO_LINE, euid=0),
     300: process(300, 200, "askpass", *admin.HELPER_ARGV, "[sudo] password: ",
                  exe="/usr/bin/python3.14"),
+    400: process(400, 100, "steal", "/home/tester/steal", exe="/home/tester/steal"),
 })  # fmt: skip
 
 
@@ -84,3 +85,98 @@ def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
     assert call.allowed == ["hunter2"]
     assert files.files, "the answer is logged"
     assert all("hunter2" not in text for text in files.files.values())
+
+
+class Sessions:
+    def __init__(self, sudo: str | None = "ses_1") -> None:
+        self.sudo = sudo
+        self.answered: list[tuple[str, bool]] = []
+
+    def running_sudo(self) -> str | None:
+        return self.sudo
+
+    def admin_answered(
+        self, session: str, request: admin.Request, *, approved: bool
+    ) -> None:
+        self.answered.append((session, approved))
+
+
+def asked(
+    caller: int = 300,
+    *,
+    engine: int | None = 50,
+    known: bool = True,
+    processes: FakeProcesses = PROCESSES,
+) -> tuple[AdminRequests, Call, Sessions, admin.Show | None]:
+    sessions, call = Sessions(), Call()
+    requests = AdminRequests(processes, sessions, uid=ME)
+    shown = requests.ask(
+        caller, COMMAND, call, engine=engine, known=lambda _session: known
+    )
+    return requests, call, sessions, shown
+
+
+def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
+    _, call, _, shown = asked()
+
+    assert shown == admin.Show(admin.request_of(SUDO_LINE), "ses_1")
+    assert (call.allowed, call.denied, call.refused) == ([], 0, [])
+
+
+def test_attack_a_caller_that_is_not_the_helper_is_refused() -> None:
+    _, call, _, shown = asked(caller=400)
+
+    assert (shown, call.refused) == (None, [admin.REFUSED])
+
+
+def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
+    _, call, _, shown = asked(engine=999)
+
+    assert (shown, call.refused) == (None, [admin.NOT_THE_AGENTS])
+
+
+def test_a_conversation_the_window_does_not_have_is_left_to_the_helper() -> None:
+    _, call, _, shown = asked(known=False)
+
+    assert (shown, call.refused) == (None, [admin.NOT_THE_AGENTS])
+
+
+def test_a_second_request_while_one_waits_is_denied() -> None:
+    requests, first, _, _ = asked()
+    second = Call()
+
+    shown = requests.ask(300, COMMAND, second, engine=50, known=lambda _s: True)
+
+    assert (shown, second.denied, first.denied) == (None, 1, 0)
+
+
+def test_a_request_is_answered_once() -> None:
+    requests, call, sessions, _ = asked()
+
+    assert requests.answer("ses_1", "hunter2")
+    assert not requests.answer("ses_1", "hunter2")
+    assert (call.allowed, call.denied) == (["hunter2"], 0)
+    assert sessions.answered == [("ses_1", True)]
+
+
+def test_nothing_waiting_is_no_answer() -> None:
+    requests = AdminRequests(PROCESSES, Sessions(), uid=ME)
+
+    assert not requests.answer("ses_1", "hunter2")
+
+
+def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
+    """Checked again before the password leaves: the agent's shell, the
+    helper's ancestor, may attach to it while the person reads the card."""
+    processes = FakeProcesses(dict(PROCESSES.table))
+    requests, call, sessions, _ = asked(processes=processes)
+    helper = processes.table[300]
+    processes.table[300] = Process(
+        helper.pid, helper.parent, helper.name, helper.uid, helper.euid,
+        helper.cmdline, helper.exe, tracer=100,
+    )  # fmt: skip
+
+    requests.answer("ses_1", "hunter2")
+
+    assert (call.allowed, call.denied) == ([], 1)
+    assert sessions.answered == [("ses_1", False)]
