@@ -1016,13 +1016,15 @@ class Application(Adw.Application):
         says about itself."""
         command, _prompt = parameters.unpack()
 
+        call = self.admin_call_of(invocation)
+
         def identified(bus, result) -> None:
             try:
                 (pid,) = bus.call_finish(result).unpack()
             except GLib.Error:
-                invocation.return_dbus_error(admin.REFUSED, "the caller is unknown")
+                call.refuse(admin.REFUSED, "the caller is unknown")
                 return
-            self.admin_asked(pid, command, self.admin_call_of(invocation))
+            self.admin_asked(pid, command, call)
 
         connection.call(
             "org.freedesktop.DBus",
