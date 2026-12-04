@@ -2,6 +2,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import asdict
 from pathlib import Path
 
+from osiris.platform import HttpError
+
 from thoth.conversations.ports import Logs
 from thoth.engine import (
     Answered,
@@ -73,12 +75,27 @@ class LoggedEngine:
                 self._log.write("stopped", session=session)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        self._engine.reply(session, request, answer, message)
+        try:
+            self._engine.reply(session, request, answer, message)
+        except HttpError as error:
+            self._log.write(
+                "reply-failed", session=session, request=request, error=str(error)
+            )
+            raise
 
     def answer_form(
         self, session: str, form: str, answers: Mapping[str, FormAnswer]
     ) -> None:
-        self._engine.answer_form(session, form, answers)
+        try:
+            self._engine.answer_form(session, form, answers)
+        except HttpError as error:
+            self._log.write(
+                "form-answer-failed", session=session, form=form, error=str(error)
+            )
+            raise
+        self._log.write(
+            "form-answered", session=session, form=form, answers=dict(answers)
+        )
 
     def revert(self, session: str, message: str) -> Revert:
         return self._engine.revert(session, message)
