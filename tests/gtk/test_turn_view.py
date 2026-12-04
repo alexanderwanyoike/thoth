@@ -103,7 +103,7 @@ def test_the_time_counts_up_each_second_while_osiris_works() -> None:
 def test_once_the_answer_ends_the_working_row_goes_and_stops_counting() -> None:
     turn = Turn("make a timer")
     view = drawn(turn)
-    turn.state = State.DONE
+    turn.end(State.DONE)
     view.update(turn, STYLE, None)
     assert "Thinking" not in shown(view)
     assert not view.working.ticking

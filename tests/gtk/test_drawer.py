@@ -570,7 +570,7 @@ def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
 
     window, _ = drawer()
     turn = window.app.conversation.asked("add --times")
-    turn.state = State.DONE
+    turn.end(State.DONE)
     turn.changes.append(
         Change(
             "coin-flip: change",
