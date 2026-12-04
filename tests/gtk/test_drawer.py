@@ -138,9 +138,9 @@ class FakeApp(Adw.Application):
 
 
 def drawer():
-    from thoth.ui import app as main
+    from thoth.ui.drawer import Drawer
 
-    window = main.Drawer(FakeApp())
+    window = Drawer(FakeApp())
     calls: list[str] = []
     window.maximize = lambda: calls.append("maximize")
     window.unmaximize = lambda: calls.append("unmaximize")
@@ -437,11 +437,11 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
 
     scheme = GtkSource.StyleSchemeManager.get_default().get_scheme("Adwaita-dark")
     (tmp_path / "main.py").write_text("print('tick')\n")
-    from thoth.ui import app as main
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.scheme = scheme
-    window = main.Drawer(app)
+    window = Drawer(app)
     manifest = parse(
         '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
         ' "run": ["python3", "main.py"]}'
@@ -640,11 +640,11 @@ def test_what_is_picked_in_the_message_box_goes_with_a_message_sent_now() -> Non
 def test_tokens_in_the_message_box_follow_the_theme() -> None:
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.style import token_colours
-    from thoth.ui import app as main
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.theme = OBSIDIAN
-    window = main.Drawer(app)
+    window = Drawer(app)
     token = window.picker.token.props
     assert token.foreground_rgba.to_string() == "rgb(124,138,235)"
     app.look.theme = DAWN
@@ -658,11 +658,11 @@ def test_the_context_ring_follows_the_theme() -> None:
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.context import Slice
     from thoth.style import ring_colours
-    from thoth.ui import app as main
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.theme = OBSIDIAN
-    window = main.Drawer(app)
+    window = Drawer(app)
     panel = window.conversation_panel
     panel.show_context([Slice("questions", 10), Slice("free", 90)], 10, 100)
     ring = panel.ring
