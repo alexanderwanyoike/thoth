@@ -27,6 +27,7 @@ from thoth.permissions.domain.command_kind import SHELLS, Kind
 from thoth.permissions.domain.harness_answer import HarnessAnswer
 from thoth.permissions.domain.not_the_agents import NotTheAgents
 from thoth.permissions.domain.refused import Refused
+from thoth.permissions.domain.running import Running
 from thoth.permissions.domain.show import Show
 from thoth.permissions.domain.sudo_command_line import request_of
 
@@ -60,6 +61,7 @@ __all__ = [
     "Kind",
     "NotTheAgents",
     "Refused",
+    "Running",
     "Show",
     "Verdict",
     "agent_environment",

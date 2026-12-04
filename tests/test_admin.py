@@ -35,6 +35,7 @@ from thoth.permissions.domain import (
     HarnessAnswer,
     Kind,
     NotTheAgents,
+    Running,
     Show,
     agent_environment,
     asks_itself,
@@ -322,7 +323,7 @@ COMMAND = ("pacman", "-S", "cowsay")
 class TestWhatTheHarnessDoesWithARequest:
     def test_the_agents_sudo_is_shown_in_its_conversation(self) -> None:
         verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, engine=ENGINE.pid, session="ses_1"
+            genuine(), HELPER.pid, COMMAND, Running(ME, ENGINE.pid, "ses_1")
         )
         assert verdict == Show(request_of(SUDO.cmdline), "ses_1")
 
@@ -332,35 +333,24 @@ class TestWhatTheHarnessDoesWithARequest:
             table(ENGINE, SHELL, fake),
             HELPER.pid,
             COMMAND,
-            uid=ME,
-            engine=ENGINE.pid,
-            session="ses_1",
+            Running(ME, ENGINE.pid, "ses_1"),
         )
         assert isinstance(verdict, CallerRefused)
 
     def test_attack_a_command_other_than_the_one_sudo_runs_is_refused(self) -> None:
         verdict = judge(
-            genuine(),
-            HELPER.pid,
-            ("ls",),
-            uid=ME,
-            engine=ENGINE.pid,
-            session="ses_1",
+            genuine(), HELPER.pid, ("ls",), Running(ME, ENGINE.pid, "ses_1")
         )
         assert isinstance(verdict, CallerRefused)
 
     def test_a_sudo_outside_the_engine_is_not_the_agents(self) -> None:
-        verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, engine=999, session="ses_1"
-        )
+        verdict = judge(genuine(), HELPER.pid, COMMAND, Running(ME, 999, "ses_1"))
         assert verdict == NotTheAgents(request_of(SUDO.cmdline))
 
     def test_the_engines_sudo_with_no_conversation_running_it_is_not_the_agents(
         self,
     ) -> None:
-        verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, engine=ENGINE.pid, session=None
-        )
+        verdict = judge(genuine(), HELPER.pid, COMMAND, Running(ME, ENGINE.pid, None))
         assert verdict == NotTheAgents(request_of(SUDO.cmdline))
 
 

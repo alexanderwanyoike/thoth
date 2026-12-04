@@ -17,6 +17,7 @@ from thoth.permissions.application.sudo_processes import caller_sudo, descends_f
 from thoth.permissions.domain import (
     CallerRefused,
     NotTheAgents,
+    Running,
     Show,
     Verdict,
     request_of,
@@ -24,23 +25,18 @@ from thoth.permissions.domain import (
 
 
 def judge(
-    processes: Processes,
-    caller: int,
-    sent: Sequence[str],
-    *,
-    uid: int,
-    engine: int | None,
-    session: str | None,
+    processes: Processes, caller: int, sent: Sequence[str], running: Running
 ) -> Verdict:
     """What the Harness does with a request from the D-Bus caller ``caller``
-    naming the command ``sent``, given the Engine's process and the session
-    whose command runs sudo."""
-    sudo = caller_sudo(processes, caller, uid=uid)
+    naming the command ``sent``, given what is ``running``."""
+    sudo = caller_sudo(processes, caller, uid=running.uid)
     if sudo is None:
         return CallerRefused("the caller is not the askpass helper of a root sudo")
     request = request_of(sudo.cmdline)
     if tuple(sent) != request.command:
         return CallerRefused("the command named is not the one sudo runs")
-    if session is None or not descends_from(processes, sudo.pid, engine):
+    if running.session is None or not descends_from(
+        processes, sudo.pid, running.engine
+    ):
         return NotTheAgents(request)
-    return Show(request, session)
+    return Show(request, running.session)
