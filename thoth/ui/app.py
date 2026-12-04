@@ -66,6 +66,7 @@ from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_link import Connection, EngineLink
 from thoth.ui.engine_reactions import EngineReactions
+from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
 from thoth.ui.look import Look
 from thoth.ui.permission_cards import PermissionCards
@@ -166,31 +167,9 @@ class Application(Adw.Application):
         self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
         self._admin_object = 0
-        #: An Entry point's folder and draft, until it can be started.
-        self.waiting: tuple[Path, str | None] | None = None
-        show = Gio.SimpleAction.new("show", None)
-        show.connect("activate", lambda *_: self.toggle())
-        self.add_action(show)
-        opening = Gio.SimpleAction.new("open-conversation", GLib.VariantType.new("s"))
-        opening.connect(
-            "activate",
-            lambda _action, session: self.open_conversation(session.get_string()),
-        )
-        self.add_action(opening)
-        starting = Gio.SimpleAction.new(
-            "new-conversation-in", GLib.VariantType.new("s")
-        )
-        starting.connect(
-            "activate", lambda _action, folder: self.start_in(Path(folder.get_string()))
-        )
-        self.add_action(starting)
-        drafting = Gio.SimpleAction.new(
-            "new-conversation-in-with", GLib.VariantType.new("(ss)")
-        )
-        drafting.connect(
-            "activate", lambda _action, given: self.start_in(Path(given[0]), given[1])
-        )
-        self.add_action(drafting)
+        self.entry_points = EntryPoints(self)
+        for action in self.entry_points.actions():
+            self.add_action(action)
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -253,34 +232,13 @@ class Application(Adw.Application):
             self.summon()
 
     def open_conversation(self, session: str) -> None:
-        """What a notification opens when clicked: the drawer, on its
-        Conversation."""
-        if not self.open:
-            self.summon()
-        self.open_past(session)
+        self.entry_points.open_conversation(session)
 
     def start_in(self, folder: Path, draft: str | None = None) -> None:
-        """An Entry point: the drawer, on a new Conversation in folder's Project,
-        with a request written in the input but not sent."""
-        if not (folder.is_absolute() and folder.is_dir()):
-            return
-        if not self.open:
-            self.summon()
-        self.waiting = (folder, draft)
-        self.start_waiting()
+        self.entry_points.start_in(folder, draft)
 
     def start_waiting(self) -> bool:
-        """Start the Entry point given, once the Conversation on screen can be
-        left."""
-        if self.waiting is None:
-            return False
-        folder, draft = self.waiting
-        if not self.new_conversation(folder):
-            return False
-        self.waiting = None
-        if draft:
-            self.drawer.draft(draft)
-        return False
+        return self.entry_points.start_waiting()
 
     @property
     def open(self) -> bool:
