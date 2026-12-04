@@ -4,19 +4,38 @@ any Engine, so a new Engine is logged with no code of its own."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 
 import pytest
 from osiris.platform import FakeFileSystem
 
-from tests.test_harness import GPT, HOME, NOON, FakeEngine
+from tests.test_harness import GPT, HOME, NOON, TOKENS, FakeEngine
 from thoth.conversations import LoggedEngine
-from thoth.engine import Engine
+from thoth.engine import (
+    Action,
+    Answered,
+    Engine,
+    Event,
+    Failed,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolRequested,
+)
 from thoth.log import LOG_FILE, HarnessLog
 
 
-def logged() -> tuple[LoggedEngine, FakeEngine, FakeFileSystem]:
-    engine, files = FakeEngine(), FakeFileSystem()
+@dataclass
+class Streaming(FakeEngine):
+    stream: list[Event] = field(default_factory=list)
+
+    def events(self) -> Iterator[Event]:
+        return iter(self.stream)
+
+
+def logged() -> tuple[LoggedEngine, Streaming, FakeFileSystem]:
+    engine, files = Streaming(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     return LoggedEngine(engine, log, set()), engine, files
 
@@ -95,4 +114,76 @@ def test_a_call_it_does_not_log_is_passed_on_as_it_is(
 
     assert spy.calls == [(name, args)]
     assert given == ((name, args) if gives else None)
+    assert entries(files) == []
+
+
+@pytest.mark.parametrize(
+    ("event", "entry"),
+    [
+        (
+            Answered("ses_1", GPT, TOKENS, cost=0.25),
+            {
+                "kind": "answered",
+                "session": "ses_1",
+                "provider": "openai",
+                "model": "gpt-5.5",
+                "tokens": {
+                    "input": 10,
+                    "output": 4,
+                    "reasoning": 2,
+                    "cache_read": 0,
+                    "cache_write": 0,
+                },
+                "cost": 0.25,
+            },
+        ),
+        (
+            ToolCalled("ses_1", "call_1", {"query": "x"}, executed=True),
+            {
+                "kind": "tool",
+                "session": "ses_1",
+                "call": "call_1",
+                "input": {"query": "x"},
+                "executed": True,
+            },
+        ),
+        (
+            Failed("ses_1", "no account connected"),
+            {"kind": "failed", "session": "ses_1", "message": "no account connected"},
+        ),
+        (Stopped("ses_1"), {"kind": "stopped", "session": "ses_1"}),
+    ],
+)
+def test_an_event_of_a_session_it_sent_on_is_logged_and_passed_on(
+    event: Event, entry: dict[str, object]
+) -> None:
+    subject, engine, files = logged()
+    subject.send("ses_1", "hello")
+    engine.stream = [event]
+
+    assert list(subject.events()) == [event]
+    assert entries(files)[-1] == {"time": "2026-10-17T12:00:00+00:00", **entry}
+
+
+def test_streamed_text_and_requests_are_passed_on_but_not_logged() -> None:
+    """Text comes piece by piece, and the request is logged by the policy
+    that answers it."""
+    subject, engine, files = logged()
+    subject.send("ses_1", "hello")
+    engine.stream = [
+        Text("ses_1", "hel"),
+        ToolRequested("ses_1", "per_1", Action.READ, ("main.py",)),
+    ]
+
+    assert list(subject.events()) == engine.stream
+    assert [entry["kind"] for entry in entries(files)] == ["sent"]
+
+
+def test_another_programs_sessions_are_passed_on_but_not_logged() -> None:
+    """opencode's event stream carries every session on the service,
+    including ones its own terminal app opened."""
+    subject, engine, files = logged()
+    engine.stream = [Answered("ses_tui", GPT, TOKENS, cost=0.0), Stopped("ses_tui")]
+
+    assert list(subject.events()) == engine.stream
     assert entries(files) == []
