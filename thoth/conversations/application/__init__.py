@@ -7,6 +7,7 @@ from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.history_jobs import HistoryJobs
 from thoth.conversations.application.load_history import LoadHistory
+from thoth.conversations.application.logged_engine import LoggedEngine
 from thoth.conversations.application.open_past import OpenPast
 from thoth.conversations.application.queue import Queue
 from thoth.conversations.application.send_now import SendNow
@@ -22,6 +23,7 @@ __all__ = [
     "Hearing",
     "HistoryJobs",
     "LoadHistory",
+    "LoggedEngine",
     "OpenPast",
     "Queue",
     "SendNow",

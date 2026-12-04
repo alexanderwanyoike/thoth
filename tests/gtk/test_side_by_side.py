@@ -21,6 +21,7 @@ from thoth.conversations import (
     Hearing,
     HistoryJobs,
     LoadHistory,
+    LoggedEngine,
     OpenPast,
     Queue,
     SendNow,
@@ -111,7 +112,7 @@ class App(SimpleNamespace):
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
-    harness = Harness(engine, log, GPT, directory=HOME)
+    harness = Harness(LoggedEngine(engine, log, set()), log, GPT, directory=HOME)
     stand_in = App(
         harness=harness,
         log=log,
@@ -783,7 +784,11 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
     #241); the model is told when the server starts again."""
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, stand_in.log, GPT, directory=HOME, tools=(("osiris", ["serve"]),)
+        LoggedEngine(engine, stand_in.log, set()),
+        stand_in.log,
+        GPT,
+        directory=HOME,
+        tools=(("osiris", ["serve"]),),
     )
     asked(stand_in, "build me a timer")
     attached = len(engine.attached)

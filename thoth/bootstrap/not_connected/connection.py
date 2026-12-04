@@ -11,4 +11,3 @@ class NotConnected:
     engine: NotConnectedEngine = field(default_factory=NotConnectedEngine)
     accounts: NotConnectedAccounts = field(default_factory=NotConnectedAccounts)
     pid: int | None = None
-    restarted: bool = False

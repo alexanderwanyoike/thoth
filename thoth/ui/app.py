@@ -1693,7 +1693,6 @@ class Application(Adw.Application):
     def engine_connected(self, connected: Connection) -> None:
         self.engine_reached = True
         self.engine_pid = connected.pid
-        self.harness.reconnect(connected.engine, restarted=connected.restarted)
         self._use(connected)
         GLib.idle_add(self._refresh)
         GLib.idle_add(lambda: self.refresh_offers() or False)

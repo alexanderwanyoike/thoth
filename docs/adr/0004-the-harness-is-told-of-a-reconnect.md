@@ -4,7 +4,8 @@
 [0002](0002-dependency-injection-by-hand.md).
 [0005](0005-the-harness-is-built-before-the-engine-connects.md) replaces its
 rule on when the Harness is built and its rule that only later connects
-reconnect.
+reconnect. [0006](0006-the-engine-connection-gives-the-harness-its-engine.md)
+replaces its rule that the window calls `Harness.reconnect`.
 
 ## Context
 

@@ -126,7 +126,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connect = opencode_connector(files, identity, runner, UrllibClient())
-    connection = EngineConnection(connect, wait=lambda: time.sleep(RECONNECT_SECONDS))
     log = HarnessLog(
         files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
     )
@@ -140,6 +139,12 @@ def build(files: FileSystem, identity: Identity) -> Application:
 
     the_harness = harness(
         files, home, log, not_connected.engine, models.default, policy
+    )
+    connection = EngineConnection(
+        connect,
+        wait=lambda: time.sleep(RECONNECT_SECONDS),
+        harness=the_harness,
+        log=log,
     )
     auto_mode = AutoModeFile(files, home)
     policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
