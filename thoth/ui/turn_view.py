@@ -1,10 +1,6 @@
 """One turn of a Conversation: the question, its answer's blocks, steps,
-tasks, changes and cards.
-
-What the blocks are, and how inline text becomes Pango markup, is decided in
-thoth/markdown.py, where it is tested. Every widget here only carries
-CSS classes; how they look is the Skin's, in which colour the Theme's.
-"""
+tasks, changes and cards. Every widget here only carries CSS classes; how
+they look is the Skin's, in which colour the Theme's."""
 
 import time
 from collections.abc import Callable
