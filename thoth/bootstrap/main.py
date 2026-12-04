@@ -72,8 +72,8 @@ from thoth.ui.app import Application
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
+from thoth.ui.look_parts import LookParts
 from thoth.ui.main_loop import MainLoopReports
-from thoth.ui.theme_parts import ThemeParts
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
@@ -176,7 +176,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
-        theme_parts=ThemeParts(
+        look_parts=LookParts(
             user_sheet_priority=UserCss.PRIORITY,
             light_or_dark=ThemeScheme,
             palette=palette,

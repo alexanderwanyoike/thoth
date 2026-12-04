@@ -7,7 +7,7 @@ from typing import Any
 
 
 @dataclass(frozen=True)
-class ThemeParts:
+class LookParts:
     """Given by the composition root, so the window imports no Osiris app.
     ``light_or_dark`` keeps libadwaita in the light or dark of the Theme the
     engine's record names, and ``palette`` gives a Theme's terminal colours.
