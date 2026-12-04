@@ -720,7 +720,12 @@ def test_the_rail_has_a_tick_per_question_and_a_click_scrolls_to_it() -> None:
     window.refresh()
     settle()
     assert len(marks(window.transcript.rail)) == 3
-    window.transcript.rail._on_jump(0)
+    click = next(
+        c
+        for c in marks(window.transcript.rail)[0].observe_controllers()
+        if c.__class__.__name__ == "GestureClick"
+    )
+    click.emit("released", 1, 4.0, 4.0)
     settle()
     assert window.transcript.scroller.get_vadjustment().get_value() == 0
 
