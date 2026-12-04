@@ -113,7 +113,8 @@ def remove_stale_scripts(source: Path, target: Path) -> None:
 
 def copy_tree(source: Path, target: Path) -> None:
     """Replace ``target`` with a copy of ``source``."""
-    shutil.rmtree(target, ignore_errors=True)
+    if target.is_dir():
+        shutil.rmtree(target)
     shutil.copytree(
         source, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
     )
