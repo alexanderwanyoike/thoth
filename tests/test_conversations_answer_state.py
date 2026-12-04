@@ -1,5 +1,5 @@
-"""An answer's state moves only as the card for it allows: a table of the
-moves allowed and refused."""
+"""An answer's state moves only as its machine allows: a table of the moves
+allowed and refused."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ ALLOWED = [
     (State.ANSWERING, State.DONE),
     (State.ANSWERING, State.STOPPED),
     (State.ANSWERING, State.FAILED),
+    # The Engine can go on with an answer it ended: a cut-in resumes it at
+    # once, and a session still running after Thoth restarts goes on.
+    (State.DONE, State.ANSWERING),
+    (State.STOPPED, State.ANSWERING),
+    (State.FAILED, State.ANSWERING),
 ]
 REFUSED = [(start, to) for start in State for to in State if (start, to) not in ALLOWED]
 

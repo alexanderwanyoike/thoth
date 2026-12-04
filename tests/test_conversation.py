@@ -546,6 +546,33 @@ def test_a_message_sent_while_busy_waits_until_it_reaches_thoth() -> None:
     assert first.state is State.DONE
 
 
+def test_a_cut_in_that_stops_the_delivered_question_goes_on_with_it() -> None:
+    """The Engine takes the message in, the stop meant for the first answer
+    lands on the new one, and the Engine resumes it at once."""
+    talk = Conversation()
+    talk.asked("count to sixty")
+    talk.apply(Text(S, "1, 2"))
+    talk.queued("msg_2", "stop at ten")
+    talk.apply(Delivered(S, "msg_2"))
+    talk.apply(Stopped(S))
+
+    talk.apply(Text(S, "Stopping at ten."))
+    talk.apply(Finished(S))
+
+    assert [turn.state for turn in talk.turns] == [State.DONE, State.DONE]
+
+
+def test_a_reopened_conversation_still_running_goes_on() -> None:
+    """Thoth was restarted while the Engine ran on."""
+    talk = Conversation.restored([PastTurn("make a timer", "Making", GPT)])
+
+    talk.apply(Text(S, " it."))
+    assert talk.busy
+    talk.apply(Finished(S))
+
+    assert (talk.turns[-1].state, talk.turns[-1].answer) == (State.DONE, "Making it.")
+
+
 def test_a_waiting_message_taken_back_gives_its_text_back() -> None:
     talk = Conversation()
     talk.asked("count to sixty")
