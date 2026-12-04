@@ -83,3 +83,7 @@ class Logs(Protocol):
     """The Thoth log, as the logged Engine writes to it."""
 
     def write(self, kind: str, **fields: object) -> None: ...
+
+    def forget(self, session: str) -> None:
+        """Erase everything logged for a deleted Conversation."""
+        ...

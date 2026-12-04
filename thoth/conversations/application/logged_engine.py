@@ -124,6 +124,7 @@ class LoggedEngine:
 
     def delete(self, session: str) -> None:
         self._engine.delete(session)
+        self._log.forget(session)
 
     def where(self, session: str) -> Path:
         return self._engine.where(session)
