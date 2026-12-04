@@ -169,3 +169,29 @@ def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
     assert stand_in.skill_jobs.choose("report", "off")
     stand_in.refresh_offers()
     assert stand_in.offered("/") == [review]
+
+
+def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
+    """The person moved to another Conversation while they were gathered."""
+    from types import SimpleNamespace
+
+    from tests.test_harness import GPT, HOME
+    from thoth.harness import Harness
+
+    stand_in, engine = app()
+    later: list[tuple[object, object]] = []
+    stand_in.background = lambda work, done: later.append((work, done))
+    review = Entry("skill", "review", "review", "")
+    stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [])
+    stand_in.skills = SimpleNamespace(skills=lambda _directory: [review])
+    stand_in.refresh_offers()
+    stand_in.harness = Harness(
+        engine,
+        GPT,
+        directory=HOME / "Code" / "notes",
+        policy=asking_the_person(stand_in.log),
+    )
+    ((work, done),) = later
+    done(work())
+    assert stand_in.offered("/") == []
+    assert stand_in.drawer.picker_refreshes == 0
