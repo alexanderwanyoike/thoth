@@ -1,0 +1,75 @@
+"""A Program's card under the answer that made it, and what Try and Install do
+through the jobs they are given."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from types import SimpleNamespace
+
+import pytest
+from gi.repository import Adw, Gtk
+
+from thoth.programs import ProgramState
+from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_cards import ProgramCards
+
+from .conftest import texts
+from .test_program_card import MANIFEST, program
+
+
+def cards() -> tuple[ProgramCards, SimpleNamespace]:
+    """The cards over one Program, pomodoro; work runs at once and each job
+    records the Program it was given."""
+    jobs = SimpleNamespace(tried=[], installed=[])
+    jobs.state = lambda _name: ProgramState()
+    jobs.try_program = jobs.tried.append
+    jobs.install = jobs.installed.append
+
+    def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
+        done(work())
+
+    programs = SimpleNamespace(
+        programs=lambda: [program()], manifest=lambda _name: MANIFEST
+    )
+    return ProgramCards(
+        jobs,
+        programs=lambda: programs,
+        background=at_once,
+        ask=lambda _request: None,
+        parent=Gtk.Box,
+    ), jobs
+
+
+def test_a_program_in_code_has_its_card() -> None:
+    program_cards, _ = cards()
+    assert isinstance(program_cards.card("pomodoro"), ProgramCard)
+
+
+def test_a_program_no_longer_in_code_says_so() -> None:
+    program_cards, _ = cards()
+    assert texts(program_cards.card("timer")) == ["timer is no longer in ~/Code"]
+
+
+def test_try_runs_the_program_through_its_job() -> None:
+    program_cards, jobs = cards()
+    program_cards.try_program("pomodoro")
+    assert jobs.tried == ["pomodoro"]
+
+
+@pytest.mark.parametrize(("response", "installed"), [
+    ("install", ["pomodoro"]),
+    ("cancel", []),
+])  # fmt: skip
+def test_install_asks_first_and_installs_only_on_yes(
+    monkeypatch: pytest.MonkeyPatch, response: str, installed: list[str]
+) -> None:
+    shown: list[Adw.AlertDialog] = []
+    monkeypatch.setattr(
+        Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+    )
+    program_cards, jobs = cards()
+    program_cards.install_program("pomodoro")
+    (dialog,) = shown
+    assert dialog.get_heading() == "Install Pomodoro?"
+    dialog.emit("response", response)
+    assert jobs.installed == installed

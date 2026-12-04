@@ -589,3 +589,29 @@ def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
     app.remove_saved_rule(rule)
 
     assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
+
+
+def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:
+    app = main.Application(FakeConnection(), given())
+    results: list[int] = []
+    app.background(lambda: 42, results.append)
+    assert settle(lambda: results == [42])
+
+
+def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
+    app = main.Application(FakeConnection(), given())
+    refreshed: list[bool] = []
+    app._refresh = lambda: refreshed.append(True)
+
+    def failing() -> int:
+        raise OSError("the disk is full")
+
+    app.background(failing, lambda _result: None)
+    assert settle(lambda: refreshed == [True])
+    assert app.problem == "the disk is full"
+
+
+def test_the_window_is_reached_only_once_it_is_drawn() -> None:
+    app = main.Application(FakeConnection(), given())
+    with pytest.raises(RuntimeError):
+        app._window()
