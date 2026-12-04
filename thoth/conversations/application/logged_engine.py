@@ -123,6 +123,7 @@ class LoggedEngine:
         self._engine.archive(session)
 
     def delete(self, session: str) -> None:
+        self._ours.discard(session)
         self._engine.delete(session)
         self._log.forget(session)
 
