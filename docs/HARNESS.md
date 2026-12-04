@@ -401,7 +401,7 @@ opencode 2's rules are a list of `{action, resource, effect}`, each `allow`,
 config it allows everything but reading `.env` files, and does not ask before
 paths outside the folder. So on every start the Harness adds careful starting
 rules to each of two configs that has no `permissions` key
-(`thoth/rules.py`):
+(`thoth/engine/adapters/opencode/rules.py`):
 
 - `~/.config/opencode/opencode.json`: ask by default; allow reading, globbing
   and searching, web lookups, questions, skills, subagents, opencode's tool
