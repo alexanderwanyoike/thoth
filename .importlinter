@@ -55,6 +55,21 @@ ignore_imports =
     thoth.ui.program_cards -> osiris.programs.programs
     thoth.ui.program_history -> osiris.programs.programs
 
+# Allowed Osiris's apps for its session-aware server, the tool servers must
+# still not reach GTK or Osiris's features through them, so this contract
+# follows every chain.
+[importlinter:contract:tool-servers-draw-nothing]
+name = The tool servers draw nothing and use no Osiris feature
+type = forbidden
+source_modules =
+    thoth.apps
+forbidden_modules =
+    gi
+    osiris.iso
+    osiris.provision
+    osiris.skins
+    osiris.programs
+
 [importlinter:contract:subprocess-is-confined]
 name = Thoth spawns no process itself, only through Osiris's process adapter
 type = forbidden
@@ -77,7 +92,7 @@ allowed_importers =
     # binding is Gio; it draws nothing.
     thoth.permissions.adapters.dbus_admin
     # Osiris's own GTK helpers, which the window and the composition root use.
-    osiris
+    osiris.apps
 
 # A presenter decides what a view shows, and placement where the drawer is,
 # in plain Python, so they are tested without drawing.
