@@ -93,7 +93,6 @@ thoth/ui/rail.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/transcript.py:0: error: Class cannot subclass "Overlay" (has type "Any")  [misc]
 thoth/ui/settings_page.py:0: error: Call to untyped function "ProvidersPage" in typed context  [no-untyped-call]
 thoth/ui/settings_page.py:0: error: Function does not return a value (it only ever returns None)  [func-returns-value]
-thoth/ui/question_changes.py:0: error: "go_back" of "QuestionChanges" does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/drawer.py:0: error: Class cannot subclass "ApplicationWindow" (has type "Any")  [misc]
 thoth/ui/drawer.py:0: error: Call to untyped function "ConversationPanel" in typed context  [no-untyped-call]
 thoth/ui/drawer.py:0: error: "_place_widgets" of "Drawer" does not return a value (it only ever returns None)  [func-returns-value]

@@ -82,10 +82,12 @@ class QuestionChanges:
         dialog = going_back_dialog(
             going_back_view(self._conversation().turns, turn, again=again)
         )
-        dialog.connect(
-            "response",
-            lambda _d, response: response == "back" and self.go_back(turn, again),
-        )
+
+        def answered(_dialog: object, response: str) -> None:
+            if response == "back":
+                self.go_back(turn, again)
+
+        dialog.connect("response", answered)
         dialog.present(self._window())
 
     def go_back(self, turn: Turn, again: bool = False) -> None:
