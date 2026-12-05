@@ -10,6 +10,7 @@ from pathlib import Path
 from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
+from thoth.changes import ProgramHistory
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
@@ -20,7 +21,7 @@ from thoth.permissions import (
     PermissionJobs,
     TurnAutoMode,
 )
-from thoth.programs import ProgramChange
+from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.look_parts import LookParts
@@ -76,6 +77,10 @@ class Given:
     connector_jobs: ConnectorWork
     #: Tries, installs and fixes Programs, and holds each card's status.
     program_jobs: ProgramWork
+    #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.
+    programs: ProgramCatalog
+    #: What credits shell commits to the Programs a question worked on.
+    program_history: ProgramHistory
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
     #: Reads the files a question changed, for the changes view.
