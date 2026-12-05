@@ -28,11 +28,24 @@ class Method:
 
 
 @dataclass(frozen=True)
+class SignInPage:
+    label: str
+    method: str
+
+
+@dataclass(frozen=True)
 class Provider:
     id: str
     name: str
     methods: tuple[Method, ...]
     connected: bool
+
+    def sign_in_pages(self) -> list[SignInPage]:
+        return [
+            SignInPage(m.label, m.id)
+            for m in self.methods
+            if m.kind == "oauth" and m.id is not None
+        ]
 
 
 @dataclass(frozen=True)
