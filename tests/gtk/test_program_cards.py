@@ -73,3 +73,24 @@ def test_install_asks_first_and_installs_only_on_yes(
     assert dialog.get_heading() == "Install Pomodoro?"
     dialog.emit("response", response)
     assert jobs.installed == installed
+
+
+def test_a_stale_fix_for_a_program_gone_from_code_asks_nothing() -> None:
+    """Its card was drawn before the folder went; the button is still there."""
+    program_cards, jobs = cards()
+    jobs.fixed = []
+    jobs.fix = lambda name, _label: jobs.fixed.append(name)
+    program_cards.fix_program("timer")
+    assert jobs.fixed == []
+
+
+def test_a_stale_install_for_a_program_gone_from_code_asks_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown: list[Adw.AlertDialog] = []
+    monkeypatch.setattr(
+        Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+    )
+    program_cards, _ = cards()
+    program_cards.install_program("timer")
+    assert shown == []
