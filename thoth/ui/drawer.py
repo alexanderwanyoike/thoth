@@ -103,10 +103,14 @@ class Drawer(Gtk.ApplicationWindow):
         self.composer_clamp = Adw.Clamp(maximum_size=READABLE, child=bottom)
         chat.append(self.composer_clamp)
         self.canvas = self._canvas()
+        # The Conversation keeps its width and the Canvas takes what the
+        # window gains. Resized in proportion, a split the narrow drawer
+        # left at its full width stays there, and the Canvas never shows.
         body = Gtk.Paned(
             start_child=chat,
             end_child=self.canvas,
             shrink_start_child=False,
+            resize_start_child=False,
             resize_end_child=True,
             wide_handle=False,
             position=480,
