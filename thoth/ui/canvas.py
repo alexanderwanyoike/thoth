@@ -87,7 +87,7 @@ class Canvas(Gtk.Box):
         self.append(self._tiles)
         self._tile()
 
-    def show(
+    def show_programs(
         self,
         programs: list[tuple[Program, list[Path]]],
         conversation: str | None = None,

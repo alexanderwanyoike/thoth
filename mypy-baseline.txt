@@ -94,11 +94,6 @@ thoth/ui/markdown_blocks.py:0: error: Incompatible types in assignment (expressi
 thoth/ui/markdown_blocks.py:0: error: Incompatible types in assignment (expression has type "Widget", variable has type "Label")  [assignment]
 thoth/ui/markdown_blocks.py:0: error: Incompatible types in assignment (expression has type "Widget", variable has type "Label")  [assignment]
 thoth/ui/markdown_blocks.py:0: error: Incompatible types in assignment (expression has type "Widget", variable has type "Label")  [assignment]
-thoth/ui/canvas.py:0: error: Signature of "show" incompatible with supertype "gi.repository._Gtk4.Widget"  [override]
-thoth/ui/canvas.py:0: note: Superclass:
-thoth/ui/canvas.py:0: note: def show(self) -> None
-thoth/ui/canvas.py:0: note: Subclass:
-thoth/ui/canvas.py:0: note: def show(self, programs: list[tuple[Program, list[Path]]], conversation: str | None = ...) -> None
 thoth/ui/canvas.py:0: error: Argument 1 to "_tab_of" of "Canvas" has incompatible type "TabPage | None"; expected "TabPage"  [arg-type]
 thoth/ui/canvas.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]

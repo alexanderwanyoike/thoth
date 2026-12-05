@@ -287,7 +287,7 @@ class Drawer(Gtk.ApplicationWindow):
         """What the Conversation made; the Canvas opens the first time there is
         something to show."""
         had = self.canvas_toggle.get_sensitive()
-        self.canvas.show(programs, conversation)
+        self.canvas.show_programs(programs, conversation)
         self.canvas_toggle.set_sensitive(bool(programs))
         if programs and not had:
             self.canvas_toggle.set_active(True)
