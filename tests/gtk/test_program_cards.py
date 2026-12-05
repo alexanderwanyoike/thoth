@@ -10,6 +10,7 @@ import pytest
 from gi.repository import Adw, Gtk
 
 from thoth.programs import NoSuchProgram, ProgramState
+from thoth.ui.drawer import WIDTH
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_cards import ProgramCards
 
@@ -128,11 +129,7 @@ def test_install_and_fix_read_only_their_own_program(
     assert jobs.fixed == [("pomodoro", "Pomodoro")]
 
 
-def test_a_long_name_no_longer_in_code_does_not_widen_the_conversation() -> None:
+def test_a_long_name_no_longer_in_code_fits_the_narrow_drawer() -> None:
     program_cards, _ = cards()
-    short = program_cards.card("timer")
     long = program_cards.card("countdown-for-focus-sessions-with-breaks-between")
-    assert (
-        long.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-        == short.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-    )
+    assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH
