@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from osiris.platform import CommandRunner
-from osiris.programs.programs import Program, Programs
 
 from thoth.accounts import Accounts
 from thoth.connectors import State as ConnectorState
@@ -16,6 +15,7 @@ from thoth.conversations import Contexts, Conversation
 from thoth.harness import Harness
 from thoth.history import project_program
 from thoth.log import HarnessLog
+from thoth.programs import Program, ProgramCatalog
 from thoth.settings import Models
 from thoth.titles import title_of
 from thoth.tools import Servers
@@ -57,7 +57,7 @@ class SideHost(Protocol):
     @property
     def session(self) -> str | None: ...
 
-    def programs(self) -> Programs: ...
+    def programs(self) -> ProgramCatalog: ...
 
     def refresh_offers(self) -> None: ...
 
@@ -155,7 +155,7 @@ class ConversationSide:
         programs = self._host.programs()
 
         def gather() -> list[tuple[Program, list[Path]]]:
-            known = {p.manifest.name: p for p in programs.programs()}
+            known = {p.name: p for p in programs.programs()}
             return [
                 (known[name], programs.files(name)) for name in names if name in known
             ]

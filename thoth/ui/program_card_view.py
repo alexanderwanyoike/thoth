@@ -2,9 +2,7 @@
 
 from dataclasses import dataclass
 
-from osiris.programs.programs import State
-
-from thoth.programs import ProgramState
+from thoth.programs import Installed, ProgramState
 
 
 @dataclass(frozen=True)
@@ -16,8 +14,8 @@ class ProgramCardView:
     problem: str | None
 
 
-def card_view(installed: State, state: ProgramState) -> ProgramCardView:
-    install = {State.NOT_INSTALLED: "Install", State.OUT_OF_DATE: "Update"}
+def card_view(installed: Installed, state: ProgramState) -> ProgramCardView:
+    install = {Installed.NOT_INSTALLED: "Install", Installed.OUT_OF_DATE: "Update"}
     return ProgramCardView(
         install=install.get(installed),
         actions_on=state.busy is None,

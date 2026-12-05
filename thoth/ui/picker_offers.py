@@ -7,11 +7,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from osiris.programs.programs import ProgramError, Programs
-
 from thoth.harness import Harness
 from thoth.history import project_program
 from thoth.picker import Entry, project_files
+from thoth.programs import NoSuchProgram, ProgramCatalog
 from thoth.tools import Servers, Skills
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 
@@ -39,7 +38,7 @@ class OffersHost(Protocol):
         self, work: Callable[[], T], done: Callable[[T], None]
     ) -> None: ...
 
-    def programs(self) -> Programs: ...
+    def programs(self) -> ProgramCatalog: ...
 
 
 class PickerOffers:
@@ -64,7 +63,7 @@ class PickerOffers:
         def gather() -> dict[str, list[Entry]]:
             try:
                 files = programs.files(here) if here else []
-            except ProgramError:
+            except NoSuchProgram:
                 # A folder in ~/Code the person made themselves.
                 files = []
             return {

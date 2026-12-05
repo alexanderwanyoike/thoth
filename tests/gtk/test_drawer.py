@@ -12,7 +12,7 @@ from thoth.conversations import Conversation
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import texts, widgets
+from .conftest import a_program, texts, widgets
 
 
 class FakeApp(Adw.Application):
@@ -416,16 +416,9 @@ def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar(
 ):
     from pathlib import Path
 
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
-
     window, _ = drawer()
     assert not window.canvas_toggle.get_sensitive()
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, Path("/nonexistent"), "a", None), [])])
+    window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
     assert window.canvas_toggle.get_sensitive()
     assert window.canvas_toggle.get_active()
     assert window.canvas.get_visible()
@@ -441,8 +434,6 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
     from pathlib import Path
 
     from gi.repository import GtkSource
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
 
     scheme = GtkSource.StyleSchemeManager.get_default().get_scheme("Adwaita-dark")
     (tmp_path / "main.py").write_text("print('tick')\n")
@@ -451,11 +442,7 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
     app = FakeApp()
     app.look.scheme = scheme
     window = Drawer(app)
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, tmp_path, "a", None), [Path("main.py")])])
+    window.show_canvas([(a_program(source=tmp_path), [Path("main.py")])])
     assert window.canvas.current_view().get_buffer().get_style_scheme() is scheme
 
 
@@ -543,8 +530,6 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
     from pathlib import Path
 
     from gi.repository import GLib
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
 
     window, _ = drawer()
     context = GLib.MainContext.default()
@@ -561,11 +546,7 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
             context.iteration(False)
 
     settle(440)
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, Path("/nonexistent"), "a", None), [])])
+    window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
     settle(1600)
     assert window.get_width() == 1600
     assert window.canvas_toggle.get_visible()
