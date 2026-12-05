@@ -193,7 +193,6 @@ def test_sign_in_methods_opencode_marks_as_legacy_are_not_offered() -> None:
 
 
 def test_an_oauth_method_with_no_id_is_not_offered() -> None:
-    # A sign-in starts by the method's id, so one without an id cannot start.
     nameless = {**OPENAI, "methods": [{"type": "oauth", "label": "Sign in"}]}
     http = FakeHttpClient(
         replies={("GET", f"{URL}/api/integration"): {"data": [nameless]}}
