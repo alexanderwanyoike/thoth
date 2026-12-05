@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
-from thoth.programs import ProgramCatalog
+from thoth.programs import Program, ProgramCatalog
 from thoth.ui.background import Background
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
@@ -29,15 +29,19 @@ class ProgramCards:
         self._ask = ask
         self._parent = parent
 
+    def _found(self, name: str) -> Program | None:
+        """The Program, or None once its folder is gone from ~/Code."""
+        return next((p for p in self._programs().programs() if p.name == name), None)
+
     def card(self, name: str) -> Gtk.Widget:
-        found = [p for p in self._programs().programs() if p.name == name]
-        if not found:
+        found = self._found(name)
+        if found is None:
             gone = Gtk.Label(label=f"{name} is no longer in ~/Code", xalign=0)
             gone.add_css_class("harness-meta")
             return gone
         return ProgramCard(
-            found[0],
-            card_view(found[0].installed, self._jobs.state(name)),
+            found,
+            card_view(found.installed, self._jobs.state(name)),
             on_try=self.try_program,
             on_install=self.install_program,
             on_fix=self.fix_program,
@@ -48,7 +52,10 @@ class ProgramCards:
         self._background(lambda: jobs.try_program(name), lambda _result: None)
 
     def install_program(self, name: str) -> None:
-        label = self._programs().label(name)
+        found = self._found(name)
+        if found is None:
+            return
+        label = found.label
         dialog = Adw.AlertDialog(
             heading=f"Install {label}?",
             body=(
@@ -71,7 +78,9 @@ class ProgramCards:
         dialog.present(self._parent())
 
     def fix_program(self, name: str) -> None:
-        label = self._programs().label(name)
-        request = self._jobs.fix(name, label)
+        found = self._found(name)
+        if found is None:
+            return
+        request = self._jobs.fix(name, found.label)
         if request is not None:
             self._ask(request)

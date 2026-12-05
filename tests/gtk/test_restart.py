@@ -14,6 +14,8 @@ from thoth.conversations import Conversation
 from thoth.ui.program_cards import ProgramCards
 from thoth.ui.upgrade_restart import UpgradeRestart
 
+from .conftest import a_program
+
 OSIRIS = Path("/usr/share/osiris/setup-ran")
 THOTH = Path("/usr/share/thoth/setup-ran")
 
@@ -91,7 +93,9 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
     case gives no request."""
     sent: list[str] = []
     app = SimpleNamespace(
-        programs=lambda: SimpleNamespace(label=lambda _name: "Timer"),
+        programs=lambda: SimpleNamespace(
+            programs=lambda: [a_program("timer", "Timer")]
+        ),
         program_jobs=SimpleNamespace(fix=lambda _name, _label: fix_request),
         ask=sent.append,
     )
