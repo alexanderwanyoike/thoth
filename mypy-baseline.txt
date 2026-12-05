@@ -4,15 +4,6 @@ thoth/ui/composer_picker.py:0: error: Item "None" of "ListBoxRow | None" has no 
 thoth/ui/composer_picker.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer_picker.py:0: error: Item "None" of "Trigger | None" has no attribute "sign"  [union-attr]
 thoth/ui/composer_picker.py:0: error: "ListBoxRow" has no attribute "entry"  [attr-defined]
-thoth/ui/conversation_panel.py:0: error: "Box" has no attribute "words"  [attr-defined]
-thoth/ui/conversation_panel.py:0: error: Function is missing a return type annotation  [no-untyped-def]
-thoth/ui/conversation_panel.py:0: note: Use "-> None" if function does not return a value
-thoth/ui/conversation_panel.py:0: error: "Box" has no attribute "words"  [attr-defined]
-thoth/ui/conversation_panel.py:0: error: "Box" has no attribute "words"  [attr-defined]
-thoth/ui/conversation_panel.py:0: error: Incompatible types in assignment (expression has type "Label", variable has type "int")  [assignment]
-thoth/ui/conversation_panel.py:0: error: "int" has no attribute "add_css_class"  [attr-defined]
-thoth/ui/conversation_panel.py:0: error: Argument 1 to "append" of "Box" has incompatible type "int"; expected "Widget"  [arg-type]
-thoth/ui/conversation_panel.py:0: error: "ListBoxRow" has no attribute "index"  [attr-defined]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
@@ -41,7 +32,6 @@ thoth/ui/conversation_history.py:0: error: Item "None" of "Drawer | None" has no
 thoth/ui/drawer.py:0: error: Argument 1 to "Composer" has incompatible type "Application"; expected "ComposerHost"  [arg-type]
 thoth/ui/drawer.py:0: note: "Application" is missing following "ComposerHost" protocol member:
 thoth/ui/drawer.py:0: note: accounts
-thoth/ui/drawer.py:0: error: Call to untyped function "ConversationPanel" in typed context  [no-untyped-call]
 thoth/ui/drawer.py:0: error: "_place_widgets" of "Drawer" does not return a value (it only ever returns None)  [func-returns-value]
 thoth/ui/drawer.py:0: error: Item "None" of "Look | None" has no attribute "theme"  [union-attr]
 thoth/ui/drawer.py:0: error: Cannot determine type of "history"  [has-type]

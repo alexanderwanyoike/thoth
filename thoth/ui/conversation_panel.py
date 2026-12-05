@@ -13,6 +13,7 @@ from thoth.connectors import State, said_of
 from thoth.context import Slice, grid
 from thoth.style import RingColours
 from thoth.ui.context_ring import ContextRing
+from thoth.ui.panel_fact import PanelFact
 
 #: Each card's width: the widgets keep it, cutting what is longer.
 CARD = 260
@@ -77,26 +78,8 @@ class Card(Gtk.Box):
         )
 
 
-def _fact(icon: str, text: str = "") -> Gtk.Box:
-    line = Gtk.Box(spacing=8)
-    line.add_css_class("harness-panel-fact")
-    line.append(Gtk.Image(icon_name=icon))
-    # Cut to the card's width rather than widening it.
-    words = Gtk.Label(
-        label=text,
-        xalign=0,
-        hexpand=True,
-        max_width_chars=1,
-        ellipsize=Pango.EllipsizeMode.END,
-        tooltip_text=text,
-    )
-    line.append(words)
-    line.words = words
-    return line
-
-
 class ConversationPanel(Gtk.Box):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=10,
@@ -109,8 +92,8 @@ class ConversationPanel(Gtk.Box):
         self.add_css_class("harness-conversation-panel")
         self.cards: dict[str, Card] = {}
         rows = self._card("Where", _icon("folder-open-symbolic"))
-        self.project = _fact("folder-symbolic")
-        self.branch = _fact("osiris-branch-symbolic")
+        self.project = PanelFact("folder-symbolic")
+        self.branch = PanelFact("osiris-branch-symbolic")
         rows.append(self.project)
         rows.append(self.branch)
         self._connectors = self._card("MCP", _icon("network-server-symbolic"))
@@ -156,7 +139,7 @@ class ConversationPanel(Gtk.Box):
             none.add_css_class("harness-meta")
             self._connectors.append(none)
         for name, state in sorted(states.items()):
-            line = _fact("network-server-symbolic", name)
+            line = PanelFact("network-server-symbolic", name)
             words, tone = said_of(state)
             said = Gtk.Label(
                 label=words,
@@ -227,9 +210,9 @@ class ConversationPanel(Gtk.Box):
         """Each question that changed something, by its place in the
         Conversation, its start and how many changes; choosing one opens them."""
         _clear(self._changes)
-        many = len(changed)
+        asked = len(changed)
         self.cards["Changes"].summary.set_text(
-            f"{many} question{'' if many == 1 else 's'}" if changed else "None"
+            f"{asked} question{'' if asked == 1 else 's'}" if changed else "None"
         )
         if not changed:
             none = Gtk.Label(label="Nothing changed yet.", xalign=0)
@@ -238,15 +221,16 @@ class ConversationPanel(Gtk.Box):
             return
         rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         rows.add_css_class("harness-panel-changes")
-        for index, question, count in changed:
-            line = _fact("osiris-changes-symbolic", question)
+        for _index, question, count in changed:
+            line = PanelFact("osiris-changes-symbolic", question)
             many = Gtk.Label(label=f"{count} change{'' if count == 1 else 's'}")
             many.add_css_class("harness-meta")
             line.append(many)
-            row = Gtk.ListBoxRow(child=line, activatable=True)
-            row.index = index
-            rows.append(row)
-        rows.connect("row-activated", lambda _l, row: on_open(row.index))
+            rows.append(Gtk.ListBoxRow(child=line, activatable=True))
+        # A question's row is at its place in ``changed``.
+        rows.connect(
+            "row-activated", lambda _l, row: on_open(changed[row.get_index()][0])
+        )
         self._changes.append(rows)
 
 
