@@ -26,7 +26,7 @@ def test_starting_in_a_folder_brings_the_drawer_out(tmp_path: Path) -> None:
     stand_in.placement.open = False
     stand_in.unread_sessions = frozenset()
     stand_in.start_in(tmp_path)
-    assert stand_in.open is True
+    assert stand_in.drawer_open is True
 
 
 def test_a_folder_entry_point_may_bring_a_request_left_unsent(tmp_path: Path) -> None:

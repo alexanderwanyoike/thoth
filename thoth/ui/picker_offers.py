@@ -3,6 +3,7 @@ Project's files and connectors after @, the skills a session there can
 load after /. What needs the Engine or the disk is gathered off the main
 loop."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -11,7 +12,6 @@ from thoth.history import project_program
 from thoth.picker import Entry, project_files
 from thoth.programs import NoSuchProgram, ProgramCatalog
 from thoth.tools import Servers, Skills
-from thoth.ui.background import Background
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 
 if TYPE_CHECKING:
@@ -23,14 +23,18 @@ class OffersHost(Protocol):
     """What the picker's offers read of the application, each time, as the
     Engine's ports change on each connect."""
 
-    drawer: Drawer | None
+    def window(self) -> Drawer: ...
+
     harness: Harness
     home: Path
     skills: Skills
     servers: Servers
     skill_jobs: SkillWork
     connector_jobs: ConnectorWork
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     def programs(self) -> ProgramCatalog: ...
 
@@ -69,6 +73,6 @@ class PickerOffers:
         def found(offers: dict[str, list[Entry]]) -> None:
             if host.harness.directory == directory:
                 self._offers = offers
-                host.drawer.picker.refresh()
+                host.window().picker.refresh()
 
         host.background(gather, found)

@@ -1,6 +1,7 @@
 """The past Conversations the sidebar lists: loading them, opening one,
 archiving and deleting, and bringing back the cards one still waits on."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -10,7 +11,6 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
 from thoth.status import Status, status_of
-from thoth.ui.background import Background
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
@@ -26,13 +26,18 @@ class HistoryHost(Protocol):
 
     conversation: Conversation
     backgrounded: dict[str, Conversation]
-    drawer: Drawer | None
+
+    def window(self) -> Drawer: ...
+
     home: Path
     harness: Harness
     log: HarnessLog
     requests: Requests
     hearing: Hears
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
     def session(self) -> str | None: ...
@@ -62,7 +67,7 @@ class ConversationHistory:
         load = self._jobs.load
 
         def show(read: HistoryRead) -> None:
-            self._host.drawer.show_history(
+            self._host.window().show_history(
                 sidebar_view(
                     read.pasts,
                     self._host.home,
@@ -109,15 +114,15 @@ class ConversationHistory:
             )
 
         dialog.connect("response", chosen)
-        dialog.present(self._host.drawer)
+        dialog.present(self._host.window())
 
     def deleted(self, session: str, *, on_screen: bool) -> None:
         self._host.backgrounded.pop(session, None)
         self._host.withdraw_notification(session)
         if on_screen:
             self._host.conversation = Conversation()
-            self._host.drawer.clear()
-            self._host.drawer.refresh()
+            self._host.window().clear()
+            self._host.window().refresh()
             self._host.update_canvas()
         self._host.load_history()
 
@@ -131,16 +136,16 @@ class ConversationHistory:
         live = self._host.backgrounded.get(session)
         if live is not None:
             self._host.conversation = live
-            self._host.drawer.clear()
-            self._host.drawer.refresh()
+            self._host.window().clear()
+            self._host.window().refresh()
 
         def opened(past: list[PastTurn]) -> None:
             if live is None:
                 self._host.conversation = self.restored(session, past)
-                self._host.drawer.clear()
+                self._host.window().clear()
             else:
                 self._host.backgrounded.pop(session, None)
-            self._host.drawer.refresh()
+            self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()
             self._host.restore_waiting(session)

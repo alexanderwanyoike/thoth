@@ -27,19 +27,23 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from thoth.accounts import Accounts
 from thoth.changes import ProgramHistory
-from thoth.conversations import AskingChange, Conversation
+from thoth.conversations import AskingChange, Contexts, Conversation
 from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
     Decision,
+    Requests,
+    SavedRules,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models, save_models
+from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
@@ -65,6 +69,20 @@ APP_ID = "dev.osiris.Harness"
 
 
 class Application(Adw.Application):
+    #: Made once GTK has started, before the window.
+    look: Look
+    # The Engine's ports, which EngineEvents sets on each connect.
+    accounts: Accounts
+    skills: Skills
+    servers: Servers
+    contexts: Contexts
+    skill_details: SkillDetails
+    saved: SavedRules
+    requests: Requests
+    # Declared here as the window reads it across an import cycle, where
+    # mypy cannot infer it from the constructor.
+    history: ConversationHistory
+
     def __init__(self, connection: EngineLink, given: Given):
         super().__init__(application_id=APP_ID)
         self.connection = connection
@@ -79,7 +97,6 @@ class Application(Adw.Application):
         self.hearing = given.hearing
         self.reports = given.reports
         self.log = given.log
-        self.look: Look | None = None
         self.files = given.files
         self.home = given.home
         self.runner = given.runner
@@ -97,7 +114,7 @@ class Application(Adw.Application):
             programs=lambda: self.programs(),
             background=lambda work, done: self.background(work, done),
             ask=lambda text: self.ask(text),
-            parent=lambda: self.drawer,
+            parent=lambda: self.window(),
         )
         self.question_changes = QuestionChanges(given.changes, given.going_back, self)
         self.side = ConversationSide(self)
@@ -136,7 +153,7 @@ class Application(Adw.Application):
         for action in self.entry_points.actions():
             self.add_action(action)
 
-    def do_startup(self):
+    def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
@@ -149,10 +166,12 @@ class Application(Adw.Application):
         threading.Thread(target=self._listen, daemon=True).start()
         GLib.timeout_add_seconds(UPGRADE_POLL, self.upgrade_restart.check)
 
-    def do_activate(self):
+    def do_activate(self) -> None:
         self.toggle()
 
-    def do_dbus_register(self, connection, object_path):
+    def do_dbus_register(
+        self, connection: Gio.DBusConnection, object_path: str
+    ) -> bool:
         if not Adw.Application.do_dbus_register(self, connection, object_path):
             return False
         interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML).interfaces[0]
@@ -161,7 +180,9 @@ class Application(Adw.Application):
         )
         return True
 
-    def do_dbus_unregister(self, connection, object_path):
+    def do_dbus_unregister(
+        self, connection: Gio.DBusConnection, object_path: str
+    ) -> None:
         if self._admin_object:
             connection.unregister_object(self._admin_object)
             self._admin_object = 0
@@ -171,13 +192,13 @@ class Application(Adw.Application):
         """A session's Conversation on screen, with the window open."""
         if session != self.session:
             self.open_past(session)
-        if not self.open:
+        if not self.drawer_open:
             self.toggle()
 
     def toggle(self) -> None:
         if self.drawer is None:
             return
-        if self.open:
+        if self.drawer_open:
             self.close_drawer()
         else:
             self.summon()
@@ -192,7 +213,7 @@ class Application(Adw.Application):
         return self.entry_points.start_waiting()
 
     @property
-    def open(self) -> bool:
+    def drawer_open(self) -> bool:
         return self.placement.open
 
     def summon(self) -> None:
@@ -221,7 +242,7 @@ class Application(Adw.Application):
         GLib.idle_add(self.refresh)
 
     def open_page(self, url: str) -> None:
-        Gtk.UriLauncher.new(url).launch(self.drawer, None, None, None)
+        Gtk.UriLauncher.new(url).launch(self.window(), None, None, None)
 
     def choose_model(self, model: ModelRef) -> None:
         self.models = Models(default=model, fallback=self.models.fallback)
@@ -235,7 +256,7 @@ class Application(Adw.Application):
         return self._program_history
 
     def _program_changed(self, _change: ProgramChange) -> None:
-        self.drawer.refresh(restyle=True)
+        self.window().refresh(restyle=True)
 
     @property
     def session(self) -> str | None:
@@ -272,8 +293,7 @@ class Application(Adw.Application):
 
     def set_auto_mode(self, on: bool) -> None:
         self.turn_auto_mode.keep(on=on)
-        if self.drawer is not None:
-            self.drawer.refresh()
+        self.window().refresh()
         self.background(self.turn_auto_mode.free, self._freed)
         self.background(self.turn_auto_mode.restart, lambda _r: None)
 
@@ -290,7 +310,7 @@ class Application(Adw.Application):
     def back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
         self.conversation = self.history.restored(session, past)
-        self.drawer.clear()
+        self.window().clear()
         self.update_canvas()
 
     def new_conversation(self, folder: Path | None = None) -> bool:
@@ -300,9 +320,10 @@ class Application(Adw.Application):
             return False
         self.conversation = Conversation()
         self.harness.new_conversation(folder)
-        self.drawer.clear()
-        self.drawer.refresh()
-        self.drawer.entry.grab_focus()
+        window = self.window()
+        window.clear()
+        window.refresh()
+        window.entry.grab_focus()
         self.load_history()
         self.update_canvas()
         return True
@@ -320,7 +341,7 @@ class Application(Adw.Application):
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.ask(text, references)
-        self.drawer.refresh()
+        self.window().refresh()
 
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.send_now(text, references)
@@ -354,7 +375,7 @@ class Application(Adw.Application):
         self.withdraw_notification(session)
 
     def refresh(self) -> bool:
-        self.drawer.refresh()
+        self.window().refresh()
         return False
 
     def _restyle(self) -> None:

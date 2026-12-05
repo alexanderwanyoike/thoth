@@ -30,7 +30,7 @@ at a time, and every PR that moves code updates the table below.
 | The report ports | Partly: the Engine's events reach the window through the conversations module's report port, and a Program's status through the programs module's, each by the GLib adapter; the other modules have no report port yet, and the window's other hops to the main loop still call GLib directly, the Engine connection's callbacks among them |
 | Import contracts for GTK, processes, HTTP, MCP and Osiris's packages | Done, the window too; it imports nothing of Osiris's apps, setup or features: the composition root gives it Osiris's GTK helpers, terminal colours and Programs |
 | Import contracts for modules and layers | Done, for `thoth/` only: the eight modules are packages and the contracts hold them; the code moves in later |
-| Checks over every folder | Partly: ruff, ruff format, mypy and vulture over every folder; the window's old mypy errors are held by mypy-baseline |
+| Checks over every folder | Done: ruff, ruff format, mypy strict and vulture over every folder, with mypy-baseline empty |
 | Size limits | Done: complexity 10, statements 50, branches 12, arguments 5 and returns 6 over every folder |
 | No switched-off check without a reason | Done: noqaexplain in CI |
 | Code analysis: pyscn, complexipy, diff-cover, wily | Done |

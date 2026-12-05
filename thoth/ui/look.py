@@ -36,6 +36,10 @@ FALLBACK_THEME = "osiris-obsidian"
 
 
 class Look:
+    # Read from the Theme each reload, the first in the constructor.
+    theme: dict[str, Any]
+    style: InlineStyle
+
     def __init__(
         self, home: Path, changed: Callable[[], None], parts: LookParts
     ) -> None:
@@ -49,7 +53,6 @@ class Look:
             Gtk.StyleContext.add_provider_for_display(
                 display, self._provider, parts.user_sheet_priority + 1
             )
-        self.style: InlineStyle | None = None
         self.scheme: GtkSource.StyleScheme | None = None
         self._monitors = [
             self._watch(Path(engine.STATE)),

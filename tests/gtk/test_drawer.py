@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
 
+from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import Conversation
 from thoth.settings import Models
@@ -39,7 +40,8 @@ class FakeApp(Adw.Application):
         class Look:
             style = None
             scheme = None
-            theme = None
+            # A real look always holds the Theme it loaded.
+            theme = OBSIDIAN
 
         self.look = Look()
         self.asked: list[str] = []

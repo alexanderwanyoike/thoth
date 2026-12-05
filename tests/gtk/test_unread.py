@@ -126,7 +126,7 @@ def test_clicking_the_notification_brings_the_drawer_and_opens_its_conversation(
     stand_in.engine.past = [PastTurn("make it calm", "Calmer now.", GPT)]
     stand_in.placement.open = False
     stand_in.open_conversation("ses_1")
-    assert stand_in.open
+    assert stand_in.drawer_open
     assert stand_in.session == "ses_1"
     assert [turn.answer for turn in stand_in.conversation.turns] == ["Calmer now."]
     assert stand_in.unread.sessions() == frozenset()
@@ -158,7 +158,7 @@ def test_clicking_the_notification_of_the_conversation_on_screen_marks_it_read()
     stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     stand_in.open_conversation("ses_1")
-    assert stand_in.open
+    assert stand_in.drawer_open
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
 

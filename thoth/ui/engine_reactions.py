@@ -27,7 +27,6 @@ from thoth.log import HarnessLog
 from thoth.notice import notice_of
 from thoth.permissions import Asking
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.background import Background
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -38,7 +37,8 @@ class ReactionHost(Protocol):
     """What the reactions read of the application, each time, as the
     Conversation on screen and the Engine's ports change."""
 
-    drawer: Drawer | None
+    def window(self) -> Drawer: ...
+
     conversation: Conversation
     backgrounded: dict[str, Conversation]
     unread: Unread
@@ -46,10 +46,13 @@ class ReactionHost(Protocol):
     harness: Harness
     home: Path
     admin_cards: AdminCards
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
-    def open(self) -> bool: ...
+    def drawer_open(self) -> bool: ...
 
     def conversation_of(self, session: str) -> Conversation | None: ...
 
@@ -82,14 +85,14 @@ class EngineReactions:
         )
 
     def _looking_at(self, conversation: Conversation) -> bool:
-        return self._host.open and conversation is self._host.conversation
+        return self._host.drawer_open and conversation is self._host.conversation
 
     def draw(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)
         if conversation is None:
             return
         conversation.apply(change)
-        self._host.drawer.refresh()
+        self._host.window().refresh()
 
     def open_web_page(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)
@@ -99,7 +102,7 @@ class EngineReactions:
             and conversation is self._host.conversation
             and isinstance(url := change.input.get("url"), str)
         ):
-            self._host.drawer.open_page(url)
+            self._host.window().open_page(url)
 
     def mark_unread(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)
@@ -125,7 +128,7 @@ class EngineReactions:
         ):
             ran = self._host.log.ran_by_question(change.session)
             conversation.ran(ran[-1] if ran else [])
-            self._host.drawer.refresh()
+            self._host.window().refresh()
 
     def end_answer(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)

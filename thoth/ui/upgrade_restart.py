@@ -28,7 +28,7 @@ class RestartHost(Protocol):
     program_jobs: ProgramWork
 
     @property
-    def open(self) -> bool: ...
+    def drawer_open(self) -> bool: ...
 
     def quit(self) -> None: ...
 
@@ -43,7 +43,7 @@ class UpgradeRestart:
         is under way."""
         host = self._host
         in_use = (
-            host.open
+            host.drawer_open
             or host.conversation.busy
             or bool(host.backgrounded)
             or host.program_jobs.any_busy()

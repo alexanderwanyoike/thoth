@@ -21,7 +21,7 @@ THOTH = Path("/usr/share/thoth/setup-ran")
 def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNamespace:
     files = FakeFileSystem()
     app = SimpleNamespace(
-        open=False,
+        drawer_open=False,
         conversation=Conversation(),
         backgrounded={},
         program_jobs=SimpleNamespace(any_busy=lambda: False),
@@ -45,7 +45,7 @@ def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
 
 
 def test_an_upgraded_harness_waits_while_the_drawer_is_open() -> None:
-    app = harness(upgraded=True, open=True)
+    app = harness(upgraded=True, drawer_open=True)
     UpgradeRestart(app, app.upgrades).check()
     assert app.quits == 0
 
