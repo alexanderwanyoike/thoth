@@ -10,10 +10,12 @@ is all a live retint needs.
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import engine
 from gi.repository import Gdk, Gio, Gtk, GtkSource
 
+from thoth.markdown import InlineStyle
 from thoth.style import (
     HELD_CSS,
     SCHEME_FILE,
@@ -47,7 +49,7 @@ class Look:
             Gtk.StyleContext.add_provider_for_display(
                 display, self._provider, parts.user_sheet_priority + 1
             )
-        self.style = None
+        self.style: InlineStyle | None = None
         self.scheme: GtkSource.StyleScheme | None = None
         self._monitors = [
             self._watch(Path(engine.STATE)),
@@ -66,7 +68,13 @@ class Look:
         monitor.connect("changed", self._file_changed)
         return monitor
 
-    def _file_changed(self, _monitor, _file, _other, event) -> None:
+    def _file_changed(
+        self,
+        _monitor: Gio.FileMonitor,
+        _file: Gio.File,
+        _other: Gio.File | None,
+        event: Gio.FileMonitorEvent,
+    ) -> None:
         if event in (
             Gio.FileMonitorEvent.CHANGES_DONE_HINT,
             Gio.FileMonitorEvent.CREATED,
@@ -75,12 +83,13 @@ class Look:
             self.reload()
             self._changed()
 
-    def _theme(self) -> dict:
+    def _theme(self) -> dict[str, Any]:
         name = engine.current() or FALLBACK_THEME
         try:
-            return engine.load(name)
+            theme: dict[str, Any] = engine.load(name)
         except OSError, ValueError, KeyError:
-            return engine.load(FALLBACK_THEME)
+            theme = engine.load(FALLBACK_THEME)
+        return theme
 
     def _skin(self) -> str:
         try:

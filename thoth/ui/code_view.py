@@ -111,7 +111,7 @@ class CodeView(Gtk.Box):
         view.queue_resize()
         return False
 
-    def _copy_source(self, _button) -> None:
+    def _copy_source(self, _button: Gtk.Button) -> None:
         self.get_clipboard().set(self._source)
         self._copy.set_label("Copied")
         GLib.timeout_add(COPIED_MS, self._restore)

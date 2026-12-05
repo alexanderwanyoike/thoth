@@ -71,7 +71,7 @@ def changes_page(
 
     entry = Gtk.Entry(placeholder_text="Comment on the picked lines")
 
-    def commented(_entry) -> None:
+    def commented(_entry: Gtk.Entry) -> None:
         text = entry.get_text().strip()
         picked = buffer.get_selection_bounds()
         if not text or not shown:

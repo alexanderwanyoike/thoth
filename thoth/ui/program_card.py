@@ -5,7 +5,7 @@ is in osiris/programs, where it is tested. A failed build is shown here and
 goes back to the Harness only when the person asks.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from gi.repository import Gtk, Pango
 from osiris.programs.manifest import GENERIC_ICON
@@ -86,7 +86,7 @@ class ProgramCard(Gtk.Box):
             self.append(fix)
 
 
-def _children(box: Gtk.Widget):
+def _children(box: Gtk.Widget) -> Iterator[Gtk.Widget]:
     child = box.get_first_child()
     while child is not None:
         yield child

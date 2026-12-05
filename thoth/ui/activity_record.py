@@ -10,7 +10,7 @@ from thoth.ui.step_labels import exact_label, input_labels
 class ActivityRecord(Gtk.Expander):
     """Every step of an answer, folded away under it."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(visible=False)
         self.add_css_class("harness-activity")
         self._steps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)

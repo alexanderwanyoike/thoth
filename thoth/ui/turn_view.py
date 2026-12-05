@@ -10,6 +10,7 @@ from gi.repository import Gtk, GtkSource, Pango
 
 from thoth.conversations import State, Turn
 from thoth.markdown import (
+    Block,
     InlineStyle,
     parse,
     unchanged_prefix,
@@ -75,7 +76,7 @@ class TurnView(Gtk.Box):
         self.append(self.working)
         self.extras = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.append(self.extras)
-        self._blocks: list = []
+        self._blocks: list[Block] = []
         self._widgets: list[Gtk.Widget] = []
 
     def update(
