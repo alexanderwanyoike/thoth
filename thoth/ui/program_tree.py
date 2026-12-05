@@ -16,11 +16,16 @@ class ProgramTree(Gtk.ListBox):
         super().__init__(selection_mode=Gtk.SelectionMode.SINGLE)
         self.add_css_class("navigation-sidebar")
         self._open_file = open_file
+        #: A folder's rows, by the folder's row; and what a file's row opens.
+        self._inside: dict[Gtk.ListBoxRow, list[Gtk.ListBoxRow]] = {}
+        self._opens: dict[Gtk.ListBoxRow, tuple[str, Path]] = {}
         self.connect("row-activated", self._activated)
 
     def fill(self, programs: list[tuple[str, str, list[Path]]]) -> None:
         """Each Program's name, label and files, in place of what was shown."""
         self.remove_all()
+        self._inside.clear()
+        self._opens.clear()
         for name, label, files in programs:
             heading = Gtk.ListBoxRow(
                 activatable=False,
@@ -35,25 +40,33 @@ class ProgramTree(Gtk.ListBox):
         self, name: str, nodes: tuple[Node, ...], depth: int
     ) -> list[Gtk.ListBoxRow]:
         """Rows for ``nodes``, a folder's contents hidden until it opens."""
-        rows = []
+        rows: list[Gtk.ListBoxRow] = []
         for node in nodes:
             row = Gtk.ListBoxRow(child=_tree_line(node, depth), visible=depth == 0)
             self.append(row)
             rows.append(row)
             if node.folder:
-                row.inside = self._add_nodes(name, node.children, depth + 1)
+                self._inside[row] = self._add_nodes(name, node.children, depth + 1)
                 row.add_css_class("harness-tree-folder")
             else:
-                row.opens = (name, node.path)
+                self._opens[row] = (name, node.path)
         return rows
 
     def _activated(self, _tree: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
-        opens = getattr(row, "opens", None)
+        opens = self._opens.get(row)
         if opens is not None:
             self._open_file(*opens)
             return
-        inside = getattr(row, "inside", [])
-        _show_inside(inside, not (inside and inside[0].get_visible()))
+        inside = self._inside.get(row, [])
+        self._show_inside(inside, not (inside and inside[0].get_visible()))
+
+    def _show_inside(self, rows: list[Gtk.ListBoxRow], shown: bool) -> None:
+        """Open a folder to its own contents, or close it and every folder in
+        it."""
+        for row in rows:
+            row.set_visible(shown)
+            if not shown:
+                self._show_inside(self._inside.get(row, []), False)
 
 
 def _tree_line(node: Node, depth: int) -> Gtk.Widget:
@@ -68,11 +81,3 @@ def _tree_line(node: Node, depth: int) -> Gtk.Widget:
         Gtk.Label(label=node.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
     )
     return line
-
-
-def _show_inside(rows: list[Gtk.ListBoxRow], shown: bool) -> None:
-    """Open a folder to its own contents, or close it and every folder in it."""
-    for row in rows:
-        row.set_visible(shown)
-        if not shown:
-            _show_inside(getattr(row, "inside", []), False)
