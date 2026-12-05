@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 from gi.repository import Gio, GLib
 from osiris.platform import HttpError
 
-from thoth.changes import credit_shell_commits
+from thoth.changes import ProgramHistory, credit_shell_commits
 from thoth.conversations import Change, Conversation, Unread, becomes_unread
 from thoth.engine import (
     Action,
@@ -28,7 +28,6 @@ from thoth.notice import notice_of
 from thoth.permissions import Asking
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.background import Background
-from thoth.ui.program_history import ProgramHistory
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.

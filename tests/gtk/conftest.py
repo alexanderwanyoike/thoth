@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,7 @@ from gi.repository import GLib, Gtk
 if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
 
+from thoth.programs import Installed, Program
 from thoth.ui.look_parts import LookParts
 
 
@@ -29,6 +31,26 @@ def look_parts() -> LookParts:
     from thoth.bootstrap.main import osiris_look_parts
 
     return osiris_look_parts()
+
+
+def a_program(
+    name: str = "pomodoro",
+    label: str = "Pomodoro",
+    source: Path | None = None,
+    installed: Installed = Installed.NOT_INSTALLED,
+    description: str = "x",
+) -> Program:
+    """A Program in ~/Code, as the window is given it."""
+    return Program(
+        name=name,
+        label=label,
+        description=description,
+        icon_file=None,
+        icon_name="application-x-executable",
+        run=("python3", "main.py"),
+        source=source or Path("/home/tester/Code") / name,
+        installed=installed,
+    )
 
 
 def settle(until: Callable[[], bool], seconds: float = 3.0) -> bool:

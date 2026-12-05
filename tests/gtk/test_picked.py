@@ -71,13 +71,12 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
 def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
     from types import SimpleNamespace
 
-    from osiris.programs.programs import ProgramError
-
     from tests.test_harness import GPT, HOME
     from thoth.harness import Harness
+    from thoth.programs import NoSuchProgram
 
     def no_program(name: str) -> list[object]:
-        raise ProgramError(f"There is no Program called {name}")
+        raise NoSuchProgram(name)
 
     stand_in, engine = app()
     stand_in.harness = Harness(
