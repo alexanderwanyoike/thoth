@@ -94,3 +94,15 @@ def test_a_program_without_an_icon_shows_a_generic_one() -> None:
     widget, _ = card(program())
     names = [w.get_icon_name() for w in widgets(widget) if isinstance(w, Gtk.Image)]
     assert "application-x-executable" in names
+
+
+def test_a_long_name_does_not_widen_the_card() -> None:
+    """The narrow drawer is 440 px; a card wider than that clips the
+    Conversation."""
+    short, _ = card(program())
+    long_label = "Countdownforfocussessionswithbreaks between long stretches of work"
+    long, _ = card(a_program(label=long_label))
+    assert (
+        long.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+        == short.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    )
