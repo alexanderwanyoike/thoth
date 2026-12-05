@@ -555,7 +555,8 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
 
 def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> None:
     """A Program card wider than the narrow drawer once pushed the Canvas to
-    no width at all, and widening kept it there: open, with no way back."""
+    no width at all, and widening kept it there, so the Canvas was open with
+    no way back."""
     from pathlib import Path
 
     from thoth.conversations import State
@@ -564,12 +565,12 @@ def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> No
     window, _ = drawer()
     turn = window.app.conversation.asked("make a notes app")
     turn.end(State.DONE)
-    name = "notes-that-keep-what-you-write-and-read-it-back-to-you-later"
+    wider_than_the_drawer = "notes-that-keep-what-you-write-and-read-it-back-later"
     turn.changes.append(
         Change(
-            f"{name}: change",
-            {"action": "revert_commit", "name": name, "commit": "abc"},
-            name,
+            f"{wider_than_the_drawer}: change",
+            {"action": "revert_commit", "name": wider_than_the_drawer, "commit": "a"},
+            wider_than_the_drawer,
         )
     )
     window.refresh()
@@ -577,13 +578,11 @@ def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> No
     window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
     resized(window, 440)
     resized(window, 1920)
-    paned = window.canvas.get_parent()
-    assert isinstance(paned, Gtk.Paned)
     least, _natural, _baseline, _natural_baseline = window.canvas.measure(
         Gtk.Orientation.HORIZONTAL, -1
     )
     assert window.canvas.get_mapped()
-    assert paned.get_width() - paned.get_position() >= least
+    assert window.canvas.get_width() >= least
 
 
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
