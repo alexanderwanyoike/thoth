@@ -461,7 +461,7 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
 
     def narrowest(step: Step) -> int:
         record = ActivityRecord()
-        record.show([step])
+        record.show_steps([step])
         # A collapsed expander holds its child outside the widget tree.
         record.set_expanded(True)
         for expander in widgets(record):

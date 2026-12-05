@@ -156,7 +156,9 @@ def test_a_panels_tabs_are_slim_in_every_look(tmp_path: Path) -> None:
         (tmp_path / ".config/osiris/harness/skin").write_text(look)
         Look(tmp_path, lambda: None, look_parts())
         canvas = Canvas(read=lambda _p: "print(1)\n", open_in_code=lambda _f, _p: None)
-        canvas.show([(a_program("timer", "Timer", tmp_path), [Path("main.py")])])
+        canvas.show_programs(
+            [(a_program("timer", "Timer", tmp_path), [Path("main.py")])]
+        )
         window = Gtk.Window(child=canvas, default_width=1200, default_height=700)
         window.present()
         context = GLib.MainContext.default()

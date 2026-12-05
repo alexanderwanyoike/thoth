@@ -5,7 +5,7 @@ is a use case in thoth.programs, where it is tested. A failed build is shown her
 goes back to the Harness only when the person asks.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from gi.repository import Gtk, Pango
 
@@ -85,7 +85,7 @@ class ProgramCard(Gtk.Box):
             self.append(fix)
 
 
-def _children(box: Gtk.Widget):
+def _children(box: Gtk.Widget) -> Iterator[Gtk.Widget]:
     child = box.get_first_child()
     while child is not None:
         yield child

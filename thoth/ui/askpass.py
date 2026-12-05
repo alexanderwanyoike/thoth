@@ -12,6 +12,7 @@ is tested; this file only asks and draws.
 
 import os
 import sys
+from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from osiris.platform.processes import Processes
@@ -30,7 +31,13 @@ from thoth.ui.admin_presenter import admin_view
 
 
 class AdminDialog(Gtk.Window):
-    def __init__(self, request: AdminRequest, *, asker: str, on_answer):
+    def __init__(
+        self,
+        request: AdminRequest,
+        *,
+        asker: str,
+        on_answer: Callable[[str | None], None],
+    ) -> None:
         super().__init__(
             title="Administrator password", resizable=False, default_width=440
         )
@@ -53,7 +60,7 @@ class AdminDialog(Gtk.Window):
         self.set_visible(False)
         self._on_answer(password)
 
-    def _closed(self, _window) -> bool:
+    def _closed(self, _window: Gtk.Window) -> bool:
         self._answer(None)
         return False
 
@@ -96,7 +103,12 @@ def ask_person(program: str, request: AdminRequest) -> str | None:
 
     window = AdminDialog(request, asker=program, on_answer=answered)
     window.present()
-    GLib.timeout_add_seconds(ASK_TIMEOUT, lambda: window.close() or False)
+
+    def lapse() -> bool:
+        window.close()
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add_seconds(ASK_TIMEOUT, lapse)
     loop.run()
     return answers[0] if answers else None
 

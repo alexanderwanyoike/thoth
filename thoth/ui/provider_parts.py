@@ -26,6 +26,11 @@ def add_key(section: Gtk.Box, on_save: Callable[[str], None]) -> None:
     form.append(save)
     add = Gtk.Button(label="Add key", halign=Gtk.Align.START)
     add.add_css_class("flat")
-    add.connect("clicked", lambda _b: (form.set_visible(True), add.set_visible(False)))
+
+    def open_form(_button: Gtk.Button) -> None:
+        form.set_visible(True)
+        add.set_visible(False)
+
+    add.connect("clicked", open_form)
     section.append(add)
     section.append(form)

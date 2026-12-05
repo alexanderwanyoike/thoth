@@ -30,7 +30,7 @@ def canvas() -> tuple[Canvas, list[tuple[Path, Path]]]:
         read=lambda path: SOURCES[path.name],
         open_in_code=lambda folder, file: opened.append((folder, file)),
     )
-    widget.show(
+    widget.show_programs(
         [
             (program("pomodoro", "Pomodoro"), [Path("README.md"), Path("main.py")]),
             (program("notes", "Notes"), [Path("main.py")]),
@@ -71,7 +71,7 @@ def test_editing_is_handed_to_code() -> None:
 
 def test_showing_other_programs_closes_the_tabs_of_those_gone() -> None:
     widget, _ = canvas()
-    widget.show([(program("notes", "Notes"), [Path("main.py")])])
+    widget.show_programs([(program("notes", "Notes"), [Path("main.py")])])
     assert titles(widget, Kind.CODE) == ["main.py"]
     page = widget.views[Kind.CODE].get_selected_page().get_child()
     assert "Notes \u203a main.py" in texts(page)
@@ -131,7 +131,7 @@ def test_the_first_file_opens_on_its_diff_in_the_themes_code_colours() -> None:
 
 def test_showing_the_programs_again_keeps_the_changes_tab() -> None:
     widget, _ = changed()
-    widget.show([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
+    widget.show_programs([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
     assert titles(widget, Kind.CHANGES) == ["tidy main.py"]
 
 
@@ -140,9 +140,9 @@ def test_each_conversation_keeps_its_own_changes_tabs() -> None:
     when another opens, and is there again when it comes back (#220)."""
     widget, _ = changed()
     pomodoro = [(program("pomodoro", "Pomodoro"), [Path("main.py")])]
-    widget.show(pomodoro, conversation="ses_2")
+    widget.show_programs(pomodoro, conversation="ses_2")
     assert titles(widget, Kind.CHANGES) == []
-    widget.show(pomodoro, conversation=None)
+    widget.show_programs(pomodoro, conversation=None)
     assert titles(widget, Kind.CHANGES) == ["tidy main.py"]
 
 
@@ -151,8 +151,8 @@ def test_a_changes_tab_closed_stays_closed_when_its_conversation_returns() -> No
     view = widget.views[Kind.CHANGES]
     view.close_page(view.get_selected_page())
     pomodoro = [(program("pomodoro", "Pomodoro"), [Path("main.py")])]
-    widget.show(pomodoro, conversation="ses_2")
-    widget.show(pomodoro, conversation=None)
+    widget.show_programs(pomodoro, conversation="ses_2")
+    widget.show_programs(pomodoro, conversation=None)
     assert Kind.CHANGES not in [group.kind for group in widget.panels.groups]
 
 
@@ -161,10 +161,10 @@ def test_changes_read_for_a_conversation_left_meanwhile_wait_for_it() -> None:
     may have opened another Conversation by the time they come (#220)."""
     widget, _ = canvas()
     pomodoro = [(program("pomodoro", "Pomodoro"), [Path("main.py")])]
-    widget.show(pomodoro, conversation="ses_2")
+    widget.show_programs(pomodoro, conversation="ses_2")
     widget.show_changes("tidy main.py", (), lambda *_: None, conversation="ses_1")
     assert Kind.CHANGES not in [group.kind for group in widget.panels.groups]
-    widget.show(pomodoro, conversation="ses_1")
+    widget.show_programs(pomodoro, conversation="ses_1")
     assert titles(widget, Kind.CHANGES) == ["tidy main.py"]
 
 
@@ -243,7 +243,9 @@ def test_with_every_group_closed_files_opens_the_code_group_again() -> None:
 
 def nested() -> Canvas:
     widget = Canvas(read=lambda _path: "", open_in_code=lambda _f, _p: None)
-    widget.show([(program("timer", "Timer"), [Path("main.py"), Path("src/clock.py")])])
+    widget.show_programs(
+        [(program("timer", "Timer"), [Path("main.py"), Path("src/clock.py")])]
+    )
     return widget
 
 
@@ -261,6 +263,20 @@ def test_a_folders_files_show_once_the_folder_is_opened() -> None:
     widget.tree.emit("row-activated", tree_row(widget, "src"))
     assert tree_row(widget, "clock.py").get_visible()
     widget.tree.emit("row-activated", tree_row(widget, "src"))
+    assert not tree_row(widget, "clock.py").get_visible()
+
+
+def test_closing_a_folder_closes_the_folders_in_it() -> None:
+    widget = Canvas(read=lambda _path: "", open_in_code=lambda _f, _p: None)
+    widget.show_programs([(program("timer", "Timer"), [Path("src/parts/clock.py")])])
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+    widget.tree.emit("row-activated", tree_row(widget, "parts"))
+    assert tree_row(widget, "clock.py").get_visible()
+
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+
+    assert tree_row(widget, "parts").get_visible()
     assert not tree_row(widget, "clock.py").get_visible()
 
 
@@ -332,7 +348,7 @@ def with_terminals() -> tuple[Canvas, list[FakeTerminal]]:
         open_in_code=lambda _f, _p: None,
         tools=CanvasTools(terminal=terminal),
     )
-    widget.show([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
+    widget.show_programs([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
     return widget, made
 
 
@@ -504,7 +520,7 @@ def test_stacked_panels_share_their_column_evenly() -> None:
             page=lambda at, on_title: made.append(FakePage(at, on_title)) or made[-1],
         ),
     )
-    widget.show([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
+    widget.show_programs([(program("pomodoro", "Pomodoro"), [Path("main.py")])])
     widget.show_changes("tidy", (), on_comment=lambda *_: None)
     widget.open_terminal()
     widget.open_page("")

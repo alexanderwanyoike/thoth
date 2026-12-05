@@ -10,7 +10,7 @@ from thoth.ui.step_labels import exact_label, input_labels
 class ActivityRecord(Gtk.Expander):
     """Every step of an answer, folded away under it."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(visible=False)
         self.add_css_class("harness-activity")
         self._steps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -18,7 +18,7 @@ class ActivityRecord(Gtk.Expander):
         #: Each step drawn so far, and its row.
         self._rows: list[tuple[Step, Gtk.Expander]] = []
 
-    def show(self, steps: list[Step]) -> None:
+    def show_steps(self, steps: list[Step]) -> None:
         """New steps are added; a step whose result has since come is redrawn."""
         for index, step in enumerate(steps):
             if index == len(self._rows):

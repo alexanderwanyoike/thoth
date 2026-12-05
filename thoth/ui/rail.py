@@ -90,7 +90,9 @@ class Rail(Gtk.Widget):
         index = int((y - start) // pitch)
         return index if 0 <= index < len(self._marks) else None
 
-    def pointed(self, _controller, _x: float, y: float) -> None:
+    def pointed(
+        self, _controller: Gtk.EventControllerMotion, _x: float, y: float
+    ) -> None:
         index = self._at(y)
         if index is None:
             self._left()
@@ -116,12 +118,17 @@ class Rail(Gtk.Widget):
                 mark.remove_css_class(f"near-{step}")
         self.card.popdown()
 
-    def do_measure(self, orientation, _for_size):
+    # orientation is as wide as the stubs' parameter, which also takes names.
+    def do_measure(
+        self,
+        orientation: Gtk.Orientation | str,
+        _for_size: int,
+    ) -> tuple[int, int, int, int]:
         if orientation == Gtk.Orientation.HORIZONTAL:
             return WIDTH, WIDTH, -1, -1
         return 0, 0, -1, -1
 
-    def do_size_allocate(self, width, height, _baseline):
+    def do_size_allocate(self, width: int, height: int, _baseline: int) -> None:
         start, pitch = column(len(self._marks), height)
         for index, mark in enumerate(self._marks):
             down = Graphene.Point().init(0, start + index * pitch)
@@ -130,7 +137,7 @@ class Rail(Gtk.Widget):
             )
         self.card.present()
 
-    def do_dispose(self):
+    def do_dispose(self) -> None:
         for mark in self._marks:
             mark.unparent()
         self._marks = []

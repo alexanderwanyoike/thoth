@@ -171,7 +171,7 @@ class ConversationPanel(Gtk.Box):
     def show_no_context(self) -> None:
         _clear(self._context)
         self.cards["Context"].summary.set_text("Nothing asked")
-        self.ring.show(0, 0)
+        self.ring.show_use(0, 0)
         none = Gtk.Label(label="Nothing asked yet.", xalign=0)
         none.add_css_class("harness-meta")
         self._context.append(none)
@@ -179,7 +179,7 @@ class ConversationPanel(Gtk.Box):
     def show_context(self, shared: list[Slice], used: int, window: int) -> None:
         _clear(self._context)
         self.cards["Context"].summary.set_text(f"{_share(used, window)} used")
-        self.ring.show(used, window)
+        self.ring.show_use(used, window)
         total = Gtk.Label(label=f"{used:,} of {window:,} tokens", xalign=0)
         total.add_css_class("harness-context-total")
         self._context.append(total)

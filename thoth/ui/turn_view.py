@@ -10,6 +10,7 @@ from gi.repository import Gtk, GtkSource, Pango
 
 from thoth.conversations import State, Turn
 from thoth.markdown import (
+    Block,
     InlineStyle,
     parse,
     unchanged_prefix,
@@ -75,7 +76,7 @@ class TurnView(Gtk.Box):
         self.append(self.working)
         self.extras = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.append(self.extras)
-        self._blocks: list = []
+        self._blocks: list[Block] = []
         self._widgets: list[Gtk.Widget] = []
 
     def update(
@@ -138,9 +139,9 @@ class TurnView(Gtk.Box):
         self._pencil.set_visible(
             self._choices.edit is not None and self._choices.may_go_back(turn)
         )
-        self.record.show(turn.steps)
+        self.record.show_steps(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):
-            self.working.show(turn.doing)
+            self.working.show_doing(turn.doing)
         else:
             self.working.stop()
         for widget in [*self._cards(turn), *self._endings(turn)]:

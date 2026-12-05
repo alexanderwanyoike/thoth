@@ -87,7 +87,7 @@ class Canvas(Gtk.Box):
         self.append(self._tiles)
         self._tile()
 
-    def show(
+    def show_programs(
         self,
         programs: list[tuple[Program, list[Path]]],
         conversation: str | None = None,
@@ -268,7 +268,7 @@ class Canvas(Gtk.Box):
         """A tab chosen on screen is the group's selected one, and current."""
         self._focus = kind
         page = view.get_selected_page()
-        tab = self._tab_of(page)
+        tab = None if page is None else self._tab_of(page)
         if tab is not None:
             self.panels.open(tab)
 
@@ -350,7 +350,7 @@ class Canvas(Gtk.Box):
             vexpand=True,
         )
 
-        def sized(_paned, _spec) -> None:
+        def sized(_paned: Gtk.Paned, _spec: object) -> None:
             room = paned.get_property("max-position")
             if room > 0:
                 paned.set_position(round(room * share))

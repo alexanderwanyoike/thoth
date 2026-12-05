@@ -1,6 +1,8 @@
 """The drawer's left edge, which resizes it: the drawer is anchored to the
 screen's right edge, and the window manager does the dragging."""
 
+from typing import cast
+
 from gi.repository import Gdk, Graphene, Gtk
 
 
@@ -21,7 +23,8 @@ class ResizeEdge(Gtk.Box):
         found, point = self.compute_point(self._window, Graphene.Point().init(x, y))
         if not found:
             return
-        surface.begin_resize(
+        # A window's surface is a toplevel, which GDK types only as a Surface.
+        cast(Gdk.Toplevel, surface).begin_resize(
             Gdk.SurfaceEdge.WEST,
             gesture.get_current_event_device(),
             gesture.get_current_button(),

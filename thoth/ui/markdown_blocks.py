@@ -79,7 +79,9 @@ def _rule() -> Gtk.Widget:
     return rule
 
 
-def block_widget(block, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
+def block_widget(block: object, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
+    """A kind of block this window does not know yet is shown as its text."""
+    widget: Gtk.Widget
     match block:
         case Heading():
             widget = _markup_label(

@@ -62,14 +62,16 @@ def changes_page(
             count = Gtk.Label(label=text)
             count.add_css_class(kind)
             line.append(count)
-        row = Gtk.ListBoxRow(child=line)
-        row.change = change
-        listing.append(row)
-    listing.connect("row-activated", lambda _l, row: show(row.change))
+        listing.append(Gtk.ListBoxRow(child=line))
+    # A file's row is at the file's place in the list.
+    listing.connect(
+        "row-activated",
+        lambda _l, row: show(files[row.get_index()]),
+    )
 
     entry = Gtk.Entry(placeholder_text="Comment on the picked lines")
 
-    def commented(_entry) -> None:
+    def commented(_entry: Gtk.Entry) -> None:
         text = entry.get_text().strip()
         picked = buffer.get_selection_bounds()
         if not text or not shown:

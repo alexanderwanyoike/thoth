@@ -49,7 +49,13 @@ class Terminal(Vte.Terminal):
             self._spawned,
         )
 
-    def _spawned(self, _terminal, pid: int, error, *_data) -> None:
+    def _spawned(
+        self,
+        _terminal: Vte.Terminal,
+        pid: int,
+        error: GLib.Error | None,
+        *_data: object,
+    ) -> None:
         if error is None:
             self.pid = pid
 

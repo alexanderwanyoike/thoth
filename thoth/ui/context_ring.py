@@ -17,7 +17,7 @@ LINE = 3
 
 
 class ContextRing(Gtk.DrawingArea):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             content_width=SIZE, content_height=SIZE, valign=Gtk.Align.CENTER
         )
@@ -33,7 +33,7 @@ class ContextRing(Gtk.DrawingArea):
         self._colours = colours
         self._recolour()
 
-    def show(self, used: int, window: int) -> None:
+    def show_use(self, used: int, window: int) -> None:
         self.share, self._alarm = filled(used, window), alarm(used, window)
         self._recolour()
 
@@ -42,7 +42,13 @@ class ContextRing(Gtk.DrawingArea):
             self.colour = self._colours.at(self._alarm)
         self.queue_draw()
 
-    def _draw(self, _area, cr, width: int, height: int) -> None:
+    def _draw(
+        self,
+        _area: Gtk.DrawingArea,
+        cr: cairo.Context[cairo.Surface],
+        width: int,
+        height: int,
+    ) -> None:
         if self._colours is None or self.colour is None:
             return
         radius = (min(width, height) - LINE) / 2
@@ -58,7 +64,7 @@ class ContextRing(Gtk.DrawingArea):
             cr.stroke()
 
 
-def _source(cr, colour: str) -> None:
+def _source(cr: cairo.Context[cairo.Surface], colour: str) -> None:
     rgba = Gdk.RGBA()
     rgba.parse(colour)
     cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, rgba.alpha)
