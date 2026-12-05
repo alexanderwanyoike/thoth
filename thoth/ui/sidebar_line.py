@@ -5,7 +5,7 @@ from gi.repository import Gtk, Pango
 
 class SidebarLine(Gtk.ListBoxRow):
     """``action`` is a session to open, "new", or None for a Project's line;
-    what else the line shows is appended to ``line``."""
+    what else the line shows is appended to ``box``."""
 
     def __init__(
         self, text: str, *, icon: str | None, action: str | None, indent: int
