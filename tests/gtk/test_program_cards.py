@@ -126,3 +126,13 @@ def test_install_and_fix_read_only_their_own_program(
     program_cards.fix_program("pomodoro")
     assert [dialog.get_heading() for dialog in shown] == ["Install Pomodoro?"]
     assert jobs.fixed == [("pomodoro", "Pomodoro")]
+
+
+def test_a_long_name_no_longer_in_code_does_not_widen_the_conversation() -> None:
+    program_cards, _ = cards()
+    short = program_cards.card("timer")
+    long = program_cards.card("countdown-for-focus-sessions-with-breaks-between")
+    assert (
+        long.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+        == short.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    )
