@@ -13,6 +13,10 @@ class Background(Protocol):
         ...
 
 
+#: Call back after some seconds, on the main loop.
+type Later = Callable[[int, Callable[[], None]], None]
+
+
 def off_main_loop[T](
     work: Callable[[], T],
     done: Callable[[T], None],

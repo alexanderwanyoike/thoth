@@ -7,6 +7,7 @@ from pathlib import Path
 from gi.repository import Adw, Gtk
 
 from thoth.saved_rules import SavedRule
+from thoth.ui.background import Background
 
 
 class AllowedTab(Gtk.Box):
@@ -15,8 +16,8 @@ class AllowedTab(Gtk.Box):
         read: Callable[[], list[SavedRule]],
         remove: Callable[[SavedRule], None],
         project_name: Callable[[Path], str],
-        background,
-    ):
+        background: Background,
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-allowed")
         self._read, self._remove = read, remove

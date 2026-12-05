@@ -21,6 +21,15 @@ if TYPE_CHECKING:
     from thoth.ui.app import Application
 
 
+def _later(seconds: int, then: Callable[[], None]) -> None:
+    def once() -> bool:
+        then()
+        # GLib.SOURCE_REMOVE: the timer runs once.
+        return False
+
+    GLib.timeout_add_seconds(seconds, once)
+
+
 def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widget:
     # A button takes an icon or a label, not both; ButtonContent holds both.
     back = Gtk.Button(
@@ -33,9 +42,7 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
         app.accounts,
         background=app.background,
         open_page=app.open_page,
-        later=lambda seconds, then: GLib.timeout_add_seconds(
-            seconds, lambda: then() or False
-        ),
+        later=_later,
         choices=SettingChoices(
             default_model=app.models.default,
             on_default_model=app.choose_model,
@@ -56,9 +63,7 @@ def settings_page(app: Application, *, on_back: Callable[[], None]) -> Gtk.Widge
         app.connector_jobs,
         states=app.settings_data.connector_states,
         background=app.background,
-        later=lambda seconds, then: GLib.timeout_add_seconds(
-            seconds, lambda: then() or False
-        ),
+        later=_later,
         sign_in=ConnectorSignIn(
             begin=app.accounts.connector_sign_in,
             state=lambda attempt: app.accounts.sign_in_state(

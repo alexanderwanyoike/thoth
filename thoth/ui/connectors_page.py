@@ -11,6 +11,7 @@ from gi.repository import Adw, Gtk, Pango
 
 from thoth.accounts import SignIn, SignInState
 from thoth.connectors import Connector, State
+from thoth.ui.background import Background, Later
 from thoth.ui.config_not_kept import NOT_KEPT
 from thoth.ui.connector_row import ConnectorRow
 from thoth.ui.connector_sign_in import ConnectorSignIn
@@ -33,10 +34,10 @@ class ConnectorsPage(Gtk.Box):
         self,
         store: ConnectorStore,
         states: Callable[[], dict[str, State]],
-        background,
-        later: Callable[[int, Callable[[], None]], None] = lambda _s, _t: None,
+        background: Background,
+        later: Later = lambda _s, _t: None,
         sign_in: ConnectorSignIn | None = None,
-    ):
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-connectors")
         self._store = store
