@@ -54,6 +54,9 @@ class Osiris:
     def label(self, name: str) -> str:
         return self._known(name).manifest.label
 
+    def manifest(self, name: str) -> Manifest:
+        return self._known(name).manifest
+
     def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]:
         self._known(name)
         return [("c1", f"since {since.date()}")]
@@ -124,3 +127,16 @@ def test_commits_are_read_since_a_time() -> None:
 def test_a_folder_gone_or_never_a_program_has_no_commits(fails: Exception) -> None:
     """Crediting shell commits reads every folder a question touched (#219)."""
     assert OsirisPrograms(Osiris(fails=fails)).commits_since("x", SINCE) == []
+
+
+def test_one_programs_label_is_read_from_its_own_manifest() -> None:
+    """Not from a listing of all, which one broken manifest elsewhere stops."""
+    timer = OsirisProgram(manifest("timer"), CODE / "timer", "h1", None)
+    catalog = OsirisPrograms(Osiris(timer, fails=None))
+
+    assert catalog.label_of("timer") == "Timer"
+
+
+def test_a_folder_that_is_no_program_has_no_label_of_its_own() -> None:
+    with pytest.raises(NoSuchProgram):
+        OsirisPrograms(Osiris()).label_of("notes")
