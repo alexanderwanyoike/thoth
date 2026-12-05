@@ -9,9 +9,10 @@ tested.
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Gtk, Pango
+from gi.repository import Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
+from thoth.ui.sidebar_line import SidebarLine
 
 #: How far a Conversation is set in under its Project.
 INDENT = 26
@@ -59,7 +60,7 @@ class Sidebar(Gtk.Box):
                 start.connect(
                     "clicked", lambda _b, f=project.folder: self._on_new_in(f)
                 )
-                row.get_child().append(start)
+                row.box.append(start)
                 for conversation in project.conversations:
                     self._conversation(conversation, indent=INDENT)
         if view.loose:
@@ -69,21 +70,8 @@ class Sidebar(Gtk.Box):
 
     def _row(
         self, text: str, *, icon: str | None, action: str | None, indent: int = 0
-    ) -> Gtk.ListBoxRow:
-        box = Gtk.Box(spacing=8, margin_start=indent)
-        if icon:
-            box.append(Gtk.Image(icon_name=icon))
-        box.append(
-            Gtk.Label(
-                label=text, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
-            )
-        )
-        row = Gtk.ListBoxRow(
-            child=box,
-            selectable=action not in (None, "new"),
-            activatable=action is not None,
-        )
-        row.action = action
+    ) -> SidebarLine:
+        row = SidebarLine(text, icon=icon, action=action, indent=indent)
         self.list.append(row)
         return row
 
@@ -91,7 +79,6 @@ class Sidebar(Gtk.Box):
         label = Gtk.Label(label=text, xalign=0)
         label.add_css_class("harness-meta")
         row = Gtk.ListBoxRow(child=label, selectable=False, activatable=False)
-        row.action = None
         row.add_css_class("harness-sidebar-heading")
         self.list.append(row)
 
@@ -100,12 +87,12 @@ class Sidebar(Gtk.Box):
         row = self._row(title, icon=None, action=session, indent=indent)
         status = conversation.status
         if conversation.unread:
-            row.get_child().get_first_child().add_css_class("harness-unread")
+            row.title.add_css_class("harness-unread")
         if status is not None:
             shown = Gtk.Label(label=status.value, valign=Gtk.Align.CENTER)
             shown.add_css_class("harness-status")
             shown.add_css_class(status.name.lower())
-            row.get_child().append(shown)
+            row.box.append(shown)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, act in (
             ("Archive", lambda: self._on_archive(session)),
@@ -121,11 +108,13 @@ class Sidebar(Gtk.Box):
             popover=Gtk.Popover(child=actions),
         )
         more.add_css_class("flat")
-        row.get_child().append(more)
+        row.box.append(more)
         if conversation.current:
             self.list.select_row(row)
 
-    def _activated(self, _list, row) -> None:
+    def _activated(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        if not isinstance(row, SidebarLine):
+            return
         if row.action == "new":
             self._on_new()
         elif row.action is not None:

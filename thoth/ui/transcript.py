@@ -83,7 +83,10 @@ class Transcript(Gtk.Overlay):
         """Where each question starts in the scrolled Conversation."""
         # Measured from the content the viewport scrolls, not the viewport,
         # which would give where each is on screen.
-        content = self.scroller.get_child().get_child()
+        viewport = self.scroller.get_child()
+        assert isinstance(viewport, Gtk.Viewport)
+        content = viewport.get_child()
+        assert content is not None
         return [
             view.compute_point(content, Graphene.Point())[1].y for view in self.views
         ]
