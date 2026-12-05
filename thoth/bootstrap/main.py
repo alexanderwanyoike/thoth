@@ -62,6 +62,7 @@ from thoth.permissions import (
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
+from thoth.programs.adapters.osiris_programs import OsirisPrograms
 from thoth.settings import load_models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
@@ -164,6 +165,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
+    catalog = OsirisPrograms(programs)
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
@@ -197,6 +199,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
+        programs=catalog,
+        program_history=catalog,
         changes=ShowChanges(programs),
         going_back=GoBack(the_harness, log),
         program_reports=program_reports,
