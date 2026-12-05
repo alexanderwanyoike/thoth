@@ -30,6 +30,10 @@ class ProgramCatalog(Protocol):
         none."""
         ...
 
+    def label_of(self, name: str) -> str:
+        """Its label, from its own manifest; NoSuchProgram if it is none."""
+        ...
+
 
 class Launcher(Protocol):
     def launch(self, argv: list[str], folder: Path) -> None:

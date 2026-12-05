@@ -55,6 +55,12 @@ class OsirisPrograms:
         except ProgramError as error:
             raise NoSuchProgram(name) from error
 
+    def label_of(self, name: str) -> str:
+        try:
+            return self._programs.manifest(name).label
+        except ProgramError as error:
+            raise NoSuchProgram(name) from error
+
     def label(self, name: str) -> str:
         """The folder's name when it is no Program."""
         try:
