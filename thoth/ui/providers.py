@@ -170,13 +170,13 @@ class ProvidersPage(Gtk.Box):
         for name, section in self._others:
             section.set_visible(bool(query) and query in name)
 
-    def _sign_in_button(self, provider: str, label: str, method: str) -> Gtk.Widget:
+    def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
         button.add_css_class("harness-sign-in")
         button.connect(
             "clicked",
             lambda _b: self._background(
-                lambda: self._accounts.start_sign_in(provider, method),
+                lambda: self._accounts.start_sign_in(provider, method_id),
                 self._signing_in,
             ),
         )
