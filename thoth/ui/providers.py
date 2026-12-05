@@ -42,15 +42,6 @@ def _featured_first(providers: list[Provider]) -> list[Provider]:
     return sorted(providers, key=lambda p: rank.get(p.id, len(FEATURED)))
 
 
-def _sign_in_pages(provider: Provider) -> list[tuple[str, str]]:
-    """The label and id of each sign-in page a Provider offers."""
-    return [
-        (m.label, m.id)
-        for m in provider.methods
-        if m.kind == "oauth" and m.id is not None
-    ]
-
-
 _AS_THEY_ARE = SettingChoices()
 
 
@@ -157,12 +148,12 @@ class ProvidersPage(Gtk.Box):
         section.append(row)
         if provider.connected:
             row.append(connected_chip())
-            pages = _sign_in_pages(provider)
+            pages = provider.sign_in_pages()
             if pages:
-                row.append(self._sign_in_again_button(provider.id, pages[0][1]))
+                row.append(self._sign_in_again_button(provider.id, pages[0].method))
             return section
-        for label, method_id in _sign_in_pages(provider):
-            section.append(self._sign_in_button(provider.id, label, method_id))
+        for page in provider.sign_in_pages():
+            section.append(self._sign_in_button(provider.id, page.label, page.method))
         if any(m.kind == "key" for m in provider.methods):
             add_key(
                 section,
