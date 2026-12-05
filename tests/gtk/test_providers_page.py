@@ -255,3 +255,26 @@ def test_an_oauth_method_with_no_id_shows_no_sign_in_button() -> None:
     page = ProvidersPage(accounts, background=now)
     labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
     assert "Sign in somewhere" not in labels
+
+
+def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> None:
+    """opencode keeps a sign-in that has expired, so the Provider still shows
+    as connected; signing in again stores a new one and uses it."""
+    accounts = FakeAccounts(listed=[Provider("openai", "OpenAI", (CHATGPT,), True)])
+    opened: list[str] = []
+    page = ProvidersPage(
+        accounts, background=now, open_page=opened.append, later=lambda _s, then: then()
+    )
+    find(page, Gtk.Button, "Sign in again").emit("clicked")
+    assert accounts.started == [("openai", "chatgpt-token-sharing")]
+    assert opened == ["https://auth.example.org/x"]
+    assert "Connected" in texts(page)
+
+
+def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:
+    accounts = FakeAccounts(
+        listed=[Provider("opencode-go", "OpenCode Go", (KEY,), True)]
+    )
+    page = ProvidersPage(accounts, background=now)
+    labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
+    assert "Sign in again" not in labels
