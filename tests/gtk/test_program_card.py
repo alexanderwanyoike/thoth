@@ -99,6 +99,6 @@ def test_a_program_without_an_icon_shows_a_generic_one() -> None:
 
 def test_a_long_name_fits_the_narrow_drawer() -> None:
     """A card wider than the narrow drawer clips the Conversation."""
-    long_label = "Countdownforfocussessionswithbreaks between long stretches of work"
+    long_label = "Countdownforfocussessionswithbreaksbetweenlongstretchesofwork"
     long, _ = card(a_program(label=long_label))
     assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH

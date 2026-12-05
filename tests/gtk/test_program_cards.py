@@ -131,5 +131,7 @@ def test_install_and_fix_read_only_their_own_program(
 
 def test_a_long_name_no_longer_in_code_fits_the_narrow_drawer() -> None:
     program_cards, _ = cards()
-    long = program_cards.card("countdown-for-focus-sessions-with-breaks-between")
+    long = program_cards.card(
+        "countdownforfocussessionswithbreaksbetweenlongstretchesofworkandrest"
+    )
     assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH
