@@ -110,7 +110,7 @@ class Application(Adw.Application):
             programs=lambda: self.programs(),
             background=lambda work, done: self.background(work, done),
             ask=lambda text: self.ask(text),
-            parent=lambda: self.drawer,
+            parent=lambda: self.window(),
         )
         self.question_changes = QuestionChanges(given.changes, given.going_back, self)
         self.side = ConversationSide(self)
@@ -234,7 +234,7 @@ class Application(Adw.Application):
         GLib.idle_add(self.refresh)
 
     def open_page(self, url: str) -> None:
-        Gtk.UriLauncher.new(url).launch(self.drawer, None, None, None)
+        Gtk.UriLauncher.new(url).launch(self.window(), None, None, None)
 
     def choose_model(self, model: ModelRef) -> None:
         self.models = Models(default=model, fallback=self.models.fallback)
@@ -245,7 +245,7 @@ class Application(Adw.Application):
         return Programs(self.files, self.runner, self.home)
 
     def _program_changed(self, _change: ProgramChange) -> None:
-        self.drawer.refresh(restyle=True)
+        self.window().refresh(restyle=True)
 
     @property
     def session(self) -> str | None:
@@ -300,7 +300,7 @@ class Application(Adw.Application):
     def back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
         self.conversation = self.history.restored(session, past)
-        self.drawer.clear()
+        self.window().clear()
         self.update_canvas()
 
     def new_conversation(self, folder: Path | None = None) -> bool:
@@ -310,9 +310,10 @@ class Application(Adw.Application):
             return False
         self.conversation = Conversation()
         self.harness.new_conversation(folder)
-        self.drawer.clear()
-        self.drawer.refresh()
-        self.drawer.entry.grab_focus()
+        window = self.window()
+        window.clear()
+        window.refresh()
+        window.entry.grab_focus()
         self.load_history()
         self.update_canvas()
         return True
@@ -330,7 +331,7 @@ class Application(Adw.Application):
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.ask(text, references)
-        self.drawer.refresh()
+        self.window().refresh()
 
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.send_now(text, references)
@@ -364,7 +365,7 @@ class Application(Adw.Application):
         self.withdraw_notification(session)
 
     def refresh(self) -> bool:
-        self.drawer.refresh()
+        self.window().refresh()
         return False
 
     def _restyle(self) -> None:

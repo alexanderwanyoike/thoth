@@ -12,18 +12,9 @@ thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or mo
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/drawer.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
-thoth/ui/app.py:0: error: Argument "parent" to "ProgramCards" has incompatible type "Callable[[], Drawer | None]"; expected "Callable[[], Widget]"  [arg-type]
-thoth/ui/app.py:0: error: Incompatible return value type (got "Drawer | None", expected "Widget")  [return-value]
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/app.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/app.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/app.py:0: error: Function is missing a type annotation  [no-untyped-def]
 thoth/ui/app.py:0: error: Function is missing a type annotation  [no-untyped-def]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "clear"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "clear"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "entry"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
-thoth/ui/app.py:0: error: Item "None" of "Drawer | None" has no attribute "refresh"  [union-attr]
