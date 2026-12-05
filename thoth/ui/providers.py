@@ -148,6 +148,11 @@ class ProvidersPage(Gtk.Box):
         section.append(row)
         if provider.connected:
             row.append(connected_chip())
+            ids = [
+                m.id for m in provider.methods if m.kind == "oauth" and m.id is not None
+            ]
+            if ids:
+                row.append(self._sign_in_again_button(provider.id, ids[0]))
             return section
         for method in provider.methods:
             if method.kind == "oauth" and method.id is not None:
@@ -173,6 +178,18 @@ class ProvidersPage(Gtk.Box):
     def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
         button.add_css_class("harness-sign-in")
+        button.connect(
+            "clicked",
+            lambda _b: self._background(
+                lambda: self._accounts.start_sign_in(provider, method_id),
+                self._signing_in,
+            ),
+        )
+        return button
+
+    def _sign_in_again_button(self, provider: str, method_id: str) -> Gtk.Widget:
+        button = Gtk.Button(label="Sign in again", valign=Gtk.Align.CENTER)
+        button.add_css_class("flat")
         button.connect(
             "clicked",
             lambda _b: self._background(
