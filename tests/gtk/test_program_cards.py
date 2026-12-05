@@ -94,3 +94,32 @@ def test_a_stale_install_for_a_program_gone_from_code_asks_nothing(
     program_cards, _ = cards()
     program_cards.install_program("timer")
     assert shown == []
+
+
+def test_install_and_fix_read_only_their_own_program(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Program elsewhere in ~/Code with a broken manifest stops a listing
+    of all; Install and Fix of this one go on."""
+    shown: list[Adw.AlertDialog] = []
+    monkeypatch.setattr(
+        Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+    )
+    jobs = SimpleNamespace(fixed=[], state=lambda _name: ProgramState())
+    jobs.fix = lambda name, label: jobs.fixed.append((name, label))
+
+    def broken() -> list[object]:
+        raise RuntimeError("another Program's manifest does not parse")
+
+    catalog = SimpleNamespace(programs=broken, label_of=lambda _name: "Pomodoro")
+    program_cards = ProgramCards(
+        jobs,
+        programs=lambda: catalog,
+        background=lambda work, done: done(work()),
+        ask=lambda _request: None,
+        parent=Gtk.Box,
+    )
+    program_cards.install_program("pomodoro")
+    program_cards.fix_program("pomodoro")
+    assert [dialog.get_heading() for dialog in shown] == ["Install Pomodoro?"]
+    assert jobs.fixed == [("pomodoro", "Pomodoro")]
