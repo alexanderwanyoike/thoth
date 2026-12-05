@@ -215,9 +215,8 @@ and the agent loop are rented from an **Engine**, opencode first.
   (OpenCode Go). A connected Provider with a sign-in page also offers "Sign in
   again". opencode keeps a sign-in that has expired, so the Provider still
   shows as connected. The Providers page is also where the **Default model**
-  is chosen, from the
-  models the connected accounts can reach. The choice is plain text the
-  person can edit:
+  is chosen, from the models the connected accounts can reach. The choice is
+  plain text the person can edit:
 
   ```
   ~/.config/osiris/harness/models
