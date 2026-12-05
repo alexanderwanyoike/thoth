@@ -1,6 +1,7 @@
 """The past Conversations the sidebar lists: loading them, opening one,
 archiving and deleting, and bringing back the cards one still waits on."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -10,7 +11,6 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Requests
 from thoth.status import Status, status_of
-from thoth.ui.background import Background
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
@@ -32,7 +32,10 @@ class HistoryHost(Protocol):
     log: HarnessLog
     requests: Requests
     hearing: Hears
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
     def session(self) -> str | None: ...

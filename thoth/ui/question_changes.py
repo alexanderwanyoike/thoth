@@ -1,12 +1,12 @@
 """What a question changed, on the Canvas, and going back to before it."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, Turn
 from thoth.engine import PastTurn
 from thoth.programs import ChangesRead, WentBack
 from thoth.review import comment
-from thoth.ui.background import Background
 from thoth.ui.changes_presenter import (
     changes_note,
     going_back_view,
@@ -26,7 +26,10 @@ class ChangesHost(Protocol):
     each time, as the Conversation on screen changes."""
 
     conversation: Conversation
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
     def session(self) -> str | None: ...

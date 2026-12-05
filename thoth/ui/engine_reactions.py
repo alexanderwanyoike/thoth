@@ -27,7 +27,6 @@ from thoth.log import HarnessLog
 from thoth.notice import notice_of
 from thoth.permissions import Asking
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.background import Background
 from thoth.ui.program_history import ProgramHistory
 
 if TYPE_CHECKING:
@@ -47,7 +46,10 @@ class ReactionHost(Protocol):
     harness: Harness
     home: Path
     admin_cards: AdminCards
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
     def drawer_open(self) -> bool: ...

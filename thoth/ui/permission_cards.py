@@ -2,6 +2,7 @@
 card every time it is drawn, so what is typed in it survives a redraw; the
 answer reaches the Engine off the main loop."""
 
+from collections.abc import Callable
 from typing import Protocol
 
 from gi.repository import Gtk
@@ -11,7 +12,6 @@ from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking, Decision, PermissionJobs
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
-from thoth.ui.background import Background
 from thoth.ui.form_card import FormCard
 from thoth.ui.subscriptions import Subscriptions
 
@@ -19,7 +19,10 @@ from thoth.ui.subscriptions import Subscriptions
 class PermissionHost(Protocol):
     """What the approval and form cards read of the application, each time."""
 
-    background: Background
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
+
     reports: Subscriptions[Change]
 
     def load_history(self) -> None: ...

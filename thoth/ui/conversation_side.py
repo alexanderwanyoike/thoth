@@ -2,6 +2,7 @@
 changes, connectors and context window, and the Canvas of its Programs.
 What needs the Engine or git is gathered off the main loop."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -18,7 +19,6 @@ from thoth.log import HarnessLog
 from thoth.settings import Models
 from thoth.titles import title_of
 from thoth.tools import Servers
-from thoth.ui.background import Background
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.tool_work import ConnectorWork
 from thoth.where import branch, project_name
@@ -49,7 +49,10 @@ class SideHost(Protocol):
     runner: CommandRunner
     log: HarnessLog
     question_changes: QuestionChanges
-    background: Background
+
+    def background[T](
+        self, work: Callable[[], T], done: Callable[[T], None]
+    ) -> None: ...
 
     @property
     def session(self) -> str | None: ...

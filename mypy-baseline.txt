@@ -37,25 +37,17 @@ thoth/ui/drawer.py:0: error: Item "None" of "Look | None" has no attribute "sche
 thoth/ui/drawer.py:0: error: Item "None" of "Look | None" has no attribute "style"  [union-attr]
 thoth/ui/drawer.py:0: error: Argument 3 to "draw" of "Transcript" has incompatible type "InlineStyle | Any | None"; expected "InlineStyle"  [arg-type]
 thoth/ui/drawer.py:0: error: Item "None" of "Look | None" has no attribute "scheme"  [union-attr]
-thoth/ui/app.py:0: error: Argument 2 to "PermissionCards" has incompatible type "Application"; expected "PermissionHost"  [arg-type]
-thoth/ui/app.py:0: note: Protocol member PermissionHost.background expected settable variable, got read-only attribute
 thoth/ui/app.py:0: error: Argument "parent" to "ProgramCards" has incompatible type "Callable[[], Drawer | None]"; expected "Callable[[], Widget]"  [arg-type]
 thoth/ui/app.py:0: error: Incompatible return value type (got "Drawer | None", expected "Widget")  [return-value]
-thoth/ui/app.py:0: error: Argument 3 to "QuestionChanges" has incompatible type "Application"; expected "ChangesHost"  [arg-type]
-thoth/ui/app.py:0: note: Protocol member ChangesHost.background expected settable variable, got read-only attribute
 thoth/ui/app.py:0: error: Argument 1 to "ConversationSide" has incompatible type "Application"; expected "SideHost"  [arg-type]
 thoth/ui/app.py:0: error: Argument 1 to "PickerOffers" has incompatible type "Application"; expected "OffersHost"  [arg-type]
 thoth/ui/app.py:0: note: "Application" is missing following "OffersHost" protocol members:
 thoth/ui/app.py:0: note: servers, skills
-thoth/ui/app.py:0: note: Protocol member OffersHost.background expected settable variable, got read-only attribute
 thoth/ui/app.py:0: error: Argument 1 to "SettingsData" has incompatible type "Application"; expected "SettingsHost"  [arg-type]
 thoth/ui/app.py:0: error: Argument 1 to "ConversationHistory" has incompatible type "Application"; expected "HistoryHost"  [arg-type]
 thoth/ui/app.py:0: note: "Application" is missing following "HistoryHost" protocol member:
 thoth/ui/app.py:0: note: requests
-thoth/ui/app.py:0: note: Protocol member HistoryHost.background expected settable variable, got read-only attribute
 thoth/ui/app.py:0: error: Argument 1 to "EngineEvents" has incompatible type "Application"; expected "EventsHost"  [arg-type]
-thoth/ui/app.py:0: error: Argument 1 to "EngineReactions" has incompatible type "Application"; expected "ReactionHost"  [arg-type]
-thoth/ui/app.py:0: note: Protocol member ReactionHost.background expected settable variable, got read-only attribute
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/app.py:0: note: Use "-> None" if function does not return a value
 thoth/ui/app.py:0: error: Function is missing a return type annotation  [no-untyped-def]
