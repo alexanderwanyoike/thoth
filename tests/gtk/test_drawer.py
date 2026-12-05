@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
 
+from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import Conversation
 from thoth.settings import Models
@@ -35,8 +36,6 @@ class FakeApp(Adw.Application):
         )
         self.models = Models(None, None)
         self.in_auto_mode = False
-
-        from tests.test_style import OBSIDIAN
 
         class Look:
             style = None
