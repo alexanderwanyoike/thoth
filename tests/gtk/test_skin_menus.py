@@ -8,13 +8,15 @@ from pathlib import Path
 
 import pytest
 from gi.repository import Gdk, Gtk
-from sidebar import Sidebar
 
-from thoth.engine import Past
+from thoth.ui.history_presenter import ConversationRow, SidebarView
+from thoth.ui.sidebar import Sidebar
 
-from .conftest import APPS, widgets
+from .conftest import widgets
 
-SKINS = sorted((APPS / "harness" / "skins").glob("*.css"))
+SKINS = sorted(
+    (Path(__file__).resolve().parents[2] / "apps" / "harness" / "skins").glob("*.css")
+)
 MARK = Gdk.RGBA()
 MARK.parse("rgb(1,2,3)")
 
@@ -37,10 +39,7 @@ def menu_buttons() -> list[Gtk.Button]:
         on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
     )
     widget.show_history(
-        [],
-        [Past("ses_a", "Make me a calm theme", Path("/home/tester"), 1)],
-        None,
-        {},
+        SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))
     )
     more = next(w for w in widgets(widget) if isinstance(w, Gtk.MenuButton))
     return [w for w in widgets(more.get_popover()) if isinstance(w, Gtk.Button)]

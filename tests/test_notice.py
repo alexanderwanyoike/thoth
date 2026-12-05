@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from thoth.conversation import Conversation
+from thoth.conversations import Conversation
 from thoth.engine import (
+    Action,
     Choice,
     Event,
     Failed,
@@ -92,9 +93,9 @@ def test_a_long_failure_is_told_on_one_line_too() -> None:
 
 
 def test_a_conversation_waiting_says_what_osiris_is_asking() -> None:
-    from thoth.harness import Asking
+    from thoth.permissions import Asking
 
-    talk = answered("List /etc", Asking("ses_1", "per_1", "shell", ("ls /etc",)))
+    talk = answered("List /etc", Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",)))
     assert notice_of(talk) == Notice(
         "Osiris is waiting for you", "List /etc\nRun a command?"
     )

@@ -6,18 +6,17 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from gi.repository import Gtk
-from sidebar import Sidebar
 
 from thoth.engine import Past
-from thoth.history import Project
 from thoth.status import Status
+from thoth.ui.history_presenter import sidebar_view
+from thoth.ui.sidebar import Sidebar
 
 from .conftest import texts, widgets
 
 HOME = Path("/home/tester")
 TIMER = Past("ses_timer", "Build a pomodoro timer", HOME / "Code" / "pomodoro", 30)
 THEME = Past("ses_theme", "Make me a calm theme", HOME, 20)
-PROJECT = Project("pomodoro", HOME / "Code" / "pomodoro", [TIMER])
 
 
 class Opened:
@@ -41,7 +40,9 @@ def sidebar(
         on_archive=opened.archived.append,
         on_delete=lambda session, title: opened.deleted.append((session, title)),
     )
-    widget.show_history([PROJECT], [THEME], current, statuses or {})
+    widget.show_history(
+        sidebar_view([TIMER, THEME], HOME, current=current, statuses=statuses or {})
+    )
     return widget, opened
 
 

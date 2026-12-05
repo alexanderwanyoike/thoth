@@ -13,7 +13,7 @@ TIDY = Proposal("tidy-imports", "Sort and group imports", "1. Run ruff.\n2. Chec
 
 
 def card(decided: bool | None = None):
-    from proposal_card import ProposalCard
+    from thoth.ui.proposal_card import ProposalCard
 
     kept: list[str] = []
     declined: list[str] = []

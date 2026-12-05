@@ -1,19 +1,17 @@
-"""The Harness: its Conversations, logged, on whichever Engine it is given."""
+"""The Harness: its Conversations, on whichever Engine it is given."""
 
 from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
-from enum import Enum
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from osiris.platform import HttpError
 
-from thoth.admin import Request
 from thoth.engine import (
-    Answered,
+    Action,
     Engine,
     Event,
     Failed,
@@ -28,7 +26,14 @@ from thoth.engine import (
     ToolCalled,
     ToolRequested,
 )
-from thoth.log import HarnessLog
+from thoth.permissions import (
+    Allowed,
+    Answer,
+    Asking,
+    Decision,
+    Refused,
+    RequestPolicy,
+)
 from thoth.picker import Reference
 from thoth.titles import title_of
 
@@ -40,75 +45,35 @@ REFUSED = (
 )
 
 
-@dataclass(frozen=True)
-class Allowed:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-
-
-@dataclass(frozen=True)
-class Refused:
-    session: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    reason: str = ""
-
-
-#: The Engine's tool for running a command: opencode 2.0 names it shell, and
-#: 1.x named it bash.
-COMMAND_ACTIONS = frozenset({"shell", "bash"})
 _SUDO = re.compile(r"\bsudo\b")
-
-
-@dataclass(frozen=True)
-class Asking:
-    """An action the Engine's rules ask about, held until the person answers its
-    card."""
-
-    session: str
-    request: str
-    action: str
-    resources: tuple[str, ...]
-    call: str = ""
-    #: Patterns that would allow it again without asking, as the Engine suggests.
-    patterns: tuple[str, ...] = ()
-
-
-class Answer(Enum):
-    """The person's answer to a card."""
-
-    ONCE = "once"
-    #: Left to the Engine, which keeps allowing it in the Project.
-    ALWAYS = "always"
-    DENY = "deny"
 
 
 #: The rule a step the person denied shows.
 DENIED = "You said no"
 
 
-#: What the Harness decided about a ``ToolRequested``, passed on in its place.
-Decision = Allowed | Refused | Asking
-
-
 class Harness:
     def __init__(
         self,
         engine: Engine,
-        log: HarnessLog,
-        model: ModelRef | None = None,
         *,
         directory: Path,
+        policy: Callable[[], RequestPolicy],
         tools: Sequence[tuple[str, list[str]]] = (),
-        auto_mode: Callable[[], bool] = lambda: False,
+        connected: bool = True,
     ) -> None:
-        """``directory`` is where a Conversation with no Project runs."""
+        """``directory`` is where a Conversation with no Project runs. A
+        Harness built before the Engine connects holds questions until the
+        first reconnect."""
         self._engine = engine
-        self._log = log
-        self._model = model
+        self._connected = threading.Event()
+        #: Questions take turns in the order asked (Thoth ADR 0005).
+        self._turns = threading.Condition()
+        self._asked = 0
+        self._serving = 0
+        if connected:
+            self._connected.set()
+        self._model: ModelRef | None = None
         self._directory = directory
         #: Where a Conversation with no Project runs.
         self._home = directory
@@ -123,7 +88,8 @@ class Harness:
         #: Sessions working on a question, served whichever one is on screen,
         #: and the folder each runs in.
         self._running: dict[str, Path] = {}
-        self._auto_mode = auto_mode
+        #: How a request is answered now: Auto mode or asking the person.
+        self._policy = policy
         #: Each session's latest command: when it was noted, counted across
         #: sessions, and whether it runs sudo.
         self._last_command: dict[str, tuple[int, bool]] = {}
@@ -136,14 +102,29 @@ class Harness:
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str:
         """Send a question; while the session works it waits and steers the
         model at its next step. Answers where it waits."""
-        directory, session = self._directory, self._session
-        self._ready(directory)
-        if session is None:
-            session = self._session = self._engine.start(self._model, directory)
-            self._engine.rename(session, title_of(text))
-        self._running[session] = directory
-        self._log.write("sent", session=session, text=text)
-        return self._engine.send(session, text, references)
+        with self._turns:
+            turn = self._asked
+            self._asked += 1
+        self._connected.wait()
+        with self._in_turn(turn):
+            directory, session = self._directory, self._session
+            self._ready(directory)
+            if session is None:
+                session = self._session = self._engine.start(self._model, directory)
+                self._engine.rename(session, title_of(text))
+            self._running[session] = directory
+            return self._engine.send(session, text, references)
+
+    @contextmanager
+    def _in_turn(self, turn: int) -> Iterator[None]:
+        with self._turns:
+            self._turns.wait_for(lambda: self._serving == turn)
+        try:
+            yield
+        finally:
+            with self._turns:
+                self._serving += 1
+                self._turns.notify_all()
 
     def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str:
         """Send while the session works, stopping its step at once so the
@@ -154,7 +135,6 @@ class Harness:
         if session is not None and working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
-            self._log.write("cut-in", session=session)
         return message
 
     def withdraw(self, message: str) -> None:
@@ -162,7 +142,6 @@ class Harness:
         if self._session is None:
             return
         self._engine.withdraw(self._session, message)
-        self._log.write("withdrawn", session=self._session, message=message)
 
     @property
     def session(self) -> str | None:
@@ -193,6 +172,24 @@ class Harness:
                     continue
                 self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
+
+    def reconnect(self, engine: Engine, *, restarted: bool) -> None:
+        """Go on with a new connection to the Engine, in the same Conversation:
+        the service keeps its sessions. A restarted service took with it the
+        answers it was running, the actions held for the person and its tool
+        servers; one that ran on still holds them."""
+        with self._attaching:
+            self._engine = engine
+            if restarted:
+                self._tools_in.clear()
+        if restarted:
+            self._running.clear()
+            self._waiting.clear()
+            self._cutting_in.clear()
+            self._last_command.clear()
+            self._restart_when_idle = False
+        # Only now, so a question held until the first connect is not cleared.
+        self._connected.set()
 
     def restart_tools(self) -> None:
         """Attach every tool server again where it runs now; other folders get
@@ -226,10 +223,8 @@ class Harness:
         self._engine.archive(session)
 
     def delete(self, session: str) -> None:
-        """Erase a Conversation from the Engine and the Harness log; what it did
-        stays done (CONTEXT.md)."""
+        """Erase a Conversation; what it did stays done (CONTEXT.md)."""
         self._engine.delete(session)
-        self._log.forget(session)
         self._running.pop(session, None)
         if session == self._session:
             self.new_conversation()
@@ -251,10 +246,10 @@ class Harness:
         if session in self._running:
             self._running[session] = folder
 
-    def go_back(self, session: str, message: str, questions: int = 1) -> Revert | None:
+    def go_back(self, session: str, message: str) -> Revert | None:
         """Go back to before ``message``: its files and the Conversation, which
-        drops ``questions``, that one and those after it. None while the
-        session is still answering, which the Engine refuses."""
+        drops that question and those after it. None while the session is
+        still answering, which the Engine refuses."""
         if session in self._running:
             return None
         try:
@@ -265,16 +260,8 @@ class Harness:
             raise
         if not revert.restorable:
             self._engine.cancel_revert(session)
-            self._log.write("could-not-go-back", session=session, message=message)
             return revert
         self._engine.keep_revert(session)
-        self._log.write(
-            "went-back",
-            session=session,
-            message=message,
-            questions=questions,
-            files=[change.path for change in revert.files],
-        )
         return revert
 
     def use_model(self, model: ModelRef) -> None:
@@ -300,15 +287,6 @@ class Harness:
         ]
         return max(asking)[1] if asking else None
 
-    def admin_answered(self, session: str, request: Request, *, approved: bool) -> None:
-        self._log.write(
-            "admin",
-            session=session,
-            command=list(request.command),
-            user=request.user,
-            approved=approved,
-        )
-
     def _noted_command(self, session: str, resources: tuple[str, ...]) -> None:
         self._commands_noted += 1
         self._last_command[session] = (
@@ -317,14 +295,11 @@ class Harness:
         )
 
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        """Answer a request; one the Engine cannot take is logged, so a single
+        """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
-        try:
+        # The logged Engine records a refused reply (Thoth ADR 0006).
+        with suppress(HttpError):
             self._engine.reply(session, request, answer, message)
-        except HttpError as error:
-            self._log.write(
-                "reply-failed", session=session, request=request, error=str(error)
-            )
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -346,14 +321,6 @@ class Harness:
         else:
             always = answer is Answer.ALWAYS
             self._reply(session, request, Reply.ALWAYS if always else Reply.ONCE, "")
-        self._log.write(
-            "replied",
-            session=session,
-            action=asking.action,
-            resources=list(asking.resources),
-            answer=answer.value,
-            **({"reply": reply} if reply else {}),
-        )
         if allow:
             return Allowed(session, asking.action, asking.resources, asking.call)
         reason = f"You replied: {reply}" if reply else DENIED
@@ -367,27 +334,29 @@ class Harness:
         try:
             self._engine.answer_form(session, form, answers)
         except HttpError as error:
-            self._log.write(
-                "form-answer-failed", session=session, form=form, error=str(error)
-            )
             return str(error)
-        self._log.write(
-            "form-answered", session=session, form=form, answers=dict(answers)
-        )
         return None
 
     def _called(self, event: ToolCalled) -> None:
-        """Log a tool call; a command is noted even if the Engine's rules ran
-        it without asking, so its sudo finds its session."""
-        self._log.write(
-            "tool",
-            session=event.session,
-            call=event.call,
-            input=event.input,
-            executed=event.executed,
-        )
+        """A command is noted even if the Engine's rules ran it without
+        asking, so its sudo finds its session."""
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
+
+    def _requested(self, requested: ToolRequested) -> Decision:
+        """Answered by the policy in force; one held for the person waits for
+        their card."""
+        decision = self._policy().request(requested)
+        if isinstance(decision, Asking):
+            self._waiting[(decision.session, decision.request)] = decision
+        return decision
+
+    def allow_once(self, requested: ToolRequested) -> None:
+        """Tell the Engine to run it once; a command is noted first, so its
+        sudo finds its session as soon as it starts."""
+        if requested.action == Action.COMMAND:
+            self._noted_command(requested.session, requested.resources)
+        self._reply(requested.session, requested.request, Reply.ONCE, "")
 
     def _ended(self, event: Event) -> None:
         """A session that ends is no longer running, unless it was cut in on:
@@ -405,7 +374,7 @@ class Harness:
             self.restart_tools()
 
     def handle(self, event: Event) -> Event | Decision | None:
-        """Log what the Engine reports and apply policy; the event is passed on.
+        """Apply policy to what the Engine reports; the event is passed on.
 
         None for another program's session: the Engine's stream carries them all.
         """
@@ -413,43 +382,8 @@ class Harness:
             return None
         self._ended(event)
         match event:
-            case Answered(session, model, tokens, cost):
-                self._log.write(
-                    "answered",
-                    session=session,
-                    provider=model.provider,
-                    model=model.model,
-                    tokens=asdict(tokens),
-                    cost=cost,
-                )
             case ToolCalled():
                 self._called(event)
-            case ToolRequested(session, request, action, resources, call) if (
-                self._auto_mode()
-            ):
-                if action in COMMAND_ACTIONS:
-                    self._noted_command(session, resources)
-                self._reply(session, request, Reply.ONCE, "")
-                self._log.write(
-                    "allowed",
-                    session=session,
-                    action=action,
-                    resources=list(resources),
-                    by="auto mode",
-                )
-                return Allowed(session, action, resources, call)
-            case ToolRequested(session, request, action, resources, call, patterns):
-                asking = Asking(session, request, action, resources, call, patterns)
-                self._waiting[(session, request)] = asking
-                self._log.write(
-                    "asked",
-                    session=session,
-                    action=action,
-                    resources=list(resources),
-                )
-                return asking
-            case Failed(session, message):
-                self._log.write("failed", session=session, message=message)
-            case Stopped(session):
-                self._log.write("stopped", session=session)
+            case ToolRequested():
+                return self._requested(event)
         return event

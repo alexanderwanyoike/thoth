@@ -20,32 +20,35 @@ The bar imports the osiris package that Osiris's own setup installs into
 /usr/share/osiris/lib, so it runs after that. The Engine, opencode, is a
 package dependency (thoth/packaging.py), not installed here.
 """
+
 import argparse
 import os
 import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from thoth.admin import (  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from osiris.platform import RealFileSystem
+
+from thoth.permissions import (
     AGENT_SUDO,
     AGENT_SUDO_SCRIPT,
     HELPER,
     HELPER_SCRIPT,
 )
-from thoth.upgrade import mark_setup  # noqa: E402
-from osiris.platform import RealFileSystem  # noqa: E402
+from thoth.upgrade import mark_setup
 
 HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.
 LIB_DIR = "/usr/share/thoth/lib"
-MOVED_TO_TOOLS = ("tool_server.py", "theme_store.py", "skin_store.py")
 LAUNCHER_PATH = "/usr/bin/osiris-harness"
 # Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
 PANEL_BUTTON = "harness@osiris"
+ICONS = "/usr/share/icons/hicolor/scalable/apps"
 
 LAUNCHER = """#!/usr/bin/env python3
 import runpy
@@ -72,80 +75,101 @@ Exec=/usr/bin/osiris-harness --gapplication-service
 """
 
 
-def write(path: str, text: str, mode: int = 0o644) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
-        fh.write(text)
-    os.chmod(path, mode)
+def write(path: Path, text: str, mode: int = 0o644) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(mode)
     print(f"  {path}")
 
 
-def install_admin_scripts() -> None:
+def under(root: Path, path: str) -> Path:
+    """``path``, an absolute path on the machine, inside ``root``."""
+    return root / path.removeprefix("/")
+
+
+def install_admin_scripts(root: Path) -> None:
     """The helper hands a password to sudo and the agent's sudo picks the
     helper, so both, and the folders they sit in, are root's alone: a file the
     person could change would let anything they run read the password."""
-    for folder in sorted({os.path.dirname(HELPER), os.path.dirname(AGENT_SUDO)}):
-        os.makedirs(folder, exist_ok=True)
+    helper, agent_sudo = under(root, HELPER), under(root, AGENT_SUDO)
+    for folder in sorted({helper.parent, agent_sudo.parent}):
+        folder.mkdir(parents=True, exist_ok=True)
         os.chown(folder, 0, 0)
-        os.chmod(folder, 0o755)
-    for path, text in ((HELPER, HELPER_SCRIPT), (AGENT_SUDO, AGENT_SUDO_SCRIPT)):
+        folder.chmod(0o755)
+    for path, text in ((helper, HELPER_SCRIPT), (agent_sudo, AGENT_SUDO_SCRIPT)):
         write(path, text, 0o755)
         os.chown(path, 0, 0)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", default=os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__))))
-    args = parser.parse_args()
+def remove_stale_scripts(source: Path, target: Path) -> None:
+    """An older install has scripts that moved away since: the Osiris tools'
+    to /usr/share/osiris/tools, the window's into the thoth package."""
+    shipped = {path.name for path in source.iterdir()}
+    for path in sorted(target.iterdir()):
+        if path.suffix == ".py" and path.name not in shipped:
+            path.unlink()
+            print(f"  removed {path}")
 
-    print("installing the thoth package")
-    package = os.path.join(args.repo, "thoth")
-    if not os.path.isdir(package):
-        sys.exit(f"missing {package}")
-    target = os.path.join(LIB_DIR, "thoth")
-    if os.path.isdir(target):
+
+def copy_tree(source: Path, target: Path) -> None:
+    """Replace ``target`` with a copy of ``source``."""
+    if target.is_dir():
         shutil.rmtree(target)
-    os.makedirs(LIB_DIR, exist_ok=True)
-    shutil.copytree(package, target,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(
+        source, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+    )
     print(f"  {target}")
 
+
+def copy_files(source: Path, suffix: str, target: Path) -> None:
+    target.mkdir(parents=True, exist_ok=True)
+    for path in sorted(source.glob(f"*{suffix}")):
+        shutil.copy(path, target / path.name)
+
+
+def install(repo: Path, root: Path) -> None:
+    """Lay down the thoth package, the window and their system files."""
+    print("installing the thoth package")
+    package = repo / "thoth"
+    if not package.is_dir():
+        sys.exit(f"missing {package}")
+    copy_tree(package, under(root, LIB_DIR) / "thoth")
+
     print("installing the Harness bar")
-    source = os.path.join(args.repo, "apps", "harness")
-    os.makedirs(HARNESS_DIR, exist_ok=True)
-    # Moved to /usr/share/osiris/tools with the Osiris tools; an older
-    # install still has them here.
-    for name in MOVED_TO_TOOLS:
-        path = os.path.join(HARNESS_DIR, name)
-        if os.path.exists(path):
-            os.remove(path)
-    for name in sorted(os.listdir(source)):
-        if name.endswith(".py"):
-            shutil.copy(os.path.join(source, name), os.path.join(HARNESS_DIR, name))
-    skins = os.path.join(HARNESS_DIR, "skins")
-    shutil.rmtree(skins, ignore_errors=True)
-    shutil.copytree(os.path.join(source, "skins"), skins)
-    print(f"  {skins}")
-    write(LAUNCHER_PATH, LAUNCHER, 0o755)
-    write("/usr/share/dbus-1/services/dev.osiris.Harness.service", SERVICE)
-    write("/etc/xdg/autostart/osiris-harness.desktop", AUTOSTART)
+    source = repo / "apps" / "harness"
+    harness = under(root, HARNESS_DIR)
+    harness.mkdir(parents=True, exist_ok=True)
+    remove_stale_scripts(source, harness)
+    copy_files(source, ".py", harness)
+    copy_tree(source / "skins", harness / "skins")
+    write(under(root, LAUNCHER_PATH), LAUNCHER, 0o755)
+    write(under(root, "/usr/share/dbus-1/services/dev.osiris.Harness.service"), SERVICE)
+    write(under(root, "/etc/xdg/autostart/osiris-harness.desktop"), AUTOSTART)
     for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):
-        target = f"/usr/share/cinnamon/{kind}/{name}"
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(os.path.join(args.repo, "apps", "harness", name), target)
-        print(f"  {target}")
-    icons = "/usr/share/icons/hicolor/scalable/apps"
-    os.makedirs(icons, exist_ok=True)
-    logos = os.path.join(source, "logos")
-    for name in sorted(os.listdir(logos)):
-        if name.endswith(".svg"):
-            shutil.copy(os.path.join(logos, name), os.path.join(icons, name))
-    shutil.copy(os.path.join(logos, "NOTICE"), os.path.join(HARNESS_DIR, "LOGOS-NOTICE"))
-    run_quietly = ["gtk-update-icon-cache", "-q", "-f", "-t", "/usr/share/icons/hicolor"]
-    subprocess.run(run_quietly, check=False)
+        copy_tree(source / name, under(root, f"/usr/share/cinnamon/{kind}/{name}"))
+    icons = under(root, ICONS)
+    copy_files(source / "logos", ".svg", icons)
+    shutil.copy(source / "logos" / "NOTICE", harness / "LOGOS-NOTICE")
     print(f"  logos -> {icons}")
-    install_admin_scripts()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--repo", type=Path, default=Path(__file__).resolve().parents[1]
+    )
+    args = parser.parse_args()
+
+    install(args.repo, Path("/"))
+    run_quietly = [
+        "gtk-update-icon-cache",
+        "-q",
+        "-f",
+        "-t",
+        "/usr/share/icons/hicolor",
+    ]
+    subprocess.run(run_quietly, check=False)
+    install_admin_scripts(Path("/"))
     # Last, so a running Thoth that sees it restarts onto finished code.
     mark_setup(RealFileSystem(), time.time_ns())
     print("HARNESS_INSTALLED")

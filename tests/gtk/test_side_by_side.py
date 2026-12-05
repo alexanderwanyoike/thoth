@@ -7,15 +7,68 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
-import main
-from osiris.platform import FakeFileSystem
+from osiris.platform import FakeFileSystem, FakeRunner
+from osiris.platform.processes import FakeProcesses
+from osiris.programs.programs import Programs
 
-from tests.test_harness import GPT, HOME, FakeEngine
-from thoth.conversation import Conversation
-from thoth.engine import Event, Finished, PastTurn, Text
+from tests.test_harness import GPT, HOME, FakeEngine, asking_the_person
+from thoth.bootstrap.not_connected import NotConnected
+from thoth.conversations import (
+    Archive,
+    Ask,
+    AskingJobs,
+    Conversation,
+    Delete,
+    Hearing,
+    HistoryJobs,
+    LoadHistory,
+    LoggedEngine,
+    OpenPast,
+    Queue,
+    Stop,
+    TakeBack,
+    Unread,
+)
+from thoth.conversations.adapters.unread_file import UnreadFile
+from thoth.engine import Action, Event, Finished, PastTurn, Text
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
-from thoth.unread import Unread
+from thoth.media import MediaSettings
+from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import (
+    AdminRequests,
+    AnswerApproval,
+    AnswerForm,
+    AskThePerson,
+    AutoMode,
+    PermissionJobs,
+    Policies,
+    SavedRuleJobs,
+    TurnAutoMode,
+)
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
+from thoth.programs import GoBack, ShowChanges
+from thoth.programs.adapters.osiris_programs import OsirisPrograms
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
+from thoth.ui import app as main
+from thoth.ui.admin_cards import AdminCards
+from thoth.ui.asking_presenter import AskingPresenter
+from thoth.ui.cinnamon_extension import CinnamonExtension
+from thoth.ui.conversation_history import ConversationHistory
+from thoth.ui.conversation_side import ConversationSide
+from thoth.ui.engine_reactions import EngineReactions
+from thoth.ui.entry_points import EntryPoints
+from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.permission_cards import PermissionCards
+from thoth.ui.picker_offers import PickerOffers
+from thoth.ui.placement import Placement
+from thoth.ui.proposal_cards import ProposalCards
+from thoth.ui.question_changes import QuestionChanges
+from thoth.ui.settings_data import SettingsData
 
 from .conftest import now
 
@@ -70,35 +123,158 @@ class App(SimpleNamespace):
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
-    harness = Harness(engine, log, GPT, directory=HOME)
+    harness = Harness(
+        LoggedEngine(engine, log, set()),
+        directory=HOME,
+        policy=asking_the_person(log),
+    )
+    harness.use_model(GPT)
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
         conversation=Conversation(),
         backgrounded={},
-        admin_pending={},
-        approvals={},
-        forms={},
         drawer=FakeDrawer(),
         background=now,
         histories=0,
         canvases=0,
-        open=True,
-        unread=Unread(files, HOME),
+        unread=Unread(UnreadFile(files, HOME)),
+        auto_mode_setting=AutoModeFile(files, HOME),
         sent=[],
         withdrawn=[],
-        waiting=None,
         problem=None,
-        servers=None,
-        saved=None,
-        requests=None,
+        servers=NotConnected().engine,
+        saved=NotConnected().engine,
+        requests=NotConnected().engine,
         files=files,
+        runner=FakeRunner(),
+        _programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        _program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_commits=lambda: Programs(files, FakeRunner(), HOME),
+        skill_jobs=SkillJobs(
+            EngineConfigFile(files, HOME),
+            FileSkillShelf(files, HOME),
+            LogDecisions(log),
+            HOME,
+        ),
+        connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
+        media_settings=MediaSettings(
+            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+        ),
     )
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    # No session bus, so placement falls back on the window.
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer, CinnamonExtension(lambda: None)
+    )
+    stand_in.placement.open = True
+    stand_in.reports = MainLoopReports()
+    stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.program_history())
+    stand_in.reports.subscribe(*stand_in.reactions.subscribers())
+    # Through the Programs and Harness in place when each job runs, as some
+    # tests put others in first.
+    stand_in.changes = ShowChanges(
+        SimpleNamespace(
+            held=lambda name, commits: stand_in.program_commits().held(name, commits),
+            patch=lambda name, commit: stand_in.program_commits().patch(name, commit),
+        )
+    )
+    stand_in.going_back = GoBack(
+        SimpleNamespace(
+            go_back=lambda session, message: stand_in.harness.go_back(session, message),
+            resume=lambda session: stand_in.harness.resume(session),
+        ),
+        stand_in.log,
+    )
+    stand_in.question_changes = QuestionChanges(
+        stand_in.changes, stand_in.going_back, stand_in
+    )
+    stand_in.side = ConversationSide(stand_in)
+    stand_in.entry_points = EntryPoints(stand_in)
+    stand_in.picker_offers = PickerOffers(stand_in)
+    stand_in.settings_data = SettingsData(stand_in)
+    stand_in.proposal_cards = ProposalCards(
+        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
+    )
+    harness_then = SimpleNamespace(
+        conversations=lambda: stand_in.harness.conversations(),
+        move=lambda session, folder: stand_in.harness.move(session, folder),
+        resume=lambda session: stand_in.harness.resume(session),
+        archive=lambda session: stand_in.harness.archive(session),
+        delete=lambda session: stand_in.harness.delete(session),
+        allow_once=lambda requested: stand_in.harness.allow_once(requested),
+        allow_waiting=lambda: stand_in.harness.allow_waiting(),
+        restart_tools_once_idle=lambda: stand_in.harness.restart_tools_once_idle(),
+        answer=lambda session, request, answer, reply="": stand_in.harness.answer(
+            session, request, answer, reply
+        ),
+        answer_form=lambda session, form, answers: stand_in.harness.answer_form(
+            session, form, answers
+        ),
+    )
+    stand_in.history_jobs = HistoryJobs(
+        load=LoadHistory(harness_then, log, files.exists, HOME),
+        open=OpenPast(harness_then, stand_in.unread),
+        archive=Archive(harness_then, stand_in.unread),
+        delete=Delete(harness_then, stand_in.unread),
+    )
+    stand_in.history = ConversationHistory(stand_in, stand_in.history_jobs)
+    stand_in.admin_cards = AdminCards(
+        AdminRequests(
+            FakeProcesses({}),
+            SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
+            log,
+            uid=1000,
+        ),
+        lambda _invocation: None,
+        SimpleNamespace(
+            engine_pid=None,
+            conversation_of=lambda session: stand_in.conversation_of(session),
+            bring_up=lambda _session: None,
+            refresh=lambda: stand_in.drawer.refresh(),
+        ),
+    )
+    stand_in.permission_jobs = PermissionJobs(
+        approval=AnswerApproval(harness_then, log),
+        form=AnswerForm(harness_then),
+        saved_rules=SavedRuleJobs(log),
+    )
+    stand_in.permission_cards = PermissionCards(stand_in.permission_jobs, stand_in)
+    setting = stand_in.auto_mode_setting
+    stand_in.turn_auto_mode = TurnAutoMode(
+        setting,
+        harness_then,
+        Policies(setting, AutoMode(harness_then, log), AskThePerson(log)),
+    )
+    # Asking runs at once in the tests, through the Harness in place when
+    # each job runs, as some tests put another one in first.
+    harness_now = SimpleNamespace(
+        ask=lambda text, refs=(): stand_in.harness.ask(text, refs),
+        send_now=lambda text, refs=(): stand_in.harness.send_now(text, refs),
+        withdraw=lambda message: stand_in.harness.withdraw(message),
+        stop=lambda: stand_in.harness.stop(),
+    )
+    asking_reports = MainLoopReports()
+    at_once = SimpleNamespace(report=asking_reports.deliver)
+    stand_in.asking = AskingPresenter(
+        AskingJobs(
+            ask=Ask(harness_now, at_once),
+            queue=Queue(harness_now, at_once),
+            take_back=TakeBack(harness_now),
+            stop=Stop(harness_now),
+        ),
+        lambda work: stand_in.background(work, lambda _result: None),
+        lambda: stand_in.conversation,
+    )
+    asking_reports.subscribe(stand_in._asking_changed)
+    # The tests run no main loop, so what is heard is delivered at once.
+    stand_in.hearing = Hearing(
+        harness, SimpleNamespace(report=stand_in.reports.deliver)
+    )
     stand_in.load_history = lambda: setattr(
         stand_in, "histories", stand_in.histories + 1
     )
@@ -109,10 +285,10 @@ def app() -> tuple[App, FakeEngine]:
 
 
 def heard(stand_in: App, event: Event) -> None:
-    """An event from the Engine, through the Harness to the main loop."""
-    handled = stand_in.harness.handle(event)
-    if handled is not None:
-        stand_in._apply(handled)
+    """An event from the Engine, through the use case to the window's jobs.
+    Built here, as some tests put another Harness in place first."""
+    at_once = SimpleNamespace(report=stand_in.reports.deliver)
+    Hearing(stand_in.harness, at_once).heard(event)
 
 
 def asked(stand_in: App, text: str) -> Conversation:
@@ -199,8 +375,7 @@ def test_the_sidebar_is_refreshed_once_a_question_has_its_session_working() -> N
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.conversation.asked("make it calm")
-    stand_in._send("make it calm")
+    stand_in.ask("make it calm")
     context, deadline = GLib.MainContext.default(), time.monotonic() + 2
     while stand_in.histories == 0 and time.monotonic() < deadline:
         context.iteration(False)
@@ -213,7 +388,7 @@ def test_a_conversation_deleted_while_working_off_screen_is_let_go() -> None:
     asked(stand_in, "make it calm")
     stand_in.new_conversation()
     stand_in.harness.delete("ses_1")
-    stand_in._deleted("ses_1", on_screen=False)
+    stand_in.history.deleted("ses_1", on_screen=False)
     assert stand_in.backgrounded == {}
 
 
@@ -226,7 +401,7 @@ def test_going_back_reloads_the_conversation_and_puts_the_question_back() -> Non
     ]
     stand_in.open_past("ses_9")
     engine.past = engine.past[:1]
-    stand_in.go_back(stand_in.conversation.turns[1])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[1])
     assert engine.reverted == [("ses_9", "msg_2")]
     assert [turn.question for turn in stand_in.conversation.turns] == ["make x.txt"]
     assert stand_in.drawer.drafts == ["make y.txt"]
@@ -239,7 +414,7 @@ def test_where_the_files_cannot_go_back_the_person_is_told_and_nothing_moves() -
     engine.past = [PastTurn("make x.txt", "Made it.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     engine.revert_gives = Revert((), restorable=False)
-    stand_in.go_back(stand_in.conversation.turns[0])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[0])
     assert [turn.question for turn in stand_in.conversation.turns] == ["make x.txt"]
     assert "git" in stand_in.conversation.turns[0].note
     assert stand_in.drawer.drafts == []
@@ -249,8 +424,8 @@ def test_a_question_sent_now_names_its_message_so_it_can_be_gone_back_to() -> No
     from gi.repository import GLib
 
     stand_in, _ = app()
-    turn = stand_in.conversation.asked("make it calm")
-    stand_in._send("make it calm", turn)
+    stand_in.ask("make it calm")
+    turn = stand_in.conversation.turns[-1]
     context = GLib.MainContext.default()
     for _ in range(50):
         context.iteration(False)
@@ -268,7 +443,7 @@ def test_an_engine_error_while_going_back_is_told_on_the_question() -> None:
         raise HttpError(500, "snapshot store unavailable")
 
     engine.revert = broken
-    stand_in.go_back(stand_in.conversation.turns[0])
+    stand_in.question_changes.go_back(stand_in.conversation.turns[0])
     assert "snapshot store unavailable" in stand_in.conversation.turns[0].note
 
 
@@ -280,7 +455,7 @@ def test_trying_again_goes_back_then_sends_the_question_again() -> None:
     ]
     stand_in.open_past("ses_9")
     engine.past = engine.past[:1]
-    stand_in.go_back(stand_in.conversation.turns[1], again=True)
+    stand_in.question_changes.go_back(stand_in.conversation.turns[1], again=True)
     assert engine.reverted == [("ses_9", "msg_2")]
     assert [turn.question for turn in stand_in.conversation.turns] == [
         "make x.txt",
@@ -292,7 +467,6 @@ def test_trying_again_goes_back_then_sends_the_question_again() -> None:
 def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth() -> (
     None
 ):
-    from osiris.platform import FakeRunner
     from osiris.platform.process import Result
     from osiris.programs.programs import Programs
 
@@ -311,7 +485,7 @@ def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth()
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("tidy main.py", "Tidied.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -322,7 +496,7 @@ def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth()
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     question, files, on_comment = stand_in.drawer.changes[-1]
     assert (question, files) == (
         "tidy main.py",
@@ -352,7 +526,7 @@ def test_changes_from_the_toolbar_open_each_questions_in_order_newest_last() -> 
     )
     runner = FakeRunner(results=answers)
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [
         PastTurn("make a coin flip", "Made it.", GPT, "msg_1"),
         PastTurn("thanks", "You're welcome.", GPT, "msg_2"),
@@ -368,7 +542,7 @@ def test_changes_from_the_toolbar_open_each_questions_in_order_newest_last() -> 
                 "coin-flip",
             )
         )
-    stand_in.show_all_changes()
+    stand_in.question_changes.show_all_changes()
     assert [question for question, _, _ in stand_in.drawer.changes] == [
         "make a coin flip",
         "add --times",
@@ -391,7 +565,7 @@ def test_changes_whose_program_is_gone_say_so_on_their_question() -> None:
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("make a coin flip", "Made it.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -402,7 +576,7 @@ def test_changes_whose_program_is_gone_say_so_on_their_question() -> None:
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     assert stand_in.drawer.changes == []
     assert "coin-flip" in turn.note
 
@@ -429,7 +603,7 @@ def replaced_turn(held: str) -> tuple[App, Any]:
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("tidy", "Tidied.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -446,14 +620,14 @@ def replaced_turn(held: str) -> tuple[App, Any]:
 
 def test_changes_leave_out_a_commit_since_replaced() -> None:
     stand_in, turn = replaced_turn("new\n")
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     _, files, _ = stand_in.drawer.changes[-1]
     assert [file.path for file in files] == ["coin-flip/new.py"]
 
 
 def test_changes_all_replaced_say_so_on_their_question() -> None:
     stand_in, turn = replaced_turn("other\n")
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     assert stand_in.drawer.changes == []
     assert "rewritten" in turn.note
     assert stand_in.drawer.redrawn == [turn]
@@ -466,7 +640,7 @@ def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
     stand_in, _ = app()
     asked(stand_in, "what is a GtkLabel?")
     page = "https://docs.gtk.org/gtk4/class.Label.html"
-    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, "webfetch"))
+    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, Action.FETCH))
     heard(stand_in, ToolCalled("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
     assert stand_in.drawer.pages == [page]
 
@@ -491,7 +665,7 @@ def test_commits_made_in_a_shell_are_among_a_questions_changes_when_it_ends() ->
             return "Daily Habits"
 
     stand_in, _ = app()
-    stand_in.programs = History
+    stand_in.program_history = History
     on_screen = asked(stand_in, "build me a habit tracker")
     stand_in.log.write(
         "changed",
@@ -530,7 +704,6 @@ def test_putting_the_drawer_away_puts_away_what_floats_beside_it() -> None:
     put_away: list[str] = []
     stand_in.drawer.hidden = lambda: put_away.append("hidden")
     stand_in.drawer.minimize = lambda: put_away.append("minimized")
-    stand_in.get_dbus_connection = lambda: None
     stand_in.close_drawer()
     assert put_away == ["hidden", "minimized"]
 
@@ -546,7 +719,7 @@ def test_turning_allow_everything_anywhere_draws_the_drawer_again() -> None:
 
 
 class Credits:
-    """Programs' commits since a question, as git would give them."""
+    """Osiris's Programs' commits since a question, as git would give them."""
 
     def __init__(self, found: dict[str, list[tuple[str, str]]]) -> None:
         self.found = found
@@ -565,7 +738,9 @@ class Credits:
 def test_an_answer_ending_off_screen_credits_the_program_it_runs_in() -> None:
     """Its Conversation was in the Program's Project all along (#219)."""
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     asked(stand_in, "add a pause button")
     stand_in.new_conversation()
     heard(stand_in, Finished("ses_1"))
@@ -575,7 +750,9 @@ def test_an_answer_ending_off_screen_credits_the_program_it_runs_in() -> None:
 
 def test_a_gone_program_does_not_keep_the_others_from_being_credited() -> None:
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     asked(stand_in, "tidy both")
     stand_in.log.write(
         "changed", session="ses_1", summary="Made Gone", undo=None, program="gone"
@@ -589,14 +766,16 @@ def test_a_question_asked_while_an_ended_answer_is_credited_keeps_its_own() -> N
     """Crediting reads git off the main loop; the next question may be sent
     meanwhile, and the ended answer's changes are not that question's."""
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     later: list[tuple[object, object]] = []
     stand_in.background = lambda work, done: later.append((work, done))
     asked(stand_in, "add a pause button")
     heard(stand_in, Finished("ses_1"))
     following = asked(stand_in, "and a reset button").turns[-1]
     for work, done in later:
-        done(work())  # type: ignore[operator]
+        done(work())
     assert following.changes == []
 
 
@@ -605,7 +784,7 @@ def test_changes_are_shown_for_the_conversation_they_were_asked_in() -> None:
     from thoth.log import Change
 
     stand_in, _ = app()
-    stand_in.programs = lambda: SimpleNamespace(
+    stand_in.program_commits = lambda: SimpleNamespace(
         held=lambda _name, commits: commits, patch=lambda _name, _commit: ""
     )
     later: list[tuple[Any, Any]] = []
@@ -618,7 +797,7 @@ def test_changes_are_shown_for_the_conversation_they_were_asked_in() -> None:
             "coin-flip",
         )
     )
-    stand_in.show_changes(turn)
+    stand_in.question_changes.show_changes(turn)
     stand_in.harness.new_conversation()
     for work, done in later:
         done(work())
@@ -631,7 +810,7 @@ def test_turning_allow_everything_on_clears_the_cards_waiting() -> None:
 
     stand_in, _ = app()
     on_screen = asked(stand_in, "what is in /etc")
-    heard(stand_in, ToolRequested("ses_1", "per_1", "bash", ("ls /etc",), "c1"))
+    heard(stand_in, ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert on_screen.turns[-1].asking is not None
     stand_in.set_auto_mode(True)
     assert on_screen.turns[-1].asking is None
@@ -642,8 +821,12 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
     #241); the model is told when the server starts again."""
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, stand_in.log, GPT, directory=HOME, tools=(("osiris", ["serve"]),)
+        LoggedEngine(engine, stand_in.log, set()),
+        directory=HOME,
+        policy=asking_the_person(stand_in.log),
+        tools=(("osiris", ["serve"]),),
     )
+    stand_in.harness.use_model(GPT)
     asked(stand_in, "build me a timer")
     attached = len(engine.attached)
     stand_in.set_auto_mode(True)

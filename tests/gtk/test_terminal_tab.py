@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from gi.repository import GLib
+from osiris.themes.terminal import palette
 
 THEME = {
     "colors": {
@@ -23,9 +24,9 @@ THEME = {
 
 
 def started(folder: Path):
-    from terminal import Terminal
+    from thoth.ui.terminal import Terminal
 
-    shell = Terminal(folder, THEME)
+    shell = Terminal(folder, THEME, palette)
     context = GLib.MainContext.default()
     deadline = time.monotonic() + 10
     while shell.pid is None and time.monotonic() < deadline:

@@ -7,8 +7,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 
+from thoth.engine import Action
+
 #: The Engine's tool that reports the list.
-TASK_TOOL = "todowrite"
+TASK_TOOL = Action.TASKS
 
 
 class Progress(Enum):

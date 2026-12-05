@@ -1,0 +1,323 @@
+"""The conversation as the bar shows it, kept apart from GTK so it is tested."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+
+from thoth.activity import THINKING, WRITING, Step
+from thoth.conversations.domain.answer_state import State
+from thoth.conversations.domain.turn import Turn
+from thoth.conversations.domain.waiting import Waiting
+from thoth.detail import patched_file
+from thoth.engine import (
+    Answered,
+    Delivered,
+    Event,
+    Failed,
+    Finished,
+    FormAsked,
+    ModelRef,
+    PastTurn,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
+from thoth.log import Change
+from thoth.markdown import next_step
+from thoth.permissions import AdminRequest, Allowed, Asking, Decision, Refused
+from thoth.proposals import Proposal
+from thoth.status import Status
+from thoth.tasks import TASK_TOOL, tasks_of
+from thoth.titles import title_of
+
+#: The input naming what a tool works on, in the order looked for.
+_SUBJECT = (
+    "command",
+    "path",
+    "filePath",
+    "file_path",
+    "pattern",
+    "url",
+    "query",
+    "agent",
+)
+
+
+def _ran(name: str, call: str, arguments: Mapping[str, object]) -> Step:
+    """A tool the Engine ran without asking, as the step it would have been."""
+    subject = next((arguments[key] for key in _SUBJECT if key in arguments), None)
+    if subject is None and isinstance(patch := arguments.get("patchText"), str):
+        subject = patched_file(patch)
+    resources = (str(subject),) if subject is not None else ()
+    return Step(name, resources, True, call, arguments)
+
+
+class Conversation:
+    def __init__(self) -> None:
+        self.turns: list[Turn] = []
+        self.model: ModelRef | None = None
+        self.tokens_spent = 0
+        #: Each step's text is written on its own, so the next starts a paragraph.
+        self._step_ended = False
+        #: What the model gave each tool call, kept until a decision names it.
+        self._inputs: dict[str, Mapping[str, object]] = {}
+        #: Messages sent while busy, in order, until each reaches the model.
+        self.waiting: list[Waiting] = []
+
+    @property
+    def title(self) -> str | None:
+        return title_of(self.turns[0].question) if self.turns else None
+
+    @property
+    def programs(self) -> list[str]:
+        """Every Program this Conversation has changed, in the order it first did."""
+        return list(
+            dict.fromkeys(name for turn in self.turns for name in turn.programs)
+        )
+
+    @property
+    def busy(self) -> bool:
+        return bool(self.turns) and self.turns[-1].state in (
+            State.WAITING,
+            State.ANSWERING,
+        )
+
+    @property
+    def waits_for_person(self) -> bool:
+        """A card is open on its latest answer."""
+        return bool(self.turns) and self.turns[-1].waits_for_person
+
+    def model_label(self, default: ModelRef | None) -> str:
+        """The model in play: the last that answered, else the one chosen."""
+        model = self.model or default
+        return f"{model.provider} / {model.model}" if model else "default model"
+
+    def can_go_back(self, turn: Turn) -> bool:
+        """Whether going back to before ``turn`` can be offered: it was sent,
+        and nothing is answering, which the Engine would refuse."""
+        return bool(turn.message) and not self.busy
+
+    def can_try_again(self, turn: Turn) -> bool:
+        """Only the latest: trying an earlier one again would drop every
+        answer after it unasked."""
+        return self.can_go_back(turn) and turn is self.turns[-1]
+
+    def asked(self, question: str) -> Turn:
+        turn = Turn(question)
+        self.turns.append(turn)
+        return turn
+
+    @classmethod
+    def restored(
+        cls,
+        past: list[PastTurn],
+        tokens_spent: int = 0,
+        changes: list[list[Change]] | None = None,
+        proposals: list[list[Proposal]] | None = None,
+    ) -> Conversation:
+        """A past Conversation as it ended, with what each answer changed.
+
+        ``changes`` and ``proposals`` hold one list per question the log saw,
+        matched to the latest answers: answers from before the log began have
+        none."""
+        talk = cls()
+        talk.tokens_spent = tokens_spent
+        for turn in past:
+            talk.turns.append(
+                Turn(
+                    turn.question,
+                    turn.answer,
+                    State.DONE,
+                    turn.model,
+                    message=turn.message,
+                    finished=turn.finished,
+                )
+            )
+            talk.model = turn.model or talk.model
+        for answer, made in zip(
+            reversed(talk.turns), reversed(changes or []), strict=False
+        ):
+            answer.changes = made
+        for answer, proposed in zip(
+            reversed(talk.turns), reversed(proposals or []), strict=False
+        ):
+            answer.proposals = proposed
+        return talk
+
+    def queued(self, message: str, text: str) -> None:
+        self.waiting.append(Waiting(message, text))
+
+    def unqueued(self, message: str) -> str:
+        """Take a waiting message back; its text, or nothing if it has gone."""
+        for waiting in self.waiting:
+            if waiting.message == message:
+                self.waiting.remove(waiting)
+                return waiting.text
+        return ""
+
+    def _delivered(self, message: str) -> None:
+        """A waiting message the model took in starts the next question; the
+        answer it steered goes on under it."""
+        text = self.unqueued(message)
+        if not text:
+            return
+        if self.busy:
+            self.turns[-1].end(State.DONE)
+        self.asked(text)
+
+    def needs_password(self, request: AdminRequest) -> None:
+        if self.turns:
+            self.turns[-1].admin = request
+
+    def password_answered(self) -> None:
+        for turn in self.turns:
+            turn.admin = None
+
+    def form_answered(self) -> None:
+        if self.turns:
+            self.turns[-1].form = None
+            self.turns[-1].doing = THINKING
+            self.turns[-1].note = ""
+
+    def form_refused(self, form: FormAsked, why: str) -> None:
+        if self.busy:
+            self.apply(form)
+            self.turns[-1].note = f"Your answer was not sent: {why}"
+
+    def changed(self, changes: list[Change]) -> None:
+        """Record what the latest question led to, as the Harness log has it."""
+        if self.turns:
+            self.turns[-1].changes = changes
+
+    def ran(self, tools: list[str]) -> None:
+        """The tools of Osiris's own servers run so far for the latest
+        question, as they logged them; each becomes a step once."""
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        for tool in tools[turn.served :]:
+            turn.steps.append(Step(tool, (), True))
+            turn.doing = turn.steps[-1].doing
+        turn.served = max(turn.served, len(tools))
+
+    def proposed(self, proposals: list[Proposal]) -> None:
+        """Record the skills the latest answer proposed, as the log has them."""
+        if self.turns:
+            self.turns[-1].proposals = proposals
+
+    def _input(self, call: str) -> Mapping[str, object] | None:
+        return self._inputs.pop(call, None) if call else None
+
+    def _called(self, turn: Turn, event: ToolCalled) -> None:
+        """A tool call: the task list, or a step the Engine ran without asking."""
+        call, arguments, name = event.call, event.input, event.name
+        if name == TASK_TOOL:
+            turn.tasks = tasks_of(arguments)
+            return
+        self._inputs[call] = arguments
+        # The catalogue's code is no step: the tool servers report what they ran.
+        if name and name != "execute":
+            turn.steps.append(_ran(name, call, arguments))
+            turn.doing = turn.steps[-1].doing
+
+    def _step(
+        self,
+        turn: Turn,
+        event: Asking | ToolCalled | Allowed | Refused | ToolFinished,
+    ) -> None:
+        if isinstance(event, Allowed | Refused) and (
+            turn.asking is None or turn.asking.call == event.call
+        ):
+            turn.asking, turn.held = turn.queued.pop(0) if turn.queued else (None, None)
+        match event:
+            case Asking():
+                self._asking(turn, event)
+            case ToolFinished(_, call, output, error, exit_status):
+                turn.steps = [
+                    replace(step, output=output, error=error, exit=exit_status)
+                    if step.call == call
+                    else step
+                    for step in turn.steps
+                ]
+            case ToolCalled():
+                self._called(turn, event)
+            case Allowed(_, action, resources, call):
+                if not any(step.call == call for step in turn.steps if call):
+                    turn.steps.append(
+                        Step(action, resources, True, call, self._input(call))
+                    )
+                turn.doing = turn.steps[-1].doing
+            case Refused(_, action, resources, call, reason):
+                turn.steps.append(
+                    Step(
+                        action,
+                        resources,
+                        False,
+                        call,
+                        self._input(call),
+                        refused_by=reason,
+                    )
+                )
+                turn.doing = THINKING
+
+    def _asking(self, turn: Turn, event: Asking) -> None:
+        """A request for permission: shown now, or queued behind the one on
+        screen, and never twice."""
+        turn.steps = [step for step in turn.steps if step.call != event.call]
+        turn.doing = Status.WAITING.value
+        held = Step(
+            event.action,
+            event.resources,
+            call=event.call,
+            input=self._inputs.get(event.call),
+        )
+        waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
+        if any(w is not None and w.request == event.request for w in waiting):
+            return
+        if turn.asking is None:
+            turn.asking, turn.held = event, held
+        else:
+            turn.queued.append((event, held))
+
+    def _streamed(self, turn: Turn, delta: str) -> None:
+        if self._step_ended:
+            turn.answer = next_step(turn.answer)
+        self._step_ended = False
+        turn.answer += delta
+        if turn.state is not State.ANSWERING:
+            turn.move(State.ANSWERING)
+        turn.doing = WRITING
+
+    def _ended(self, turn: Turn, event: Finished | Stopped | Failed) -> None:
+        match event:
+            case Finished():
+                turn.end(State.DONE)
+            case Stopped():
+                turn.end(State.STOPPED)
+            case Failed(_, message):
+                turn.end(State.FAILED)
+                turn.error = message
+
+    def apply(self, event: Event | Decision) -> None:
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        match event:
+            case Text(_, delta):
+                self._streamed(turn, delta)
+            case Answered(_, model, tokens, _):
+                turn.model = self.model = model
+                turn.doing = THINKING
+                self._step_ended = True
+                self.tokens_spent += tokens.input + tokens.output + tokens.reasoning
+            case Asking() | ToolCalled() | Allowed() | Refused() | ToolFinished():
+                self._step(turn, event)
+            case FormAsked():
+                turn.form = event
+                turn.doing = Status.WAITING.value
+            case Delivered(_, message):
+                self._delivered(message)
+            case Finished() | Stopped() | Failed():
+                self._ended(turn, event)

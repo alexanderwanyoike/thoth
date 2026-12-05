@@ -8,6 +8,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 from tests.test_harness import HOME
+from thoth.conversations import NotSent, Sent
 
 from .test_side_by_side import app, asked
 
@@ -22,10 +23,10 @@ def test_starting_in_a_folder_opens_a_new_conversation_there(tmp_path: Path) -> 
 
 def test_starting_in_a_folder_brings_the_drawer_out(tmp_path: Path) -> None:
     stand_in, _ = app()
-    stand_in.open = False
+    stand_in.placement.open = False
     stand_in.unread_sessions = frozenset()
     stand_in.start_in(tmp_path)
-    assert stand_in.open is True
+    assert stand_in.drawer_open is True
 
 
 def test_a_folder_entry_point_may_bring_a_request_left_unsent(tmp_path: Path) -> None:
@@ -37,17 +38,14 @@ def test_a_folder_entry_point_may_bring_a_request_left_unsent(tmp_path: Path) ->
     assert stand_in.harness.session is None
 
 
-def test_a_folder_given_before_the_harness_is_built_waits_for_it(
+def test_a_folder_given_before_the_engine_connects_starts_at_once(
     tmp_path: Path,
 ) -> None:
-    """D-Bus starts the Harness for the Entry point, and the Engine connection
-    comes up after the action has arrived."""
+    """D-Bus starts the window for the Entry point before the Engine
+    connects, and the Harness is there from the start to take it."""
     stand_in, _ = app()
-    harness, stand_in.harness = stand_in.harness, None
     stand_in.start_in(tmp_path, "make it calm")
-    stand_in.harness = harness
-    stand_in.start_waiting()
-    assert harness.directory == tmp_path
+    assert stand_in.harness.directory == tmp_path
     assert stand_in.drawer.drafts == ["make it calm"]
 
 
@@ -79,7 +77,8 @@ def test_a_request_given_while_a_question_is_on_its_way_waits_for_its_own(
     stand_in.start_in(tmp_path, "Convert this theme")
     assert stand_in.conversation is sending
     assert stand_in.drawer.drafts == []
-    stand_in._send("make it calm")
+    turn = sending.turns[-1]
+    stand_in._asking_changed(Sent(turn, stand_in.harness.ask("make it calm")))
     settle()
     assert stand_in.conversation is not sending
     assert stand_in.harness.directory == tmp_path
@@ -92,6 +91,8 @@ def test_a_request_waiting_on_a_question_that_fails_to_send_starts(
     stand_in, _ = app()
     stand_in.conversation.asked("make it calm")
     stand_in.start_in(tmp_path, "Convert this theme")
-    stand_in._failed_to_send("The Engine is not reachable")
+    stand_in._asking_changed(
+        NotSent(stand_in.conversation.turns[-1], "The Engine is not reachable")
+    )
     assert stand_in.harness.directory == tmp_path
     assert stand_in.drawer.drafts == ["Convert this theme"]

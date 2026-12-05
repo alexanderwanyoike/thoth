@@ -1,0 +1,338 @@
+"""The opencode Engine's calls: the Engine port, and the other ports the
+window uses. What opencode reports is recorded in the note on ADR 0015."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
+
+from osiris.platform import HttpClient, HttpError
+
+from thoth.connectors import State
+from thoth.context import CHARACTERS, KINDS, ContextUse
+from thoth.engine import (
+    Event,
+    FormAnswer,
+    FormAsked,
+    ModelRef,
+    Past,
+    PastTurn,
+    Reply,
+    Revert,
+    ToolRequested,
+)
+from thoth.engine.adapters.opencode.events import (
+    EventReader,
+    form_asked,
+    osiris_name,
+    tool_requested,
+)
+from thoth.engine.adapters.opencode.messages import (
+    attachments,
+    context_parts,
+    file_changes,
+    past_turns,
+    tokens_in_use,
+)
+from thoth.engine.adapters.opencode.service import Service, in_folder
+from thoth.picker import Entry, Reference
+from thoth.saved_rules import SavedRule
+from thoth.skill_rules import SkillInfo
+from thoth.titles import title_of
+
+#: Marks a session as the Harness's, so its history leaves out the sessions
+#: opencode's own terminal application opens on the same service.
+MINE = {"osiris": "harness"}
+#: How many sessions and messages a history reads; more is older than anyone
+#: scrolls to.
+HISTORY_LIMIT = 200
+#: What the Harness called every session before it marked and named them.
+UNMARKED_TITLE = "Osiris Harness"
+#: opencode serves at most this many messages a page.
+MESSAGE_LIMIT = 200
+
+
+class OpencodeEngine:
+    def __init__(self, http: HttpClient, service: Service) -> None:
+        self._http = http
+        self._service = service
+
+    def _request(self, method: str, path: str, body: object | None = None) -> Any:
+        return self._http.request(
+            method, self._service.url + path, body=body, headers=self._service.headers()
+        )
+
+    def _get(self, path: str) -> Any:
+        return self._request("GET", path)
+
+    def _post(self, path: str, body: object | None = None) -> Any:
+        return self._request("POST", path, body)
+
+    def start(
+        self, model: ModelRef | None = None, directory: Path | None = None
+    ) -> str:
+        body: dict[str, object] = {
+            "title": "Osiris Harness",
+            "metadata": MINE,
+        }
+        if directory is not None:
+            body["location"] = {"directory": str(directory)}
+        if model is not None:
+            body["model"] = {"providerID": model.provider, "id": model.model}
+        session: str = self._post("/api/session", body)["data"]["id"]
+        return session
+
+    def send(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str:
+        """opencode puts the message in the session's inbox, delivered at the
+        model's next step if it is busy, and answers with the item."""
+        body: dict[str, Any] = {"text": text, **attachments(text, references)}
+        item = self._post(f"/api/session/{session}/prompt", body)
+        return str((item or {}).get("data", {}).get("id", ""))
+
+    def withdraw(self, session: str, message: str) -> None:
+        self._request("DELETE", f"/api/session/{session}/inbox/{message}")
+
+    def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
+        try:
+            self._post(
+                f"/api/session/{session}/permission/{request}/reply",
+                {"decision": answer.value, "message": message},
+            )
+        except HttpError as error:
+            # Rejecting one of a step's requests withdraws the others, so a reply
+            # can arrive after its request is gone.
+            if error.status != 404:
+                raise
+
+    def answer_form(
+        self, session: str, form: str, answers: Mapping[str, FormAnswer]
+    ) -> None:
+        try:
+            self._post(
+                f"/api/session/{session}/form/{form}/reply",
+                {
+                    "answer": {
+                        key: value if isinstance(value, str) else list(value)
+                        for key, value in answers.items()
+                    }
+                },
+            )
+        except HttpError as error:
+            # A stop cancels the form, settling it, before the reply lands.
+            if error.status not in (404, 409):
+                raise
+
+    def revert(self, session: str, message: str) -> Revert:
+        staged = self._post(
+            f"/api/session/{session}/revert/stage",
+            {"messageID": message, "files": True},
+        )["data"]
+        return Revert(
+            file_changes(staged.get("files", [])), restorable="snapshot" in staged
+        )
+
+    def keep_revert(self, session: str) -> None:
+        self._post(f"/api/session/{session}/revert/commit")
+
+    def cancel_revert(self, session: str) -> None:
+        self._request("DELETE", f"/api/session/{session}/revert")
+
+    def stop(self, session: str) -> None:
+        self._post(f"/api/session/{session}/interrupt")
+
+    def cut_in(self, session: str) -> None:
+        self._post(f"/api/session/{session}/interrupt?resume=true")
+
+    def switch_model(self, session: str, model: ModelRef) -> None:
+        self._post(
+            f"/api/session/{session}/model",
+            {"model": {"providerID": model.provider, "id": model.model}},
+        )
+
+    def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
+        path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
+        # opencode keeps a running server whose registration is unchanged, which
+        # would keep serving the code from before an update.
+        try:
+            self._request("DELETE", path)
+        except HttpError as error:
+            if error.status != 404:
+                raise
+        self._request("PUT", path, {"config": {"type": "local", "command": command}})
+
+    def context_use(self, session: str) -> ContextUse:
+        reply: Any = self._get(f"/api/session/{session}/context")
+        characters = dict.fromkeys(KINDS, 0)
+        used = 0
+        for message in reply["data"]:
+            for kind, text in context_parts(message):
+                characters[kind] += len(text)
+            if message["type"] == "assistant" and "tokens" in message:
+                used = tokens_in_use(message["tokens"])
+        return ContextUse(
+            {kind: count // CHARACTERS for kind, count in characters.items()}, used
+        )
+
+    def connector_states(self, directory: Path) -> dict[str, State]:
+        reply: Any = self._get(f"/api/mcp{in_folder(directory)}")
+        return {
+            server["name"]: State(
+                server["status"]["status"],
+                server["status"].get("error", ""),
+                server.get("integrationID", ""),
+            )
+            for server in reply["data"]
+        }
+
+    def has_tools(self, name: str, directory: Path) -> bool:
+        state = self.connector_states(directory).get(name)
+        return state is not None and state.running
+
+    def resources(self, directory: Path) -> list[Entry]:
+        reply: Any = self._get(f"/api/mcp/resource{in_folder(directory)}")
+        return [
+            Entry(
+                "resource",
+                found["uri"],
+                found["name"],
+                ": ".join(filter(None, (found["server"], found.get("description")))),
+            )
+            for found in reply["data"]["resources"]
+        ]
+
+    def skill_details(self, directory: Path) -> list[SkillInfo]:
+        reply: Any = self._get(f"/api/skill{in_folder(directory)}")
+        return [
+            SkillInfo(
+                found["id"],
+                found["name"],
+                found.get("description", ""),
+                found["path"],
+                found["content"],
+            )
+            for found in reply["data"]
+        ]
+
+    def saved_rules(self) -> list[SavedRule]:
+        reply: Any = self._get("/api/permission/saved")
+        projects: Any = self._get("/api/project")
+        where = {project["id"]: Path(project["canonical"]) for project in projects}
+        return [
+            SavedRule(
+                rule["id"],
+                osiris_name(rule["action"]),
+                rule["resource"],
+                where.get(rule["projectID"]),
+            )
+            for rule in reply["data"]
+        ]
+
+    def remove_saved_rule(self, rule: str) -> None:
+        self._request("DELETE", f"/api/permission/saved/{rule}")
+
+    def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
+        """What the session still waits on the person for, as it was asked."""
+        requests: Any = self._get(f"/api/session/{session}/permission")
+        forms: Any = self._get(f"/api/session/{session}/form")
+        return [
+            *(tool_requested(session, request) for request in requests["data"]),
+            *(form_asked(form) for form in forms["data"]),
+        ]
+
+    def skills(self, directory: Path) -> list[Entry]:
+        reply: Any = self._get(f"/api/skill{in_folder(directory)}")
+        return [
+            Entry("skill", skill["id"], skill["id"], skill.get("description", ""))
+            for skill in reply["data"]
+        ]
+
+    def rename(self, session: str, title: str) -> None:
+        self._request("PATCH", f"/api/session/{session}", {"title": title})
+
+    def archive(self, session: str) -> None:
+        self._request(
+            "PATCH", f"/api/session/{session}", {"metadata": {**MINE, "archived": True}}
+        )
+
+    def delete(self, session: str) -> None:
+        self._request("DELETE", f"/api/session/{session}")
+
+    def where(self, session: str) -> Path:
+        return Path(
+            self._get(f"/api/session/{session}")["data"]["location"]["directory"]
+        )
+
+    def move(self, session: str, directory: Path) -> None:
+        self._post(f"/api/session/{session}/move", {"directory": str(directory)})
+
+    def conversations(self) -> list[Past]:
+        sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]
+        found = []
+        for session in sessions:
+            metadata = session.get("metadata") or {}
+            if metadata.get("archived") or session.get("parentID"):
+                continue
+            if metadata.get("osiris") != MINE["osiris"]:
+                if session.get("title") != UNMARKED_TITLE:
+                    continue
+                adopted = self._adopt(session["id"])
+                if adopted is None:
+                    continue
+                session = {**session, "title": adopted}
+            found.append(
+                Past(
+                    session["id"],
+                    session.get("title", ""),
+                    Path(session["location"]["directory"]),
+                    # Renaming and moving touch "updated"; "idle" is the last work.
+                    session["time"].get("idle", session["time"]["updated"]) / 1000,
+                )
+            )
+        return sorted(found, key=lambda past: past.updated, reverse=True)
+
+    def _adopt(self, session: str) -> str | None:
+        """Name and mark one of the Harness's sessions from before it marked
+        its own; None for one in which nothing was asked."""
+        turns = self.history(session)
+        if not turns:
+            return None
+        title = title_of(turns[0].question)
+        self._request(
+            "PATCH", f"/api/session/{session}", {"title": title, "metadata": MINE}
+        )
+        return title
+
+    def _messages(self, session: str) -> list[dict[str, Any]]:
+        """Every message of a session, oldest first, a page at a time; a cursor
+        carries its order, so only the first page names it."""
+        base = f"/api/session/{session}/message?limit={MESSAGE_LIMIT}"
+        page = self._get(f"{base}&order=asc")
+        messages = list(page["data"])
+        while len(page["data"]) == MESSAGE_LIMIT and (page.get("cursor") or {}).get(
+            "next"
+        ):
+            page = self._get(f"{base}&cursor={page['cursor']['next']}")
+            messages.extend(page["data"])
+        return messages
+
+    def history(self, session: str) -> list[PastTurn]:
+        return past_turns(self._messages(session))
+
+    def action(self, server: str, tool: str) -> str:
+        return f"{server}_{tool}"
+
+    def events(self) -> Iterator[Event]:
+        reader = EventReader()
+        lines = self._http.lines(
+            self._service.url + "/api/event", headers=self._service.headers()
+        )
+        for line in lines:
+            if not line.startswith("data:"):
+                continue
+            event = reader.read(json.loads(line.removeprefix("data:")))
+            if event is not None:
+                yield event

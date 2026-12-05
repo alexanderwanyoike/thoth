@@ -1,0 +1,189 @@
+"""The asking presenter decides what asking does, starts it off the main
+loop, and shows what it reports on the Conversation. It draws nothing."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
+from thoth.engine import FormAsked, Stopped, Text
+from thoth.ui.asking_presenter import AskingPresenter
+
+
+class Jobs:
+    def __init__(self) -> None:
+        self.done: list[tuple[object, ...]] = []
+
+    def ask(self, turn: object, text: str, references: tuple[object, ...]) -> None:
+        self.done.append(("ask", turn, text))
+
+    def queue(self, conversation: object, text: str, references: object) -> None:
+        self.done.append(("queue", conversation, text))
+
+    def send_now(self, conversation: object, text: str, references: object) -> None:
+        self.done.append(("send_now", conversation, text))
+
+    def take_back(self, message: str) -> None:
+        self.done.append(("take_back", message))
+
+    def stop(self) -> None:
+        self.done.append(("stop",))
+
+
+def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
+    jobs = Jobs()
+    each = AskingJobs(ask=jobs, queue=jobs, take_back=jobs, stop=jobs)
+
+    def at_once(work: Callable[[], object]) -> None:
+        work()
+
+    return AskingPresenter(each, at_once, lambda: conversation), jobs
+
+
+def test_a_question_asked_is_shown_then_sent() -> None:
+    conversation = Conversation()
+    subject, jobs = presenter(conversation)
+
+    subject.ask("make it calm", ())
+
+    turn = conversation.turns[-1]
+    assert turn.question == "make it calm"
+    assert jobs.done == [("ask", turn, "make it calm")]
+
+
+def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
+    conversation = Conversation()
+    conversation.asked("make it calm")
+    subject, jobs = presenter(conversation)
+
+    subject.ask("and darker", ())
+
+    assert len(conversation.turns) == 1
+    assert jobs.done == [("queue", conversation, "and darker")]
+
+
+def test_a_question_sent_now_cuts_in_on_the_conversation_on_screen() -> None:
+    conversation = Conversation()
+    subject, jobs = presenter(conversation)
+
+    subject.send_now("count to ten", ())
+
+    assert jobs.done == [("send_now", conversation, "count to ten")]
+
+
+def test_a_queued_question_taken_back_leaves_the_conversation() -> None:
+    conversation = Conversation()
+    conversation.queued("msg_2", "and darker")
+    subject, jobs = presenter(conversation)
+
+    assert subject.take_back("msg_2") == "and darker"
+    assert conversation.waiting == []
+    assert jobs.done == [("take_back", "msg_2")]
+
+
+def test_a_message_already_gone_is_not_taken_back() -> None:
+    subject, jobs = presenter(Conversation())
+
+    assert subject.take_back("msg_9") == ""
+    assert jobs.done == []
+
+
+def test_stop_stops_the_answer() -> None:
+    subject, jobs = presenter(Conversation())
+
+    subject.stop()
+
+    assert jobs.done == [("stop",)]
+
+
+def test_a_sent_question_keeps_the_message_it_went_as() -> None:
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
+    subject, _ = presenter(conversation)
+
+    subject.shown(Sent(turn, "msg_1"))
+
+    assert turn.message == "msg_1"
+
+
+def test_a_queued_message_waits_on_the_conversation_it_was_asked_in() -> None:
+    asked_in, on_screen = Conversation(), Conversation()
+    subject, _ = presenter(on_screen)
+
+    subject.shown(Queued(asked_in, "msg_2", "and darker"))
+
+    assert [w.text for w in asked_in.waiting] == ["and darker"]
+    assert on_screen.waiting == []
+
+
+def test_a_question_sent_or_refused_is_settled_and_a_queued_one_is_not() -> None:
+    """The window brings back its sidebar and Entry point once a question is
+    settled."""
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
+    subject, _ = presenter(conversation)
+
+    assert subject.shown(Sent(turn, "msg_1")) is True
+    assert subject.shown(NotSent(conversation.turns[-1], "HTTP 500: busy")) is True
+    assert subject.shown(Queued(conversation, "msg_2", "and darker")) is False
+
+
+def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
+    """The person can open another Conversation before the Engine refuses."""
+    asked_in, on_screen = Conversation(), Conversation()
+    turn = asked_in.asked("make it calm")
+    on_screen.asked("something else")
+    subject, _ = presenter(on_screen)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+    assert on_screen.turns[-1].state is not State.FAILED
+
+
+def test_a_question_refused_while_its_answer_is_written_fails() -> None:
+    """As on origin/dev: the Engine took it and began, then the send failed."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    talk.apply(Text("ses_1", "Calmer"))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+
+
+def test_a_question_refused_after_its_answer_ended_fails_and_says_why() -> None:
+    """The send timed out after the Engine had taken it, or Stop was pressed
+    while it was on its way. Only a failed answer shows its error."""
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    talk.apply(Stopped("ses_1"))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
+
+
+def test_a_card_the_engine_opened_stays_when_the_send_then_fails() -> None:
+    """The Engine took the question and waits on the card; the person can
+    still answer it."""
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(FormAsked("ses_1", "que_1", ()))
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert (turn.state, turn.form) == (State.FAILED, FormAsked("ses_1", "que_1", ()))
+
+
+def test_a_question_not_sent_says_when_it_ended() -> None:
+    talk = Conversation()
+    turn = talk.asked("make it calm")
+    subject, _ = presenter(talk)
+
+    subject.shown(NotSent(turn, "HTTP 500: busy"))
+
+    assert turn.finished is not None

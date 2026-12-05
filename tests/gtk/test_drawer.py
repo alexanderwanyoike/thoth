@@ -3,29 +3,45 @@ back."""
 
 from __future__ import annotations
 
-import gi
+from types import SimpleNamespace
 
-gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk
 
-from thoth.conversation import Conversation  # noqa: E402
-from thoth.settings import Models  # noqa: E402
+from tests.test_style import OBSIDIAN
+from thoth.bootstrap.not_connected import NotConnected
+from thoth.conversations import Conversation
+from thoth.settings import Models
+from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import texts, widgets  # noqa: E402
+from .conftest import a_program, texts, widgets
 
 
 class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
-        self.accounts = None
+        self.accounts = NotConnected().accounts
+        self.connector_jobs = SimpleNamespace(
+            read=lambda: [], save=lambda _c: True, remove=lambda _n: True
+        )
+        self.media_settings = SimpleNamespace(
+            connected=lambda: False,
+            save_key=lambda _key: None,
+            remove_key=lambda: None,
+            limit=lambda: None,
+            set_limit=lambda _images: None,
+        )
+        self.skill_jobs = SimpleNamespace(
+            choice=lambda _skill: "on", choose=lambda _skill, _choice: True
+        )
         self.models = Models(None, None)
         self.in_auto_mode = False
 
         class Look:
             style = None
             scheme = None
-            theme = None
+            # A real look always holds the Theme it loaded.
+            theme = OBSIDIAN
 
         self.look = Look()
         self.asked: list[str] = []
@@ -40,6 +56,9 @@ class FakeApp(Adw.Application):
         self.referenced: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
+        # The Settings tabs and the proposal cards read this fake directly.
+        self.settings_data = self
+        self.proposal_cards = SimpleNamespace(card=self.proposal_card)
 
     def open_past(self, session: str) -> None:
         self.opened.append(session)
@@ -55,26 +74,11 @@ class FakeApp(Adw.Application):
     def refresh_offers(self) -> None:
         self.offers_fetched += 1
 
-    def read_connectors(self) -> list[object]:
-        return []
-
-    def save_connector(self, _connector: object) -> bool:
-        return True
-
-    def remove_connector(self, _name: str) -> bool:
-        return True
-
     def connector_states(self) -> dict[str, object]:
         return {}
 
     def read_skills(self) -> list[object]:
         return []
-
-    def skill_choice(self, _skill: str) -> str:
-        return "on"
-
-    def choose_skill(self, _skill: str, _choice: str) -> bool:
-        return True
 
     def skill_origin(self, _path: str) -> str:
         return "Yours"
@@ -93,35 +97,38 @@ class FakeApp(Adw.Application):
     def update_panel(self) -> None:
         self.panel_updates += 1
 
-    def ask_to_go_back(self, turn: object, _again: bool = False) -> None:
-        self.gone_back.append(turn)
-
-    def show_changes(self, turn: object) -> None:
-        self.shown_changes.append(turn)
+    @property
+    def question_changes(self) -> object:
+        return SimpleNamespace(
+            ask_to_go_back=lambda turn, _again=False: self.gone_back.append(turn),
+            show_changes=self.shown_changes.append,
+            show_all_changes=lambda: None,
+        )
 
     def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
         self.sent_now.append(text)
         self.referenced.append(references)
 
-    def program_card(self, name: str) -> object:
+    @property
+    def program_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Label(label=name)
+        return SimpleNamespace(card=lambda name: Gtk.Label(label=name))
 
-    def admin_card(self, _request: object) -> object:
+    @property
+    def admin_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Box()
+        return SimpleNamespace(card=lambda _request: Gtk.Box())
 
-    def approval_card(self, _turn: object) -> object:
+    @property
+    def permission_cards(self) -> object:
         from gi.repository import Gtk
 
-        return Gtk.Label(label="approval card")
-
-    def form_card(self, _turn: object) -> object:
-        from gi.repository import Gtk
-
-        return Gtk.Label(label="form card")
+        return SimpleNamespace(
+            approval_card=lambda _turn: Gtk.Label(label="approval card"),
+            form_card=lambda _turn: Gtk.Label(label="form card"),
+        )
 
     def stop(self) -> None:
         self.stopped += 1
@@ -137,29 +144,14 @@ class FakeApp(Adw.Application):
     def footer_line(self) -> str:
         return ""
 
-    def fal_connected(self) -> bool:
-        return False
-
-    def save_fal_key(self, _key: str) -> None:
-        pass
-
-    def remove_fal_key(self) -> None:
-        pass
-
-    def picture_limit(self) -> int | None:
-        return None
-
-    def set_picture_limit(self, _images: int | None) -> None:
-        pass
-
 
 def drawer():
-    import main
+    from thoth.ui.drawer import Drawer
 
-    window = main.Drawer(FakeApp())
+    window = Drawer(FakeApp())
     calls: list[str] = []
-    window.maximize = lambda: calls.append("maximize")  # type: ignore[method-assign]
-    window.unmaximize = lambda: calls.append("unmaximize")  # type: ignore[method-assign]
+    window.maximize = lambda: calls.append("maximize")
+    window.unmaximize = lambda: calls.append("unmaximize")
     return window, calls
 
 
@@ -222,8 +214,8 @@ def test_pressing_the_handle_asks_the_window_manager_to_resize_from_the_west() -
     window.present()
     calls: list[tuple[object, ...]] = []
     surface = window.get_surface()
-    surface.begin_resize = lambda *args: calls.append(args)  # type: ignore[method-assign]
-    window._begin_resize(FakeGesture(), 1, 4.0, 100.0)
+    surface.begin_resize = lambda *args: calls.append(args)
+    window.resize_handle._pressed(FakeGesture(), 1, 4.0, 100.0)
     assert len(calls) == 1
     edge, _device, button, x, y, time = calls[0]
     assert edge == Gdk.SurfaceEdge.WEST
@@ -283,10 +275,11 @@ def test_the_top_bar_names_the_conversation() -> None:
 
 def test_a_held_action_is_drawn_with_the_apps_approval_card() -> None:
     from thoth.activity import Step
+    from thoth.engine import Action
 
     window, _ = drawer()
     turn = window.app.conversation.asked("list /etc")
-    turn.held = Step("shell", ("ls /etc",))
+    turn.held = Step(Action.COMMAND, ("ls /etc",))
     window.refresh()
     assert "approval card" in texts(window)
 
@@ -308,7 +301,7 @@ def test_enter_sends_even_while_osiris_is_busy() -> None:
     window.app.conversation.asked("count to sixty")
     window.refresh()
     window.entry.get_buffer().set_text("stop at ten")
-    window._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+    window.composer._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
     assert window.app.asked == ["stop at ten"]
 
 
@@ -349,7 +342,7 @@ def test_editing_a_waiting_message_puts_it_back_in_the_composer() -> None:
 
 def test_stop_keeps_waiting_messages_in_the_composer_and_sends_none() -> None:
     window = waiting_drawer()
-    window.send.emit("clicked")
+    window.composer.send.emit("clicked")
     buffer = window.entry.get_buffer()
     text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
     assert (window.app.stopped, window.app.unqueued) == (1, ["msg_2"])
@@ -360,10 +353,10 @@ def test_the_answer_a_delivered_message_steered_stops_working() -> None:
     from thoth.engine import Delivered
 
     window = waiting_drawer()
-    assert window.views[0].working.ticking
+    assert window.transcript.views[0].working.ticking
     window.app.conversation.apply(Delivered("ses_1", "msg_2"))
     window.refresh()
-    assert not window.views[0].working.ticking
+    assert not window.transcript.views[0].working.ticking
 
 
 def test_the_composer_takes_more_than_one_line_and_sends_it() -> None:
@@ -372,7 +365,7 @@ def test_the_composer_takes_more_than_one_line_and_sends_it() -> None:
     window, _ = drawer()
     assert isinstance(window.entry, Gtk.TextView)
     window.entry.get_buffer().set_text("first line\nsecond line")
-    window.send.emit("clicked")
+    window.composer.send.emit("clicked")
     assert window.app.asked == ["first line\nsecond line"]
     assert window.entry.get_buffer().get_char_count() == 0
 
@@ -411,7 +404,7 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
 
     window, _ = drawer()
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
-    window.show_history([], [past])
+    window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     row = window.sidebar.list.get_row_at_index(2)
     window.sidebar.list.emit("row-activated", row)
     assert window.app.opened == ["ses_theme"]
@@ -422,16 +415,9 @@ def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar(
 ):
     from pathlib import Path
 
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
-
     window, _ = drawer()
     assert not window.canvas_toggle.get_sensitive()
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, Path("/nonexistent"), "a", None), [])])
+    window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
     assert window.canvas_toggle.get_sensitive()
     assert window.canvas_toggle.get_active()
     assert window.canvas.get_visible()
@@ -446,23 +432,16 @@ def test_the_canvas_draws_code_in_the_themes_colours_from_the_start(
 ) -> None:
     from pathlib import Path
 
-    gi.require_version("GtkSource", "5")
     from gi.repository import GtkSource
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
 
     scheme = GtkSource.StyleSchemeManager.get_default().get_scheme("Adwaita-dark")
     (tmp_path / "main.py").write_text("print('tick')\n")
-    import main
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.scheme = scheme
-    window = main.Drawer(app)
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, tmp_path, "a", None), [Path("main.py")])])
+    window = Drawer(app)
+    window.show_canvas([(a_program(source=tmp_path), [Path("main.py")])])
     assert window.canvas.current_view().get_buffer().get_style_scheme() is scheme
 
 
@@ -500,7 +479,7 @@ def test_in_a_narrow_drawer_choosing_a_conversation_folds_the_list_away() -> Non
     for _ in range(250):
         context.iteration(False)
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
-    window.show_history([], [past])
+    window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     window.sidebar_toggle.set_active(True)
     window.sidebar.list.emit("row-activated", window.sidebar.list.get_row_at_index(2))
     assert window.app.opened == ["ses_theme"]
@@ -530,10 +509,10 @@ def test_while_osiris_works_a_message_can_be_sent_now() -> None:
     window, _ = drawer()
     window.app.conversation.asked("count to sixty")
     window.refresh()
-    assert window.send_now.get_visible()
-    assert "stop" in window.send_now.get_tooltip_text().lower()
+    assert window.composer.send_now.get_visible()
+    assert "stop" in window.composer.send_now.get_tooltip_text().lower()
     window.entry.get_buffer().set_text("stop, count to ten")
-    window.send_now.emit("clicked")
+    window.composer.send_now.emit("clicked")
     buffer = window.entry.get_buffer()
     assert window.app.sent_now == ["stop, count to ten"]
     assert buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False) == ""
@@ -542,7 +521,7 @@ def test_while_osiris_works_a_message_can_be_sent_now() -> None:
 def test_with_nothing_working_there_is_nothing_to_cut_into() -> None:
     window, _ = drawer()
     window.refresh()
-    assert not window.send_now.get_visible()
+    assert not window.composer.send_now.get_visible()
 
 
 def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
@@ -550,8 +529,6 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
     from pathlib import Path
 
     from gi.repository import GLib
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
 
     window, _ = drawer()
     context = GLib.MainContext.default()
@@ -568,11 +545,7 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
             context.iteration(False)
 
     settle(440)
-    manifest = parse(
-        '{"name": "pomodoro", "label": "Pomodoro", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
-    window.show_canvas([(Program(manifest, Path("/nonexistent"), "a", None), [])])
+    window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
     settle(1600)
     assert window.get_width() == 1600
     assert window.canvas_toggle.get_visible()
@@ -582,12 +555,12 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
 
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
     """No icon by its time: Changes is opened from the Canvas (#195)."""
-    from thoth.conversation import State
+    from thoth.conversations import State
     from thoth.log import Change
 
     window, _ = drawer()
     turn = window.app.conversation.asked("add --times")
-    turn.state = State.DONE
+    turn.end(State.DONE)
     turn.changes.append(
         Change(
             "coin-flip: change",
@@ -634,7 +607,7 @@ def test_what_is_picked_in_the_message_box_goes_with_the_question() -> None:
     window.entry.get_buffer().set_text("fix @RE")
     none = Gdk.ModifierType(0)
     window.picker.key(None, Gdk.KEY_Tab, 0, none)
-    window._composer_key(None, Gdk.KEY_Return, 0, none)
+    window.composer._composer_key(None, Gdk.KEY_Return, 0, none)
     assert window.app.referenced == [(Reference(readme, 4, 14),)]
 
 
@@ -649,19 +622,18 @@ def test_what_is_picked_in_the_message_box_goes_with_a_message_sent_now() -> Non
     window.app.offers["@"] = [readme]
     window.entry.get_buffer().set_text("fix @RE")
     window.picker.key(None, Gdk.KEY_Tab, 0, Gdk.ModifierType(0))
-    window._cut_in(None)
+    window.composer._cut_in(None)
     assert window.app.referenced == [(Reference(readme, 4, 14),)]
 
 
 def test_tokens_in_the_message_box_follow_the_theme() -> None:
-    import main
-
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.style import token_colours
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.theme = OBSIDIAN
-    window = main.Drawer(app)
+    window = Drawer(app)
     token = window.picker.token.props
     assert token.foreground_rgba.to_string() == "rgb(124,138,235)"
     app.look.theme = DAWN
@@ -672,15 +644,14 @@ def test_tokens_in_the_message_box_follow_the_theme() -> None:
 
 
 def test_the_context_ring_follows_the_theme() -> None:
-    import main
-
     from tests.test_style import DAWN, OBSIDIAN
     from thoth.context import Slice
     from thoth.style import ring_colours
+    from thoth.ui.drawer import Drawer
 
     app = FakeApp()
     app.look.theme = OBSIDIAN
-    window = main.Drawer(app)
+    window = Drawer(app)
     panel = window.conversation_panel
     panel.show_context([Slice("questions", 10), Slice("free", 90)], 10, 100)
     ring = panel.ring
@@ -713,9 +684,11 @@ def test_settings_hold_the_persons_connectors_beside_their_providers() -> None:
     app.open_page = lambda _url: None
     app.choose_model = lambda _model: None
     app.set_auto_mode = lambda _on: None
-    app.read_connectors = lambda: [Connector("wiki", url="https://w.example/mcp")]
-    app.save_connector = lambda _c: True
-    app.remove_connector = lambda _n: True
+    app.connector_jobs = SimpleNamespace(
+        read=lambda: [Connector("wiki", url="https://w.example/mcp")],
+        save=lambda _c: True,
+        remove=lambda _n: True,
+    )
     app.connector_states = lambda: {"wiki": State("connected")}
     window.show_providers()
     shown = texts(window)
@@ -735,10 +708,15 @@ def test_the_rail_has_a_tick_per_question_and_a_click_scrolls_to_it() -> None:
         turn.answer = "an answer that runs on\n\n" * 20
     window.refresh()
     settle()
-    assert len(marks(window.rail)) == 3
-    window.rail_jump(0)
+    assert len(marks(window.transcript.rail)) == 3
+    click = next(
+        c
+        for c in marks(window.transcript.rail)[0].observe_controllers()
+        if c.__class__.__name__ == "GestureClick"
+    )
+    click.emit("released", 1, 4.0, 4.0)
     settle()
-    assert window.scroller.get_vadjustment().get_value() == 0
+    assert window.transcript.scroller.get_vadjustment().get_value() == 0
 
 
 def test_the_current_tick_follows_the_scroll() -> None:
@@ -752,17 +730,17 @@ def test_the_current_tick_follows_the_scroll() -> None:
         turn.answer = "an answer that runs on\n\n" * 20
     window.refresh()
     settle()
-    view = window.scroller.get_vadjustment()
+    view = window.transcript.scroller.get_vadjustment()
     view.set_value(view.get_upper())
     settle()
     window.refresh()
-    at_foot = [tick.current for tick in window.rail._ticks]
+    at_foot = [tick.current for tick in window.transcript.rail._ticks]
     # A refresh near the foot keeps to the newest answer once the loop runs.
     settle()
     view.set_value(0)
     settle()
     window.refresh()
-    at_head = [tick.current for tick in window.rail._ticks]
+    at_head = [tick.current for tick in window.transcript.rail._ticks]
     assert at_foot == [False, False, False, True]
     assert at_head == [True, False, False, False]
 
@@ -771,7 +749,7 @@ def test_the_conversation_keeps_its_scrollbar_beside_the_rail() -> None:
     from gi.repository import Gtk
 
     window, _ = drawer()
-    _across, down = window.scroller.get_policy()
+    _across, down = window.transcript.scroller.get_policy()
     assert down == Gtk.PolicyType.AUTOMATIC
 
 
@@ -786,7 +764,7 @@ def test_a_conversation_that_fits_on_one_screen_has_no_rail() -> None:
     window.refresh()
     settle()
     window.refresh()
-    assert not window.rail.get_visible()
+    assert not window.transcript.rail.get_visible()
 
 
 def shown_widgets(width: int, expanded: bool = True):
@@ -808,9 +786,9 @@ def test_with_room_beside_the_messages_the_widgets_float_there() -> None:
     # Wide enough with the sidebar open beside the Conversation.
     window = shown_widgets(2100)
     overlay = window.conversation_panel.get_ancestor(Gtk.Overlay)
-    assert window.scroller.get_ancestor(Gtk.Overlay) is overlay
+    assert window.transcript.scroller.get_ancestor(Gtk.Overlay) is overlay
     assert window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_with_less_room_the_messages_move_over_for_the_widgets() -> None:
@@ -818,7 +796,7 @@ def test_with_less_room_the_messages_move_over_for_the_widgets() -> None:
 
     window = shown_widgets(1000)
     card = window.conversation_panel.get_size_request()[0]
-    assert window.transcript_clamp.get_margin_start() == card + 2 * GAP
+    assert window.transcript.clamp.get_margin_start() == card + 2 * GAP
     assert window.composer_clamp.get_margin_start() == card + 2 * GAP
 
 
@@ -826,7 +804,7 @@ def test_shrunk_there_are_no_widgets_nor_their_button() -> None:
     window = shown_widgets(440)
     assert not window.conversation_panel.get_visible()
     assert not window.panel_toggle.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_the_drawer_shows_no_widgets_however_wide() -> None:
@@ -846,7 +824,7 @@ def test_with_the_canvas_open_the_widgets_stay_while_there_is_room() -> None:
     settle()
     card = window.conversation_panel.get_size_request()[0]
     assert window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == card + 2 * GAP
+    assert window.transcript.clamp.get_margin_start() == card + 2 * GAP
 
 
 def test_widening_the_canvas_until_there_is_no_room_takes_the_widgets_away() -> None:
@@ -857,7 +835,7 @@ def test_widening_the_canvas_until_there_is_no_room_takes_the_widgets_away() -> 
     window.canvas.get_parent().set_position(500)
     settle()
     assert not window.conversation_panel.get_visible()
-    assert window.transcript_clamp.get_margin_start() == 0
+    assert window.transcript.clamp.get_margin_start() == 0
 
 
 def test_each_widget_is_a_card_of_its_own() -> None:
@@ -887,7 +865,7 @@ def test_the_messages_are_never_under_the_cards_however_wide_they_draw() -> None
     settle()
     panel = window.conversation_panel
     right = panel.get_margin_start() + panel.get_width()
-    assert window.transcript_clamp.get_margin_start() >= right + GAP
+    assert window.transcript.clamp.get_margin_start() >= right + GAP
 
 
 def test_settings_hold_the_skills_beside_the_connectors() -> None:
@@ -930,16 +908,16 @@ def test_opening_the_model_menu_lists_the_models_the_accounts_reach() -> None:
         providers=lambda: [Provider("openai", "OpenAI", (), True)],
     )
     window.present()
-    window.model_menu.set_active(True)
-    rows = [row.model.name for row in window.model_list.list]
+    window.composer.model_menu.set_active(True)
+    rows = [row.model.name for row in window.composer.model_list.list]
     assert rows == ["GPT-6 Sol", "Big Pickle"]
-    assert "OpenAI" in texts(window.model_list)
+    assert "OpenAI" in texts(window.composer.model_list)
     # The popover maps on the main loop; with no window manager under Xvfb
     # no window is active, so ask the popover which widget it focuses.
     context = GLib.MainContext.default()
     while context.pending():
         context.iteration(False)
-    search = window.model_list.search
+    search = window.composer.model_list.search
     focused = search.get_root().get_focus()
     assert focused is not None and (focused is search or focused.is_ancestor(search))
 
@@ -948,9 +926,9 @@ def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     window.hidden()
-    assert not window.model_menu.get_active()
+    assert not window.composer.model_menu.get_active()
 
 
 def test_allow_everything_sits_beside_the_message_box_and_turns_auto_mode() -> None:
@@ -958,10 +936,10 @@ def test_allow_everything_sits_beside_the_message_box_and_turns_auto_mode() -> N
     window, _ = drawer()
     turned: list[bool] = []
     window.app.set_auto_mode = turned.append
-    switch = window.allow_everything
+    switch = window.composer.allow_everything
     assert not switch.get_active()
-    assert "Allow everything" in texts(window.allow_line)
-    assert "sudo" in window.allow_line.get_tooltip_text()
+    assert "Allow everything" in texts(window.composer.allow_line)
+    assert "sudo" in window.composer.allow_line.get_tooltip_text()
     switch.set_active(True)
     assert turned == [True]
 
@@ -973,7 +951,7 @@ def test_allow_everything_follows_a_change_made_in_settings() -> None:
     window.app.set_auto_mode = turned.append
     window.app.in_auto_mode = True
     window.refresh()
-    assert window.allow_everything.get_active()
+    assert window.composer.allow_everything.get_active()
     assert turned == []
 
 
@@ -986,10 +964,10 @@ def test_a_drawer_minimised_by_the_desktop_closes_the_model_menu() -> None:
 
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     minimised = SimpleNamespace(get_state=lambda: Gdk.ToplevelState.MINIMIZED)
     window._surface_state(minimised, None)
-    assert not window.model_menu.get_active()
+    assert not window.composer.model_menu.get_active()
 
 
 def test_a_drawer_shown_again_leaves_the_model_menu_alone() -> None:
@@ -999,15 +977,15 @@ def test_a_drawer_shown_again_leaves_the_model_menu_alone() -> None:
 
     window, _ = drawer()
     window.present()
-    window.model_menu.set_active(True)
+    window.composer.model_menu.set_active(True)
     window._surface_state(SimpleNamespace(get_state=lambda: Gdk.ToplevelState(0)), None)
-    assert window.model_menu.get_active()
+    assert window.composer.model_menu.get_active()
 
 
 def test_allow_everything_sits_next_to_the_model_menu() -> None:
     """As decided on #228: beside the model menu, under the message box."""
     window, _ = drawer()
-    assert window.allow_line.get_next_sibling() is window.model_menu
+    assert window.composer.allow_line.get_next_sibling() is window.composer.model_menu
 
 
 def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
@@ -1019,14 +997,14 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     pickle = ModelInfo(ModelRef("opencode", "big-pickle"), "Big Pickle")
     window, _ = drawer()
     window.present()
-    window.model_list.show_models(
+    window.composer.model_list.show_models(
         [pickle], pickle.ref, {"opencode": "OpenCode Console"}
     )
     context = GLib.MainContext.default()
     while context.pending():
         context.iteration(False)
-    popover = window.model_menu.get_popover()
-    composer = window.model_menu.get_parent().get_parent()
+    popover = window.composer.model_menu.get_popover()
+    composer = window.composer.model_menu.get_parent().get_parent()
     assert popover.get_halign() == Gtk.Align.END
-    width = window.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()

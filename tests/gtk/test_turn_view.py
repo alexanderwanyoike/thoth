@@ -8,16 +8,17 @@ from dataclasses import replace
 from datetime import datetime
 
 from gi.repository import GLib, Gtk
-from render import TurnView
 
 from thoth.activity import Step
-from thoth.admin import Request
-from thoth.conversation import State, Turn
+from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import FormAsked, FormField
-from thoth.harness import Asking
+from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
+from thoth.permissions import AdminRequest, Asking
+from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.turn_cards import TurnCards
+from thoth.ui.turn_view import TurnView
 
 from .conftest import find, shown, texts, widgets
 
@@ -35,11 +36,7 @@ def drawn(
         (cards if cards is not None else []).append(name)
         return Gtk.Label(label=f"card for {name}")
 
-    view = TurnView(
-        turn,
-        program_card=card,
-        clock=clock,
-    )
+    view = TurnView(turn, TurnCards(program=card), clock=clock)
     view.update(turn, STYLE, None)
     return view
 
@@ -103,7 +100,7 @@ def test_the_time_counts_up_each_second_while_osiris_works() -> None:
 def test_once_the_answer_ends_the_working_row_goes_and_stops_counting() -> None:
     turn = Turn("make a timer")
     view = drawn(turn)
-    turn.state = State.DONE
+    turn.end(State.DONE)
     view.update(turn, STYLE, None)
     assert "Thinking" not in shown(view)
     assert not view.working.ticking
@@ -113,7 +110,7 @@ def test_what_osiris_did_is_kept_folded_under_the_answer() -> None:
     turn = finished()
     turn.steps = [
         Step("edit", ("pomodoro/main.py",)),
-        Step("bash", ("ls /etc",), allowed=False),
+        Step(Action.COMMAND, ("ls /etc",), allowed=False),
     ]
     record = find(drawn(turn), Gtk.Expander)
     assert record.get_label() == "Used 2 tools"
@@ -129,7 +126,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
     turn = finished()
     turn.steps = [
         Step(
-            "shell",
+            Action.COMMAND,
             ("ls /etc",),
             input={"command": "ls /etc | head -2"},
             output="NetworkManager\nUPower\n",
@@ -146,7 +143,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
 
 def test_a_step_shows_its_output_once_it_arrives() -> None:
     turn = Turn("list /etc", "", State.ANSWERING)
-    running = Step("shell", ("ls /etc",), input={"command": "ls /etc"})
+    running = Step(Action.COMMAND, ("ls /etc",), input={"command": "ls /etc"})
     turn.steps = [running]
     view = drawn(turn)
     turn.steps = [replace(running, output="NetworkManager\n")]
@@ -177,7 +174,9 @@ def test_an_edit_step_marks_the_lines_it_removed_and_added() -> None:
 def test_long_output_is_folded_until_asked_for() -> None:
     turn = finished()
     output = "".join(f"line {n}\n" for n in range(40))
-    turn.steps = [Step("shell", ("seq",), input={"command": "seq"}, output=output)]
+    turn.steps = [
+        Step(Action.COMMAND, ("seq",), input={"command": "seq"}, output=output)
+    ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
     assert "line 39" not in texts(step.get_child())
     more = find(step.get_child(), Gtk.Button)
@@ -189,7 +188,7 @@ def test_long_output_is_folded_until_asked_for() -> None:
 def test_a_refused_step_shows_the_rule_that_refused_it() -> None:
     turn = finished()
     turn.steps = [
-        Step("shell", ("ls",), allowed=False, refused_by="Runs only with X on")
+        Step(Action.COMMAND, ("ls",), allowed=False, refused_by="Runs only with X on")
     ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
     note = next(
@@ -209,8 +208,8 @@ def test_a_tool_shows_its_inputs() -> None:
 
 def test_an_action_held_for_the_person_shows_its_card_under_the_answer() -> None:
     turn = Turn("list /etc", "Looking.", State.ANSWERING)
-    turn.asking = Asking("ses_1", "per_1", "shell", ("ls /etc",))
-    turn.held = Step("shell", ("ls /etc",))
+    turn.asking = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",))
+    turn.held = Step(Action.COMMAND, ("ls /etc",))
     asked: list[Turn] = []
 
     def approval_card(held: Turn) -> Gtk.Widget:
@@ -218,9 +217,7 @@ def test_an_action_held_for_the_person_shows_its_card_under_the_answer() -> None
         return Gtk.Label(label="approval card")
 
     view = TurnView(
-        turn,
-        program_card=lambda _n: Gtk.Box(),
-        approval_card=approval_card,
+        turn, TurnCards(program=lambda _n: Gtk.Box(), approval=approval_card)
     )
     view.update(turn, STYLE, None)
     assert asked == [turn]
@@ -236,7 +233,7 @@ def test_what_the_model_asks_shows_its_card_under_the_answer() -> None:
         asked.append(waiting)
         return Gtk.Label(label="form card")
 
-    view = TurnView(turn, program_card=lambda _n: Gtk.Box(), form_card=form_card)
+    view = TurnView(turn, TurnCards(program=lambda _n: Gtk.Box(), form=form_card))
     view.update(turn, STYLE, None)
     assert asked == [turn]
     assert "form card" in texts(view)
@@ -248,16 +245,16 @@ def test_an_answer_that_took_no_steps_keeps_no_record() -> None:
 
 
 def test_a_command_waiting_for_the_password_shows_its_card_under_the_answer() -> None:
-    asked: list[Request] = []
+    asked: list[AdminRequest] = []
     card = Gtk.Label(label="admin card")
 
-    def admin_card(request: Request) -> Gtk.Widget:
+    def admin_card(request: AdminRequest) -> Gtk.Widget:
         asked.append(request)
         return card
 
     turn = Turn("install cowsay", "Installing.", State.ANSWERING)
-    turn.admin = Request(("pacman", "-S", "cowsay"))
-    view = TurnView(turn, program_card=Gtk.Label, admin_card=admin_card)
+    turn.admin = AdminRequest(("pacman", "-S", "cowsay"))
+    view = TurnView(turn, TurnCards(program=Gtk.Label, admin=admin_card))
     view.update(turn, STYLE, None)
     view.update(turn, STYLE, None)
     assert asked[-1] == turn.admin
@@ -332,10 +329,12 @@ def going_back(may: bool, state: State = State.DONE) -> tuple[TurnView, Turn, li
     turn = Turn("make y.txt", "Made it.", state, message="msg_2")
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        edit=lambda t: asked.append(("edit", t)),
-        try_again=lambda t: asked.append(("again", t)),
-        may_go_back=lambda _t: may,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda t: asked.append(("edit", t)),
+            try_again=lambda t: asked.append(("again", t)),
+            may_go_back=lambda _t: may,
+        ),
     )
     view.update(turn, STYLE, None)
     return view, turn, asked
@@ -364,9 +363,8 @@ def tried(may: bool) -> tuple[TurnView, Turn, list[Turn]]:
     turn = Turn("make y.txt", "Made it.", State.DONE, message="msg_2")
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        try_again=again.append,
-        may_try_again=lambda _t: may,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(try_again=again.append, may_try_again=lambda _t: may),
     )
     view.update(turn, STYLE, None)
     return view, turn, again
@@ -422,11 +420,13 @@ def test_an_answer_has_no_row_of_text_buttons_for_going_back_or_changes() -> Non
     turn = edited(State.DONE)
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        edit=lambda _t: None,
-        try_again=lambda _t: None,
-        may_go_back=lambda _t: True,
-        may_try_again=lambda _t: True,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda _t: None,
+            try_again=lambda _t: None,
+            may_go_back=lambda _t: True,
+            may_try_again=lambda _t: True,
+        ),
     )
     view.update(turn, STYLE, None)
     labels = {w.get_label() for w in widgets(view) if isinstance(w, Gtk.Button)}
@@ -440,8 +440,10 @@ def test_a_skill_proposed_while_answering_has_its_card_under_the_answer() -> Non
     turn = Turn("tidy my imports", "Done.", State.DONE, proposals=[tidy])
     view = TurnView(
         turn,
-        program_card=lambda name: Gtk.Label(label=name),
-        proposal_card=lambda p: Gtk.Label(label=f"card for {p.name}"),
+        TurnCards(
+            program=lambda name: Gtk.Label(label=name),
+            proposal=lambda p: Gtk.Label(label=f"card for {p.name}"),
+        ),
     )
     view.update(turn, STYLE, None)
     assert "card for tidy-imports" in texts(view)
@@ -450,7 +452,7 @@ def test_a_skill_proposed_while_answering_has_its_card_under_the_answer() -> Non
 def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> None:
     """Like the approval card, a step's detail wraps a long line inside
     itself (#226)."""
-    from render import ActivityRecord
+    from thoth.ui.activity_record import ActivityRecord
 
     unbroken = (
         "tools.osiris.create_theme({label:'Midnight',seed:'#ffaa00',"
@@ -459,7 +461,7 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
 
     def narrowest(step: Step) -> int:
         record = ActivityRecord()
-        record.show([step])
+        record.show_steps([step])
         # A collapsed expander holds its child outside the widget tree.
         record.set_expanded(True)
         for expander in widgets(record):
@@ -468,7 +470,7 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
         return record.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
 
     tool = Step("osiris_create_theme", ("x",), call="c", input={"code": "x"})
-    command = Step("shell", ("ls",), call="c", input={"command": "ls"})
+    command = Step(Action.COMMAND, ("ls",), call="c", input={"command": "ls"})
     assert narrowest(replace(tool, input={"code": unbroken})) == narrowest(tool)
     assert narrowest(
         replace(command, input={"command": unbroken}, resources=(unbroken,))

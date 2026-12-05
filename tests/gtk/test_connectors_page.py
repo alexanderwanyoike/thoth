@@ -3,9 +3,12 @@ and whether it works, added, switched off and removed from here."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from thoth.connectors import Connector, State
+from thoth.ui.connector_sign_in import ConnectorSignIn
 
 from .conftest import now, texts
 
@@ -34,15 +37,9 @@ class Store:
 
 
 def page(store: Store, states: dict[str, State] | None = None):
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
-    return ConnectorsPage(
-        read=store.read,
-        save=store.save,
-        remove=store.remove,
-        states=lambda: states or {},
-        background=now,
-    )
+    return ConnectorsPage(store, states=lambda: states or {}, background=now)
 
 
 def test_each_connector_shows_what_it_runs_and_whether_it_works() -> None:
@@ -149,14 +146,14 @@ def test_cancel_closes_the_form_and_saves_nothing() -> None:
 
 
 def test_a_server_still_starting_is_asked_about_again_until_it_settles() -> None:
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     answers = [{}, {"wiki": State("pending")}, {"wiki": State("connected")}]
     waits: list[object] = []
     shown = ConnectorsPage(
-        read=Store(WIKI).read,
-        save=lambda _c: True,
-        remove=lambda _n: True,
+        SimpleNamespace(
+            read=Store(WIKI).read, save=lambda _c: True, remove=lambda _n: True
+        ),
         states=lambda: answers.pop(0),
         background=now,
         later=lambda _seconds, then: waits.append(then),
@@ -168,14 +165,14 @@ def test_a_server_still_starting_is_asked_about_again_until_it_settles() -> None
 
 
 def test_a_server_that_never_starts_is_not_asked_about_for_ever() -> None:
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     asked: list[int] = []
     waits: list[object] = []
     ConnectorsPage(
-        read=Store(WIKI).read,
-        save=lambda _c: True,
-        remove=lambda _n: True,
+        SimpleNamespace(
+            read=Store(WIKI).read, save=lambda _c: True, remove=lambda _n: True
+        ),
         states=lambda: asked.append(1) or {},
         background=now,
         later=lambda _seconds, then: waits.append(then),
@@ -229,9 +226,8 @@ def test_a_short_state_is_shown_whole_however_narrow_the_drawer() -> None:
 
 
 def test_a_server_needing_sign_in_signs_in_from_its_row_without_a_terminal() -> None:
-    from connectors_page import ConnectorsPage
-
     from thoth.accounts import SignIn, SignInState
+    from thoth.ui.connectors_page import ConnectorsPage
 
     linear = Connector("linear", url="https://mcp.linear.app/mcp")
     started = SignIn("mcp_x", "att_1", "https://linear.app/oauth", "", False)
@@ -244,15 +240,15 @@ def test_a_server_needing_sign_in_signs_in_from_its_row_without_a_terminal() -> 
     began: list[str] = []
     waits: list[object] = []
     shown = ConnectorsPage(
-        read=Store(linear).read,
-        save=lambda _c: True,
-        remove=lambda _n: True,
+        Store(linear),
         states=lambda: answers.pop(0),
         background=now,
         later=lambda _seconds, then: waits.append(then),
-        sign_in=lambda integration: began.append(integration) or started,
-        sign_in_state=lambda _s: progress.pop(0),
-        open_page=opened.append,
+        sign_in=ConnectorSignIn(
+            begin=lambda integration: began.append(integration) or started,
+            state=lambda _s: progress.pop(0),
+            open_page=opened.append,
+        ),
     )
     shown.row("linear").sign_in.emit("clicked")
     while waits:
@@ -264,15 +260,17 @@ def test_a_server_needing_sign_in_signs_in_from_its_row_without_a_terminal() -> 
 
 def test_a_server_needing_sign_in_shows_the_button_in_place_of_its_state() -> None:
     linear = Connector("linear", url="https://mcp.linear.app/mcp")
-    from connectors_page import ConnectorsPage
+    from thoth.ui.connectors_page import ConnectorsPage
 
     shown = ConnectorsPage(
-        read=Store(linear).read,
-        save=lambda _c: True,
-        remove=lambda _n: True,
+        Store(linear),
         states=lambda: {"linear": State("needs_auth", "login first", "mcp_x")},
         background=now,
-        sign_in=lambda _i: None,
+        sign_in=ConnectorSignIn(
+            begin=lambda _i: None,
+            state=lambda _s: None,
+            open_page=lambda _url: None,
+        ),
     )
     assert shown.row("linear").sign_in.get_visible()
     assert not shown.row("linear").said.get_visible()

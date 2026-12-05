@@ -5,12 +5,13 @@ from __future__ import annotations
 import pytest
 
 from thoth.activity import Step
-from thoth.admin import Request
-from thoth.conversation import Conversation, State, Turn
+from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
+    Action,
     Answered,
     Choice,
     Delivered,
+    Event,
     Failed,
     Finished,
     FormAsked,
@@ -24,8 +25,8 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.harness import Allowed, Asking, Refused
 from thoth.log import Change
+from thoth.permissions import AdminRequest, Allowed, Asking, Refused
 from thoth.tasks import Progress, Task
 
 S = "ses_1"
@@ -102,21 +103,20 @@ def test_a_refused_action_is_shown_on_its_turn() -> None:
     talk = Conversation()
     talk.asked("list /etc")
     talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
-    talk.apply(Refused(S, "shell", ("ls /etc",)))
-    assert talk.turns[-1].steps == [Step("shell", ("ls /etc",), allowed=False)]
+    talk.apply(Refused(S, Action.COMMAND, ("ls /etc",)))
+    assert talk.turns[-1].steps == [Step(Action.COMMAND, ("ls /etc",), allowed=False)]
 
 
 @pytest.mark.parametrize(
     ("name", "given", "action", "resources"),
     [
         ("read", {"path": "/etc/hostname"}, "read", ("/etc/hostname",)),
-        ("write", {"path": "main.py", "content": "x"}, "edit", ("main.py",)),
         ("edit", {"filePath": "main.py"}, "edit", ("main.py",)),
-        ("shell", {"command": "uname -r"}, "shell", ("uname -r",)),
-        ("websearch", {"query": "gtk 4"}, "websearch", ("gtk 4",)),
+        (Action.COMMAND, {"command": "uname -r"}, Action.COMMAND, ("uname -r",)),
+        (Action.SEARCH_WEB, {"query": "gtk 4"}, Action.SEARCH_WEB, ("gtk 4",)),
         ("subagent", {"agent": "reviewer", "prompt": "x"}, "subagent", ("reviewer",)),
         (
-            "patch",
+            "edit",
             {"patchText": "*** Begin Patch\n*** Update File: /c/main.py\n+x"},
             "edit",
             ("/c/main.py",),
@@ -138,11 +138,11 @@ def test_a_tool_that_then_asks_is_held_and_shown_once_answered() -> None:
     """The call is reported before the Engine asks about it."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, "shell"))
-    talk.apply(Asking(S, "per_1", "shell", ("ls /etc",), "c1"))
+    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].steps == []
     assert talk.turns[-1].held is not None
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "c1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
     assert [step.call for step in talk.turns[-1].steps] == ["c1"]
 
 
@@ -150,16 +150,16 @@ def test_while_a_card_waits_the_answer_says_it_waits_for_the_person() -> None:
     """Not that it runs the action: nothing runs until the person answers."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, "shell"))
-    talk.apply(Asking(S, "per_1", "shell", ("ls /etc",), "c1"))
+    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].doing == "Waiting for you"
 
 
 def test_what_auto_mode_allows_is_shown_once() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, "shell"))
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "c1"))
+    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
     assert [step.call for step in talk.turns[-1].steps] == ["c1"]
 
 
@@ -193,9 +193,9 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
     talk = Conversation()
     talk.asked("make two files")
     first = todos(("Create c.txt", "in_progress"), ("Edit a.txt", "pending"))
-    talk.apply(ToolCalled(S, "c1", first, False, "todowrite"))
+    talk.apply(ToolCalled(S, "c1", first, False, Action.TASKS))
     later = todos(("Create c.txt", "completed"), ("Edit a.txt", "in_progress"))
-    talk.apply(ToolCalled(S, "c2", later, False, "todowrite"))
+    talk.apply(ToolCalled(S, "c2", later, False, Action.TASKS))
     turn = talk.turns[-1]
     assert turn.tasks == [
         Task("Create c.txt", Progress.DONE),
@@ -208,14 +208,14 @@ def test_a_step_carries_the_input_of_its_tool_call() -> None:
     talk = Conversation()
     talk.asked("list /etc")
     talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.turns[-1].steps[0].input == {"command": "ls /etc"}
 
 
 def test_a_step_carries_what_its_tool_call_gave_back() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
     talk.apply(ToolFinished(S, "call_1", "NetworkManager\nUPower\n", exit=0))
     step = talk.turns[-1].steps[0]
     assert (step.output, step.exit, step.error) == ("NetworkManager\nUPower\n", 0, "")
@@ -232,17 +232,19 @@ def test_a_step_whose_tool_failed_carries_why() -> None:
 def test_a_refused_step_carries_the_rule_that_refused_it() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(Refused(S, "shell", ("ls /etc",), "call_1", "Runs only with X on"))
+    talk.apply(
+        Refused(S, Action.COMMAND, ("ls /etc",), "call_1", "Runs only with X on")
+    )
     assert talk.turns[-1].steps[0].refused_by == "Runs only with X on"
 
 
 def test_an_action_held_for_the_person_waits_on_its_turn_until_answered() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    asking = Asking(S, "per_1", "shell", ("ls /etc",), "call_1")
+    asking = Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1")
     talk.apply(asking)
     assert talk.turns[-1].asking == asking
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.turns[-1].asking is None
 
 
@@ -251,12 +253,12 @@ def test_two_actions_asked_at_once_each_get_their_card_in_turn() -> None:
     the first and comes up when the first is answered (#229)."""
     talk = Conversation()
     talk.asked("set up the tests")
-    first = Asking(S, "per_1", "shell", ("command -v xvfb-run",), "call_1")
-    second = Asking(S, "per_2", "shell", ("git status --short",), "call_2")
+    first = Asking(S, "per_1", Action.COMMAND, ("command -v xvfb-run",), "call_1")
+    second = Asking(S, "per_2", Action.COMMAND, ("git status --short",), "call_2")
     talk.apply(first)
     talk.apply(second)
     assert talk.turns[-1].asking == first
-    talk.apply(Allowed(S, "shell", ("command -v xvfb-run",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("command -v xvfb-run",), "call_1"))
     assert talk.turns[-1].asking == second
 
 
@@ -264,16 +266,16 @@ def test_an_action_held_for_the_person_shows_as_the_step_it_would_be() -> None:
     talk = Conversation()
     talk.asked("list /etc")
     talk.apply(ToolCalled(S, "call_1", {"command": "ls -la /etc"}, executed=False))
-    talk.apply(Asking(S, "per_1", "shell", ("ls /etc",), "call_1"))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     held = talk.turns[-1].held
     assert held is not None
-    assert (held.action, held.input) == ("shell", {"command": "ls -la /etc"})
+    assert (held.action, held.input) == (Action.COMMAND, {"command": "ls -la /etc"})
 
 
 def test_a_held_actions_card_goes_when_the_answer_ends() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(Asking(S, "per_1", "shell", ("ls /etc",), "call_1"))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     talk.apply(Stopped(S))
     assert (talk.turns[-1].asking, talk.turns[-1].held) == (None, None)
 
@@ -283,20 +285,20 @@ def test_a_card_asked_for_again_is_not_queued_behind_itself() -> None:
     a Conversation is opened again; one already showing stays one card."""
     talk = Conversation()
     talk.asked("set up the tests")
-    asking = Asking(S, "per_1", "shell", ("command -v xvfb-run",), "call_1")
+    asking = Asking(S, "per_1", Action.COMMAND, ("command -v xvfb-run",), "call_1")
     talk.apply(asking)
     talk.apply(asking)
-    talk.apply(Allowed(S, "shell", ("command -v xvfb-run",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("command -v xvfb-run",), "call_1"))
     assert talk.turns[-1].asking is None
 
 
 def test_queued_cards_go_when_the_answer_ends() -> None:
     talk = Conversation()
     talk.asked("set up the tests")
-    talk.apply(Asking(S, "per_1", "shell", ("command -v xvfb-run",), "call_1"))
-    talk.apply(Asking(S, "per_2", "shell", ("git status --short",), "call_2"))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("command -v xvfb-run",), "call_1"))
+    talk.apply(Asking(S, "per_2", Action.COMMAND, ("git status --short",), "call_2"))
     talk.apply(Stopped(S))
-    talk.apply(Allowed(S, "shell", ("command -v xvfb-run",), "call_1"))
+    talk.apply(Allowed(S, Action.COMMAND, ("command -v xvfb-run",), "call_1"))
     assert talk.turns[-1].asking is None
 
 
@@ -312,11 +314,11 @@ def test_every_decided_action_is_a_step_of_its_turn_in_order() -> None:
     talk = Conversation()
     talk.asked("add a pause button")
     talk.apply(Allowed(S, "read", ("main.py",)))
-    talk.apply(Refused(S, "bash", ("ls",)))
+    talk.apply(Refused(S, Action.COMMAND, ("ls",)))
     talk.apply(Allowed(S, "edit", ("main.py",)))
     assert talk.turns[-1].steps == [
         Step("read", ("main.py",)),
-        Step("bash", ("ls",), allowed=False),
+        Step(Action.COMMAND, ("ls",), allowed=False),
         Step("edit", ("main.py",)),
     ]
 
@@ -348,7 +350,7 @@ def test_a_refused_step_leaves_the_turn_thinking() -> None:
     talk = Conversation()
     turn = talk.asked("list /etc")
     talk.apply(Allowed(S, "read", ("main.py",)))
-    talk.apply(Refused(S, "bash", ("ls /etc",)))
+    talk.apply(Refused(S, Action.COMMAND, ("ls /etc",)))
     assert turn.doing == "Thinking"
 
 
@@ -509,7 +511,7 @@ def test_changes_are_matched_to_the_latest_answers_when_history_is_longer() -> N
     assert [turn.changes for turn in talk.turns] == [[], [MADE]]
 
 
-PACMAN = Request(("pacman", "-S", "cowsay"))
+PACMAN = AdminRequest(("pacman", "-S", "cowsay"))
 
 
 def test_an_admin_password_request_is_shown_under_the_answer_asking() -> None:
@@ -546,6 +548,66 @@ def test_a_message_sent_while_busy_waits_until_it_reaches_thoth() -> None:
     assert first.state is State.DONE
 
 
+def test_a_cut_in_that_stops_the_delivered_question_goes_on_with_it() -> None:
+    """The Engine takes the message in, the stop meant for the first answer
+    lands on the new one, and the Engine resumes it at once."""
+    talk = Conversation()
+    talk.asked("count to sixty")
+    talk.apply(Text(S, "1, 2"))
+    talk.queued("msg_2", "stop at ten")
+    talk.apply(Delivered(S, "msg_2"))
+    talk.apply(Stopped(S))
+
+    talk.apply(Text(S, "Stopping at ten."))
+    talk.apply(Finished(S))
+
+    assert [turn.state for turn in talk.turns] == [State.DONE, State.DONE]
+
+
+def test_a_reopened_conversation_still_running_goes_on() -> None:
+    """Thoth was restarted while the Engine ran on."""
+    talk = Conversation.restored([PastTurn("make a timer", "Making", GPT)])
+
+    talk.apply(Text(S, " it."))
+    assert talk.busy
+    talk.apply(Finished(S))
+
+    assert (talk.turns[-1].state, talk.turns[-1].answer) == (State.DONE, "Making it.")
+
+
+@pytest.mark.parametrize(
+    ("first", "then", "state"),
+    [
+        (Finished(S), Stopped(S), State.STOPPED),
+        (Stopped(S), Finished(S), State.DONE),
+        (Stopped(S), Failed(S, "rate limited"), State.FAILED),
+    ],
+)
+def test_the_last_ending_for_one_answer_wins(
+    first: Event, then: Event, state: State
+) -> None:
+    """A cut-in's stop can land before the Engine's own ending for the answer
+    it resumes, which may finish or fail with nothing written between."""
+    talk = Conversation()
+    talk.asked("make it calm")
+    talk.apply(first)
+
+    talk.apply(then)
+
+    assert talk.turns[-1].state is state
+
+
+def test_a_failure_after_a_stop_is_told_and_closes_the_cards() -> None:
+    talk = Conversation()
+    turn = talk.asked("list /etc")
+    talk.apply(Stopped(S))
+    turn.form = FormAsked(S, "que_1", ())
+
+    talk.apply(Failed(S, "rate limited"))
+
+    assert (turn.error, turn.form) == ("rate limited", None)
+
+
 def test_a_waiting_message_taken_back_gives_its_text_back() -> None:
     talk = Conversation()
     talk.asked("count to sixty")
@@ -558,10 +620,10 @@ def test_a_conversation_with_a_card_open_waits_for_the_person() -> None:
     talk = Conversation()
     talk.asked("list /etc")
     assert not talk.waits_for_person
-    talk.apply(Asking(S, "per_1", "shell", ("ls /etc",), "call_1"))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.waits_for_person
-    talk.apply(Allowed(S, "shell", ("ls /etc",), "call_1"))
-    talk.needs_password(Request(("pacman", "-S", "cowsay")))
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
+    talk.needs_password(AdminRequest(("pacman", "-S", "cowsay")))
     assert talk.waits_for_person
 
 
@@ -652,23 +714,6 @@ def test_only_the_latest_answer_can_be_tried_again() -> None:
     first, latest = talk.turns
     assert not talk.can_try_again(first)
     assert talk.can_try_again(latest)
-
-
-@pytest.mark.parametrize(
-    ("place", "said"),
-    [
-        (2, "This question and its answer"),
-        (0, "This question and the 2 after it, with their answers,"),
-        (1, "This question and the one after it, with their answers,"),
-    ],
-)
-def test_going_back_says_what_will_be_lost(place: int, said: str) -> None:
-    talk = Conversation.restored(
-        [PastTurn(q, "Done.", None, f"msg_{i}") for i, q in enumerate("abc")]
-    )
-    lost = talk.losing(talk.turns[place])
-    assert lost.startswith(said)
-    assert "files" in lost
 
 
 def test_a_turn_knows_the_program_commits_its_question_made() -> None:

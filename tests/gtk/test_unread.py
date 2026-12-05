@@ -6,6 +6,7 @@ from __future__ import annotations
 from tests.test_harness import GPT
 from thoth.engine import Finished, PastTurn, Text
 
+from .test_engine_link import FakeConnection, given
 from .test_side_by_side import App, app, asked, heard
 
 
@@ -21,7 +22,7 @@ def test_an_answer_ending_off_screen_leaves_its_conversation_unread() -> None:
 def test_an_answer_ending_on_screen_with_the_drawer_put_away_is_unread() -> None:
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     assert stand_in.unread.sessions() == frozenset({"ses_1"})
 
@@ -38,7 +39,17 @@ def test_an_answer_ending_unread_is_told_on_the_desktop_by_its_conversation() ->
     notification rather than piling up."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
+    heard(stand_in, Finished("ses_1"))
+    assert [session for session, _ in stand_in.sent] == ["ses_1"]
+
+
+def test_an_answer_ending_off_screen_is_told_on_the_desktop() -> None:
+    """The Conversation left working off screen is let go once its answer
+    ends, and the notice is still sent for it."""
+    stand_in, _ = app()
+    asked(stand_in, "make it calm")
+    stand_in.new_conversation()
     heard(stand_in, Finished("ses_1"))
     assert [session for session, _ in stand_in.sent] == ["ses_1"]
 
@@ -88,7 +99,7 @@ def test_bringing_the_drawer_back_to_an_unread_conversation_marks_it_read() -> N
     drawer puts it in front of the person."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     stand_in.toggle()
     assert stand_in.unread.sessions() == frozenset()
@@ -101,7 +112,7 @@ def test_bringing_the_drawer_back_to_an_unread_conversation_redraws_the_sidebar(
     """So its dot goes."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     histories = stand_in.histories
     stand_in.toggle()
@@ -113,9 +124,9 @@ def test_clicking_the_notification_brings_the_drawer_and_opens_its_conversation(
 ):
     stand_in = answered_off_screen()
     stand_in.engine.past = [PastTurn("make it calm", "Calmer now.", GPT)]
-    stand_in.open = False
+    stand_in.placement.open = False
     stand_in.open_conversation("ses_1")
-    assert stand_in.open
+    assert stand_in.drawer_open
     assert stand_in.session == "ses_1"
     assert [turn.answer for turn in stand_in.conversation.turns] == ["Calmer now."]
     assert stand_in.unread.sessions() == frozenset()
@@ -124,10 +135,11 @@ def test_clicking_the_notification_brings_the_drawer_and_opens_its_conversation(
 def test_the_notification_reaches_the_harness_as_its_open_conversation_action() -> None:
     """The notification's default action is app.open-conversation with the
     session; the Application must have it, taking a string."""
-    import main
     from gi.repository import GLib
 
-    application = main.Application()
+    from thoth.ui import app as main
+
+    application = main.Application(FakeConnection(), given())
     opened: list[str] = []
     application.open_conversation = opened.append
     action = application.lookup_action("open-conversation")
@@ -143,18 +155,18 @@ def test_clicking_the_notification_of_the_conversation_on_screen_marks_it_read()
     drawer back to it."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
-    stand_in.open = False
+    stand_in.placement.open = False
     heard(stand_in, Finished("ses_1"))
     stand_in.open_conversation("ses_1")
-    assert stand_in.open
+    assert stand_in.drawer_open
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
 
 
 def test_deleting_an_unread_conversation_forgets_it_and_its_notification() -> None:
     stand_in = answered_off_screen()
-    stand_in.harness.delete("ses_1")
-    stand_in._deleted("ses_1", on_screen=False)
+    stand_in.history_jobs.delete.delete("ses_1")
+    stand_in.history.deleted("ses_1", on_screen=False)
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
 
@@ -163,6 +175,33 @@ def test_archiving_an_unread_conversation_forgets_it_and_its_notification() -> N
     """Archived is out of the way: no dot to come back to, nothing on the
     desktop about it."""
     stand_in = answered_off_screen()
-    stand_in.archive("ses_1")
+    stand_in.history.archive("ses_1")
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
+
+
+def test_the_other_desktop_actions_reach_the_application_with_what_they_carry() -> None:
+    """Super+A toggles the drawer; an Entry point into a folder starts there,
+    with the request written in the message box when one is given."""
+    from pathlib import Path
+
+    from gi.repository import GLib
+
+    from thoth.ui import app as main
+
+    application = main.Application(FakeConnection(), given())
+    done: list[object] = []
+    application.toggle = lambda: done.append("toggled")
+    application.start_in = lambda folder, draft=None: done.append((folder, draft))
+    application.lookup_action("show").activate(None)
+    application.lookup_action("new-conversation-in").activate(
+        GLib.Variant("s", "/home/tester/Code/timer")
+    )
+    application.lookup_action("new-conversation-in-with").activate(
+        GLib.Variant("(ss)", ("/home/tester/Code/timer", "make it calm"))
+    )
+    assert done == [
+        "toggled",
+        (Path("/home/tester/Code/timer"), None),
+        (Path("/home/tester/Code/timer"), "make it calm"),
+    ]

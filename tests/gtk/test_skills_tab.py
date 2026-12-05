@@ -34,7 +34,7 @@ class Choices:
 
 
 def tab(choices: Choices | None = None):
-    from skills_tab import SkillsTab
+    from thoth.ui.skills_tab import SkillsTab
 
     choices = choices or Choices()
     return SkillsTab(
@@ -72,7 +72,7 @@ def choosers(shown) -> dict[str, Gtk.DropDown]:
 
 
 def test_each_skill_shows_its_choice_and_a_new_one_is_kept() -> None:
-    from skills_tab import CHOICES
+    from thoth.ui.skills_tab import CHOICES
 
     shown, choices = tab()
     picked = choosers(shown)
@@ -83,7 +83,7 @@ def test_each_skill_shows_its_choice_and_a_new_one_is_kept() -> None:
 
 
 def test_a_choice_that_could_not_be_kept_says_why_and_goes_back() -> None:
-    from skills_tab import CHOICES
+    from thoth.ui.skills_tab import CHOICES
 
     shown, _ = tab(Choices(writable=False))
     review = choosers(shown)["review"]

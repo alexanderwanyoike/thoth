@@ -8,12 +8,14 @@ from pathlib import Path
 
 import pytest
 from gi.repository import Gdk, Gtk
-from render import TurnView
 
 from thoth.activity import Step
-from thoth.conversation import State, Turn
+from thoth.conversations import State, Turn
 from thoth.log import Change
 from thoth.markdown import InlineStyle
+from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.turn_cards import TurnCards
+from thoth.ui.turn_view import TurnView
 
 from .conftest import widgets
 from .test_skin_menus import MARK, SKINS, hiding
@@ -33,11 +35,13 @@ def icons() -> dict[str, Gtk.Button]:
     )
     view = TurnView(
         turn,
-        program_card=lambda _n: Gtk.Label(),
-        edit=lambda _t: None,
-        try_again=lambda _t: None,
-        may_go_back=lambda _t: True,
-        may_try_again=lambda _t: True,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda _t: None,
+            try_again=lambda _t: None,
+            may_go_back=lambda _t: True,
+            may_try_again=lambda _t: True,
+        ),
     )
     view.update(turn, STYLE, None)
     return {

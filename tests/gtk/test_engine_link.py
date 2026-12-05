@@ -1,0 +1,653 @@
+"""The window reacts to its Engine connection: it shows when the Engine is
+not reachable, takes the Engine and its accounts when it connects, and hands
+each event to the Harness. The composition root builds that connection."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from osiris.apps.user_css import UserCss
+from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
+from osiris.platform.processes import FakeProcesses
+from osiris.programs.programs import Programs
+
+from tests.test_harness import asking_the_person
+from thoth.bootstrap.connection import Connected, EngineConnection
+from thoth.bootstrap.main import build
+from thoth.bootstrap.not_connected import NotConnected
+from thoth.conversations import (
+    Archive,
+    Ask,
+    AskingJobs,
+    Delete,
+    Hearing,
+    HistoryJobs,
+    HistoryRead,
+    LoadHistory,
+    OpenPast,
+    Queue,
+    Stop,
+    TakeBack,
+    Unread,
+)
+from thoth.conversations.adapters.unread_file import UnreadFile
+from thoth.engine import Action, FormAsked, PastTurn
+from thoth.harness import Harness
+from thoth.log import HarnessLog
+from thoth.media import MediaSettings
+from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.limit_setting_file import FileLimitSetting
+from thoth.permissions import (
+    AdminRequests,
+    Allowed,
+    Answer,
+    AnswerApproval,
+    AnswerForm,
+    Asking,
+    AskThePerson,
+    AutoMode,
+    PermissionJobs,
+    Policies,
+    SavedRuleJobs,
+    TurnAutoMode,
+)
+from thoth.permissions.adapters.auto_mode_file import AutoModeFile
+from thoth.permissions.adapters.dbus_admin import DBusAdminCall
+from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
+from thoth.programs.adapters.osiris_programs import OsirisPrograms
+from thoth.proposals import Proposal
+from thoth.saved_rules import SavedRule
+from thoth.settings import Models
+from thoth.tools import ConnectorJobs, SkillJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
+from thoth.tools.adapters.log_decisions import LogDecisions
+from thoth.tools.adapters.skill_shelf import FileSkillShelf
+from thoth.ui import app as main, conversation_history
+from thoth.ui.cinnamon_extension import CinnamonExtension
+from thoth.ui.given import Given
+from thoth.ui.main_loop import MainLoopReports
+
+from .conftest import look_parts, settle
+
+HOME = Path("/home/tester")
+
+
+#: The parts of what the composition root gives that a test may replace.
+FAKEABLE = frozenset(
+    {
+        "harness",
+        "hearing",
+        "reports",
+        "skill_jobs",
+        "program_reports",
+        "extension",
+        "asking_reports",
+        "going_back",
+        "history_jobs",
+        "turn_auto_mode",
+        "permission_jobs",
+    }
+)
+
+
+def given(**fakes: object) -> Given:
+    """What the composition root gives the window, with fakes; ``fakes``
+    replace the parts of the same names."""
+    unknown = set(fakes) - FAKEABLE
+    assert not unknown, f"no part called {unknown}"
+    files = FakeFileSystem()
+    log = HarnessLog(files, HOME / "log.jsonl")
+    not_connected = NotConnected()
+    harness = fakes.get("harness") or Harness(
+        not_connected.engine,
+        directory=HOME,
+        policy=asking_the_person(log),
+        connected=False,
+    )
+    reports = fakes.get("reports") or MainLoopReports()
+    asking = fakes.get("asking_reports") or MainLoopReports()
+    unread = Unread(UnreadFile(files, HOME))
+    setting = AutoModeFile(files, HOME)
+    return Given(
+        files=files,
+        home=HOME,
+        runner=FakeRunner(),
+        models=Models(default=None, fallback=None),
+        unread=unread,
+        auto_mode_setting=setting,
+        admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
+        admin_call_of=DBusAdminCall,
+        permission_jobs=fakes.get("permission_jobs")
+        or PermissionJobs(
+            approval=AnswerApproval(harness, log),
+            form=AnswerForm(harness),
+            saved_rules=SavedRuleJobs(log),
+        ),
+        turn_auto_mode=fakes.get("turn_auto_mode")
+        or TurnAutoMode(
+            setting,
+            harness,
+            Policies(setting, AutoMode(harness, log), AskThePerson(log)),
+        ),
+        upgrades=(),
+        log=log,
+        user_css=UserCss(HOME / "gtk.css"),
+        look_parts=look_parts(),
+        harness=harness,
+        not_connected=not_connected,
+        reports=reports,
+        hearing=fakes.get("hearing") or Hearing(harness, reports),
+        skill_jobs=fakes.get("skill_jobs")
+        or SkillJobs(
+            EngineConfigFile(files, HOME),
+            FileSkillShelf(files, HOME),
+            LogDecisions(log),
+            HOME,
+        ),
+        connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
+        program_jobs=SimpleNamespace(any_busy=lambda: False),
+        programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_reports=fakes.get("program_reports") or MainLoopReports(),
+        media_settings=MediaSettings(
+            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+        ),
+        extension=fakes.get("extension") or CinnamonExtension(lambda: None),
+        asking_jobs=AskingJobs(
+            ask=Ask(harness, asking),
+            queue=Queue(harness, asking),
+            take_back=TakeBack(harness),
+            stop=Stop(harness),
+        ),
+        history_jobs=fakes.get("history_jobs")
+        or HistoryJobs(
+            load=LoadHistory(harness, log, files.exists, HOME),
+            open=OpenPast(harness, unread),
+            archive=Archive(harness, unread),
+            delete=Delete(harness, unread),
+        ),
+        asking_reports=asking,
+        changes=ShowChanges(
+            SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
+        ),
+        going_back=fakes.get("going_back") or GoBack(harness, log),
+    )
+
+
+class FakeConnection:
+    """Runs the steps it is given once, on the caller's thread."""
+
+    def __init__(self, *steps: tuple[str, object]) -> None:
+        self._steps = steps
+
+    def run(self, listener) -> None:
+        handlers = {
+            "connected": listener.engine_connected,
+            "event": listener.engine_event,
+            "problem": listener.engine_unreachable,
+        }
+        for kind, value in self._steps:
+            handlers[kind](value)
+
+
+def recording(app: main.Application, *names: str) -> list[str]:
+    called: list[str] = []
+    for name in names:
+        setattr(app, name, lambda *_args, name=name: called.append(name) or False)
+    return called
+
+
+def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
+    app = main.Application(
+        FakeConnection(("problem", "The Engine is not reachable: refused")), given()
+    )
+    called = recording(app, "refresh")
+
+    app._listen()
+
+    assert app.problem == "The Engine is not reachable: refused"
+    assert settle(lambda: called == ["refresh"])
+
+
+def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
+    accounts = object()
+    app = main.Application(
+        FakeConnection(
+            ("connected", Connected(engine=object(), accounts=accounts, pid=7))
+        ),
+        given(),
+    )
+    called = recording(
+        app, "refresh", "refresh_offers", "start_waiting", "load_history"
+    )
+
+    app._listen()
+
+    assert app.engine_reached
+    assert app.engine_pid == 7
+    assert app.accounts is accounts
+    assert app.harness is not None
+    assert settle(lambda: len(called) == 4)
+    assert sorted(called) == [
+        "load_history",
+        "refresh",
+        "refresh_offers",
+        "start_waiting",
+    ]
+
+
+def test_each_event_is_heard_through_the_use_case() -> None:
+    class FakeHearing:
+        def __init__(self) -> None:
+            self.events: list[str] = []
+
+        def heard(self, event: str) -> None:
+            self.events.append(event)
+
+    hearing = FakeHearing()
+    app = main.Application(
+        FakeConnection(("event", "Finished")), given(hearing=hearing)
+    )
+
+    app._listen()
+
+    assert hearing.events == ["Finished"]
+
+
+def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
+    """Each job hears a change on its own, in the order docs/ARCHITECTURE.md
+    gives."""
+
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(reports=reports))
+
+    assert reports.subscribers == [
+        app.reactions.draw,
+        app.reactions.open_web_page,
+        app.reactions.mark_unread,
+        app.reactions.notify_change,
+        app.reactions.log_steps,
+        app.reactions.end_answer,
+    ]
+
+
+def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
+    app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
+
+    assert isinstance(app.connection, EngineConnection)
+
+
+def test_admin_requests_are_checked_against_the_user_the_identity_names() -> None:
+    """The uid comes through the Identity port like the home folder."""
+    app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
+
+    assert vars(vars(app.admin_cards)["_requests"])["_uid"] == 4321
+
+
+def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
+    app = build(FakeFileSystem(), FakeIdentity(home=HOME))
+
+    assert isinstance(app.harness, Harness)
+    assert app.harness.directory == HOME
+
+
+def test_before_the_engine_connects_the_window_says_it_is_starting() -> None:
+    app = main.Application(FakeConnection(), given())
+
+    assert app.footer_line() == "Starting the Engine..."
+
+
+class Drawer:
+    def refresh(self) -> None:
+        pass
+
+
+def test_a_proposed_skill_is_kept_through_the_tools_use_case() -> None:
+    class FakeSkillJobs:
+        def __init__(self) -> None:
+            self.kept: list[object] = []
+
+        def keep(self, proposal: object) -> None:
+            self.kept.append(proposal)
+
+    jobs = FakeSkillJobs()
+    app = main.Application(FakeConnection(), given(skill_jobs=jobs))
+    app.drawer = Drawer()
+    review = Proposal("review", "Reviews a change", "Read the diff.")
+
+    app.proposal_cards.keep(review)
+
+    assert jobs.kept == [review]
+
+
+def test_the_window_redraws_when_a_programs_status_changes() -> None:
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    program_reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(program_reports=program_reports))
+
+    assert program_reports.subscribers == [app._program_changed]
+
+
+def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
+    asked: list[bool] = []
+
+    class FakeExtension:
+        def expand(self, expanded: bool, failed: object) -> None:
+            asked.append(expanded)
+
+    app = main.Application(FakeConnection(), given(extension=FakeExtension()))
+    app.drawer = SimpleNamespace(maximize=lambda: None, unmaximize=lambda: None)
+
+    app.expand(True)
+
+    assert asked == [True]
+
+
+def test_the_window_shows_what_asking_reports() -> None:
+    class FakeReports:
+        def __init__(self) -> None:
+            self.subscribers: list[object] = []
+
+        def subscribe(self, *subscribers: object) -> None:
+            self.subscribers.extend(subscribers)
+
+    asking_reports = FakeReports()
+
+    app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
+
+    assert asking_reports.subscribers == [app._asking_changed]
+
+
+def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
+    gone_back: list[tuple[str, str, int]] = []
+
+    class FakeGoBack:
+        def go_back(self, session: str, message: str, questions: int) -> WentBack:
+            gone_back.append((session, message, questions))
+            return WentBack(BackOutcome.STILL_ANSWERING)
+
+    app = main.Application(FakeConnection(), given(going_back=FakeGoBack()))
+    app.background = lambda work, done: done(work())
+    app.drawer = Drawer()
+    app.harness = SimpleNamespace(session="ses_1")
+    turn = app.conversation.asked("make it calm")
+    turn.message = "msg_1"
+
+    app.question_changes.go_back(turn)
+
+    assert gone_back == [("ses_1", "msg_1", 1)]
+    assert turn.note == "Osiris is still answering; go back once it is done."
+
+
+def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
+    done: list[tuple[str, str]] = []
+
+    class History(Drawer):
+        def show_history(self, _view: object) -> None:
+            done.append(("shown", ""))
+
+    def load() -> HistoryRead:
+        done.append(("loaded", ""))
+        return HistoryRead([], frozenset())
+
+    jobs = SimpleNamespace(
+        load=SimpleNamespace(load=load),
+        archive=SimpleNamespace(archive=lambda s: done.append(("archived", s))),
+    )
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = History()
+
+    app.history.archive("ses_1")
+
+    assert done == [("archived", "ses_1"), ("loaded", ""), ("shown", "")]
+
+
+class QuietDrawer(Drawer):
+    def clear(self) -> None:
+        pass
+
+    def show_history(self, _view: object) -> None:
+        pass
+
+
+def history_window(jobs: object) -> main.Application:
+    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app.background = lambda work, then: then(work())
+    app.drawer = QuietDrawer()
+    app.withdraw_notification = lambda _session: None
+    app.update_canvas = lambda: None
+    app.restore_waiting = lambda _session: None
+    return app
+
+
+def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> None:
+    opened: list[str] = []
+
+    def open_past(session: str) -> list[PastTurn]:
+        opened.append(session)
+        return [PastTurn("Make a timer", "Made it.", None)]
+
+    app = history_window(
+        SimpleNamespace(
+            open=SimpleNamespace(open=open_past),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.open_past("ses_1")
+
+    assert opened == ["ses_1"]
+    assert [turn.question for turn in app.conversation.turns] == ["Make a timer"]
+
+
+def answering_the_delete_dialog(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """The delete dialog's answer handler, once the dialog is shown."""
+    chosen: list[object] = []
+
+    class Dialog:
+        def connect(self, _signal: str, handler: object) -> None:
+            chosen.append(handler)
+
+        def present(self, _parent: object) -> None:
+            pass
+
+    monkeypatch.setattr(conversation_history, "deleting_dialog", lambda _view: Dialog())
+    return chosen
+
+
+@pytest.mark.parametrize(("response", "gone"), [("delete", ["ses_1"]), ("cancel", [])])
+def test_the_delete_dialog_deletes_through_the_use_case_only_on_delete(
+    monkeypatch: pytest.MonkeyPatch, response: str, gone: list[str]
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
+    deleted: list[str] = []
+    app = history_window(
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=deleted.append),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+
+    app.history.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, response)
+
+    assert deleted == gone
+
+
+def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen = answering_the_delete_dialog(monkeypatch)
+    app = history_window(
+        SimpleNamespace(
+            delete=SimpleNamespace(delete=lambda _session: None),
+            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        )
+    )
+    app.harness = SimpleNamespace(session="ses_1", running=frozenset())
+    drawn: list[str] = []
+    app.drawer.clear = lambda: drawn.append("cleared")
+    app.update_canvas = lambda: drawn.append("canvas")
+    app.conversation.asked("make a timer")
+
+    app.history.ask_to_delete("ses_1", "Make a timer")
+    chosen[0](None, "delete")
+
+    assert app.conversation.turns == []
+    assert drawn == ["cleared", "canvas"]
+
+
+def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
+    """Kept on the main loop, so two quick clicks land in the order made;
+    freeing and restarting are jobs of their own, so one failing cannot
+    stop the other."""
+    allowed = Allowed("ses_2", "edit", ("a.txt",))
+    done: list[str] = []
+
+    def keep(*, on: bool) -> None:
+        done.append(f"kept {on}")
+
+    def free() -> list[Allowed]:
+        done.append("freed")
+        return [allowed]
+
+    class Redrawn(Drawer):
+        def refresh(self) -> None:
+            done.append("redrawn")
+
+    reports = SimpleNamespace(delivered=[])
+    reports.deliver = reports.delivered.append
+    reports.subscribe = lambda *_subscribers: None
+    use_case = SimpleNamespace(
+        keep=keep, free=free, restart=lambda: done.append("restarted")
+    )
+    app = main.Application(
+        FakeConnection(), given(turn_auto_mode=use_case, reports=reports)
+    )
+    later: list[tuple[object, object]] = []
+    app.background = lambda work, then: later.append((work, then))
+    app.drawer = Redrawn()
+
+    app.set_auto_mode(True)
+    assert (done, len(later)) == (["kept True", "redrawn"], 2)
+
+    for work, then in later:
+        then(work())
+    assert sorted(done[2:]) == ["freed", "restarted"]
+    assert reports.delivered == [allowed]
+
+
+def test_the_admin_cards_read_the_application_itself() -> None:
+    """The Engine's process is known only once it connects, and the
+    Conversation on screen changes, so the cards read the application, not
+    a copy of it."""
+    app = main.Application(FakeConnection(), given())
+    assert vars(app.admin_cards)["_host"] is app
+
+
+def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
+    delivered: list[object] = []
+    reports = SimpleNamespace(
+        deliver=delivered.append, subscribe=lambda *_subscribers: None
+    )
+    app = main.Application(
+        FakeConnection(), given(permission_jobs=jobs, reports=reports)
+    )
+    app.background = lambda work, then: then(work())
+    app.drawer = Drawer()
+    app.load_history = lambda: None
+    return app, delivered
+
+
+def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> None:
+    asking = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
+    allowed = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
+    answered: list[tuple[Asking, Answer, str]] = []
+
+    def answer(asked: Asking, how: Answer, reply: str) -> Allowed:
+        answered.append((asked, how, reply))
+        return allowed
+
+    app, delivered = answering_window(
+        SimpleNamespace(approval=SimpleNamespace(answer=answer))
+    )
+
+    app.permission_cards.answer_card(asking, Answer.ONCE, "")
+
+    assert answered == [(asking, Answer.ONCE, "")]
+    assert delivered == [allowed]
+
+
+def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
+    form = FormAsked("ses_1", "que_1", ())
+    answered: list[tuple[FormAsked, dict[str, str]]] = []
+
+    def answer(asked: FormAsked, answers: dict[str, str]) -> None:
+        answered.append((asked, answers))
+
+    app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
+
+    app.permission_cards.answer_form(form, {"color": "blue"})
+
+    assert answered == [(form, {"color": "blue"})]
+
+
+def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
+    rule = SavedRule("rul_1", "edit", "*.css", None)
+    done: list[tuple[str, object, object]] = []
+    jobs = SimpleNamespace(
+        saved_rules=SimpleNamespace(
+            rules=lambda saved: done.append(("read", saved, None)) or [rule],
+            remove=lambda saved, taken: done.append(("removed", saved, taken)),
+        )
+    )
+    app, _ = answering_window(jobs)
+
+    assert app.settings_data.read_saved_rules() == [rule]
+    app.settings_data.remove_saved_rule(rule)
+
+    assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
+
+
+def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:
+    app = main.Application(FakeConnection(), given())
+    results: list[int] = []
+    app.background(lambda: 42, results.append)
+    assert settle(lambda: results == [42])
+
+
+def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
+    app = main.Application(FakeConnection(), given())
+    refreshed: list[bool] = []
+    app.refresh = lambda: refreshed.append(True)
+
+    def failing() -> int:
+        raise OSError("the disk is full")
+
+    app.background(failing, lambda _result: None)
+    assert settle(lambda: refreshed == [True])
+    assert app.problem == "the disk is full"
+
+
+def test_the_window_is_reached_only_once_it_is_drawn() -> None:
+    app = main.Application(FakeConnection(), given())
+    with pytest.raises(RuntimeError):
+        app.window()

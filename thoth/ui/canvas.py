@@ -1,0 +1,396 @@
+"""The Canvas: what a Conversation made, beside it in Expanded: its Programs'
+files and its changes, each kind in a group of tabs, code read-only in the
+Theme's colours, editing handed to Code (ADR 0016).
+"""
+
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from gi.repository import Adw, Gtk, GtkSource
+
+from thoth.engine import FileChange
+from thoth.panels import Kind, Panels, Tab
+from thoth.programs import Program
+from thoth.titles import title_of
+from thoth.ui.canvas_start import start_page
+from thoth.ui.canvas_toolbar import canvas_toolbar
+from thoth.ui.canvas_tools import CanvasTools
+from thoth.ui.changes_page import changes_page
+from thoth.ui.code_page import code_page
+from thoth.ui.group_header import group_header, tab_icon
+from thoth.ui.program_file import ProgramFile
+from thoth.ui.program_tree import ProgramTree
+
+#: The Conversation the Canvas is showing, when no other is named.
+SHOWN = object()
+#: Narrower than this a Program's file tree slides over its code instead of
+#: sitting beside it.
+TREE_BESIDE = "max-width: 900sp"
+
+_NO_TOOLS = CanvasTools()
+
+
+class Canvas(Gtk.Box):
+    """Groups of tabs, one for each kind of thing shown, tiled side by side
+    (#194); the window places its toolbar. ``panels`` decides what is open;
+    this draws it."""
+
+    def __init__(
+        self,
+        *,
+        read: Callable[[Path], str],
+        open_in_code: Callable[[Path, Path], None],
+        scheme: GtkSource.StyleScheme | None = None,
+        on_changes: Callable[[], None] = lambda: None,
+        tools: CanvasTools = _NO_TOOLS,
+    ):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.add_css_class("harness-canvas")
+        self._read = read
+        self._open_in_code = open_in_code
+        self._scheme = scheme
+        self.panels = Panels()
+        #: Each group's tabs, by kind, and the widget that holds them.
+        self.views: dict[Kind, Adw.TabView] = {}
+        self._groups: dict[Kind, Gtk.Widget] = {}
+        self._pages: dict[Tab, Adw.TabPage] = {}
+        self._sources: dict[Tab, GtkSource.View] = {}
+        #: The group last opened or chosen in, whose code is current.
+        self._focus: Kind | None = None
+        self._programs: dict[str, tuple[Program, list[Path]]] = {}
+        self._tools = tools
+        #: Pages opened so far, which keys each one's tab.
+        self._pages_opened = 0
+        #: Terminals opened so far, which names each one's tab.
+        self._shells = 0
+        #: What each tab shows, ended when its tab closes.
+        self._contents: dict[Tab, Gtk.Widget] = {}
+        #: Redraw each group's header, by kind.
+        self._redraws: dict[Kind, Callable[[], None]] = {}
+        #: The Conversation shown, and each one's Changes tabs by question, to
+        #: open again when it comes back (#220).
+        self._conversation: str | None = None
+        self._changes: dict[str | None, dict[str, tuple[Any, Any]]] = {}
+        self.tree = ProgramTree(self.open_file)
+        self.toolbar = canvas_toolbar(
+            files=self.show_files,
+            changes=on_changes,
+            terminal=self.open_terminal,
+            browser=self.show_browser,
+        )
+        self._tiles = Gtk.Box(vexpand=True, hexpand=True)
+        self._paneds: list[Gtk.Paned] = []
+        self._start = start_page(
+            terminal=self.open_terminal, page=lambda: self.open_page("")
+        )
+        self.append(self._tiles)
+        self._tile()
+
+    def show_programs(
+        self,
+        programs: list[tuple[Program, list[Path]]],
+        conversation: str | None = None,
+    ) -> None:
+        """The Programs whose files can be opened; tabs of any gone close, and
+        with no file open, what the first runs opens. Another
+        ``conversation`` brings its own Changes tabs."""
+        if conversation != self._conversation:
+            self._switch(conversation)
+        self._programs = {p.name: (p, files) for p, files in programs}
+        self._fill_tree()
+        for tab in list(self._open(Kind.CODE)):
+            if tab.key.split("/", 1)[0] not in self._programs:
+                self.close(tab)
+        if not self._open(Kind.CODE):
+            self.show_files()
+
+    def _switch(self, conversation: str | None) -> None:
+        kept = self._changes.get(self._conversation, {}).copy()
+        for tab in list(self._open(Kind.CHANGES)):
+            self.close(tab)
+        self._changes[self._conversation] = kept
+        self._conversation = conversation
+        for question, (files, on_comment) in list(
+            self._changes.get(conversation, {}).items()
+        ):
+            self.show_changes(question, files, on_comment)
+
+    def show_files(self) -> None:
+        """Open the code group on what the first Program runs, or bring its
+        file tree forward when it is open."""
+        if self._open(Kind.CODE):
+            self._split.set_show_sidebar(True)
+            return
+        for program, files in self._programs.values():
+            first = _first_file(program, files)
+            if first is not None:
+                self.open_file(program.name, first)
+                return
+
+    def open_file(self, name: str, relative: Path) -> None:
+        tab = Tab(Kind.CODE, f"{name}/{relative}", relative.name)
+        if tab not in self._pages:
+            program, _ = self._programs[name]
+            file = ProgramFile(program.source, program.label, relative)
+            content, view = code_page(
+                file,
+                text=self._read(file.path),
+                scheme=self._scheme,
+                open_in_code=self._open_in_code,
+            )
+            self._add(tab, content, view)
+        self._opened(tab)
+
+    def show_changes(
+        self,
+        question: str,
+        files: tuple[FileChange, ...],
+        on_comment: Callable[[str, tuple[int, int], str], None],
+        conversation: Any = SHOWN,
+    ) -> None:
+        """A question's changes in a tab of their own: the files it changed,
+        each opening to its diff, and a comment on picked lines. Those of a
+        ``conversation`` not shown wait until it is."""
+        if conversation is SHOWN:
+            conversation = self._conversation
+        self._changes.setdefault(conversation, {})[question] = (files, on_comment)
+        if conversation != self._conversation:
+            return
+        tab = Tab(Kind.CHANGES, question, title_of(question))
+        if tab in self._pages:
+            self.close(tab)
+        content, view = changes_page(files, on_comment, self._scheme)
+        self._add(tab, content, view)
+        self._opened(tab)
+
+    def open_terminal(self) -> None:
+        """A new terminal, in the folder of the Program being read."""
+        folder = self._folder()
+        if self._tools.terminal is None or folder is None:
+            return
+        self._shells += 1
+        tab = Tab(Kind.TERMINAL, f"terminal-{self._shells}", folder.name)
+        self._add(tab, self._tools.terminal(folder), None)
+        self._opened(tab)
+
+    def show_browser(self) -> None:
+        """Bring the browser group forward, or open it on a new page."""
+        if self._open(Kind.BROWSER):
+            self._focus = Kind.BROWSER
+            return
+        self.open_page("")
+
+    def open_page(self, at: str) -> None:
+        """A page in a tab of its own, named by its title once it has one."""
+        if self._tools.page is None:
+            return
+        self._pages_opened += 1
+        tab = Tab(Kind.BROWSER, f"page-{self._pages_opened}", "New page")
+
+        def titled(title: str) -> None:
+            if title and tab in self._pages:
+                self._pages[tab].set_title(title)
+
+        self._add(tab, self._tools.page(at, titled), None)
+        self._opened(tab)
+
+    def _folder(self) -> Path | None:
+        """The Program of the code tab on screen, else the first Program, else
+        the home folder."""
+        code = next((g for g in self.panels.groups if g.kind is Kind.CODE), None)
+        if code is not None and code.selected is not None:
+            name = code.selected.key.split("/", 1)[0]
+            if name in self._programs:
+                return self._programs[name][0].source
+        return next((p.source for p, _ in self._programs.values()), self._tools.home)
+
+    def close(self, tab: Tab) -> None:
+        page = self._pages.get(tab)
+        if page is not None:
+            self.views[tab.kind].close_page(page)
+
+    def _open(self, kind: Kind) -> list[Tab]:
+        return next((g.tabs for g in self.panels.groups if g.kind is kind), [])
+
+    def _add(self, tab: Tab, content: Gtk.Widget, view: GtkSource.View | None) -> None:
+        page = self._view(tab.kind).append(content)
+        page.set_title(tab.title)
+        self._pages[tab] = page
+        self._contents[tab] = content
+        # Drawn before the tab was known, the header's tab had no icon.
+        self._redraws[tab.kind]()
+        if view is not None:
+            self._sources[tab] = view
+
+    def _opened(self, tab: Tab) -> None:
+        self.panels.open(tab)
+        self._focus = tab.kind
+        self.views[tab.kind].set_selected_page(self._pages[tab])
+        self._tile()
+
+    def _view(self, kind: Kind) -> Adw.TabView:
+        """The group's tabs, made the first time it opens."""
+        if kind in self.views:
+            return self.views[kind]
+        view = Adw.TabView(vexpand=True, hexpand=True)
+        view.connect("close-page", self._closing)
+        view.connect("notify::selected-page", lambda v, _p: self._chosen(kind, v))
+        group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        header, self._redraws[kind] = group_header(
+            kind,
+            view,
+            icon_of=lambda page: tab_icon(self._tab_of(page)),
+            new=lambda: self._new(kind),
+            close=lambda: self._close_group(kind),
+        )
+        group.append(header)
+        group.append(view)
+        # The frame is the whole panel: for code, its file tree as well.
+        frame = self._beside_tree(group) if kind is Kind.CODE else group
+        frame.add_css_class("harness-canvas-group")
+        frame.set_overflow(Gtk.Overflow.HIDDEN)
+        self.views[kind] = view
+        self._groups[kind] = frame
+        return view
+
+    def _new(self, kind: Kind) -> None:
+        if kind is Kind.TERMINAL:
+            self.open_terminal()
+        elif kind is Kind.BROWSER:
+            self.open_page("")
+
+    def _close_group(self, kind: Kind) -> None:
+        for tab in list(self._open(kind)):
+            self.close(tab)
+
+    def _chosen(self, kind: Kind, view: Adw.TabView) -> None:
+        """A tab chosen on screen is the group's selected one, and current."""
+        self._focus = kind
+        page = view.get_selected_page()
+        tab = None if page is None else self._tab_of(page)
+        if tab is not None:
+            self.panels.open(tab)
+
+    def _beside_tree(self, group: Gtk.Widget) -> Gtk.Widget:
+        """The code group, with the Programs' files beside it."""
+        self._split = Adw.OverlaySplitView(
+            sidebar=Gtk.ScrolledWindow(
+                child=self.tree, hscrollbar_policy=Gtk.PolicyType.NEVER
+            ),
+            content=group,
+            min_sidebar_width=170,
+            max_sidebar_width=220,
+            vexpand=True,
+        )
+        holder = Adw.BreakpointBin(
+            child=self._split,
+            width_request=280,
+            height_request=200,
+            vexpand=True,
+            hexpand=True,
+        )
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(TREE_BESIDE))
+        narrow.add_setter(self._split, "collapsed", True)
+        holder.add_breakpoint(narrow)
+        return holder
+
+    def _tab_of(self, page: Adw.TabPage) -> Tab | None:
+        return next((t for t, p in self._pages.items() if p is page), None)
+
+    def _closing(self, view: Adw.TabView, page: Adw.TabPage) -> bool:
+        tab = next(t for t, p in self._pages.items() if p is page)
+        del self._pages[tab]
+        if tab.kind is Kind.CHANGES:
+            self._changes.get(self._conversation, {}).pop(tab.key, None)
+        self._sources.pop(tab, None)
+        ended = getattr(self._contents.pop(tab, None), "close", None)
+        if callable(ended):
+            ended()
+        self.panels.close(tab)
+        view.close_page_finish(page, True)
+        self._tile()
+        return True
+
+    def _tile(self) -> None:
+        """The open groups side by side: the first, then the rest stacked."""
+        for paned in self._paneds:
+            paned.set_start_child(None)
+            paned.set_end_child(None)
+        self._paneds = []
+        while (child := self._tiles.get_first_child()) is not None:
+            self._tiles.remove(child)
+        shown = [self._groups[group.kind] for group in self.panels.groups]
+        self._tiles.append(self._side_by_side(shown) if shown else self._start)
+
+    def _side_by_side(self, shown: list[Gtk.Widget]) -> Gtk.Widget:
+        if len(shown) == 1:
+            return shown[0]
+        stack = shown[-1]
+        for left, widget in enumerate(reversed(shown[1:-1]), start=2):
+            # Each takes its share of the column: a half, then a third...
+            stack = self._paned(Gtk.Orientation.VERTICAL, widget, stack, 1 / (left))
+        return self._paned(Gtk.Orientation.HORIZONTAL, shown[0], stack, 1 / 2)
+
+    def _paned(
+        self,
+        orientation: Gtk.Orientation,
+        start: Gtk.Widget,
+        end: Gtk.Widget,
+        share: float,
+    ) -> Gtk.Paned:
+        """Two panels split at ``share`` of the room, once it is known; the
+        person's own dragging is left alone after."""
+        paned = Gtk.Paned(
+            orientation=orientation,
+            start_child=start,
+            end_child=end,
+            wide_handle=False,
+            hexpand=True,
+            vexpand=True,
+        )
+
+        def sized(_paned: Gtk.Paned, _spec: object) -> None:
+            room = paned.get_property("max-position")
+            if room > 0:
+                paned.set_position(round(room * share))
+                paned.disconnect(handler)
+
+        handler = paned.connect("notify::max-position", sized)
+        self._paneds.append(paned)
+        return paned
+
+    def _fill_tree(self) -> None:
+        self.tree.fill(
+            [
+                (name, program.label, files)
+                for name, (program, files) in self._programs.items()
+            ]
+        )
+
+    def current_view(self) -> GtkSource.View | None:
+        group = next((g for g in self.panels.groups if g.kind is self._focus), None)
+        if group is None or group.selected is None:
+            return None
+        return self._sources.get(group.selected)
+
+    def restyle(
+        self,
+        scheme: GtkSource.StyleScheme | None,
+        theme: Mapping[str, Any] | None = None,
+    ) -> None:
+        self._scheme = scheme
+        for view in self._sources.values():
+            view.get_buffer().set_style_scheme(scheme)
+        for content in self._contents.values():
+            follow = getattr(content, "restyle", None)
+            if theme is not None and callable(follow):
+                follow(theme)
+
+
+def _first_file(program: Program, files: list[Path]) -> Path | None:
+    """What the Program runs, if it is among its files, else its first file."""
+    for word in program.run:
+        if Path(word) in files:
+            return Path(word)
+    return files[0] if files else None

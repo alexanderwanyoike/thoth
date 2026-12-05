@@ -35,7 +35,8 @@ and the agent loop are rented from an **Engine**, opencode first.
   reaches the model as guidance; Deny tells the model the person said no and
   not to try it another way unasked. A card waits without holding up any other
   Conversation, goes when its answer ends, and every answer is logged
-  (`replied`).
+  (`replied`). A card still waiting when auto mode is turned on is allowed
+  by it and logged as `allowed` by `auto mode`.
 - **Unless the person allows everything.** A switch beside the message box,
   the same one as in Settings, turns on auto mode (`thoth.trust`):
   the Harness answers every request once without a card, logged as `allowed`
@@ -229,48 +230,9 @@ restart, any earlier one can be picked up again, and a new one started).
 
 ## How it fits together
 
-```
-apps/harness/main.py          the drawer: GTK only, draws the conversation
-apps/harness/render.py        a widget per block of an answer, one view per turn
-apps/harness/look.py          the Theme's colours and the chosen Skin, kept current
-apps/harness/providers.py     the Providers page
-apps/harness/skins/           Bubbles, Transcript and Studio
-apps/harness/harness-drawer@osiris   Cinnamon extension: right edge, full height, slide
-apps/harness/harness@osiris   Cinnamon applet: the panel button
-thoth/conversation   what the drawer shows, from the Engine's events
-thoth/activity       each step of an answer in plain words, and time spent
-thoth/markdown       answers as blocks, inline text as escaped Pango markup
-thoth/style          colour variables and code scheme from a Theme; Skin choice
-thoth/harness        its sessions: the log, and requests held for the person
-thoth/rules          the careful starting rules, written into the Engine's config
-thoth/unread         the Conversations with an answer not yet seen, kept
-thoth/notice         what the desktop is told when an answer ends unread
-thoth/log            the Harness log, read with the Osiris tools' record
-osiris/records/tools          the Osiris tools' record, which Osiris keeps
-thoth/engine         the Engine port and its events
-thoth/accounts       the Accounts port: Providers, signing in, models
-thoth/settings       the Default and Fallback models, as plain text
-thoth/opencode       the opencode 2.0 adapter
-thoth/admin          admin password requests: who may ask, for what, shown where
-osiris/platform/processes     the Processes port: who a running process is, from /proc
-apps/harness/admin_card.py    the admin password card
-apps/harness/askpass.py       the askpass helper sudo runs, and its own dialog
-osiris/platform/http          the HTTP port the adapter talks through
-osiris/apps/tool_server       the Osiris tools as an MCP server, each with its Action tier
-thoth/apps/harness_tools     the Harness's own tools, such as proposing a skill, and what
-                              auto mode lets run
-osiris/apps/session_tools     a tool server that knows which session made each call
-thoth/apps/picture_tools     the picture tools, among the Harness's own
-osiris/themes/actions         what the tools do with Themes, behind osiris/themes/store
-apps/tools/main.py            (in Osiris) runs the Osiris tools on stdio over the theme engine
-osiris/apps/tools_command     (in Osiris) how the Osiris tools are started and where they are: osiris-tools
-                              and /usr/share/osiris/tools, or a checkout's copy where Osiris is
-                              not installed (so on the VM, run the provisioner to try a change)
-apps/harness/harness_tools.py runs the Harness's own tools on stdio, with FAL and the theme engine
-apps/tools/theme_store.py     (in Osiris) the theme engine as a ThemeStore, for acting
-provision/harness.py          installs the drawer, extension, applet, D-Bus activation, autostart,
-                              the askpass helper and the agent's sudo
-```
+The modules, their layers and the rules between them are in
+[ARCHITECTURE.md](ARCHITECTURE.md). A file list here went stale as the code
+moved, so it is gone.
 
 The drawer is resident, like the theme switcher: started at login, or by D-Bus
 on first use. Super+A and the panel button both run
@@ -328,7 +290,7 @@ commands find a sudo of Osiris's first on their PATH:
 
 ```
 /usr/lib/osiris/agent-bin/sudo    runs /usr/bin/sudo -k -A, every command asking
-/usr/lib/osiris/askpass           the helper sudo runs (apps/harness/askpass.py)
+/usr/lib/osiris/askpass           the helper sudo runs (thoth/bootstrap/askpass.py)
 ```
 
 The Harness puts `agent-bin` first on PATH and sets `SUDO_ASKPASS` before it
@@ -351,14 +313,15 @@ has.
 
 ### How answers are drawn
 
-Answers are Markdown. `thoth/markdown.py` parses them with
+Answers are Markdown. `thoth/markdown` parses them with
 markdown-it-py (CommonMark with tables and strikethrough, raw HTML off) into
 blocks: headings, paragraphs, lists, quotes, tables, rules and fenced code.
 Inline text becomes Pango markup with everything from the model escaped, so
 markup or HTML in an answer is shown, never interpreted, and only web and mail
-links are clickable. Each block is drawn by its own widget (`render.py`):
-labels and grids for text and tables, GtkSourceView for code, with its
-language and a Copy button. While an answer streams only the block still
+links are clickable. Each block is drawn by its own widget
+(`thoth/ui/markdown_blocks.py`): labels and grids for text and tables, and
+GtkSourceView for code, with its language and a Copy button
+(`thoth/ui/code_view.py`). While an answer streams only the block still
 growing is redrawn.
 
 ### Theme and Skin
@@ -440,7 +403,7 @@ opencode 2's rules are a list of `{action, resource, effect}`, each `allow`,
 config it allows everything but reading `.env` files, and does not ask before
 paths outside the folder. So on every start the Harness adds careful starting
 rules to each of two configs that has no `permissions` key
-(`thoth/rules.py`):
+(`thoth/engine/adapters/opencode/rules.py`):
 
 - `~/.config/opencode/opencode.json`: ask by default; allow reading, globbing
   and searching, web lookups, questions, skills, subagents, opencode's tool

@@ -1,0 +1,221 @@
+"""The Connectors page (#155): the person's MCP servers.
+
+What the page says is decided in thoth/ui/connectors_presenter.py; this
+draws it and passes on what is changed.
+"""
+
+from collections.abc import Callable
+from dataclasses import replace
+
+from gi.repository import Adw, Gtk, Pango
+
+from thoth.accounts import SignIn, SignInState
+from thoth.connectors import Connector, State
+from thoth.ui.background import Background, Later
+from thoth.ui.config_not_kept import NOT_KEPT
+from thoth.ui.connector_row import ConnectorRow
+from thoth.ui.connector_sign_in import ConnectorSignIn
+from thoth.ui.connectors_presenter import (
+    form_result,
+    reach_of,
+    settling,
+    state_view,
+)
+from thoth.ui.tool_work import ConnectorStore
+
+
+class ConnectorsPage(Gtk.Box):
+    #: Seconds between asking again about a server still starting.
+    POLL_SECONDS = 2
+    #: How often to ask before leaving a server to say it has not started.
+    POLLS = 15
+
+    def __init__(
+        self,
+        store: ConnectorStore,
+        states: Callable[[], dict[str, State]],
+        background: Background,
+        later: Later = lambda _s, _t: None,
+        sign_in: ConnectorSignIn | None = None,
+    ) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add_css_class("harness-connectors")
+        self._store = store
+        self._states, self._background, self._later = states, background, later
+        self._sign_in = sign_in
+        #: The Engine's integration each server signs in through, once known.
+        self._integrations: dict[str, str] = {}
+        self._connectors: list[Connector] = []
+        #: The connector the form is changing, if it is not adding one.
+        self._editing: Connector | None = None
+        self._said: dict[str, Gtk.Label] = {}
+        self._rows: dict[str, ConnectorRow] = {}
+        intro = Gtk.Label(
+            label="MCP servers give Osiris other tools and data: one it starts "
+            "with a command, or one it reaches at a web address. "
+            "They are kept in your opencode config.",
+            xalign=0,
+            wrap=True,
+        )
+        intro.add_css_class("harness-meta")
+        self.append(intro)
+        self.connectors = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.connectors.add_css_class("boxed-list")
+        self.append(self.connectors)
+        face = Gtk.Box(spacing=8)
+        face.append(Gtk.Image(icon_name="list-add-symbolic"))
+        face.append(Gtk.Label(label="Add a server"))
+        self.add = Gtk.Button(child=face, halign=Gtk.Align.START)
+        self.add.add_css_class("flat")
+        self.add.connect("clicked", lambda _b: self._open_form())
+        self.append(self.add)
+        self.append(self._form())
+        self.reload()
+
+    def _form(self) -> Gtk.Widget:
+        self.name = Adw.EntryRow(title="Name")
+        self.reach = Adw.EntryRow(title="Command, or a web address")
+        fields = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        fields.add_css_class("boxed-list")
+        fields.append(self.name)
+        fields.append(self.reach)
+        self.done = Gtk.Button(label="Save")
+        self.done.add_css_class("suggested-action")
+        self.done.connect("clicked", lambda _b: self._finish())
+        self.form = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False
+        )
+        self.form.add_css_class("harness-connector-form")
+        self.problem = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self.problem.add_css_class("harness-problem")
+        self.cancel = Gtk.Button(label="Cancel")
+        self.cancel.add_css_class("flat")
+        self.cancel.connect("clicked", lambda _b: self._close_form())
+        buttons = Gtk.Box(spacing=6, halign=Gtk.Align.END)
+        buttons.append(self.cancel)
+        buttons.append(self.done)
+        self.form.append(fields)
+        self.form.append(self.problem)
+        self.form.append(buttons)
+        return self.form
+
+    def _say(self, problem: str) -> None:
+        self.problem.set_text(problem)
+        self.problem.set_visible(bool(problem))
+
+    def _open_form(self, connector: Connector | None = None) -> None:
+        self._editing = connector
+        self.name.set_text(connector.name if connector else "")
+        self.reach.set_text(reach_of(connector) if connector else "")
+        self.form.set_visible(True)
+        self.add.set_visible(False)
+
+    def _finish(self) -> None:
+        result = form_result(
+            self.name.get_text(), self.reach.get_text(), editing=self._editing
+        )
+        if isinstance(result, str):
+            self._say(result)
+            return
+        connector = result
+        if not self._store.save(connector):
+            self._say(NOT_KEPT)
+            return
+        if self._editing is not None and self._editing.name != connector.name:
+            self._store.remove(self._editing.name)
+        self._close_form()
+        self.reload()
+
+    def _close_form(self) -> None:
+        self._say("")
+        self.form.set_visible(False)
+        self.add.set_visible(True)
+
+    def reload(self) -> None:
+        self.connectors.remove_all()
+        self._said.clear()
+        self._rows.clear()
+        self._connectors = self._store.read()
+        self._polls = 0
+        for connector in self._connectors:
+            self.connectors.append(self._row(connector))
+        self.connectors.set_visible(bool(self._connectors))
+        self._ask_states()
+
+    def _row(self, connector: Connector) -> ConnectorRow:
+        row = ConnectorRow(connector)
+        row.connect("activated", lambda _r: self._open_form(connector))
+        row.sign_in.connect("clicked", lambda _b: self._begin_sign_in(connector.name))
+        row.switch.connect(
+            "notify::active",
+            lambda switch, _p: self._switched(connector, switch.get_active()),
+        )
+        row.trash.connect("clicked", lambda _b: self._removed(connector.name))
+        self._said[connector.name] = row.said
+        self._rows[connector.name] = row
+        return row
+
+    def _begin_sign_in(self, name: str) -> None:
+        integration, sign_in = self._integrations[name], self._sign_in
+        if sign_in is not None:
+            self._background(
+                lambda: sign_in.begin(integration),
+                lambda attempt: self._signing_in(sign_in, attempt),
+            )
+
+    def _signing_in(self, sign_in: ConnectorSignIn, attempt: SignIn) -> None:
+        sign_in.open_page(attempt.url)
+        self._later(self.POLL_SECONDS, lambda: self._check(sign_in, attempt))
+
+    def _check(self, sign_in: ConnectorSignIn, attempt: SignIn) -> None:
+        self._background(
+            lambda: sign_in.state(attempt),
+            lambda now: self._checked(sign_in, attempt, now),
+        )
+
+    def _checked(
+        self, sign_in: ConnectorSignIn, attempt: SignIn, now: SignInState
+    ) -> None:
+        if now.status == "pending":
+            self._later(self.POLL_SECONDS, lambda: self._check(sign_in, attempt))
+            return
+        self._polls = 0
+        self._ask_states()
+
+    def row(self, name: str) -> ConnectorRow:
+        return self._rows[name]
+
+    def _removed(self, name: str) -> None:
+        if self._store.remove(name):
+            self.reload()
+
+    def _switched(self, connector: Connector, on: bool) -> None:
+        if self._store.save(replace(connector, on=on)):
+            self.reload()
+
+    def _ask_states(self) -> None:
+        self._polls += 1
+        self._background(self._states, self._show_states)
+
+    def _show_states(self, states: dict[str, State]) -> None:
+        for connector in self._connectors:
+            view = state_view(
+                connector,
+                states.get(connector.name),
+                can_sign_in=self._sign_in is not None,
+            )
+            label = self._said[connector.name]
+            label.set_text(view.words)
+            label.set_tooltip_text(view.words)
+            label.set_ellipsize(
+                Pango.EllipsizeMode.END if view.cut else Pango.EllipsizeMode.NONE
+            )
+            label.set_css_classes(["harness-connector-state", f"harness-{view.tone}"])
+            if view.sign_in_through is not None:
+                self._integrations[connector.name] = view.sign_in_through
+            self._rows[connector.name].sign_in.set_visible(
+                view.sign_in_through is not None
+            )
+            label.set_visible(view.sign_in_through is None)
+        if settling(self._connectors, states) and self._polls < self.POLLS:
+            self._later(self.POLL_SECONDS, self._ask_states)

@@ -44,7 +44,7 @@ front of you and asks before anything it should not do alone.
 
 Thoth owns what it may do, how it shows its work and what it keeps. It rents
 model access and the agent loop from the Engine, opencode, behind a port in
-`thoth/engine.py`. It gives the model two tool servers: the Osiris tools,
+`thoth/engine/`. It gives the model two tool servers: the Osiris tools,
 which Osiris ships and which change Themes, Skins, wallpapers and Programs,
 and its own, which propose skills, paint pictures and say what Allow
 everything lets run. `docs/HARNESS.md` describes it in full.
@@ -53,7 +53,10 @@ Thoth is built for Osiris only. It uses Osiris's code, installed from git at
 the commit `pyproject.toml` names, and Osiris never uses Thoth's. The
 decisions behind it are Osiris's
 [ADRs](https://github.com/alexanderwanyoike/osiris/tree/dev/docs/adr) (0015 to
-0021 above all); new decisions start at ADR 0001 here. The words are defined in
+0021 above all); Thoth's own start at ADR 0001, in
+[docs/adr](docs/adr/README.md). How
+the code is built, and where it is going, is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The words are defined in
 [CONTEXT.md](CONTEXT.md). Older code and paths still call Thoth the Harness
 (`HarnessLog`, `apps/harness/`); renaming them is planned.
 
@@ -62,7 +65,9 @@ thoth/              Thoth's core: Conversations, the Engine port and its
                     opencode adapter, the log, permissions, media
 thoth/apps/         Thoth's own tool servers
 thoth/resources/    the reviewer agent and skill given to the Engine
-apps/harness/       the GTK window, its Cinnamon applet and extension, Skins
+thoth/ui/           the GTK window
+apps/harness/       the window's launchers and tool server, its Cinnamon
+                    applet and extension, Skins and logos
 provision/harness.py  installs the window, the launcher and the thoth package
 packaging/          builds and releases the thoth pacman package
 tests/              tests; tests/gtk drive the window headless under Xvfb
@@ -72,13 +77,19 @@ tests/              tests; tests/gtk drive the window headless under Xvfb
 
 ```
 pip install -e ".[dev]"
-ruff check . && ruff format --check . && mypy && lint-imports && vulture && pytest
+pip install --no-deps -r requirements-types.txt
+ruff check . && ruff format --check . && lint-imports && vulture && pytest
+mypy | mypy-baseline filter
+complexipy && pyscn check --select deadcode,deps --max-cycles 0 thoth apps provision packaging
+noqaexplain check thoth apps provision packaging tests
 ```
 
 The GTK tests need a display, the GTK stack, and Osiris's theme engine. The
 engine is not in the osiris package yet. On a machine, the window's `look.py`
 finds it in `/usr/share/osiris/themes`; for the tests, put an Osiris checkout's
-`shell/themes` on the path.
+`shell/themes` on the path. CI also starts a session bus and sets GTK's
+environment for a machine with no desktop; see the `gtk` job in
+`.github/workflows/ci.yml`.
 
 ```
 PYTHONPATH=../osiris/shell/themes xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk

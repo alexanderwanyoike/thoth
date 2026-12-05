@@ -46,14 +46,24 @@ def test_a_choice_is_kept_in_the_engines_config_and_read_back() -> None:
     from osiris.platform import FakeFileSystem
 
     from thoth.engine_config import ENGINE_CONFIG
-    from thoth.skill_rules import choose_skill, skill_choice
+    from thoth.log import LOG_FILE, HarnessLog
+    from thoth.tools import SkillJobs
+    from thoth.tools.adapters.config_file import EngineConfigFile
+    from thoth.tools.adapters.log_decisions import LogDecisions
+    from thoth.tools.adapters.skill_shelf import FileSkillShelf
 
     home = Path("/home/tester")
     files = FakeFileSystem()
     files.write(home / ENGINE_CONFIG, json.dumps({"permissions": CAREFUL}))
-    assert choose_skill(files, home, "review", "ask")
-    assert skill_choice(files, home, "review") == "ask"
-    assert skill_choice(files, home, "report") == "on"
+    jobs = SkillJobs(
+        EngineConfigFile(files, home),
+        FileSkillShelf(files, home),
+        LogDecisions(HarnessLog(files, home / LOG_FILE)),
+        home,
+    )
+    assert jobs.choose("review", "ask")
+    assert jobs.choice("review") == "ask"
+    assert jobs.choice("report") == "on"
 
 
 def test_where_a_skill_came_from_is_said_by_its_path() -> None:

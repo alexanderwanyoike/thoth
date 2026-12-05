@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import threading
 
+from tests.test_harness import asking_the_person
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.picker import Entry, Reference
 
 from .test_side_by_side import app, asked
@@ -49,7 +51,10 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
 
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
-    stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
+    stand_in.harness = Harness(
+        engine, directory=project, policy=asking_the_person(stand_in.log)
+    )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     review = Entry("skill", "review", "review", "Review the changes")
     asked_in: list[Path] = []
@@ -66,20 +71,22 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
 def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
     from types import SimpleNamespace
 
-    from osiris.programs.programs import ProgramError
-
     from tests.test_harness import GPT, HOME
     from thoth.harness import Harness
+    from thoth.programs import NoSuchProgram
 
     def no_program(name: str) -> list[object]:
-        raise ProgramError(f"There is no Program called {name}")
+        raise NoSuchProgram(name)
 
     stand_in, engine = app()
     stand_in.harness = Harness(
-        engine, stand_in.log, GPT, directory=HOME / "Code" / "notes"
+        engine,
+        directory=HOME / "Code" / "notes",
+        policy=asking_the_person(stand_in.log),
     )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=no_program)
-    stand_in.skills = None
+    stand_in.skills = NotConnected().engine
     stand_in.refresh_offers()
     assert stand_in.offered("@") == []
     assert stand_in.problem is None
@@ -105,9 +112,12 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
 
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
-    stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
+    stand_in.harness = Harness(
+        engine, directory=project, policy=asking_the_person(stand_in.log)
+    )
+    stand_in.harness.use_model(GPT)
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
-    stand_in.skills = None
+    stand_in.skills = NotConnected().engine
     home = Entry("resource", "wiki://home", "Home", "wiki")
     stand_in.servers = SimpleNamespace(
         connector_states=lambda _d: {"wiki": State("connected")},
@@ -124,27 +134,27 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
 def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -> None:
     from types import SimpleNamespace
 
-    from osiris.platform import FakeFileSystem
-
     from tests.test_harness import GPT, HOME
     from thoth.connectors import Connector, State
     from thoth.harness import Harness
 
     project = HOME / "Code" / "timer"
     stand_in, engine = app()
-    stand_in.files = FakeFileSystem()
-    stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
+    stand_in.harness = Harness(
+        engine, directory=project, policy=asking_the_person(stand_in.log)
+    )
+    stand_in.harness.use_model(GPT)
     asked_in: list[object] = []
     stand_in.servers = SimpleNamespace(
         connector_states=lambda d: asked_in.append(d) or {"wiki": State("connected")}
     )
     wiki = Connector("wiki", url="https://w.example/mcp")
-    assert stand_in.save_connector(wiki)
-    assert stand_in.read_connectors() == [wiki]
-    assert stand_in.connector_states() == {"wiki": State("connected")}
+    assert stand_in.connector_jobs.save(wiki)
+    assert stand_in.connector_jobs.read() == [wiki]
+    assert stand_in.settings_data.connector_states() == {"wiki": State("connected")}
     assert asked_in == [project]
-    assert stand_in.remove_connector("wiki")
-    assert stand_in.read_connectors() == []
+    assert stand_in.connector_jobs.remove("wiki")
+    assert stand_in.connector_jobs.read() == []
 
 
 def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
@@ -158,6 +168,32 @@ def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
     review = Entry("skill", "review", "review", "Review a change")
     report = Entry("skill", "report", "report", "Report a bug")
     stand_in.skills = SimpleNamespace(skills=lambda _d: [review, report])
-    assert stand_in.choose_skill("report", "off")
+    assert stand_in.skill_jobs.choose("report", "off")
     stand_in.refresh_offers()
     assert stand_in.offered("/") == [review]
+
+
+def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
+    """The person moved to another Conversation while they were gathered."""
+    from types import SimpleNamespace
+
+    from tests.test_harness import GPT, HOME
+    from thoth.harness import Harness
+
+    stand_in, engine = app()
+    later: list[tuple[object, object]] = []
+    stand_in.background = lambda work, done: later.append((work, done))
+    review = Entry("skill", "review", "review", "")
+    stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [])
+    stand_in.skills = SimpleNamespace(skills=lambda _directory: [review])
+    stand_in.refresh_offers()
+    stand_in.harness = Harness(
+        engine,
+        directory=HOME / "Code" / "notes",
+        policy=asking_the_person(stand_in.log),
+    )
+    stand_in.harness.use_model(GPT)
+    ((work, done),) = later
+    done(work())
+    assert stand_in.offered("/") == []
+    assert stand_in.drawer.picker_refreshes == 0

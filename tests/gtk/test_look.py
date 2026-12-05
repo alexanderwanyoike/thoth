@@ -6,13 +6,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from gi.repository import Adw, Gdk, Gsk, Gtk
-from look import Look
 from osiris.apps.user_css import UserCss
 
-from .conftest import settle, widgets
+from thoth.ui.look import Look
+
+from .conftest import a_program, look_parts, settle, widgets
 
 
 def test_the_drawers_look_outranks_the_user_sheet(tmp_path: Path) -> None:
@@ -24,7 +26,7 @@ def test_the_drawers_look_outranks_the_user_sheet(tmp_path: Path) -> None:
         " label.look-probe { color: @window_bg_color; }"
     )
     UserCss(sheet)
-    Look(tmp_path, lambda: None)
+    Look(tmp_path, lambda: None, look_parts())
     probe = Gtk.Label(css_classes=["look-probe"])
     assert probe.get_color().to_string() != "rgb(255,0,0)"
 
@@ -52,7 +54,7 @@ def test_typed_text_is_in_the_themes_colour_whatever_gtk_read_at_startup(
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         foreground = Gdk.RGBA()
         foreground.parse(look.theme["colors"]["foreground"])
         prompt = Gtk.TextView()
@@ -96,7 +98,7 @@ def test_a_switch_that_is_on_fills_with_the_themes_accent_whatever_gtk_read_at_s
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         accent = Gdk.RGBA()
         accent.parse(look.theme["colors"]["accent"])
         switch = Gtk.Switch(active=True)
@@ -121,21 +123,21 @@ def test_the_drawer_turns_light_when_the_theme_does(
     monkeypatch.setattr(engine, "STATE", str(record))
     manager = Adw.StyleManager.get_default()
     manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-    look = Look(tmp_path, lambda: None)
+    look = Look(tmp_path, lambda: None, look_parts())
     record.write_text("rose-pine-dawn\n")
     assert settle(lambda: manager.get_color_scheme() == Adw.ColorScheme.FORCE_LIGHT)
     assert look is not None
 
 
 def test_code_is_drawn_in_the_themes_terminal_font(tmp_path: Path) -> None:
-    look = Look(tmp_path, lambda: None)
+    look = Look(tmp_path, lambda: None, look_parts())
     loaded = look._provider.to_string()
     assert "calt" in loaded and "liga" in loaded
 
 
 def test_the_look_keeps_the_theme_it_loaded(tmp_path: Path) -> None:
     """For what draws itself from the Theme, such as a terminal."""
-    look = Look(tmp_path, lambda: None)
+    look = Look(tmp_path, lambda: None, look_parts())
     assert "background" in look.theme["colors"]
 
 
@@ -143,23 +145,20 @@ def test_a_panels_tabs_are_slim_in_every_look(tmp_path: Path) -> None:
     """The person found 26px tabs too big; 20px is the most a tab stands."""
     import time
 
-    from canvas import Canvas
     from gi.repository import GLib
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
+
+    from thoth.ui.canvas import Canvas
 
     from .conftest import widgets
 
-    manifest = parse(
-        '{"name": "timer", "label": "Timer", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
     for look in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(look)
-        Look(tmp_path, lambda: None)
+        Look(tmp_path, lambda: None, look_parts())
         canvas = Canvas(read=lambda _p: "print(1)\n", open_in_code=lambda _f, _p: None)
-        canvas.show([(Program(manifest, tmp_path, "a", None), [Path("main.py")])])
+        canvas.show_programs(
+            [(a_program("timer", "Timer", tmp_path), [Path("main.py")])]
+        )
         window = Gtk.Window(child=canvas, default_width=1200, default_height=700)
         window.present()
         context = GLib.MainContext.default()
@@ -179,16 +178,16 @@ def test_the_pickers_chosen_entry_keeps_its_name_in_the_text_colour_in_every_loo
 ) -> None:
     """The chosen row is marked by a soft fill, as the person's reference
     shows, not by recolouring its name."""
-    from composer_picker import Picker
     from gi.repository import Gdk
 
     from thoth.picker import Entry
+    from thoth.ui.composer_picker import Picker
 
     readme = Entry("file", "/home/tester/Code/timer/README.md", "README.md", "")
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         entry = Gtk.TextView()
         window = Gtk.Window(child=entry)
         window.present()
@@ -207,10 +206,10 @@ def test_the_pickers_chosen_entry_keeps_its_name_in_the_text_colour_in_every_loo
 def test_a_working_connector_says_so_in_the_themes_success_colour_in_every_look(
     tmp_path: Path,
 ) -> None:
-    from connectors_page import ConnectorsPage
     from gi.repository import Gdk
 
     from thoth.connectors import Connector, State
+    from thoth.ui.connectors_page import ConnectorsPage
 
     from .conftest import now
 
@@ -218,11 +217,11 @@ def test_a_working_connector_says_so_in_the_themes_success_colour_in_every_look(
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         page = ConnectorsPage(
-            read=lambda: [wiki],
-            save=lambda _c: True,
-            remove=lambda _n: True,
+            SimpleNamespace(
+                read=lambda: [wiki], save=lambda _c: True, remove=lambda _n: True
+            ),
             states=lambda: {"wiki": State("connected")},
             background=now,
         )
@@ -241,14 +240,14 @@ def test_a_question_waiting_on_the_person_ticks_in_the_themes_warning_in_every_l
     tmp_path: Path,
 ) -> None:
     from gi.repository import Gdk
-    from rail import Rail
 
     from thoth.rail import Tick
+    from thoth.ui.rail import Rail
 
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         shown = Rail(on_jump=lambda _i: None)
         shown.show_ticks([Tick(0.5, True, "waiting", "list /etc")])
         window = Gtk.Window(child=shown)
@@ -267,14 +266,14 @@ def test_a_question_that_changed_something_ticks_in_the_themes_accent(
 ) -> None:
     """Tints follow the Theme's own accent rather than a fixed green."""
     from gi.repository import Gdk
-    from rail import Rail
 
     from thoth.rail import Tick
+    from thoth.ui.rail import Rail
 
     for skin in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
-        look = Look(tmp_path, lambda: None)
+        look = Look(tmp_path, lambda: None, look_parts())
         shown = Rail(on_jump=lambda _i: None)
         shown.show_ticks([Tick(0.5, True, "changed", "make it calm", current=True)])
         window = Gtk.Window(child=shown)
@@ -295,7 +294,7 @@ def test_no_look_flashes_a_glow_at_the_end_of_a_scroll(tmp_path: Path) -> None:
     for look in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(look)
-        loaded = Look(tmp_path, lambda: None)._provider.to_string()
+        loaded = Look(tmp_path, lambda: None, look_parts())._provider.to_string()
         rules = re.findall(r"([^{}]*overshoot[^{}]*)\{([^}]*)\}", loaded)
         assert rules, look
         assert all("background-image: none" in body for _, body in rules), look

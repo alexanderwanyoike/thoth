@@ -1,29 +1,56 @@
 """GTK tests run headless under Xvfb, and skip where there is no GTK 4.
 
-CI has no GTK yet; run them by hand under xvfb-run (README.md).
+To run them by hand, see README.md.
 """
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
-gi = pytest.importorskip("gi")
+pytest.importorskip("gi")
 try:
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("GtkSource", "5")
-    from gi.repository import GLib, Gtk
+    # Why: imported to set every GTK library's version before any of them loads.
+    import thoth.ui  # noqa: F401
 except ValueError, ImportError:
     pytest.skip("GTK 4 is not available", allow_module_level=True)
+from gi.repository import GLib, Gtk
+
 if not Gtk.init_check():
     pytest.skip("no display to draw on", allow_module_level=True)
 
-APPS = Path(__file__).resolve().parents[2] / "apps"
-sys.path.insert(0, str(APPS / "harness"))
+from thoth.programs import Installed, Program
+from thoth.ui.look_parts import LookParts
+
+
+def look_parts() -> LookParts:
+    """What the composition root gives the window's look, from Osiris."""
+    from thoth.bootstrap.main import osiris_look_parts
+
+    return osiris_look_parts()
+
+
+def a_program(
+    name: str = "pomodoro",
+    label: str = "Pomodoro",
+    source: Path | None = None,
+    installed: Installed = Installed.NOT_INSTALLED,
+    description: str = "x",
+) -> Program:
+    """A Program in ~/Code, as the window is given it."""
+    return Program(
+        name=name,
+        label=label,
+        description=description,
+        icon_file=None,
+        icon_name="application-x-executable",
+        run=("python3", "main.py"),
+        source=source or Path("/home/tester/Code") / name,
+        installed=installed,
+    )
 
 
 def settle(until: Callable[[], bool], seconds: float = 3.0) -> bool:

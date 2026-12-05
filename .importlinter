@@ -7,77 +7,280 @@ root_packages =
     osiris
 include_external_packages = True
 
-[importlinter:contract:thoth-uses-osiris-from-below]
-name = Thoth uses Osiris's lower layers, not its apps, setup or features
-type = forbidden
-source_modules =
-    thoth
-forbidden_modules =
+[importlinter:contract:thoth-uses-osiris-tools-from-the-edge]
+name = Only the composition root and the tool servers use Osiris's apps and Themes
+type = protected
+protected_modules =
     osiris.apps
-    osiris.iso
-    osiris.provision
     osiris.themes
-    osiris.skins
-    osiris.programs
-ignore_imports =
+allowed_importers =
+    osiris
+    # The composition root builds Osiris's GTK helpers, gives the window the
+    # Theme's terminal colours and finds Osiris's tool server command for the
+    # Harness.
+    thoth.bootstrap
     # Thoth's own tool servers share Osiris's session-aware server, and the
     # picture tools change Themes as the Osiris tools do.
-    thoth.apps.harness_tools -> osiris.apps.session_tools
-    thoth.apps.harness_tools -> osiris.themes.store
-    thoth.apps.picture_tools -> osiris.apps.session_tools
-    thoth.apps.picture_tools -> osiris.themes.actions
-    thoth.apps.picture_tools -> osiris.themes.store
+    thoth.apps
+
+[importlinter:contract:thoth-uses-osiris-features-from-the-root]
+name = Only the composition root uses Osiris's setup, ISO and Skins
+type = protected
+protected_modules =
+    osiris.iso
+    osiris.provision
+    osiris.skins
+allowed_importers =
+    osiris
+    # The composition root builds the upgrade checks.
+    thoth.bootstrap
+
+[importlinter:contract:osiris-programs-through-one-adapter]
+name = Only the composition root and the Programs adapter use Osiris's Programs
+type = protected
+protected_modules =
+    osiris.programs
+allowed_importers =
+    osiris
+    # The composition root builds the Programs.
+    thoth.bootstrap
+    # Reads Osiris's Programs into Thoth's own values.
+    thoth.programs.adapters.osiris_programs
+
+# Allowed Osiris's apps for its session-aware server, the tool servers must
+# still not reach GTK or Osiris's features through them, so this contract
+# follows every chain.
+[importlinter:contract:tool-servers-draw-nothing]
+name = The tool servers draw nothing and use no Osiris feature
+type = forbidden
+source_modules =
+    thoth.apps
+forbidden_modules =
+    gi
+    osiris.iso
+    osiris.provision
+    osiris.skins
+    osiris.programs
 
 [importlinter:contract:subprocess-is-confined]
-name = Only Osiris's process adapter may spawn processes
+name = Thoth spawns no process itself, only through Osiris's process adapter
 type = forbidden
 source_modules =
     thoth
 forbidden_modules =
     subprocess
-ignore_imports =
-    # Osiris's process adapter, which Thoth reaches its processes through.
-    osiris.platform.process -> subprocess
+# Osiris's process adapter is the one that imports subprocess.
+allow_indirect_imports = True
 
 [importlinter:contract:no-gtk-in-thoth]
 name = GTK stays in the window
+type = protected
+protected_modules =
+    gi
+allowed_importers =
+    # The window draws with GTK.
+    thoth.ui
+    # The helper's admin password call reaches the Harness over D-Bus, whose
+    # binding is Gio; it draws nothing.
+    thoth.permissions.adapters.dbus_admin
+    # Osiris's own GTK helpers, which the window and the composition root use.
+    osiris.apps
+
+# A presenter decides what a view shows, and placement where the drawer is,
+# in plain Python, so they are tested without drawing.
+[importlinter:contract:presenters-have-no-gtk]
+name = The window's presenters and placement do not use GTK
 type = forbidden
 source_modules =
-    thoth
+    thoth.ui.admin_presenter
+    thoth.ui.approval_presenter
+    thoth.ui.asking_presenter
+    thoth.ui.changes_presenter
+    thoth.ui.config_not_kept
+    thoth.ui.connectors_presenter
+    thoth.ui.form_presenter
+    thoth.ui.history_presenter
+    thoth.ui.placement
+    thoth.ui.program_card_view
+    thoth.ui.proposal_presenter
+    thoth.ui.skills_presenter
 forbidden_modules =
     gi
 
+[importlinter:contract:nothing-uses-the-window]
+name = Only the composition root uses the window
+type = protected
+protected_modules =
+    thoth.ui
+allowed_importers =
+    thoth.ui
+    thoth.bootstrap
+
+# A second Engine needs no change to the window, as the window asks the
+# Engine only through ports. The window still uses some Osiris classes that
+# reach files and processes, so this contract forbids only Thoth's adapters.
+[importlinter:contract:the-window-uses-no-thoth-adapter]
+name = The window uses no Thoth adapter
+type = forbidden
+source_modules =
+    thoth.ui
+forbidden_modules =
+    thoth.*.adapters
+
 [importlinter:contract:http-is-confined]
-name = Only Osiris's HTTP adapter may open connections
+name = Thoth opens no connection itself, only through Osiris's HTTP adapter
 type = forbidden
 source_modules =
     thoth
 forbidden_modules =
-    urllib
     http
-ignore_imports =
-    # Osiris's HTTP adapter, which Thoth opens its connections through.
-    osiris.platform.http -> urllib
-    osiris.platform.http -> http
-    osiris.platform.redirects -> urllib
-    osiris.platform.redirects -> http
-    osiris.platform.no_redirects -> urllib
-    # urllib.parse only builds the address line's search address; it opens nothing.
-    thoth.web -> urllib
-    # urllib.parse only builds a catalog search address; it opens nothing.
-    thoth.media.catalog -> urllib
-    # urllib.parse only checks where a picture's link points; it opens nothing.
-    thoth.media.fal -> urllib
+# Osiris's HTTP adapter is the one that imports http.
+allow_indirect_imports = True
+
+[importlinter:contract:urllib-only-parses-in-thoth]
+name = In Thoth, urllib only builds and reads addresses
+type = protected
+protected_modules =
+    urllib
+allowed_importers =
+    # Osiris's HTTP adapters, which open the connections.
+    osiris.platform
+    # urllib.parse builds the address line's search address.
+    thoth.web
+    # urllib.parse builds a catalog search address and checks where a
+    # picture's link points.
+    thoth.media.adapters.catalog
+    thoth.media.adapters.fal
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP
+type = protected
+protected_modules =
+    mcp
+allowed_importers =
+    thoth.apps
+    # Osiris's own tool servers, whose session-aware server Thoth's build on.
+    osiris.apps
+
+# The modules and their layers (Thoth ADR 0001, docs/ARCHITECTURE.md).
+
+[importlinter:contract:layers-in-each-module]
+name = Each module's layers import only the layers below them
+type = layers
+containers =
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
+layers =
+    (adapters)
+    (application)
+    (ports)
+    (domain)
+exhaustive = true
+
+[importlinter:contract:module-order]
+name = Each module uses only the modules below it
+type = layers
+containers =
+    thoth
+layers =
+    conversations
+    programs | permissions | tools | accounts
+    media | log | engine
+
+[importlinter:contract:conversations-is-used-through-its-api]
+name = Only conversations itself and the composition root reach into conversations
+type = protected
+protected_modules =
+    thoth.conversations.*
+allowed_importers =
+    thoth.conversations
+    thoth.bootstrap
+
+[importlinter:contract:programs-is-used-through-its-api]
+name = Only programs itself and the composition root reach into programs
+type = protected
+protected_modules =
+    thoth.programs.*
+allowed_importers =
+    thoth.programs
+    thoth.bootstrap
+
+[importlinter:contract:permissions-is-used-through-its-api]
+name = Only permissions itself and the composition root reach into permissions
+type = protected
+protected_modules =
+    thoth.permissions.*
+allowed_importers =
+    thoth.permissions
+    thoth.bootstrap
+
+[importlinter:contract:tools-is-used-through-its-api]
+name = Only tools itself and the composition root reach into tools
+type = protected
+protected_modules =
+    thoth.tools.*
+allowed_importers =
+    thoth.tools
+    thoth.bootstrap
+
+[importlinter:contract:accounts-is-used-through-its-api]
+name = Only accounts itself and the composition root reach into accounts
+type = protected
+protected_modules =
+    thoth.accounts.*
+allowed_importers =
+    thoth.accounts
+    thoth.bootstrap
+
+[importlinter:contract:media-is-used-through-its-api]
+name = Only media itself and the composition root reach into media
+type = protected
+protected_modules =
+    thoth.media.*
+allowed_importers =
+    thoth.media
+    thoth.bootstrap
+
+[importlinter:contract:log-is-used-through-its-api]
+name = Only log itself and the composition root reach into log
+type = protected
+protected_modules =
+    thoth.log.*
+allowed_importers =
+    thoth.log
+    thoth.bootstrap
+
+[importlinter:contract:engine-is-used-through-its-api]
+name = Only engine itself and the composition root reach into engine
+type = protected
+protected_modules =
+    thoth.engine.*
+allowed_importers =
+    thoth.engine
+    thoth.bootstrap
+
+# A module's own __init__ is open to every module, so it must not import its
+# adapters either; otherwise it could pass them on past the protected
+# contracts above.
+[importlinter:contract:only-bootstrap-builds-adapters]
+name = Only the composition root imports adapters
 type = forbidden
 source_modules =
-    thoth
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
 forbidden_modules =
-    mcp
-ignore_imports =
-    thoth.apps.harness_tools -> mcp
-    thoth.apps.picture_tools -> mcp
-    # Osiris's session-aware server, which the tool servers build on.
-    osiris.apps.session_tools -> mcp
+    thoth.*.adapters
+    thoth.*.adapters.**
+as_packages = False

@@ -2,40 +2,37 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from gi.repository import Gtk
-from osiris.programs.manifest import parse
-from osiris.programs.programs import Program
-from program_card import ProgramCard
 
-from .conftest import find, texts, widgets
+from thoth.programs import Installed, Program, ProgramState
+from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_card_view import card_view
 
-MANIFEST = parse(
-    '{"name": "pomodoro", "label": "Pomodoro", "description": "A focus timer.",'
-    ' "run": ["python3", "main.py"]}'
-)
+from .conftest import a_program, find, texts, widgets
 
 
-def program(installed: str | None = None, head: str = "abc") -> Program:
-    return Program(MANIFEST, Path("/home/tester/Code/pomodoro"), head, installed)
+def program(installed: Installed = Installed.NOT_INSTALLED) -> Program:
+    return a_program(installed=installed, description="A focus timer.")
 
 
 class Clicks:
     def __init__(self) -> None:
         self.tried: list[str] = []
         self.installed: list[str] = []
-        self.fixed: list[tuple[str, str]] = []
+        self.fixed: list[str] = []
 
 
 def card(subject: Program, **state: str) -> tuple[ProgramCard, Clicks]:
     clicks = Clicks()
     widget = ProgramCard(
         subject,
+        card_view(subject.installed, ProgramState(**state)),
         on_try=clicks.tried.append,
         on_install=clicks.installed.append,
-        on_fix=lambda name, problem: clicks.fixed.append((name, problem)),
-        **state,
+        on_fix=clicks.fixed.append,
     )
     return widget, clicks
 
@@ -55,13 +52,13 @@ def test_a_new_program_offers_to_be_tried_and_installed() -> None:
 
 
 def test_a_program_whose_source_moved_on_offers_an_update() -> None:
-    widget, clicks = card(program(installed="old", head="new"))
+    widget, clicks = card(program(Installed.OUT_OF_DATE))
     find(widget, Gtk.Button, "Update").emit("clicked")
     assert clicks.installed == ["pomodoro"]
 
 
 def test_an_up_to_date_program_says_it_is_installed() -> None:
-    widget, _ = card(program(installed="abc", head="abc"))
+    widget, _ = card(program(Installed.UP_TO_DATE))
     assert "Installed" in texts(widget)
     assert buttons(widget) == ["Try"]
 
@@ -77,7 +74,7 @@ def test_a_failed_build_is_shown_and_can_go_back_to_the_harness() -> None:
     widget, clicks = card(program(), problem="error: cannot find x")
     assert "error: cannot find x" in texts(widget)
     find(widget, Gtk.Button, "Fix it").emit("clicked")
-    assert clicks.fixed == [("pomodoro", "error: cannot find x")]
+    assert clicks.fixed == ["pomodoro"]
 
 
 def test_the_card_shows_the_programs_icon(tmp_path: Path) -> None:
@@ -85,15 +82,7 @@ def test_the_card_shows_the_programs_icon(tmp_path: Path) -> None:
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">'
         '<rect width="8" height="8"/></svg>'
     )
-    with_icon = Program(
-        parse(
-            '{"name": "pomodoro", "label": "Pomodoro", "description": "A timer.",'
-            ' "icon": "icon.svg", "run": ["python3", "main.py"]}'
-        ),
-        tmp_path,
-        "abc",
-        None,
-    )
+    with_icon = replace(program(), icon_file=tmp_path / "icon.svg")
     widget, _ = card(with_icon)
     files = [
         w.get_property("file") for w in widgets(widget) if isinstance(w, Gtk.Image)

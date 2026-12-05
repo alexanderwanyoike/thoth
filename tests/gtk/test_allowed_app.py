@@ -7,12 +7,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests.test_harness import HOME
+from thoth.engine import Action
 from thoth.log import LOG_FILE
 from thoth.saved_rules import SavedRule
 
 from .test_side_by_side import app
 
-NPM = SavedRule("rule_1", "bash", "npm *", Path("/home/tester/Code/timer"))
+NPM = SavedRule("rule_1", Action.COMMAND, "npm *", Path("/home/tester/Code/timer"))
 
 
 def test_taking_back_a_rule_removes_it_at_the_engine_and_logs_it() -> None:
@@ -21,15 +22,15 @@ def test_taking_back_a_rule_removes_it_at_the_engine_and_logs_it() -> None:
     stand_in.saved = SimpleNamespace(
         saved_rules=lambda: [NPM], remove_saved_rule=removed.append
     )
-    assert stand_in.read_saved_rules() == [NPM]
-    stand_in.remove_saved_rule(NPM)
+    assert stand_in.settings_data.read_saved_rules() == [NPM]
+    stand_in.settings_data.remove_saved_rule(NPM)
     assert removed == ["rule_1"]
     logged = [
         json.loads(line) for line in stand_in.files.read(HOME / LOG_FILE).splitlines()
     ]
     assert {
         "kind": "rule-removed",
-        "action": "bash",
+        "action": Action.COMMAND,
         "resource": "npm *",
         "project": "/home/tester/Code/timer",
     }.items() <= logged[-1].items()

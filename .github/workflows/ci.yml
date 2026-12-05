@@ -1,8 +1,8 @@
 name: CI
 
 # Tests and static analysis, against the Osiris commit pyproject.toml names.
-# The GTK tests need a display and the GTK stack; they skip here and are run
-# headless by hand until CI has them.
+# The GTK tests need a display and the GTK stack, so they skip in the check
+# job and run headless in the gtk job, on Arch.
 on:
   push:
     branches: [main, dev, "refactor/**", "feature/**", "fix/**"]
@@ -18,6 +18,203 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # wily compares the PR with its base branch.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install --no-deps -r requirements-types.txt
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+      - name: Format
+        run: ruff format --check .
+
+      # The window's errors from before it was checked are in
+      # mypy-baseline.txt; only new ones fail.
+      - name: Types
+        run: mypy | mypy-baseline filter
+
+      - name: Architecture contracts
+        run: lint-imports
+
+      - name: Dead code
+        run: vulture
+
+      - name: Cognitive complexity
+        run: complexipy
+
+      - name: A reason for every switched-off check
+        run: noqaexplain check thoth apps provision packaging tests
+
+      - name: Dead code and dependency cycles
+        run: >-
+          pyscn check --select deadcode,deps --max-cycles 0
+          thoth apps provision packaging
+
+      # pyscn check lists the clones it finds but never fails on them.
+      - name: No copied code
+        shell: bash
+        run: |
+          found=$(pyscn check --select clones thoth apps provision packaging 2>&1)
+          echo "$found"
+          ! grep -q "clone of" <<< "$found"
+
+      # For reading, not gates. The dependency-injection check finds real
+      # problems in the core today, which the cards that move code fix, and
+      # it also counts a type used only as an annotation.
+      - name: Code health report
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '```'
+            pyscn analyze --html --json --no-open thoth apps provision packaging
+            pyscn check --select di thoth || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pyscn-report
+          path: .pyscn/reports/
+
+      # The coverage gates run in the coverage job, on this job's data joined
+      # with the gtk job's.
+      - name: Tests
+        env:
+          COVERAGE_FILE: .coverage.check
+        run: pytest --cov --cov-report= --cov-fail-under=0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-check
+          path: .coverage.check
+          include-hidden-files: true
+          if-no-files-found: error
+
+      # For reading, not a gate.
+      - name: Maintainability of the changed files
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        shell: bash
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          # wily runs in its own environment. Its 2.0.0a1, the first release
+          # for Python 3.14, needs rich<14, and import-linter needs rich>=14.2.
+          wily() { pipx run --python "$(command -v python)" --spec "wily==2.0.0a1" wily "$@"; }
+          files=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- 'thoth/*.py' 'apps/*.py' 'provision/*.py' 'packaging/*.py')
+          if [ -z "$files" ]; then exit 0; fi
+          head=$(git rev-parse HEAD)
+          git checkout -q "$(git merge-base "$BASE" HEAD)"
+          wily build thoth apps provision packaging -n 1
+          git checkout -q "$head"
+          {
+            echo '```'
+            COLUMNS=200 wily diff $files --no-wrap -m maintainability.mi,maintainability.rank,cyclomatic.complexity,cognitive.cognitive_complexity,halstead.difficulty,halstead.effort
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  gtk:
+    # Osiris ships Arch's GTK 4, libadwaita and WebKit, which are newer than
+    # Ubuntu's. The job tracks rolling Arch on purpose, as Osiris does.
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 15
+    steps:
+      - name: Install the GTK stack
+        run: >-
+          pacman -Syu --noconfirm --needed
+          git python python-gobject python-cairo
+          gtk4 libadwaita gtksourceview5 vte4 webkitgtk-6.0 librsvg
+          xorg-server-xvfb xorg-xauth dbus ttf-dejavu noto-fonts
+
+      - uses: actions/checkout@v4
+
+      - name: Install
+        run: |
+          python -m venv --system-site-packages /opt/venv
+          /opt/venv/bin/pip install -e ".[dev]"
+
+      # The window imports Osiris's theme engine, which is not in the osiris
+      # package, so it comes from a checkout of the commit pip installed.
+      - name: Find the installed Osiris commit
+        id: osiris
+        run: |
+          /opt/venv/bin/python - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          from importlib.metadata import distribution
+          url = json.loads(distribution("osiris").read_text("direct_url.json"))
+          print("commit=" + url["vcs_info"]["commit_id"])
+          PY
+
+      - uses: actions/checkout@v4
+        with:
+          repository: alexanderwanyoike/osiris
+          ref: ${{ steps.osiris.outputs.commit }}
+          path: osiris-checkout
+
+      - name: GTK tests
+        env:
+          # Xvfb has no GPU: draw with cairo, and keep WebKit off dmabuf.
+          GSK_RENDERER: cairo
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+          # Some tests use GdkX11 surfaces.
+          GDK_BACKEND: x11
+          # No desktop around the tests: no portals, settings kept in memory,
+          # and GTK's test accessibility backend with no AT-SPI bridge.
+          GDK_DEBUG: no-portals
+          GSETTINGS_BACKEND: memory
+          GTK_A11Y: test
+          NO_AT_BRIDGE: "1"
+          # WebKit's bubblewrap sandbox cannot start inside the container.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+          COVERAGE_FILE: .coverage.gtk
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/osiris-checkout/shell/themes"
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" \
+            /opt/venv/bin/pytest -rs --junitxml=gtk-results.xml \
+            --cov --cov-report= --cov-fail-under=0 tests/gtk
+
+      # A missing GTK stack or display makes the GTK tests skip, which pytest
+      # reports as success; here it fails the job.
+      - name: No GTK test skipped
+        run: |
+          /opt/venv/bin/python - <<'PY'
+          import xml.etree.ElementTree as tree
+          suite = tree.parse("gtk-results.xml").getroot().find("testsuite")
+          ran, skipped = int(suite.get("tests")), int(suite.get("skipped"))
+          print(f"{ran} GTK tests, {skipped} skipped")
+          raise SystemExit(ran == 0 or skipped > 0)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-gtk
+          path: .coverage.gtk
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    # The floor and the gate on changed lines need both jobs' coverage: the
+    # window's tests run only in the gtk job.
+    needs: [check, gtk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -29,20 +226,27 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Lint
-        run: ruff check --output-format=github .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
 
-      - name: Format
-        run: ruff format --check .
+      # The window joined the package with 88.7 percent of its lines tested,
+      # so it has its own floor at that level, raised as its logic moves into
+      # presenters; the rest keeps pyproject's floor.
+      - name: Total coverage
+        run: |
+          coverage combine .coverage.check .coverage.gtk
+          coverage report --omit="thoth/ui/*"
+          coverage report --include="thoth/ui/*" --fail-under=88
+          coverage xml --fail-under=0
 
-      - name: Types
-        run: mypy
-
-      - name: Architecture contracts
-        run: lint-imports
-
-      - name: Dead code
-        run: vulture
-
-      - name: Tests
-        run: pytest --cov --cov-report=term-missing
+      - name: Coverage of the changed lines
+        if: github.event_name == 'pull_request'
+        # A file that moves while a new one takes its old name, as the
+        # window's main.py did, is a copy to git, not a rename. Without copy
+        # detection diff-cover counts every moved line as changed.
+        run: |
+          git config diff.renames copies
+          diff-cover coverage.xml \
+            --compare-branch=origin/${{ github.base_ref }} --fail-under=90

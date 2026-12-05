@@ -1,0 +1,89 @@
+"""The Engine port for the context window, the ports that hear the Engine
+and report what changed, the history, and the record of unread
+Conversations."""
+
+from pathlib import Path
+from typing import Protocol
+
+from thoth.context import ContextUse
+from thoth.conversations.domain import AskingChange, Change
+from thoth.engine import Event, Past, PastTurn
+from thoth.picker import Reference
+
+
+class Contexts(Protocol):
+    def context_use(self, session: str) -> ContextUse:
+        """What fills the session's context window now."""
+        ...
+
+
+class Handles(Protocol):
+    def handle(self, event: Event) -> Change | None:
+        """What the event means for the Conversations; None for another
+        program's session."""
+        ...
+
+
+class Reports(Protocol):
+    def report(self, change: Change) -> None: ...
+
+
+class Asks(Protocol):
+    """The Harness, as asking uses it."""
+
+    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str: ...
+
+    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str: ...
+
+    def withdraw(self, message: str) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+class PastConversations(Protocol):
+    """The Harness, as the history uses it."""
+
+    def conversations(self) -> list[Past]: ...
+
+    def move(self, session: str, folder: Path) -> None: ...
+
+
+class Archives(Protocol):
+    def archive(self, session: str) -> None: ...
+
+
+class Deletes(Protocol):
+    def delete(self, session: str) -> None: ...
+
+
+class Resumes(Protocol):
+    def resume(self, session: str) -> list[PastTurn]: ...
+
+
+class WorkedOn(Protocol):
+    def programs_worked_on(self) -> list[tuple[str, str]]:
+        """Each session that changed a Program, and the first Program it
+        changed."""
+        ...
+
+
+class UnreadRecord(Protocol):
+    """Where the unread Conversations are kept between runs."""
+
+    def sessions(self) -> frozenset[str]: ...
+
+    def keep(self, sessions: frozenset[str]) -> None: ...
+
+
+class AskingReports(Protocol):
+    def report(self, change: AskingChange) -> None: ...
+
+
+class Logs(Protocol):
+    """The Thoth log, as the logged Engine writes to it."""
+
+    def write(self, kind: str, **fields: object) -> None: ...
+
+    def forget(self, session: str) -> None:
+        """Erase everything logged for a deleted Conversation."""
+        ...

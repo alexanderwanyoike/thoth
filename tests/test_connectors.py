@@ -11,6 +11,8 @@ from osiris.platform import FakeFileSystem
 
 from thoth.connectors import Connector, State, connectors
 from thoth.engine_config import ENGINE_CONFIG
+from thoth.tools import ConnectorJobs
+from thoth.tools.adapters.config_file import EngineConfigFile
 
 CONFIG = {
     "permissions": [],
@@ -76,31 +78,28 @@ HOME = Path("/home/tester")
 
 
 def test_a_saved_connector_is_in_the_engines_config_and_read_back() -> None:
-    from thoth.connectors import read_connectors, save_connector
-
     files = FakeFileSystem()
     files.write(HOME / ENGINE_CONFIG, json.dumps({"permissions": []}))
-    assert save_connector(files, HOME, Connector("wiki", url="https://w/mcp"))
-    assert read_connectors(files, HOME) == [Connector("wiki", url="https://w/mcp")]
+    jobs = ConnectorJobs(EngineConfigFile(files, HOME))
+    assert jobs.save(Connector("wiki", url="https://w/mcp"))
+    assert jobs.read() == [Connector("wiki", url="https://w/mcp")]
     assert json.loads(files.read(HOME / ENGINE_CONFIG))["permissions"] == []
 
 
 def test_a_commented_config_is_left_and_saving_says_so() -> None:
-    from thoth.connectors import save_connector
-
     files = FakeFileSystem()
     files.write((HOME / ENGINE_CONFIG).with_suffix(".jsonc"), "// mine\n{}")
-    assert not save_connector(files, HOME, Connector("wiki", url="https://w/mcp"))
+    jobs = ConnectorJobs(EngineConfigFile(files, HOME))
+    assert not jobs.save(Connector("wiki", url="https://w/mcp"))
     assert not files.exists(HOME / ENGINE_CONFIG)
 
 
 def test_a_removed_connector_is_gone_from_the_engines_config() -> None:
-    from thoth.connectors import read_connectors, remove_connector
-
     files = FakeFileSystem()
     files.write(HOME / ENGINE_CONFIG, json.dumps(CONFIG))
-    assert remove_connector(files, HOME, "wiki")
-    assert [c.name for c in read_connectors(files, HOME)] == ["files"]
+    jobs = ConnectorJobs(EngineConfigFile(files, HOME))
+    assert jobs.remove("wiki")
+    assert [c.name for c in jobs.read()] == ["files"]
 
 
 def test_only_connected_servers_are_offered_and_not_osiris_own() -> None:

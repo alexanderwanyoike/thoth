@@ -6,8 +6,9 @@ import pytest
 from osiris.platform import FakeHttpClient
 
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
+from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.engine import ModelRef
-from thoth.opencode import OpencodeAccounts, Service
+from thoth.engine.adapters.opencode import Service
 
 URL = "http://127.0.0.1:49374"
 
@@ -189,6 +190,14 @@ def test_sign_in_methods_opencode_marks_as_legacy_are_not_offered() -> None:
     labels = [m.label for m in accounts(http).providers()[0].methods]
     assert "Codex device code (legacy)" not in labels
     assert "Sign in with ChatGPT" in labels
+
+
+def test_an_oauth_method_with_no_id_is_not_offered() -> None:
+    nameless = {**OPENAI, "methods": [{"type": "oauth", "label": "Sign in"}]}
+    http = FakeHttpClient(
+        replies={("GET", f"{URL}/api/integration"): {"data": [nameless]}}
+    )
+    assert accounts(http).providers()[0].methods == ()
 
 
 # As opencode 2.2.4 lists the sign-in an MCP server needs.

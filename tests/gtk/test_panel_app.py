@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.test_harness import GPT, HOME
+from tests.test_harness import GPT, HOME, asking_the_person
 from thoth.accounts import ModelInfo
+from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
+from thoth.conversations import LoggedEngine
 from thoth.engine import ModelRef
 from thoth.harness import Harness
 from thoth.log import Change
@@ -44,7 +46,12 @@ class Panel:
 def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> None:
     stand_in, engine = app()
     project = HOME / "Code" / "timer"
-    stand_in.harness = Harness(engine, stand_in.log, GPT, directory=project)
+    stand_in.harness = Harness(
+        LoggedEngine(engine, stand_in.log, set()),
+        directory=project,
+        policy=asking_the_person(stand_in.log),
+    )
+    stand_in.harness.use_model(GPT)
     stand_in.harness.ask("make it calm")
     stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()
@@ -118,7 +125,8 @@ def test_the_panel_follows_the_conversation_on_screen_into_its_project() -> None
     stand_in.log.write("changed", session="ses_1", program="pomodoro")
     stand_in.files.directories.add(HOME / "Code" / "pomodoro")
     stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = stand_in.accounts = None
+    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
+    stand_in.accounts = NotConnected().accounts
     stand_in.drawer.show_history = lambda *_groups: None
     stand_in.drawer.conversation_panel = panel = Panel()
     stand_in.load_history()
@@ -130,7 +138,8 @@ def test_a_question_with_nothing_to_show_is_not_listed_on_the_changes_card() -> 
     card lists only what the Changes tab can show (#219)."""
     stand_in, _engine = app()
     stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = stand_in.accounts = None
+    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
+    stand_in.accounts = NotConnected().accounts
     stand_in.drawer.conversation_panel = panel = Panel()
     made = stand_in.conversation.asked("build me a habit tracker")
     made.changes.append(
@@ -148,7 +157,8 @@ def test_the_changes_card_counts_what_the_changes_tab_shows() -> None:
     """A theme applied beside a commit is no second change on the tab."""
     stand_in, _engine = app()
     stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = stand_in.accounts = None
+    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
+    stand_in.accounts = NotConnected().accounts
     stand_in.drawer.conversation_panel = panel = Panel()
     calm = stand_in.conversation.asked("make it calm")
     calm.changes += [

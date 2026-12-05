@@ -1,0 +1,199 @@
+"""One turn of a Conversation: the question, its answer's blocks, steps,
+tasks, changes and cards. Every widget here only carries CSS classes; how
+they look is the Skin's, in which colour the Theme's."""
+
+import time
+from collections.abc import Callable
+from datetime import datetime
+
+from gi.repository import Gtk, GtkSource, Pango
+
+from thoth.conversations import State, Turn
+from thoth.markdown import (
+    Block,
+    InlineStyle,
+    parse,
+    unchanged_prefix,
+)
+from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.markdown_blocks import block_widget
+from thoth.ui.task_list import task_list
+from thoth.ui.turn_cards import TurnCards
+from thoth.ui.working_row import WorkingRow
+
+_NO_CHOICES = GoBackChoices()
+
+
+class TurnView(Gtk.Box):
+    """One question and its answer, redrawn only where the answer changed."""
+
+    def __init__(
+        self,
+        turn: Turn,
+        cards: TurnCards,
+        choices: GoBackChoices = _NO_CHOICES,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add_css_class("harness-turn")
+        self._card_makers = cards
+        self._choices = choices
+        question = Gtk.Label(
+            label=turn.question,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+            selectable=True,
+            halign=Gtk.Align.END,
+        )
+        question.add_css_class("harness-question")
+        self._turn = turn
+        self._pencil = Gtk.Button(
+            icon_name="document-edit-symbolic",
+            valign=Gtk.Align.CENTER,
+            visible=False,
+            tooltip_text="Edit this question: it goes back to "
+            "before it, with its files and everything said "
+            "since",
+        )
+        self._pencil.add_css_class("flat")
+        self._pencil.add_css_class("harness-quiet")
+        self._pencil.connect(
+            "clicked", lambda _b: self._choices.edit and self._choices.edit(self._turn)
+        )
+        asked = Gtk.Box(spacing=4, halign=Gtk.Align.END)
+        asked.add_css_class("harness-question-row")
+        asked.append(self._pencil)
+        asked.append(question)
+        self.append(asked)
+        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.answer.add_css_class("harness-answer")
+        self.append(self.answer)
+        self.record = ActivityRecord()
+        self.append(self.record)
+        self.working = WorkingRow(clock)
+        self.append(self.working)
+        self.extras = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.append(self.extras)
+        self._blocks: list[Block] = []
+        self._widgets: list[Gtk.Widget] = []
+
+    def update(
+        self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
+    ) -> None:
+        blocks = parse(turn.answer, style)
+        keep = unchanged_prefix(self._blocks, blocks)
+        for widget in self._widgets[keep:]:
+            self.answer.remove(widget)
+        self._widgets = self._widgets[:keep]
+        for block in blocks[keep:]:
+            widget = block_widget(block, scheme)
+            self.answer.append(widget)
+            self._widgets.append(widget)
+        self._blocks = blocks
+        self._extras(turn)
+
+    def restyle(
+        self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
+    ) -> None:
+        """Redraw everything, for a Theme switch: inline colours are in markup."""
+        self._blocks = []
+        self.update(turn, style, scheme)
+
+    def _changes(self, turn: Turn) -> Gtk.Widget:
+        chip = Gtk.Box(spacing=6, halign=Gtk.Align.START)
+        chip.add_css_class("harness-chip")
+        chip.append(Gtk.Image(icon_name="object-select-symbolic"))
+        chip.append(
+            Gtk.Label(
+                label="  ·  ".join(c.summary for c in turn.changes),
+                ellipsize=Pango.EllipsizeMode.END,
+                max_width_chars=48,
+            )
+        )
+        return chip
+
+    def _meta_line(self, turn: Turn, said: str) -> Gtk.Widget:
+        """The model and time, with the quiet actions on this answer."""
+        line = Gtk.Box(spacing=6, halign=Gtk.Align.START)
+        meta = Gtk.Label(label=said, xalign=0)
+        meta.add_css_class("harness-meta")
+        line.append(meta)
+        try_again = self._choices.try_again
+        if try_again is not None and self._choices.may_try_again(turn):
+            again = Gtk.Button(
+                icon_name="view-refresh-symbolic",
+                tooltip_text="Try this question again: it goes back "
+                "to before it, with its files, and is sent again",
+            )
+            again.add_css_class("flat")
+            again.add_css_class("harness-quiet")
+            again.connect("clicked", lambda _b: try_again(turn))
+            line.append(again)
+        return line
+
+    def _extras(self, turn: Turn) -> None:
+        self._clear_extras()
+        self._turn = turn
+        self._pencil.set_visible(
+            self._choices.edit is not None and self._choices.may_go_back(turn)
+        )
+        self.record.show_steps(turn.steps)
+        if turn.state in (State.WAITING, State.ANSWERING):
+            self.working.show_doing(turn.doing)
+        else:
+            self.working.stop()
+        for widget in [*self._cards(turn), *self._endings(turn)]:
+            self.extras.append(widget)
+
+    def _clear_extras(self) -> None:
+        child = self.extras.get_first_child()
+        while child is not None:
+            following = child.get_next_sibling()
+            self.extras.remove(child)
+            child = following
+
+    def _cards(self, turn: Turn) -> list[Gtk.Widget]:
+        """What an answer brought, in the order it is shown under the answer."""
+        cards: list[Gtk.Widget] = []
+        if turn.tasks:
+            cards.append(task_list(turn.tasks))
+        if turn.changes:
+            cards.append(self._changes(turn))
+        makers = self._card_makers
+        cards += [makers.program(name) for name in turn.programs]
+        if makers.proposal is not None:
+            cards += [makers.proposal(proposal) for proposal in turn.proposals]
+        if turn.admin is not None and makers.admin is not None:
+            cards.append(makers.admin(turn.admin))
+        if turn.held is not None and makers.approval is not None:
+            cards.append(makers.approval(turn))
+        if turn.form is not None and makers.form is not None:
+            cards.append(makers.form(turn))
+        return cards
+
+    def _endings(self, turn: Turn) -> list[Gtk.Widget]:
+        """How an answer ended: its error, its model and time, and its note."""
+        endings: list[Gtk.Widget] = []
+        if turn.state is State.FAILED:
+            error = Gtk.Label(
+                label=turn.error or "The answer failed.",
+                xalign=0,
+                wrap=True,
+                selectable=True,
+            )
+            error.add_css_class("harness-error")
+            endings.append(error)
+        if turn.state in (State.DONE, State.STOPPED):
+            parts = [turn.model.model] if turn.model else []
+            if turn.state is State.STOPPED:
+                parts.append("stopped")
+            if turn.finished is not None:
+                parts.append(datetime.fromtimestamp(turn.finished).strftime("%H:%M"))
+            endings.append(self._meta_line(turn, "  ·  ".join(parts)))
+        if turn.note:
+            note = Gtk.Label(label=turn.note, xalign=0, wrap=True)
+            note.add_css_class("harness-step-note")
+            endings.append(note)
+        return endings

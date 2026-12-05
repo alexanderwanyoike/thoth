@@ -9,12 +9,8 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-from osiris.platform import FileSystem
-
-from thoth.engine_config import ENGINE_CONFIG, edit, read
 from thoth.picker import Entry
 
 #: The name Osiris attaches the Osiris tools under.
@@ -91,21 +87,6 @@ def removed(config: dict[str, Any], name: str) -> dict[str, Any]:
     return config
 
 
-def read_connectors(files: FileSystem, home: Path) -> list[Connector]:
-    return connectors(read(files, home / ENGINE_CONFIG))
-
-
-def save_connector(files: FileSystem, home: Path, connector: Connector) -> bool:
-    """Whether it could be saved: a commented config is left to the person."""
-    return edit(
-        files, home / ENGINE_CONFIG, lambda config: bool(saved(config, connector))
-    )
-
-
-def remove_connector(files: FileSystem, home: Path, name: str) -> bool:
-    return edit(files, home / ENGINE_CONFIG, lambda config: bool(removed(config, name)))
-
-
 def theirs(states: dict[str, State]) -> dict[str, State]:
     """The person's servers, without the ones Osiris attaches for itself."""
     return {name: state for name, state in states.items() if name not in OWN_SERVERS}
@@ -118,12 +99,6 @@ def offered_servers(states: dict[str, State]) -> list[Entry]:
         for name, state in sorted(theirs(states).items())
         if state.status == "connected"
     ]
-
-
-class Servers(Protocol):
-    def connector_states(self, directory: Path) -> dict[str, State]: ...
-
-    def resources(self, directory: Path) -> list[Entry]: ...
 
 
 def command_of(typed: str) -> tuple[str, ...]:

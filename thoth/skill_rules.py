@@ -8,10 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from osiris.platform import FileSystem
-
-from thoth.engine_config import ENGINE_CONFIG, edit, read
-
 
 @dataclass(frozen=True)
 class SkillInfo:
@@ -45,17 +41,6 @@ def chosen(config: dict[str, Any], skill: str, choice: str) -> dict[str, Any]:
         rules.append({"action": "skill", "resource": skill, "effect": EFFECTS[choice]})
     config["permissions"] = rules
     return config
-
-
-def skill_choice(files: FileSystem, home: Path, skill: str) -> str:
-    return choice_of(read(files, home / ENGINE_CONFIG), skill)
-
-
-def choose_skill(files: FileSystem, home: Path, skill: str, choice: str) -> bool:
-    """Whether it could be kept: a commented config is left to the person."""
-    return edit(
-        files, home / ENGINE_CONFIG, lambda config: bool(chosen(config, skill, choice))
-    )
 
 
 #: Where the Engine finds a person's own skills, under their home.

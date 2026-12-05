@@ -1,0 +1,84 @@
+"""The Skills tab (#154): each skill the Engine can load, where it came from,
+what it says, and whether Osiris may use it.
+
+What each row says is decided in thoth/ui/skills_presenter.py; this draws
+it and passes on a choice.
+"""
+
+from collections.abc import Callable
+
+from gi.repository import Adw, Gtk
+
+from thoth.skill_rules import SkillInfo
+from thoth.ui.background import Background
+from thoth.ui.config_not_kept import NOT_KEPT
+from thoth.ui.skill_picker import SkillPicker
+from thoth.ui.skills_presenter import CHOICES, SkillRow, skill_rows
+
+
+class SkillsTab(Gtk.Box):
+    def __init__(
+        self,
+        read: Callable[[], list[SkillInfo]],
+        choice: Callable[[str], str],
+        choose: Callable[[str, str], bool],
+        origin: Callable[[str], str],
+        background: Background,
+    ) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add_css_class("harness-skills")
+        self._choice, self._choose, self._origin = choice, choose, origin
+        intro = Gtk.Label(
+            label="Skills teach Osiris how to do a kind of task. Turn one off to "
+            "keep it from Osiris, or have Osiris ask you before it uses one.",
+            xalign=0,
+            wrap=True,
+        )
+        intro.add_css_class("harness-meta")
+        self.append(intro)
+        self._list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self._list.add_css_class("boxed-list")
+        self.append(self._list)
+        self._problem = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self._problem.add_css_class("harness-problem")
+        self.append(self._problem)
+        background(read, self._show)
+
+    def _show(self, skills: list[SkillInfo]) -> None:
+        self._list.remove_all()
+        for row in skill_rows(skills, origin=self._origin, choice=self._choice):
+            self._list.append(self._row(row))
+
+    def _row(self, skill: SkillRow) -> Gtk.Widget:
+        row = Adw.ExpanderRow(
+            title=skill.name, subtitle=skill.about, use_markup=False, subtitle_lines=2
+        )
+        says = Gtk.Label(
+            label=skill.content,
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            margin_top=10,
+            margin_bottom=10,
+            margin_start=14,
+            margin_end=14,
+        )
+        says.add_css_class("harness-skill-text")
+        row.add_row(says)
+        picker = SkillPicker(skill.id, skill.chosen)
+        picker.connect("notify::selected", self._chosen)
+        row.add_suffix(picker)
+        return row
+
+    def _chosen(self, picker: SkillPicker, _spec: object) -> None:
+        wanted = CHOICES[picker.get_selected()]
+        kept = self._choice(picker.skill)
+        if wanted == kept:
+            return
+        if not self._choose(picker.skill, wanted):
+            self._problem.set_text(NOT_KEPT)
+            self._problem.set_visible(True)
+            # Back to what is kept; this notifies again and returns above.
+            picker.set_selected(CHOICES.index(kept))
+            return
+        self._problem.set_visible(False)
