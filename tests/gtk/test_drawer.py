@@ -36,10 +36,13 @@ class FakeApp(Adw.Application):
         self.models = Models(None, None)
         self.in_auto_mode = False
 
+        from tests.test_style import OBSIDIAN
+
         class Look:
             style = None
             scheme = None
-            theme = None
+            # A real look always holds the Theme it loaded.
+            theme = OBSIDIAN
 
         self.look = Look()
         self.asked: list[str] = []
