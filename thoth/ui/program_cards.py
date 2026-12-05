@@ -3,7 +3,7 @@ Try, Install and Fix buttons do."""
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gtk, Pango
 
 from thoth.programs import NoSuchProgram, Program, ProgramCatalog
 from thoth.ui.background import Background
@@ -43,7 +43,12 @@ class ProgramCards:
     def card(self, name: str) -> Gtk.Widget:
         found = self._found(name)
         if found is None:
-            gone = Gtk.Label(label=f"{name} is no longer in ~/Code", xalign=0)
+            gone = Gtk.Label(
+                label=f"{name} is no longer in ~/Code",
+                xalign=0,
+                wrap=True,
+                wrap_mode=Pango.WrapMode.WORD_CHAR,
+            )
             gone.add_css_class("harness-meta")
             return gone
         return ProgramCard(
