@@ -1,4 +1,4 @@
-"""A row of the sidebar that does something when chosen."""
+"""A row of the sidebar: New conversation, a Project or a Conversation."""
 
 from gi.repository import Gtk, Pango
 
