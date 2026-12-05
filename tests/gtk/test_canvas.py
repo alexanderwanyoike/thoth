@@ -271,6 +271,20 @@ def test_a_folders_files_show_once_the_folder_is_opened() -> None:
     assert not tree_row(widget, "clock.py").get_visible()
 
 
+def test_closing_a_folder_closes_the_folders_in_it() -> None:
+    widget = Canvas(read=lambda _path: "", open_in_code=lambda _f, _p: None)
+    widget.show_programs([(program("timer", "Timer"), [Path("src/parts/clock.py")])])
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+    widget.tree.emit("row-activated", tree_row(widget, "parts"))
+    assert tree_row(widget, "clock.py").get_visible()
+
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+    widget.tree.emit("row-activated", tree_row(widget, "src"))
+
+    assert tree_row(widget, "parts").get_visible()
+    assert not tree_row(widget, "clock.py").get_visible()
+
+
 def test_each_file_and_folder_shows_an_icon_for_its_kind() -> None:
     widget = nested()
     (folder,) = [
