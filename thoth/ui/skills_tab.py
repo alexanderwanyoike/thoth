@@ -24,7 +24,7 @@ class SkillsTab(Gtk.Box):
         choose: Callable[[str, str], bool],
         origin: Callable[[str], str],
         background: Background,
-    ):
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-skills")
         self._choice, self._choose, self._origin = choice, choose, origin

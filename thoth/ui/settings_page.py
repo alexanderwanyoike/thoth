@@ -24,8 +24,7 @@ if TYPE_CHECKING:
 def _later(seconds: int, then: Callable[[], None]) -> None:
     def once() -> bool:
         then()
-        # GLib.SOURCE_REMOVE: the timer runs once.
-        return False
+        return GLib.SOURCE_REMOVE
 
     GLib.timeout_add_seconds(seconds, once)
 
