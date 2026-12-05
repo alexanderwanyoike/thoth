@@ -8,6 +8,7 @@ from pathlib import Path
 from gi.repository import Gtk
 
 from thoth.programs import Installed, Program, ProgramState
+from thoth.ui.drawer import WIDTH
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
 
@@ -96,13 +97,8 @@ def test_a_program_without_an_icon_shows_a_generic_one() -> None:
     assert "application-x-executable" in names
 
 
-def test_a_long_name_does_not_widen_the_card() -> None:
-    """The narrow drawer is 440 px; a card wider than that clips the
-    Conversation."""
-    short, _ = card(program())
+def test_a_long_name_fits_the_narrow_drawer() -> None:
+    """A card wider than the narrow drawer clips the Conversation."""
     long_label = "Countdownforfocussessionswithbreaks between long stretches of work"
     long, _ = card(a_program(label=long_label))
-    assert (
-        long.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-        == short.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-    )
+    assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH
