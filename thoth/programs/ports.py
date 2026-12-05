@@ -7,6 +7,7 @@ from typing import Protocol
 
 from thoth.engine import PastTurn, Revert
 from thoth.programs.domain.change import ProgramChange
+from thoth.programs.domain.program import Program
 
 
 class Builds(Protocol):
@@ -16,6 +17,22 @@ class Builds(Protocol):
 
     def install(self, name: str) -> str:
         """Install the latest commit; the commit installed."""
+        ...
+
+
+class ProgramCatalog(Protocol):
+    """The Programs in ~/Code, as the window shows them."""
+
+    def programs(self) -> list[Program]: ...
+
+    def files(self, name: str) -> list[Path]:
+        """Its source files, relative to its folder; NoSuchProgram if it is
+        none, or its manifest cannot be read."""
+        ...
+
+    def label_of(self, name: str) -> str:
+        """Its label, from its own manifest; NoSuchProgram if it is none, or
+        its manifest cannot be read."""
         ...
 
 

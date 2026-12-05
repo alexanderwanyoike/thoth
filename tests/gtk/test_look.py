@@ -14,7 +14,7 @@ from osiris.apps.user_css import UserCss
 
 from thoth.ui.look import Look
 
-from .conftest import look_parts, settle, widgets
+from .conftest import a_program, look_parts, settle, widgets
 
 
 def test_the_drawers_look_outranks_the_user_sheet(tmp_path: Path) -> None:
@@ -146,23 +146,17 @@ def test_a_panels_tabs_are_slim_in_every_look(tmp_path: Path) -> None:
     import time
 
     from gi.repository import GLib
-    from osiris.programs.manifest import parse
-    from osiris.programs.programs import Program
 
     from thoth.ui.canvas import Canvas
 
     from .conftest import widgets
 
-    manifest = parse(
-        '{"name": "timer", "label": "Timer", "description": "x",'
-        ' "run": ["python3", "main.py"]}'
-    )
     for look in ("studio", "bubbles", "transcript"):
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(look)
         Look(tmp_path, lambda: None, look_parts())
         canvas = Canvas(read=lambda _p: "print(1)\n", open_in_code=lambda _f, _p: None)
-        canvas.show([(Program(manifest, tmp_path, "a", None), [Path("main.py")])])
+        canvas.show([(a_program("timer", "Timer", tmp_path), [Path("main.py")])])
         window = Gtk.Window(child=canvas, default_width=1200, default_height=700)
         window.present()
         context = GLib.MainContext.default()
