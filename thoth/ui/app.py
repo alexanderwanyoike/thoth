@@ -27,6 +27,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from thoth.changes import ProgramHistory
 from thoth.conversations import AskingChange, Conversation
 from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
@@ -85,6 +86,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self._programs = given.programs
+        self._program_history = given.program_history
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
@@ -112,7 +114,7 @@ class Application(Adw.Application):
         self.look_parts = given.look_parts
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
-        self.reactions = EngineReactions(self, lambda: self.programs())
+        self.reactions = EngineReactions(self, lambda: self.program_history())
         self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
@@ -228,6 +230,9 @@ class Application(Adw.Application):
 
     def programs(self) -> ProgramCatalog:
         return self._programs
+
+    def program_history(self) -> ProgramHistory:
+        return self._program_history
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.drawer.refresh(restyle=True)

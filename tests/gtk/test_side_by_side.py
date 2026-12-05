@@ -150,6 +150,8 @@ def app() -> tuple[App, FakeEngine]:
         files=files,
         runner=FakeRunner(),
         _programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        _program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_commits=lambda: Programs(files, FakeRunner(), HOME),
         skill_jobs=SkillJobs(
             EngineConfigFile(files, HOME),
             FileSkillShelf(files, HOME),
@@ -171,14 +173,14 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
-    stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.programs())
+    stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.program_history())
     stand_in.reports.subscribe(*stand_in.reactions.subscribers())
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
     stand_in.changes = ShowChanges(
         SimpleNamespace(
-            held=lambda name, commits: stand_in.programs().held(name, commits),
-            patch=lambda name, commit: stand_in.programs().patch(name, commit),
+            held=lambda name, commits: stand_in.program_commits().held(name, commits),
+            patch=lambda name, commit: stand_in.program_commits().patch(name, commit),
         )
     )
     stand_in.going_back = GoBack(
@@ -483,7 +485,7 @@ def test_a_questions_changes_come_from_its_commits_and_a_comment_reaches_thoth()
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("tidy main.py", "Tidied.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -524,7 +526,7 @@ def test_changes_from_the_toolbar_open_each_questions_in_order_newest_last() -> 
     )
     runner = FakeRunner(results=answers)
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [
         PastTurn("make a coin flip", "Made it.", GPT, "msg_1"),
         PastTurn("thanks", "You're welcome.", GPT, "msg_2"),
@@ -563,7 +565,7 @@ def test_changes_whose_program_is_gone_say_so_on_their_question() -> None:
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("make a coin flip", "Made it.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -601,7 +603,7 @@ def replaced_turn(held: str) -> tuple[App, Any]:
         }
     )
     stand_in, engine = app()
-    stand_in.programs = lambda: Programs(FakeFileSystem(), runner, HOME)
+    stand_in.program_commits = lambda: Programs(FakeFileSystem(), runner, HOME)
     engine.past = [PastTurn("tidy", "Tidied.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
     turn = stand_in.conversation.turns[0]
@@ -663,7 +665,7 @@ def test_commits_made_in_a_shell_are_among_a_questions_changes_when_it_ends() ->
             return "Daily Habits"
 
     stand_in, _ = app()
-    stand_in.programs = History
+    stand_in.program_history = History
     on_screen = asked(stand_in, "build me a habit tracker")
     stand_in.log.write(
         "changed",
@@ -717,14 +719,17 @@ def test_turning_allow_everything_anywhere_draws_the_drawer_again() -> None:
 
 
 class Credits:
-    """Programs' commits since a question, as the catalog gives them: a
-    folder gone has none."""
+    """Osiris's Programs' commits since a question, as git would give them."""
 
     def __init__(self, found: dict[str, list[tuple[str, str]]]) -> None:
         self.found = found
 
     def commits_since(self, name: str, _since: object) -> list[tuple[str, str]]:
-        return self.found.get(name, [])
+        if name not in self.found:
+            from osiris.platform.process import CommandError
+
+            raise CommandError(["git", "log"], 128, f"{name} is gone")
+        return self.found[name]
 
     def label(self, name: str) -> str:
         return name.title()
@@ -733,7 +738,9 @@ class Credits:
 def test_an_answer_ending_off_screen_credits_the_program_it_runs_in() -> None:
     """Its Conversation was in the Program's Project all along (#219)."""
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     asked(stand_in, "add a pause button")
     stand_in.new_conversation()
     heard(stand_in, Finished("ses_1"))
@@ -743,7 +750,9 @@ def test_an_answer_ending_off_screen_credits_the_program_it_runs_in() -> None:
 
 def test_a_gone_program_does_not_keep_the_others_from_being_credited() -> None:
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     asked(stand_in, "tidy both")
     stand_in.log.write(
         "changed", session="ses_1", summary="Made Gone", undo=None, program="gone"
@@ -757,7 +766,9 @@ def test_a_question_asked_while_an_ended_answer_is_credited_keeps_its_own() -> N
     """Crediting reads git off the main loop; the next question may be sent
     meanwhile, and the ended answer's changes are not that question's."""
     stand_in, _ = app()
-    stand_in.programs = lambda: Credits({"pomodoro": [("abc123", "Add a pause")]})
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
     later: list[tuple[object, object]] = []
     stand_in.background = lambda work, done: later.append((work, done))
     asked(stand_in, "add a pause button")
@@ -773,7 +784,7 @@ def test_changes_are_shown_for_the_conversation_they_were_asked_in() -> None:
     from thoth.log import Change
 
     stand_in, _ = app()
-    stand_in.programs = lambda: SimpleNamespace(
+    stand_in.program_commits = lambda: SimpleNamespace(
         held=lambda _name, commits: commits, patch=lambda _name, _commit: ""
     )
     later: list[tuple[Any, Any]] = []

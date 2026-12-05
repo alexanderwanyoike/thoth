@@ -41,6 +41,8 @@ def _program(found: OsirisProgram) -> Program:
 
 
 class OsirisPrograms:
+    """The window's catalog, and the history that credits shell commits."""
+
     def __init__(self, programs: Programs) -> None:
         self._programs = programs
 
@@ -54,7 +56,7 @@ class OsirisPrograms:
             raise NoSuchProgram(name) from error
 
     def label(self, name: str) -> str:
-        """Its label, or the folder's name when it is no Program."""
+        """The folder's name when it is no Program."""
         try:
             return self._programs.label(name)
         except ProgramError:

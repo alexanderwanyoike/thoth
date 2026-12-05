@@ -165,6 +165,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
+    catalog = OsirisPrograms(programs)
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
@@ -198,7 +199,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
-        programs=OsirisPrograms(programs),
+        programs=catalog,
+        program_history=catalog,
         changes=ShowChanges(programs),
         going_back=GoBack(the_harness, log),
         program_reports=program_reports,

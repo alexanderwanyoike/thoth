@@ -10,6 +10,7 @@ from pathlib import Path
 from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
+from thoth.changes import ProgramHistory
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
 from thoth.harness import Harness
 from thoth.log import HarnessLog
@@ -76,8 +77,9 @@ class Given:
     connector_jobs: ConnectorWork
     #: Tries, installs and fixes Programs, and holds each card's status.
     program_jobs: ProgramWork
-    #: The Programs in ~/Code, as the window shows them.
     programs: ProgramCatalog
+    #: What credits shell commits to the Programs a question worked on.
+    program_history: ProgramHistory
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
     #: Reads the files a question changed, for the changes view.

@@ -2,7 +2,6 @@
 start one, where its card's status is reported, and the log Go back writes
 to."""
 
-from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -29,15 +28,6 @@ class ProgramCatalog(Protocol):
     def files(self, name: str) -> list[Path]:
         """Its source files, relative to its folder; NoSuchProgram if it is
         none."""
-        ...
-
-    def label(self, name: str) -> str:
-        """Its label, or the folder's name when it is no Program."""
-        ...
-
-    def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]:
-        """Commits made since ``since`` other than by Osiris's tools; none for
-        a folder gone or never a Program."""
         ...
 
 

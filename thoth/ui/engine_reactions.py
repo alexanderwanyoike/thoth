@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 from gi.repository import Gio, GLib
 from osiris.platform import HttpError
 
-from thoth.changes import credit_shell_commits
+from thoth.changes import ProgramHistory, credit_shell_commits
 from thoth.conversations import Change, Conversation, Unread, becomes_unread
 from thoth.engine import (
     Action,
@@ -26,7 +26,6 @@ from thoth.history import CODE_DIR, project_program
 from thoth.log import HarnessLog
 from thoth.notice import notice_of
 from thoth.permissions import Asking
-from thoth.programs import ProgramCatalog
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.background import Background
 
@@ -65,7 +64,7 @@ class ReactionHost(Protocol):
 
 class EngineReactions:
     def __init__(
-        self, host: ReactionHost, history: Callable[[], ProgramCatalog]
+        self, host: ReactionHost, history: Callable[[], ProgramHistory]
     ) -> None:
         """``history`` is the Programs' history as it is when an answer ends."""
         self._host = host

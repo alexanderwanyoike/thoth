@@ -149,6 +149,7 @@ def given(**fakes: object) -> Given:
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         program_reports=fakes.get("program_reports") or MainLoopReports(),
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
