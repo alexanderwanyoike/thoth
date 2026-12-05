@@ -1,5 +1,5 @@
-"""Osiris's Programs, read into Thoth's own values, so only this adapter
-knows Osiris's types."""
+"""Osiris's Programs, read into Thoth's own values, so besides the
+composition root only this adapter knows Osiris's types."""
 
 from __future__ import annotations
 
