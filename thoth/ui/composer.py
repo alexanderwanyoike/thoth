@@ -6,7 +6,7 @@ from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
-from thoth.accounts import Accounts
+from thoth.accounts import Accounts, ModelInfo
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
 from thoth.picker import Entry, Reference
@@ -175,7 +175,13 @@ class Composer(Gtk.Box):
             buffer.set_text("")
             self._app.ask(text.strip(), self.picker.references(text.strip()))
 
-    def _composer_key(self, _controller, keyval, _code, state) -> bool:
+    def _composer_key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _code: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
         # Enter asks; Shift+Enter starts a new line.
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not (
             state & Gdk.ModifierType.SHIFT_MASK
@@ -184,14 +190,14 @@ class Composer(Gtk.Box):
             return True
         return False
 
-    def _send_or_stop(self, _button) -> None:
+    def _send_or_stop(self, _button: Gtk.Button) -> None:
         if self._app.conversation.busy:
             self._hold_back()
             self._app.stop()
         else:
             self._ask()
 
-    def _cut_in(self, _button) -> None:
+    def _cut_in(self, _button: Gtk.Button) -> None:
         buffer = self.entry.get_buffer()
         text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         if text.strip():
@@ -208,7 +214,7 @@ class Composer(Gtk.Box):
             self.entry.get_buffer().set_text("\n\n".join(held))
         self._on_refresh()
 
-    def _models_shown(self, button, _spec) -> None:
+    def _models_shown(self, button: Gtk.MenuButton, _spec: object) -> None:
         if not button.get_active():
             return
         self.model_list.search.set_text("")
@@ -216,7 +222,7 @@ class Composer(Gtk.Box):
         accounts = self._app.accounts
         in_use = self._app.conversation.model or self._app.models.default
 
-        def found(gathered) -> None:
+        def found(gathered: tuple[list[ModelInfo], dict[str, str]]) -> None:
             models, providers = gathered
             self.model_list.show_models(models, in_use, providers)
 
@@ -225,7 +231,7 @@ class Composer(Gtk.Box):
             found,
         )
 
-    def _model_chosen(self, chosen) -> None:
+    def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()
         self._app.choose_model(chosen)
         self._on_refresh()
