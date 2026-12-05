@@ -140,7 +140,7 @@ class TurnView(Gtk.Box):
         )
         self.record.show(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):
-            self.working.show(turn.doing)
+            self.working.show_doing(turn.doing)
         else:
             self.working.stop()
         for widget in [*self._cards(turn), *self._endings(turn)]:

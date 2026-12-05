@@ -31,7 +31,7 @@ class WorkingRow(Gtk.Box):
         self._since = clock()
         self._timer = 0
 
-    def show(self, doing: str) -> None:
+    def show_doing(self, doing: str) -> None:
         self._doing.set_text(doing)
         self._tick()
         self.set_visible(True)
