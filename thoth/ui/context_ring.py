@@ -33,7 +33,7 @@ class ContextRing(Gtk.DrawingArea):
         self._colours = colours
         self._recolour()
 
-    def show(self, used: int, window: int) -> None:
+    def show_use(self, used: int, window: int) -> None:
         self.share, self._alarm = filled(used, window), alarm(used, window)
         self._recolour()
 

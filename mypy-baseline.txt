@@ -22,11 +22,6 @@ thoth/ui/list_moves.py:0: error: Item "None" of "ListBoxRow | None" has no attri
 thoth/ui/list_moves.py:0: error: Item "None" of "ListBoxRow | None" has no attribute "get_height"  [union-attr]
 thoth/ui/context_ring.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/context_ring.py:0: note: Use "-> None" if function does not return a value
-thoth/ui/context_ring.py:0: error: Signature of "show" incompatible with supertype "gi.repository._Gtk4.Widget"  [override]
-thoth/ui/context_ring.py:0: note: Superclass:
-thoth/ui/context_ring.py:0: note: def show(self) -> None
-thoth/ui/context_ring.py:0: note: Subclass:
-thoth/ui/context_ring.py:0: note: def show(self, used: int, window: int) -> None
 thoth/ui/context_ring.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/context_ring.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/connectors_page.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
