@@ -21,6 +21,7 @@ class FakeAccounts:
     listed: list[Provider] = field(default_factory=list)
     keys: list[tuple[str, str]] = field(default_factory=list)
     started: list[tuple[str, str]] = field(default_factory=list)
+    checked: list[tuple[str, str]] = field(default_factory=list)
 
     def connector_sign_in(self, integration: str) -> SignIn:
         return SignIn(integration, "att_1", "https://example.com/sign-in", "", False)
@@ -40,6 +41,7 @@ class FakeAccounts:
         return SignIn(provider, "att", "https://auth.example.org/x", "Sign in", False)
 
     def sign_in_state(self, provider: str, attempt: str) -> SignInState:
+        self.checked.append((provider, attempt))
         self.listed = [
             Provider(p.id, p.name, p.methods, p.connected or p.id == provider)
             for p in self.listed
@@ -255,3 +257,24 @@ def test_an_oauth_method_with_no_id_shows_no_sign_in_button() -> None:
     page = ProvidersPage(accounts, background=now)
     labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
     assert "Sign in somewhere" not in labels
+
+
+def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> None:
+    accounts = FakeAccounts(listed=[Provider("openai", "OpenAI", (CHATGPT,), True)])
+    opened: list[str] = []
+    page = ProvidersPage(
+        accounts, background=now, open_page=opened.append, later=lambda _s, then: then()
+    )
+    find(page, Gtk.Button, "Sign in again").emit("clicked")
+    assert accounts.started == [("openai", "chatgpt-token-sharing")]
+    assert opened == ["https://auth.example.org/x"]
+    assert accounts.checked == [("openai", "att")]
+
+
+def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:
+    accounts = FakeAccounts(
+        listed=[Provider("opencode-go", "OpenCode Go", (KEY,), True)]
+    )
+    page = ProvidersPage(accounts, background=now)
+    labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
+    assert "Sign in again" not in labels

@@ -1,6 +1,6 @@
 [project]
 name = "thoth"
-version = "0.2.0"
+version = "0.2.1"
 description = "The AI built into Osiris"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
