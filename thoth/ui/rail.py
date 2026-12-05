@@ -118,8 +118,11 @@ class Rail(Gtk.Widget):
                 mark.remove_css_class(f"near-{step}")
         self.card.popdown()
 
+    # orientation is as wide as the stubs' parameter, which also takes names.
     def do_measure(
-        self, orientation: Gtk.Orientation | str, _for_size: int
+        self,
+        orientation: Gtk.Orientation | str,
+        _for_size: int,
     ) -> tuple[int, int, int, int]:
         if orientation == Gtk.Orientation.HORIZONTAL:
             return WIDTH, WIDTH, -1, -1

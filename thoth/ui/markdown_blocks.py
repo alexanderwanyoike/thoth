@@ -10,7 +10,6 @@ import re
 from gi.repository import GLib, Gtk, GtkSource, Pango
 
 from thoth.markdown import (
-    Block,
     Code,
     Heading,
     ListBlock,
@@ -80,9 +79,7 @@ def _rule() -> Gtk.Widget:
     return rule
 
 
-def block_widget(
-    block: Block | object, scheme: GtkSource.StyleScheme | None
-) -> Gtk.Widget:
+def block_widget(block: object, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
     """A kind of block this window does not know yet is shown as its text."""
     widget: Gtk.Widget
     match block:

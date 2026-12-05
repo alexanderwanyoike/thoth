@@ -106,8 +106,7 @@ def ask_person(program: str, request: AdminRequest) -> str | None:
 
     def lapse() -> bool:
         window.close()
-        # GLib.SOURCE_REMOVE: the timer runs once.
-        return False
+        return GLib.SOURCE_REMOVE
 
     GLib.timeout_add_seconds(ASK_TIMEOUT, lapse)
     loop.run()
