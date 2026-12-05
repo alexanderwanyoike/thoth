@@ -155,6 +155,22 @@ def drawer():
     return window, calls
 
 
+def resized(window, width: int) -> None:
+    """``window`` at ``width``, laid out; failing if it never gets there, as
+    a test of the narrow drawer is then not one."""
+    import time
+
+    from tests.gtk.test_composer_picker import settle
+
+    window.set_default_size(width, 800)
+    window.present()
+    deadline = time.monotonic() + 5
+    while window.get_width() != width and time.monotonic() < deadline:
+        GLib.MainContext.default().iteration(False)
+    settle()
+    assert window.get_width() == width
+
+
 def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     window, _ = drawer()
     first = window.app.conversation.asked("one")
@@ -528,29 +544,45 @@ def test_a_canvas_opened_in_a_narrow_drawer_is_shown_once_it_is_wide() -> None:
     """The narrow drawer hides the Canvas; widening it must bring it back."""
     from pathlib import Path
 
-    from gi.repository import GLib
-
     window, _ = drawer()
-    context = GLib.MainContext.default()
-
-    def settle(width: int) -> None:
-        import time
-
-        window.set_default_size(width, 800)
-        window.present()
-        deadline = time.monotonic() + 5
-        while window.get_width() != width and time.monotonic() < deadline:
-            context.iteration(False)
-        for _ in range(100):
-            context.iteration(False)
-
-    settle(440)
+    resized(window, 440)
     window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
-    settle(1600)
-    assert window.get_width() == 1600
+    resized(window, 1600)
     assert window.canvas_toggle.get_visible()
     assert window.canvas_toggle.get_active()
     assert window.canvas.get_visible()
+
+
+def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> None:
+    """A Program card wider than the narrow drawer once pushed the Canvas to
+    no width at all, and widening kept it there, so the Canvas was open with
+    no way back."""
+    from pathlib import Path
+
+    from thoth.conversations import State
+    from thoth.log import Change
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("make a notes app")
+    turn.end(State.DONE)
+    wider_than_the_drawer = "notes-that-keep-what-you-write-and-read-it-back-later"
+    turn.changes.append(
+        Change(
+            f"{wider_than_the_drawer}: change",
+            {"action": "revert_commit", "name": wider_than_the_drawer, "commit": "a"},
+            wider_than_the_drawer,
+        )
+    )
+    window.refresh()
+    resized(window, 1920)
+    window.show_canvas([(a_program(source=Path("/nonexistent")), [])])
+    resized(window, 440)
+    resized(window, 1920)
+    least, _natural, _baseline, _natural_baseline = window.canvas.measure(
+        Gtk.Orientation.HORIZONTAL, -1
+    )
+    assert window.canvas.get_mapped()
+    assert window.canvas.get_width() >= least
 
 
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
