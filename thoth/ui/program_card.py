@@ -35,7 +35,12 @@ class ProgramCard(Gtk.Box):
             icon = Gtk.Image(icon_name=program.icon_name)
         icon.set_pixel_size(32)
         heading.append(icon)
-        title = Gtk.Label(label=program.label, xalign=0)
+        title = Gtk.Label(
+            label=program.label,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+        )
         title.add_css_class("heading")
         heading.append(title)
         self.append(heading)
