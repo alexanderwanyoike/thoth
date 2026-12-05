@@ -247,3 +247,11 @@ def test_turning_on_auto_mode_is_passed_on() -> None:
     assert not switch.get_active()
     switch.set_active(True)
     assert chosen == [True]
+
+
+def test_an_oauth_method_with_no_id_shows_no_sign_in_button() -> None:
+    nameless = Method(id=None, kind="oauth", label="Sign in somewhere")
+    accounts = FakeAccounts(listed=[Provider("openai", "OpenAI", (nameless,), False)])
+    page = ProvidersPage(accounts, background=now)
+    labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
+    assert "Sign in somewhere" not in labels
