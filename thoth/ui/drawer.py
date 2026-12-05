@@ -166,7 +166,7 @@ class Drawer(Gtk.ApplicationWindow):
                 page=lambda at, on_title: Page(at, on_title),
                 home=getattr(self.app, "home", None),
             ),
-            scheme=self.app.look.scheme if self.app.look is not None else None,
+            scheme=self.app.look.scheme,
         )
         canvas.set_visible(False)
         self._header.insert_child_after(canvas.toolbar, self.title)
@@ -318,10 +318,9 @@ class Drawer(Gtk.ApplicationWindow):
     def _restyle_colours(self) -> None:
         """What the Skin's stylesheet cannot colour: the picker's tokens and
         the context ring, drawn from the Theme's colours directly."""
-        look = self.app.look
-        if look is not None and look.theme is not None:
-            self.picker.restyle(token_colours(look.theme))
-            self.conversation_panel.restyle(ring_colours(look.theme))
+        theme = self.app.look.theme
+        self.picker.restyle(token_colours(theme))
+        self.conversation_panel.restyle(ring_colours(theme))
 
     def redraw(self, turn: Turn) -> None:
         """One answer on screen, which refresh skips once it is not the newest."""

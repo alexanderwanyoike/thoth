@@ -71,6 +71,8 @@ APP_ID = "dev.osiris.Harness"
 
 class Application(Adw.Application):
     # The Engine's ports, which EngineEvents sets on each connect.
+    #: Made once GTK has started, before the window.
+    look: Look
     accounts: Accounts
     skills: Skills
     servers: Servers
@@ -93,7 +95,6 @@ class Application(Adw.Application):
         self.hearing = given.hearing
         self.reports = given.reports
         self.log = given.log
-        self.look: Look | None = None
         self.files = given.files
         self.home = given.home
         self.runner = given.runner
