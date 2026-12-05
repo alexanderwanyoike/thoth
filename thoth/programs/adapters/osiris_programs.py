@@ -1,5 +1,4 @@
-"""Osiris's Programs, read into Thoth's own values, so besides the
-composition root only this adapter knows Osiris's types."""
+"""Osiris's Programs, read into Thoth's own Program values."""
 
 from __future__ import annotations
 
@@ -57,15 +56,15 @@ class OsirisPrograms:
 
     def label_of(self, name: str) -> str:
         try:
-            return self._programs.manifest(name).label
+            return self._programs.label(name)
         except ProgramError as error:
             raise NoSuchProgram(name) from error
 
     def label(self, name: str) -> str:
         """The folder's name when it is no Program."""
         try:
-            return self._programs.label(name)
-        except ProgramError:
+            return self.label_of(name)
+        except NoSuchProgram:
             return name
 
     def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]:

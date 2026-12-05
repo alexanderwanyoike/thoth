@@ -54,9 +54,6 @@ class Osiris:
     def label(self, name: str) -> str:
         return self._known(name).manifest.label
 
-    def manifest(self, name: str) -> Manifest:
-        return self._known(name).manifest
-
     def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]:
         self._known(name)
         return [("c1", f"since {since.date()}")]
