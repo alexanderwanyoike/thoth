@@ -192,6 +192,14 @@ def test_sign_in_methods_opencode_marks_as_legacy_are_not_offered() -> None:
     assert "Sign in with ChatGPT" in labels
 
 
+def test_an_oauth_method_with_no_id_is_not_offered() -> None:
+    nameless = {**OPENAI, "methods": [{"type": "oauth", "label": "Sign in"}]}
+    http = FakeHttpClient(
+        replies={("GET", f"{URL}/api/integration"): {"data": [nameless]}}
+    )
+    assert accounts(http).providers()[0].methods == ()
+
+
 # As opencode 2.2.4 lists the sign-in an MCP server needs.
 LINEAR = {
     "id": "mcp_27245be96d0b1111",

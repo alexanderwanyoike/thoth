@@ -10,8 +10,10 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 
 from thoth.skill_rules import SkillInfo
+from thoth.ui.background import Background
 from thoth.ui.config_not_kept import NOT_KEPT
-from thoth.ui.skills_presenter import CHOICES, SAID, SkillRow, skill_rows
+from thoth.ui.skill_picker import SkillPicker
+from thoth.ui.skills_presenter import CHOICES, SkillRow, skill_rows
 
 
 class SkillsTab(Gtk.Box):
@@ -21,8 +23,8 @@ class SkillsTab(Gtk.Box):
         choice: Callable[[str], str],
         choose: Callable[[str, str], bool],
         origin: Callable[[str], str],
-        background,
-    ):
+        background: Background,
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-skills")
         self._choice, self._choose, self._origin = choice, choose, origin
@@ -63,15 +65,12 @@ class SkillsTab(Gtk.Box):
         )
         says.add_css_class("harness-skill-text")
         row.add_row(says)
-        picker = Gtk.DropDown.new_from_strings([SAID[c] for c in CHOICES])
-        picker.set_valign(Gtk.Align.CENTER)
-        picker.skill = skill.id
-        picker.set_selected(skill.chosen)
+        picker = SkillPicker(skill.id, skill.chosen)
         picker.connect("notify::selected", self._chosen)
         row.add_suffix(picker)
         return row
 
-    def _chosen(self, picker: Gtk.DropDown, _spec) -> None:
+    def _chosen(self, picker: SkillPicker, _spec: object) -> None:
         wanted = CHOICES[picker.get_selected()]
         kept = self._choice(picker.skill)
         if wanted == kept:

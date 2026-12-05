@@ -12,6 +12,7 @@ from thoth.engine import ModelRef
 from thoth.model_menu import in_menu_order, maker_of, narrowed
 from thoth.ui.badge import badge
 from thoth.ui.list_moves import move
+from thoth.ui.model_row import ModelRow
 
 #: Rows shown before the list scrolls.
 ROWS = 8
@@ -101,9 +102,7 @@ class ModelMenu(Gtk.Box):
     def _narrow(self) -> None:
         self.list.remove_all()
         for info in narrowed(self._models, self.search.get_text(), self._providers):
-            row = Gtk.ListBoxRow(child=self._row(info))
-            row.model = info
-            self.list.append(row)
+            self.list.append(ModelRow(info, self._row(info)))
         first = self.list.get_row_at_index(0)
         self.list.select_row(first)
         if first is not None:
@@ -133,12 +132,18 @@ class ModelMenu(Gtk.Box):
         box.append(provider)
         return box
 
-    def key(self, _controller, keyval, _code, _state) -> bool:
+    def key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _code: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
         row = self.list.get_selected_row()
         if keyval in MOVES and row is not None:
             move(self.list, self.card, MOVES[keyval])
             return True
-        if keyval in CHOOSES and row is not None:
+        if keyval in CHOOSES and isinstance(row, ModelRow):
             self._on_chosen(row.model.ref)
             return True
         if keyval == Gdk.KEY_Escape:
@@ -146,12 +151,20 @@ class ModelMenu(Gtk.Box):
             return True
         return False
 
-    def _super(self, _controller, keyval, _code, _state) -> bool:
+    def _super(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _code: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
         if keyval in SUPER:
             self._on_close()
         return False
 
-    def _pointed(self, _controller, _x: float, y: float) -> None:
+    def _pointed(
+        self, _controller: Gtk.EventControllerMotion, _x: float, y: float
+    ) -> None:
         row = self.list.get_row_at_y(int(y))
         if row is not None and row is not self.list.get_selected_row():
             self.list.select_row(row)

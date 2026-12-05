@@ -11,7 +11,9 @@ from gi.repository import Adw, Gtk, Pango
 
 from thoth.accounts import SignIn, SignInState
 from thoth.connectors import Connector, State
+from thoth.ui.background import Background, Later
 from thoth.ui.config_not_kept import NOT_KEPT
+from thoth.ui.connector_row import ConnectorRow
 from thoth.ui.connector_sign_in import ConnectorSignIn
 from thoth.ui.connectors_presenter import (
     form_result,
@@ -32,10 +34,10 @@ class ConnectorsPage(Gtk.Box):
         self,
         store: ConnectorStore,
         states: Callable[[], dict[str, State]],
-        background,
-        later: Callable[[int, Callable[[], None]], None] = lambda _s, _t: None,
+        background: Background,
+        later: Later = lambda _s, _t: None,
         sign_in: ConnectorSignIn | None = None,
-    ):
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add_css_class("harness-connectors")
         self._store = store
@@ -47,7 +49,7 @@ class ConnectorsPage(Gtk.Box):
         #: The connector the form is changing, if it is not adding one.
         self._editing: Connector | None = None
         self._said: dict[str, Gtk.Label] = {}
-        self._rows: dict[str, Adw.ActionRow] = {}
+        self._rows: dict[str, ConnectorRow] = {}
         intro = Gtk.Label(
             label="MCP servers give Osiris other tools and data: one it starts "
             "with a command, or one it reaches at a web address. "
@@ -140,47 +142,16 @@ class ConnectorsPage(Gtk.Box):
         self.connectors.set_visible(bool(self._connectors))
         self._ask_states()
 
-    def _row(self, connector: Connector) -> Gtk.Widget:
-        row = Adw.ActionRow(
-            title=connector.name,
-            use_markup=False,
-            subtitle=reach_of(connector),
-            activatable=True,
-            subtitle_lines=1,
-            tooltip_text=reach_of(connector),
-        )
+    def _row(self, connector: Connector) -> ConnectorRow:
+        row = ConnectorRow(connector)
         row.connect("activated", lambda _r: self._open_form(connector))
-        said = Gtk.Label(
-            valign=Gtk.Align.CENTER,
-            max_width_chars=22,
-            ellipsize=Pango.EllipsizeMode.END,
-        )
-        said.add_css_class("harness-connector-state")
-        row.add_suffix(said)
-        row.said = said
-        row.sign_in = Gtk.Button(
-            label="Sign in", valign=Gtk.Align.CENTER, visible=False
-        )
-        row.sign_in.add_css_class("harness-sign-in")
         row.sign_in.connect("clicked", lambda _b: self._begin_sign_in(connector.name))
-        row.add_suffix(row.sign_in)
-        row.switch = Gtk.Switch(
-            active=connector.on, valign=Gtk.Align.CENTER, tooltip_text="Use this server"
-        )
         row.switch.connect(
             "notify::active",
             lambda switch, _p: self._switched(connector, switch.get_active()),
         )
-        row.add_suffix(row.switch)
-        row.trash = Gtk.Button(
-            icon_name="user-trash-symbolic",
-            valign=Gtk.Align.CENTER,
-            tooltip_text="Remove this server",
-        )
-        row.trash.add_css_class("flat")
         row.trash.connect("clicked", lambda _b: self._removed(connector.name))
-        row.add_suffix(row.trash)
-        self._said[connector.name] = said
+        self._said[connector.name] = row.said
         self._rows[connector.name] = row
         return row
 
@@ -211,7 +182,7 @@ class ConnectorsPage(Gtk.Box):
         self._polls = 0
         self._ask_states()
 
-    def row(self, name: str) -> Adw.ActionRow:
+    def row(self, name: str) -> ConnectorRow:
         return self._rows[name]
 
     def _removed(self, name: str) -> None:
