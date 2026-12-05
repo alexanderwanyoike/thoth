@@ -5,7 +5,14 @@ from __future__ import annotations
 import pytest
 from osiris.platform import FakeHttpClient
 
-from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
+from thoth.accounts import (
+    Method,
+    ModelInfo,
+    Provider,
+    SignIn,
+    SignInPage,
+    SignInState,
+)
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.engine import ModelRef
 from thoth.engine.adapters.opencode import Service
@@ -263,3 +270,21 @@ def test_a_model_names_its_family_where_the_engine_knows_it() -> None:
         replies={("GET", f"{URL}/api/model"): {"data": [terra, pickle]}}
     )
     assert [m.family for m in accounts(http).models()] == ["gpt-6.1", ""]
+
+
+def test_a_provider_names_each_sign_in_page_it_can_start() -> None:
+    provider = Provider(
+        "openai",
+        "OpenAI",
+        (
+            Method(id=None, kind="key", label="API key"),
+            Method(id=None, kind="oauth", label="Sign in somewhere"),
+            Method(
+                id="chatgpt-token-sharing", kind="oauth", label="Sign in with ChatGPT"
+            ),
+        ),
+        connected=True,
+    )
+    assert provider.sign_in_pages() == [
+        SignInPage(label="Sign in with ChatGPT", method="chatgpt-token-sharing")
+    ]
