@@ -1,4 +1,4 @@
-"""A row of the sidebar that does something when chosen."""
+"""A row of the sidebar: New conversation, a Project or a Conversation."""
 
 from gi.repository import Gtk, Pango
 
@@ -10,15 +10,15 @@ class SidebarLine(Gtk.ListBoxRow):
     def __init__(
         self, text: str, *, icon: str | None, action: str | None, indent: int
     ) -> None:
-        self.line = Gtk.Box(spacing=8, margin_start=indent)
+        self.box = Gtk.Box(spacing=8, margin_start=indent)
         if icon:
-            self.line.append(Gtk.Image(icon_name=icon))
+            self.box.append(Gtk.Image(icon_name=icon))
         self.title = Gtk.Label(
             label=text, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
         )
-        self.line.append(self.title)
+        self.box.append(self.title)
         super().__init__(
-            child=self.line,
+            child=self.box,
             selectable=action not in (None, "new"),
             activatable=action is not None,
         )

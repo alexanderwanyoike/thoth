@@ -60,7 +60,7 @@ class Sidebar(Gtk.Box):
                 start.connect(
                     "clicked", lambda _b, f=project.folder: self._on_new_in(f)
                 )
-                row.line.append(start)
+                row.box.append(start)
                 for conversation in project.conversations:
                     self._conversation(conversation, indent=INDENT)
         if view.loose:
@@ -92,7 +92,7 @@ class Sidebar(Gtk.Box):
             shown = Gtk.Label(label=status.value, valign=Gtk.Align.CENTER)
             shown.add_css_class("harness-status")
             shown.add_css_class(status.name.lower())
-            row.line.append(shown)
+            row.box.append(shown)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, act in (
             ("Archive", lambda: self._on_archive(session)),
@@ -108,7 +108,7 @@ class Sidebar(Gtk.Box):
             popover=Gtk.Popover(child=actions),
         )
         more.add_css_class("flat")
-        row.line.append(more)
+        row.box.append(more)
         if conversation.current:
             self.list.select_row(row)
 

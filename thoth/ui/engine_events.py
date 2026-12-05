@@ -78,6 +78,5 @@ class EngineEvents:
 
 
 def _once(job: Callable[[], None]) -> bool:
-    """Run ``job`` once from the main loop's idle queue."""
     job()
     return GLib.SOURCE_REMOVE
