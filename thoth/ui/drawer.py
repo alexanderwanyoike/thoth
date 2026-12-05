@@ -234,11 +234,11 @@ class Drawer(Gtk.ApplicationWindow):
         # Super+A and the panel button, and an entry for it in Plank would
         # read as a second, separate application.
         surface = self.get_surface()
+        assert surface is not None, "a realized window has a surface"
         if isinstance(surface, GdkX11.X11Surface):
             surface.set_skip_taskbar_hint(True)
             surface.set_skip_pager_hint(True)
-        if surface is not None:
-            surface.connect("notify::state", self._surface_state)
+        surface.connect("notify::state", self._surface_state)
 
     def _surface_state(self, surface: Gdk.Toplevel, _spec: GObject.ParamSpec) -> None:
         """Minimised by the desktop, as by show desktop, and not by Thoth."""
