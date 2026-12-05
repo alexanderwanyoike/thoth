@@ -79,6 +79,9 @@ class Application(Adw.Application):
     skill_details: SkillDetails
     saved: SavedRules
     requests: Requests
+    # Declared here as the window reads it across an import cycle, where
+    # mypy cannot infer it from the constructor.
+    history: ConversationHistory
 
     def __init__(self, connection: EngineLink, given: Given):
         super().__init__(application_id=APP_ID)

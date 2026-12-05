@@ -1,11 +1,15 @@
 """The drawer: Thoth's one window, Compact or Expanded, with the
 Conversation, the sidebar and the Canvas."""
 
+from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from gi.repository import Adw, Gdk, GdkX11, GLib, GObject, Gtk
 
 from thoth.conversations import Turn
+from thoth.engine import FileChange
+from thoth.programs import Program
 from thoth.style import ring_colours, token_colours
 from thoth.ui.breakpoints import responsive
 from thoth.ui.browser import Page
@@ -91,7 +95,7 @@ class Drawer(Gtk.ApplicationWindow):
         sized = Gtk.DrawingArea(can_target=False)
         sized.connect(
             "resize",
-            lambda _a, _w, _h: GLib.idle_add(lambda: self._place_widgets() or False),
+            lambda _a, _w, _h: GLib.idle_add(self._place_once),
         )
         railed.add_overlay(sized)
         self.panel_toggle.connect("toggled", lambda _b: self._place_widgets())
@@ -210,7 +214,11 @@ class Drawer(Gtk.ApplicationWindow):
     def draft(self, text: str) -> None:
         self.composer.draft(text)
 
-    def _toggle_expanded(self, _button) -> None:
+    def _place_once(self) -> bool:
+        self._place_widgets()
+        return GLib.SOURCE_REMOVE
+
+    def _toggle_expanded(self, _button: Gtk.Button) -> None:
         self.expanded = not self.expanded
         self.app.expand(self.expanded)
         self.expand_button.set_icon_name(
@@ -221,7 +229,7 @@ class Drawer(Gtk.ApplicationWindow):
         )
         self._place_widgets()
 
-    def _realize(self, _window) -> None:
+    def _realize(self, _window: Gtk.Widget) -> None:
         # Kept out of the dock and the window switcher: it is reached from
         # Super+A and the panel button, and an entry for it in Plank would
         # read as a second, separate application.
@@ -229,20 +237,27 @@ class Drawer(Gtk.ApplicationWindow):
         if isinstance(surface, GdkX11.X11Surface):
             surface.set_skip_taskbar_hint(True)
             surface.set_skip_pager_hint(True)
-        surface.connect("notify::state", self._surface_state)
+        if surface is not None:
+            surface.connect("notify::state", self._surface_state)
 
-    def _surface_state(self, surface, _spec) -> None:
+    def _surface_state(self, surface: Gdk.Toplevel, _spec: GObject.ParamSpec) -> None:
         """Minimised by the desktop, as by show desktop, and not by Thoth."""
         if surface.get_state() & Gdk.ToplevelState.MINIMIZED:
             self.hidden()
 
-    def _key(self, _controller, keyval, _code, _state) -> bool:
+    def _key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _code: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
         if keyval == Gdk.KEY_Escape:
             self.app.close_drawer()
             return True
         return False
 
-    def _close_request(self, _window) -> bool:
+    def _close_request(self, _window: Gtk.Window) -> bool:
         self.app.close_drawer()
         return True
 
@@ -267,7 +282,7 @@ class Drawer(Gtk.ApplicationWindow):
         on the desktop without it."""
         self.composer.model_menu.popdown()
 
-    def _chosen(self, act, *args) -> None:
+    def _chosen[*Ts](self, act: Callable[[*Ts], object], *args: *Ts) -> None:
         """Act on a choice in the sidebar; narrow, the list then folds away."""
         act(*args)
         if self.split.get_collapsed():
@@ -277,13 +292,21 @@ class Drawer(Gtk.ApplicationWindow):
         self.canvas.open_page(at)
 
     def show_changes(
-        self, question: str, files, on_comment, conversation: str | None = None
+        self,
+        question: str,
+        files: tuple[FileChange, ...],
+        on_comment: Callable[[str, tuple[int, int], str], None],
+        conversation: str | None = None,
     ) -> None:
         self.canvas.show_changes(question, files, on_comment, conversation)
         self.canvas_toggle.set_sensitive(True)
         self.canvas_toggle.set_active(True)
 
-    def show_canvas(self, programs, conversation: str | None = None) -> None:
+    def show_canvas(
+        self,
+        programs: list[tuple[Program, list[Path]]],
+        conversation: str | None = None,
+    ) -> None:
         """What the Conversation made; the Canvas opens the first time there is
         something to show."""
         had = self.canvas_toggle.get_sensitive()
@@ -298,12 +321,12 @@ class Drawer(Gtk.ApplicationWindow):
         self.canvas_toggle.set_sensitive(True)
         self.canvas_toggle.set_active(True)
 
-    def _canvas_toggled(self, toggle) -> None:
+    def _canvas_toggled(self, toggle: Gtk.ToggleButton) -> None:
         # The Canvas takes the sidebar's room.
         self._show_canvas_if_toggled()
         self.sidebar_toggle.set_active(not toggle.get_active())
 
-    def _show_canvas_if_toggled(self, *_args) -> None:
+    def _show_canvas_if_toggled(self, *_args: object) -> None:
         # A breakpoint hides only the toggle: one setting the Canvas's own
         # visibility would restore, on widening, what it was before narrowing.
         toggle = self.canvas_toggle
