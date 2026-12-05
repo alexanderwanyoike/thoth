@@ -28,18 +28,22 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, Gtk
 from osiris.programs.programs import Programs
 
-from thoth.conversations import AskingChange, Conversation
+from thoth.accounts import Accounts
+from thoth.conversations import AskingChange, Contexts, Conversation
 from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
     Decision,
+    Requests,
+    SavedRules,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models, save_models
+from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
@@ -66,6 +70,15 @@ APP_ID = "dev.osiris.Harness"
 
 
 class Application(Adw.Application):
+    # The Engine's ports, which EngineEvents sets on each connect.
+    accounts: Accounts
+    skills: Skills
+    servers: Servers
+    contexts: Contexts
+    skill_details: SkillDetails
+    saved: SavedRules
+    requests: Requests
+
     def __init__(self, connection: EngineLink, given: Given):
         super().__init__(application_id=APP_ID)
         self.connection = connection
