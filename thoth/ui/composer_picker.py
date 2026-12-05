@@ -7,7 +7,7 @@ message box and puts the chosen entry into the message.
 
 from collections.abc import Callable
 
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, Gtk
 
 from thoth.picker import (
     SIGN,
@@ -18,6 +18,7 @@ from thoth.picker import (
     trigger,
 )
 from thoth.ui.list_moves import move
+from thoth.ui.picker_row import PickerRow
 
 #: Rows listed at most, so a Project of thousands of files stays quick to
 #: filter; typing narrows the rest.
@@ -27,13 +28,6 @@ HEIGHT = 300
 ROWS = 10
 #: Space between the card and the message box under it.
 GAP = 8
-ICONS = {
-    "file": "text-x-generic-symbolic",
-    "resource": "insert-link-symbolic",
-    "connector": "network-server-symbolic",
-    "skill": "applications-science-symbolic",
-    "command": "system-run-symbolic",
-}
 MOVES = {Gdk.KEY_Down: 1, Gdk.KEY_Up: -1}
 COMPLETES = (Gdk.KEY_Tab, Gdk.KEY_Return, Gdk.KEY_KP_Enter)
 
@@ -99,21 +93,30 @@ class Picker:
         """What was picked into ``text``, for sending with it."""
         return references(text, self._picked)
 
-    def key(self, _controller, keyval, _code, _state) -> bool:
+    def key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _code: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
         if not self.popover.get_visible():
             return False
         if keyval in MOVES:
             move(self.list, self.card, MOVES[keyval])
             return True
-        if keyval in COMPLETES:
-            self._complete(self.list.get_selected_row().entry)
+        row = self.list.get_selected_row()
+        if keyval in COMPLETES and isinstance(row, PickerRow):
+            self._complete(row.entry)
             return True
         if keyval == Gdk.KEY_Escape:
             self.popover.popdown()
             return True
         return False
 
-    def pointed(self, _controller, _x: float, y: float) -> None:
+    def pointed(
+        self, _controller: Gtk.EventControllerMotion, _x: float, y: float
+    ) -> None:
         row = self.list.get_row_at_y(int(y))
         if row is not None and row is not self.list.get_selected_row():
             self.list.select_row(row)
@@ -139,14 +142,14 @@ class Picker:
         cursor = buffer.get_property("cursor-position")
         found = trigger(text, cursor)
         entries = matching(self._offered(found.sign), found.query) if found else []
-        if not entries:
+        if found is None or not entries:
             self.popover.popdown()
             return
         if not self.popover.get_visible():
             self._on_open(found.sign)
         self.list.remove_all()
         for entry in entries[:LISTED]:
-            self.list.append(_row(entry))
+            self.list.append(PickerRow(entry))
         # A scrollbar has a least length that would hold a short card open
         # below its rows, so there is one only when there is more to see.
         self.card.set_policy(
@@ -171,31 +174,3 @@ class Picker:
                 buffer.get_iter_at_offset(found.start),
                 buffer.get_iter_at_offset(found.end),
             )
-
-
-def _row(entry: Entry) -> Gtk.ListBoxRow:
-    line = Gtk.Box(spacing=10)
-    icon = Gtk.Image(icon_name=ICONS[entry.kind])
-    icon.add_css_class("harness-picker-icon")
-    line.append(icon)
-    label = Gtk.Label(
-        label=entry.label,
-        xalign=0,
-        max_width_chars=28,
-        ellipsize=Pango.EllipsizeMode.START,
-    )
-    label.add_css_class("harness-picker-label")
-    line.append(label)
-    if entry.description:
-        about = Gtk.Label(
-            label=entry.description,
-            xalign=0,
-            hexpand=True,
-            max_width_chars=1,
-            ellipsize=Pango.EllipsizeMode.END,
-        )
-        about.add_css_class("harness-meta")
-        line.append(about)
-    row = Gtk.ListBoxRow(child=line)
-    row.entry = entry
-    return row

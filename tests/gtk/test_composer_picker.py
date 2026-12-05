@@ -166,7 +166,7 @@ def test_the_picker_is_a_card_as_wide_as_the_message_box_it_sits_over() -> None:
 
 
 def test_each_entry_shows_an_icon_for_its_kind() -> None:
-    from thoth.ui.composer_picker import ICONS
+    from thoth.ui.picker_row import ICONS
 
     from .conftest import widgets
 
@@ -284,7 +284,7 @@ def test_one_match_makes_a_card_no_taller_than_its_list() -> None:
 
 
 def test_a_resource_and_a_server_each_have_an_icon_of_their_own() -> None:
-    from thoth.ui.composer_picker import ICONS
+    from thoth.ui.picker_row import ICONS
 
     from .conftest import widgets
 
