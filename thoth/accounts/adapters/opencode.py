@@ -88,6 +88,10 @@ class OpencodeAccounts:
 
 
 def _offered(method: dict[str, Any]) -> bool:
+    # An environment variable is not something a person can set from a
+    # sign-in page, so only keys and OAuth are offered; methods opencode
+    # itself marks as legacy are left out, and so is OAuth with no id,
+    # because a sign-in starts by that id.
     if method.get("label", "").endswith("(legacy)"):
         return False
     return method["type"] == "key" or (
@@ -96,10 +100,6 @@ def _offered(method: dict[str, Any]) -> bool:
 
 
 def _provider(entry: dict[str, Any]) -> Provider:
-    # An environment variable is not something a person can set from a
-    # sign-in page, so only keys and OAuth are offered; methods opencode
-    # itself marks as legacy are left out, and so is OAuth with no id,
-    # because a sign-in starts by that id.
     methods = tuple(
         Method(
             id=method.get("id"),
