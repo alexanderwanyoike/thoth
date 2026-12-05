@@ -246,11 +246,6 @@ protected_modules =
 allowed_importers =
     thoth.media
     thoth.bootstrap
-# Thoth's own tool servers still take the Pictures adapter as it is. They go
-# through media's API once Pictures splits into a use case and its ports.
-ignore_imports =
-    thoth.apps.harness_tools -> thoth.media.adapters.pictures
-    thoth.apps.picture_tools -> thoth.media.adapters.pictures
 
 [importlinter:contract:log-is-used-through-its-api]
 name = Only log itself and the composition root reach into log
