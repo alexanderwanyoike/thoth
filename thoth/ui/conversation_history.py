@@ -27,9 +27,7 @@ class HistoryHost(Protocol):
     conversation: Conversation
     backgrounded: dict[str, Conversation]
 
-    def window(self) -> Drawer:
-        """The window, which exists once the application has started."""
-        ...
+    def window(self) -> Drawer: ...
 
     home: Path
     harness: Harness

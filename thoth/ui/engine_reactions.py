@@ -37,9 +37,7 @@ class ReactionHost(Protocol):
     """What the reactions read of the application, each time, as the
     Conversation on screen and the Engine's ports change."""
 
-    def window(self) -> Drawer:
-        """The window, which exists once the application has started."""
-        ...
+    def window(self) -> Drawer: ...
 
     conversation: Conversation
     backgrounded: dict[str, Conversation]

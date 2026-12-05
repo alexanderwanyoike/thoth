@@ -23,9 +23,7 @@ class OffersHost(Protocol):
     """What the picker's offers read of the application, each time, as the
     Engine's ports change on each connect."""
 
-    def window(self) -> Drawer:
-        """The window, which exists once the application has started."""
-        ...
+    def window(self) -> Drawer: ...
 
     harness: Harness
     home: Path
