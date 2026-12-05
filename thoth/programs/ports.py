@@ -27,11 +27,12 @@ class ProgramCatalog(Protocol):
 
     def files(self, name: str) -> list[Path]:
         """Its source files, relative to its folder; NoSuchProgram if it is
-        none."""
+        none, or its manifest cannot be read."""
         ...
 
     def label_of(self, name: str) -> str:
-        """Its label, from its own manifest; NoSuchProgram if it is none."""
+        """Its label, from its own manifest; NoSuchProgram if it is none, or
+        its manifest cannot be read."""
         ...
 
 

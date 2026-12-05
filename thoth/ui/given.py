@@ -77,6 +77,7 @@ class Given:
     connector_jobs: ConnectorWork
     #: Tries, installs and fixes Programs, and holds each card's status.
     program_jobs: ProgramWork
+    #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.
     programs: ProgramCatalog
     #: What credits shell commits to the Programs a question worked on.
     program_history: ProgramHistory
