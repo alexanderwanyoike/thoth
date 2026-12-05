@@ -84,9 +84,9 @@ class Transcript(Gtk.Overlay):
         # Measured from the content the viewport scrolls, not the viewport,
         # which would give where each is on screen.
         viewport = self.scroller.get_child()
-        content = viewport.get_child() if isinstance(viewport, Gtk.Viewport) else None
-        if content is None:
-            return []
+        assert isinstance(viewport, Gtk.Viewport)
+        content = viewport.get_child()
+        assert content is not None
         return [
             view.compute_point(content, Graphene.Point())[1].y for view in self.views
         ]
