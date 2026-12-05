@@ -120,6 +120,20 @@ mypy_path = "apps/harness"
 strict = true
 warn_unreachable = true
 
+# Two of pygobject-stubs' libraries are wrong for the window: Vte's are for
+# GTK 3, and GtkSource 5's View lists its bases in an order with no method
+# resolution, so it has none of a widget's methods. mypy reads both as
+# untyped until the stubs are right.
+[[tool.mypy.overrides]]
+module = ["gi.repository.GtkSource", "gi.repository.Vte"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
+# The terminal is a Vte widget, which mypy reads as untyped (above).
+[[tool.mypy.overrides]]
+module = ["thoth.ui.terminal"]
+disallow_subclassing_any = false
+
 # pycairo comes from the system on Arch, as PyGObject does, and CI's check job
 # has neither.
 [[tool.mypy.overrides]]
