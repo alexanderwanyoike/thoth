@@ -212,7 +212,10 @@ and the agent loop are rented from an **Engine**, opencode first.
 - **Providers.** The model named in the drawer's header opens the Providers
   page: every Provider the Engine can reach, with "Sign in with ChatGPT" and
   other sign-in pages opened in the browser, or a field for an API key
-  (OpenCode Go). It is also where the **Default model** is chosen, from the
+  (OpenCode Go). A connected Provider with a sign-in page also offers "Sign in
+  again". opencode keeps a sign-in that has expired, so the Provider still
+  shows as connected. The Providers page is also where the **Default model**
+  is chosen, from the
   models the connected accounts can reach. The choice is plain text the
   person can edit:
 
