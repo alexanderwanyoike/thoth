@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from gi.repository import Adw, Gtk
 
-from thoth.programs import ProgramState
+from thoth.programs import NoSuchProgram, ProgramState
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_cards import ProgramCards
 
@@ -28,9 +28,12 @@ def cards() -> tuple[ProgramCards, SimpleNamespace]:
     def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
         done(work())
 
-    programs = SimpleNamespace(
-        programs=lambda: [program()], label=lambda _name: program().label
-    )
+    def label_of(name: str) -> str:
+        if name != "pomodoro":
+            raise NoSuchProgram(name)
+        return program().label
+
+    programs = SimpleNamespace(programs=lambda: [program()], label_of=label_of)
     return ProgramCards(
         jobs,
         programs=lambda: programs,

@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
-from thoth.programs import Program, ProgramCatalog
+from thoth.programs import NoSuchProgram, Program, ProgramCatalog
 from thoth.ui.background import Background
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_view import card_view
@@ -33,6 +33,13 @@ class ProgramCards:
         """The Program, or None once its folder is gone from ~/Code."""
         return next((p for p in self._programs().programs() if p.name == name), None)
 
+    def _label(self, name: str) -> str | None:
+        """Its label, or None once its folder is gone from ~/Code."""
+        try:
+            return self._programs().label_of(name)
+        except NoSuchProgram:
+            return None
+
     def card(self, name: str) -> Gtk.Widget:
         found = self._found(name)
         if found is None:
@@ -52,10 +59,9 @@ class ProgramCards:
         self._background(lambda: jobs.try_program(name), lambda _result: None)
 
     def install_program(self, name: str) -> None:
-        found = self._found(name)
-        if found is None:
+        label = self._label(name)
+        if label is None:
             return
-        label = found.label
         dialog = Adw.AlertDialog(
             heading=f"Install {label}?",
             body=(
@@ -78,9 +84,9 @@ class ProgramCards:
         dialog.present(self._parent())
 
     def fix_program(self, name: str) -> None:
-        found = self._found(name)
-        if found is None:
+        label = self._label(name)
+        if label is None:
             return
-        request = self._jobs.fix(name, found.label)
+        request = self._jobs.fix(name, label)
         if request is not None:
             self._ask(request)
