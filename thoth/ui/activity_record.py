@@ -18,7 +18,7 @@ class ActivityRecord(Gtk.Expander):
         #: Each step drawn so far, and its row.
         self._rows: list[tuple[Step, Gtk.Expander]] = []
 
-    def show(self, steps: list[Step]) -> None:
+    def show_steps(self, steps: list[Step]) -> None:
         """New steps are added; a step whose result has since come is redrawn."""
         for index, step in enumerate(steps):
             if index == len(self._rows):

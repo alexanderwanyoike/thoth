@@ -138,7 +138,7 @@ class TurnView(Gtk.Box):
         self._pencil.set_visible(
             self._choices.edit is not None and self._choices.may_go_back(turn)
         )
-        self.record.show(turn.steps)
+        self.record.show_steps(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):
             self.working.show_doing(turn.doing)
         else:

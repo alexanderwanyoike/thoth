@@ -53,11 +53,6 @@ thoth/ui/look.py:0: error: Incompatible types in assignment (expression has type
 thoth/ui/code_view.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/activity_record.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 thoth/ui/activity_record.py:0: note: Use "-> None" if function does not return a value
-thoth/ui/activity_record.py:0: error: Signature of "show" incompatible with supertype "gi.repository._Gtk4.Widget"  [override]
-thoth/ui/activity_record.py:0: note: Superclass:
-thoth/ui/activity_record.py:0: note: def show(self) -> None
-thoth/ui/activity_record.py:0: note: Subclass:
-thoth/ui/activity_record.py:0: note: def show(self, steps: list[Step]) -> None
 thoth/ui/composer_picker.py:0: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]
 thoth/ui/composer_picker.py:0: error: Item "ListBoxRow" of "ListBoxRow | None" has no attribute "entry"  [union-attr]
 thoth/ui/composer_picker.py:0: error: Item "None" of "ListBoxRow | None" has no attribute "entry"  [union-attr]
