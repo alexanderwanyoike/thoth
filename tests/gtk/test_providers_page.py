@@ -21,6 +21,7 @@ class FakeAccounts:
     listed: list[Provider] = field(default_factory=list)
     keys: list[tuple[str, str]] = field(default_factory=list)
     started: list[tuple[str, str]] = field(default_factory=list)
+    checked: list[tuple[str, str]] = field(default_factory=list)
 
     def connector_sign_in(self, integration: str) -> SignIn:
         return SignIn(integration, "att_1", "https://example.com/sign-in", "", False)
@@ -40,6 +41,7 @@ class FakeAccounts:
         return SignIn(provider, "att", "https://auth.example.org/x", "Sign in", False)
 
     def sign_in_state(self, provider: str, attempt: str) -> SignInState:
+        self.checked.append((provider, attempt))
         self.listed = [
             Provider(p.id, p.name, p.methods, p.connected or p.id == provider)
             for p in self.listed
@@ -258,8 +260,6 @@ def test_an_oauth_method_with_no_id_shows_no_sign_in_button() -> None:
 
 
 def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> None:
-    """opencode keeps a sign-in that has expired, so the Provider still shows
-    as connected; signing in again stores a new one and uses it."""
     accounts = FakeAccounts(listed=[Provider("openai", "OpenAI", (CHATGPT,), True)])
     opened: list[str] = []
     page = ProvidersPage(
@@ -268,7 +268,7 @@ def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> N
     find(page, Gtk.Button, "Sign in again").emit("clicked")
     assert accounts.started == [("openai", "chatgpt-token-sharing")]
     assert opened == ["https://auth.example.org/x"]
-    assert "Connected" in texts(page)
+    assert accounts.checked == [("openai", "att")]
 
 
 def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:
