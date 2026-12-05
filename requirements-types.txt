@@ -1,0 +1,6 @@
+# GTK's types for mypy, kept out of the dev extras: the package requires
+# PyGObject, which CI's check job cannot build, so it is installed with
+# --no-deps. With no config it installs the newest of each library, so
+# GTK 4. LGPL-2.1, used only to check, never shipped. Pinned, as each
+# release changes signatures that mypy-baseline holds.
+pygobject-stubs==2.20.0
