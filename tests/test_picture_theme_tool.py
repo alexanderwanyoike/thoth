@@ -16,8 +16,10 @@ from PIL import Image
 
 from thoth.apps.harness_tools import server
 from thoth.log import LOG_FILE, Change, HarnessLog
-from thoth.media.adapters.model_setting import DEFAULT_IMAGE_MODEL, saved_model
-from thoth.media.adapters.pictures import Pictures
+from thoth.media import Pictures
+from thoth.media.adapters.model_choice_file import FileModelChoice
+from thoth.media.adapters.picture_folder import PictureFolder
+from thoth.media.domain.default_image_model import DEFAULT_IMAGE_MODEL
 from thoth.media.domain.error import MediaError
 from thoth.media.domain.image_model import ImageModel
 from thoth.media.domain.model_spec import ModelSpec
@@ -60,7 +62,13 @@ def tool_server(
     store: FakeThemeStore, maker: Maker, log: HarnessLog, files: FakeFileSystem
 ) -> MCPServer:
     """The picture tools are among the Harness's own."""
-    return server(log, store=store, pictures=Pictures(maker, files, HOME, Catalog()))
+    return server(
+        log,
+        store=store,
+        pictures=Pictures(
+            maker, Catalog(), FileModelChoice(files, HOME), PictureFolder(files, HOME)
+        ),
+    )
 
 
 def nord() -> FakeThemeStore:
@@ -177,7 +185,7 @@ def test_a_person_can_make_a_model_their_default() -> None:
         )
     )
 
-    assert saved_model(files, HOME) == "vendor/flat"
+    assert FileModelChoice(files, HOME).read() == "vendor/flat"
     change = log.last_changes()[0]
     assert change.summary == "Made vendor/flat the default image model"
     assert change.undo == {
@@ -194,7 +202,7 @@ def test_an_empty_choice_goes_back_to_the_shipped_default() -> None:
 
     asyncio.run(tools.call_tool("set_default_image_model", {"model": ""}))
 
-    assert saved_model(files, HOME) is None
+    assert FileModelChoice(files, HOME).read() is None
     assert log.last_changes()[-1].undo == {
         "action": "set_default_image_model",
         "model": "vendor/flat",
@@ -212,7 +220,7 @@ def test_a_model_fal_does_not_offer_cannot_become_the_default() -> None:
             )
         )
 
-    assert saved_model(files, HOME) is None
+    assert FileModelChoice(files, HOME).read() is None
 
 
 def test_the_result_names_the_model_that_made_the_picture() -> None:
