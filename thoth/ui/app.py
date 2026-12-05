@@ -149,7 +149,7 @@ class Application(Adw.Application):
         for action in self.entry_points.actions():
             self.add_action(action)
 
-    def do_startup(self):
+    def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
@@ -162,10 +162,12 @@ class Application(Adw.Application):
         threading.Thread(target=self._listen, daemon=True).start()
         GLib.timeout_add_seconds(UPGRADE_POLL, self.upgrade_restart.check)
 
-    def do_activate(self):
+    def do_activate(self) -> None:
         self.toggle()
 
-    def do_dbus_register(self, connection, object_path):
+    def do_dbus_register(
+        self, connection: Gio.DBusConnection, object_path: str
+    ) -> bool:
         if not Adw.Application.do_dbus_register(self, connection, object_path):
             return False
         interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML).interfaces[0]
@@ -174,7 +176,9 @@ class Application(Adw.Application):
         )
         return True
 
-    def do_dbus_unregister(self, connection, object_path):
+    def do_dbus_unregister(
+        self, connection: Gio.DBusConnection, object_path: str
+    ) -> None:
         if self._admin_object:
             connection.unregister_object(self._admin_object)
             self._admin_object = 0
