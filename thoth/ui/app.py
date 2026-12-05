@@ -170,13 +170,13 @@ class Application(Adw.Application):
         """A session's Conversation on screen, with the window open."""
         if session != self.session:
             self.open_past(session)
-        if not self.open:
+        if not self.drawer_open:
             self.toggle()
 
     def toggle(self) -> None:
         if self.drawer is None:
             return
-        if self.open:
+        if self.drawer_open:
             self.close_drawer()
         else:
             self.summon()
@@ -191,7 +191,7 @@ class Application(Adw.Application):
         return self.entry_points.start_waiting()
 
     @property
-    def open(self) -> bool:
+    def drawer_open(self) -> bool:
         return self.placement.open
 
     def summon(self) -> None:

@@ -50,7 +50,7 @@ class ReactionHost(Protocol):
     background: Background
 
     @property
-    def open(self) -> bool: ...
+    def drawer_open(self) -> bool: ...
 
     def conversation_of(self, session: str) -> Conversation | None: ...
 
@@ -83,7 +83,7 @@ class EngineReactions:
         )
 
     def _looking_at(self, conversation: Conversation) -> bool:
-        return self._host.open and conversation is self._host.conversation
+        return self._host.drawer_open and conversation is self._host.conversation
 
     def draw(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)

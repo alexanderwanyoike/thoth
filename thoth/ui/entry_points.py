@@ -20,7 +20,7 @@ class EntryHost(Protocol):
     drawer: Drawer | None
 
     @property
-    def open(self) -> bool: ...
+    def drawer_open(self) -> bool: ...
 
     def toggle(self) -> None: ...
 
@@ -70,7 +70,7 @@ class EntryPoints:
     def open_conversation(self, session: str) -> None:
         """What a notification opens when clicked: the drawer, on its
         Conversation."""
-        if not self._host.open:
+        if not self._host.drawer_open:
             self._host.summon()
         self._host.open_past(session)
 
@@ -79,7 +79,7 @@ class EntryPoints:
         with a request written in the input but not sent."""
         if not (folder.is_absolute() and folder.is_dir()):
             return
-        if not self._host.open:
+        if not self._host.drawer_open:
             self._host.summon()
         self._waiting = (folder, draft)
         self._host.start_waiting()
