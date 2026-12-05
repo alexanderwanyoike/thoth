@@ -40,6 +40,9 @@ dev = [
     "diff-cover>=11.0,<12",
     # A 0.x release may change its format, so the cap is the next minor.
     "mypy-baseline>=0.7,<0.8",
+    # GTK's types for mypy; with no config it installs the newest of each
+    # library, so GTK 4. LGPL-2.1, used only to check, never shipped.
+    "pygobject-stubs>=2.20,<3",
 ]
 
 [build-system]
@@ -116,10 +119,6 @@ files = ["thoth", "apps/harness", "provision", "packaging"]
 mypy_path = "apps/harness"
 strict = true
 warn_unreachable = true
-
-[[tool.mypy.overrides]]
-module = ["gi.*", "gi"]
-ignore_missing_imports = true
 
 # pycairo comes from the system on Arch, as PyGObject does, and CI's check job
 # has neither.
