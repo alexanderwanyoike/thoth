@@ -38,7 +38,10 @@ class ReactionHost(Protocol):
     """What the reactions read of the application, each time, as the
     Conversation on screen and the Engine's ports change."""
 
-    drawer: Drawer | None
+    def window(self) -> Drawer:
+        """The window, which exists once the application has started."""
+        ...
+
     conversation: Conversation
     backgrounded: dict[str, Conversation]
     unread: Unread
@@ -92,7 +95,7 @@ class EngineReactions:
         if conversation is None:
             return
         conversation.apply(change)
-        self._host.drawer.refresh()
+        self._host.window().refresh()
 
     def open_web_page(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)
@@ -102,7 +105,7 @@ class EngineReactions:
             and conversation is self._host.conversation
             and isinstance(url := change.input.get("url"), str)
         ):
-            self._host.drawer.open_page(url)
+            self._host.window().open_page(url)
 
     def mark_unread(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)
@@ -128,7 +131,7 @@ class EngineReactions:
         ):
             ran = self._host.log.ran_by_question(change.session)
             conversation.ran(ran[-1] if ran else [])
-            self._host.drawer.refresh()
+            self._host.window().refresh()
 
     def end_answer(self, change: Change) -> None:
         conversation = self._host.conversation_of(change.session)

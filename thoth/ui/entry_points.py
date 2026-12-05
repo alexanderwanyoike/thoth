@@ -17,7 +17,9 @@ class EntryHost(Protocol):
     """What the Entry points read of the application, each time, as tests
     replace the application's own methods the actions call."""
 
-    drawer: Drawer | None
+    def window(self) -> Drawer:
+        """The window, which exists once the application has started."""
+        ...
 
     @property
     def drawer_open(self) -> bool: ...
@@ -94,5 +96,5 @@ class EntryPoints:
             return False
         self._waiting = None
         if draft:
-            self._host.drawer.draft(draft)
+            self._host.window().draft(draft)
         return False

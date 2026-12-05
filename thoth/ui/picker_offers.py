@@ -24,7 +24,10 @@ class OffersHost(Protocol):
     """What the picker's offers read of the application, each time, as the
     Engine's ports change on each connect."""
 
-    drawer: Drawer | None
+    def window(self) -> Drawer:
+        """The window, which exists once the application has started."""
+        ...
+
     harness: Harness
     home: Path
     skills: Skills
@@ -73,6 +76,6 @@ class PickerOffers:
         def found(offers: dict[str, list[Entry]]) -> None:
             if host.harness.directory == directory:
                 self._offers = offers
-                host.drawer.picker.refresh()
+                host.window().picker.refresh()
 
         host.background(gather, found)
