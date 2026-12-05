@@ -293,8 +293,7 @@ class Application(Adw.Application):
 
     def set_auto_mode(self, on: bool) -> None:
         self.turn_auto_mode.keep(on=on)
-        if self.drawer is not None:
-            self.drawer.refresh()
+        self.window().refresh()
         self.background(self.turn_auto_mode.free, self._freed)
         self.background(self.turn_auto_mode.restart, lambda _r: None)
 
