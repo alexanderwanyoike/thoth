@@ -103,3 +103,18 @@ def test_restore_waiting_uses_the_client() -> None:
     )
     cards.restore_waiting("ses_1")
     assert restored == ["ses_1"]
+
+
+def test_the_local_admin_ingress_reports_an_open_card() -> None:
+    from thoth.conversations import AdminOpened
+    from thoth.permissions import AdminRequest, Show
+    from thoth.way_in.admin_ingress import AdminIngress
+
+    reports = []
+    request = AdminRequest(("test",), expires_at=200.0)
+    ingress = AdminIngress(
+        SimpleNamespace(ask=lambda *_args, **_kwargs: Show(request, "ses_1")),
+        reports.append,
+    )
+    ingress.ask(1, ["test"], SimpleNamespace(), engine=2, known=lambda _: True)
+    assert reports == [AdminOpened("ses_1", request)]
