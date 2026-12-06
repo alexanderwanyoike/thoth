@@ -231,7 +231,10 @@ class Application(Adw.Application):
 
     @property
     def problem(self) -> str:
-        return self._problem or self.client.engine.state().problem
+        state = self.client.engine.state()
+        if not state.connected and not state.starting:
+            return state.problem
+        return self._problem or state.problem
 
     @problem.setter
     def problem(self, message: str) -> None:

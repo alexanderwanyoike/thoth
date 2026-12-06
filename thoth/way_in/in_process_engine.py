@@ -10,7 +10,7 @@ class InProcessEngine:
     ) -> None:
         self._reports = reports
         self._report = report
-        self._state = EngineState(False, "Starting the Engine...", None)
+        self._state = EngineState(False, "Starting the Engine...", None, starting=True)
 
     def state(self) -> EngineState:
         return self._state

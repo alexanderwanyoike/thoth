@@ -6,3 +6,4 @@ class EngineState:
     connected: bool
     problem: str
     pid: int | None
+    starting: bool = False

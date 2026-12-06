@@ -283,7 +283,9 @@ def fake_client(**calls: object) -> object:
             programs=lambda: [],
         ),
         "engine": SimpleNamespace(
-            state=lambda: EngineState(False, "Starting the Engine...", None),
+            state=lambda: EngineState(
+                False, "Starting the Engine...", None, starting=True
+            ),
             subscribe=lambda *_: None,
         ),
         "conversation": lambda _session: None,

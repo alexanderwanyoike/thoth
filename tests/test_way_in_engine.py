@@ -11,7 +11,9 @@ def test_engine_client_starts_with_the_starting_state_and_subscribes() -> None:
     received = []
     client.subscribe(received.append)
     assert subscribers == [received.append]
-    assert client.state() == EngineState(False, "Starting the Engine...", None)
+    assert client.state() == EngineState(
+        False, "Starting the Engine...", None, starting=True
+    )
 
 
 def test_connection_and_failure_update_the_engine_client_state() -> None:
