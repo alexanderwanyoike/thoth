@@ -1,3 +1,8 @@
+from thoth.way_in.approval import (
+    ApprovalForm as ApprovalForm,
+    decode_approval as decode_approval,
+    encode_approval as encode_approval,
+)
 from thoth.way_in.conversation import (
     ConversationForm as ConversationForm,
     decode_conversation as decode_conversation,
