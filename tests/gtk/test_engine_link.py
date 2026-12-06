@@ -736,7 +736,6 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
         sent.append(turn.question)
         remote_turn = remote.asked(turn.question)
         remote_turn.message = "msg_1"
-        draft.session = remote.session
         for subscriber in subscribers:
             subscriber(Opened(draft, "ses_1"))
             subscriber(Sent(turn, "msg_1"))

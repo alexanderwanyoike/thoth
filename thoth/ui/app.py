@@ -89,13 +89,15 @@ class Application(Adw.Application):
         self.drawer: Drawer | None = None
         self.live = given.live
         self.notices = given.notices
-        self.screen = ConversationScreen(self.live, self._show_presence)
+        self.client = given.client
+        self.screen = ConversationScreen(
+            self.live, self._show_presence, self.client.conversation
+        )
         self.harness: Harness = given.harness
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
         self.reports = given.reports
-        self.client = given.client
         self.log = given.log
         self.files = given.files
         self.home = given.home
@@ -381,7 +383,7 @@ class Application(Adw.Application):
         self.connection.run(self.engine_events)
 
     def conversation_of(self, session: str) -> Conversation | None:
-        return self.live.get(session)
+        return self.client.conversation(session) or self.live.get(session)
 
     def refresh(self) -> bool:
         self.window().refresh()

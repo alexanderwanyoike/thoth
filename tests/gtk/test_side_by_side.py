@@ -156,6 +156,7 @@ def app() -> tuple[App, FakeEngine]:
         screen=ConversationScreen(
             live,
             show_presence,
+            lambda session: stand_in.client.conversation(session),
         ),
         drawer=FakeDrawer(),
         background=now,

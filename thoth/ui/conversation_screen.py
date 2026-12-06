@@ -7,10 +7,14 @@ class ConversationScreen:
     """The Screen's selection and its draft before the first question opens."""
 
     def __init__(
-        self, live: LiveConversations, presence: Callable[[str | None, bool], None]
+        self,
+        live: LiveConversations,
+        presence: Callable[[str | None, bool], None],
+        lookup: Callable[[str], Conversation | None],
     ) -> None:
         self._live = live
         self._presence = presence
+        self._lookup = lookup
         self._visible = False
         self._draft = Conversation()
         self._session: str | None = None
@@ -18,7 +22,7 @@ class ConversationScreen:
     @property
     def current(self) -> Conversation:
         if self._session is not None:
-            found = self._live.get(self._session)
+            found = self._lookup(self._session) or self._live.get(self._session)
             if found is not None:
                 return found
         return self._draft
@@ -35,6 +39,7 @@ class ConversationScreen:
 
     def opened(self, change: Opened) -> None:
         if change.conversation is self._draft:
+            self._draft.session = change.session
             self._session = change.session
             self._draft = Conversation()
             self._presence(self._session, self._visible)
