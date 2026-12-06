@@ -1331,3 +1331,15 @@ def test_recovery_follows_only_our_active_sessions():
     harness.resume("ses_prior")
     assert harness.restore_running() == frozenset({"ses_prior"})
     assert harness.running == frozenset({"ses_prior"})
+
+
+def test_recovered_request_repeated_by_the_stream_is_not_opened_or_answered_twice():
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    assert isinstance(subject.handle(request), Asking)
+    assert subject.handle(request) is None
+    assert isinstance(subject.answer("ses_1", "request", Answer.ONCE), Allowed)
+    assert subject.handle(request) is None
+    assert subject.answer("ses_1", "request", Answer.ONCE) is None
+    assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
