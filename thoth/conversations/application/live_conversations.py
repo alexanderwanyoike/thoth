@@ -51,18 +51,9 @@ class LiveConversations:
         conversation: Conversation, change: FormSubmitting | FormResolved
     ) -> None:
         if isinstance(change, FormSubmitting):
-            if (
-                conversation.turns
-                and (form := conversation.turns[-1].form) is not None
-                and form.form == change.form
-            ):
-                conversation.form_answered()
-        elif change.why is not None:
-            current = conversation.turns[-1].form if conversation.turns else None
-            if current is None or current.form == change.form.form:
-                conversation.form_refused(change.form, change.why)
-        elif conversation.turns and conversation.turns[-1].form == change.form:
-            conversation.form_answered()
+            conversation.form_submitted(change.form)
+        else:
+            conversation.form_resolved(change.form, change.why)
 
     def opened(self, change: AskingChange) -> None:
         if isinstance(change, Opened):

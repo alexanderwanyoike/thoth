@@ -13,6 +13,7 @@ class TurnCardsForm(TypedForm[Literal["turn_cards"]]):
     admin: AdminForm | None
     approval: ApprovalForm | None
     form: CardForm | None
+    submitting_form: str | None
     queued: list[QueuedApprovalForm]
 
 
@@ -22,6 +23,7 @@ def encode_turn_cards(turn: Turn) -> TurnCardsForm:
         "admin": encode_admin(turn.admin) if turn.admin is not None else None,
         "approval": encode_approval(turn.asking) if turn.asking is not None else None,
         "form": encode_form(turn.form) if turn.form is not None else None,
+        "submitting_form": turn.submitting_form,
         "queued": [
             {
                 "type": "queued_approval",
@@ -39,6 +41,7 @@ def restore_turn_cards(turn: Turn, cards: TurnCardsForm) -> None:
         decode_approval(cards["approval"]) if cards["approval"] is not None else None
     )
     turn.form = decode_form(cards["form"]) if cards["form"] is not None else None
+    turn.submitting_form = cards["submitting_form"]
     turn.queued = [
         (decode_approval(card["approval"]), decode_step(card["step"]))
         for card in cards["queued"]

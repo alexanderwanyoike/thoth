@@ -202,6 +202,25 @@ class Conversation:
             self.turns[-1].doing = THINKING
             self.turns[-1].note = ""
 
+    def form_submitted(self, form_id: str) -> None:
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        if turn.form is not None and turn.form.form == form_id:
+            turn.submitting_form = form_id
+            self.form_answered()
+
+    def form_resolved(self, form: FormAsked, why: str | None) -> None:
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        if turn.submitting_form == form.form:
+            turn.submitting_form = None
+            if why is not None:
+                self.form_refused(form, why)
+        elif why is None and turn.form == form:
+            self.form_answered()
+
     def form_refused(self, form: FormAsked, why: str) -> None:
         if self.busy:
             self.apply(form)
@@ -336,8 +355,10 @@ class Conversation:
             case Asking() | ToolCalled() | Allowed() | Refused() | ToolFinished():
                 self._step(turn, event)
             case FormAsked():
-                turn.form = event
-                turn.doing = Status.WAITING.value
+                if turn.submitting_form != event.form:
+                    turn.submitting_form = None
+                    turn.form = event
+                    turn.doing = Status.WAITING.value
             case Delivered(_, message):
                 self._delivered(message)
             case Finished() | Stopped() | Failed():
