@@ -60,8 +60,7 @@ def main():
             assert reply.unpack() == (False,)
             desktop.open("ses_1")
             marker = root / "screen-opened"
-            assert wait_for(marker.exists)
-            assert marker.read_text() == "ses_1"
+            assert wait_for(lambda: marker.exists() and marker.read_text() == "ses_1")
             print("The cold D-Bus action opened the GTK Screen on ses_1.")
         finally:
             (folder / "stop").touch()
