@@ -157,7 +157,7 @@ class EngineReactions:
         """An answer is over. One that ended off screen is let go, for the
         history to show; the changes and the Canvas are the screen's."""
         self._host.admin_cards.answer(session, None)
-        if not self._host.asking.waiting(conversation):
+        if not self._host.asking.working(conversation):
             self._host.backgrounded.pop(session, None)
         log, harness, home = self._host.log, self._host.harness, self._host.home
         history = self._history()

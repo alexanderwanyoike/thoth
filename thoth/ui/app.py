@@ -140,6 +140,7 @@ class Application(Adw.Application):
             self.background,
             lambda: self.conversation,
             self._failed,
+            self._release_conversation,
         )
         given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
@@ -339,12 +340,17 @@ class Application(Adw.Application):
         """Keep the Conversation on screen while Osiris still works on it;
         False while its first question is on the way, as it has no session
         to be kept by until the Engine opens one."""
-        if not (self.conversation.busy or self.asking.waiting(self.conversation)):
-            return True
-        if self.session is None:
-            return False
-        self.backgrounded[self.session] = self.conversation
+        conversation, session = self.conversation, self.session
+        if session is None:
+            return not (conversation.busy or self.asking.waiting(conversation))
+        if conversation.busy or self.asking.working(conversation):
+            self.backgrounded[session] = conversation
         return True
+
+    def _release_conversation(self, conversation: Conversation) -> None:
+        session = conversation.session
+        if session is not None and self.backgrounded.get(session) is conversation:
+            del self.backgrounded[session]
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.ask(text, references)

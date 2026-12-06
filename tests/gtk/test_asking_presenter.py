@@ -40,7 +40,11 @@ def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
         done(work())
 
     return AskingPresenter(
-        each, at_once, lambda: conversation, lambda _error: None
+        each,
+        at_once,
+        lambda: conversation,
+        lambda _error: None,
+        lambda _conversation: None,
     ), jobs
 
 
