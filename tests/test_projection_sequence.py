@@ -21,3 +21,26 @@ def test_projection_rejects_old_snapshots_and_resets_on_reconnect():
     assert accepted
     assert after is first
     assert after.turns[-1].answer == "restored"
+
+
+def test_a_newer_projection_does_not_drop_an_ordered_report():
+    from thoth.engine import Text
+    from thoth.way_in.change import encode_change
+    from thoth.way_in.conversation import encode_conversation
+    from thoth.way_in.socket_events import SocketEvents
+
+    view = ConversationsView(lambda work: work())
+    view.snapshot(talk("new"), 5)
+    events = SocketEvents(view, None, None, None)
+    received = []
+    events.subscribe(received.append)
+    earlier = Text("ses_1", "old")
+    events.receive(
+        "Changed",
+        {
+            "change": encode_change(earlier, 3),
+            "snapshot": encode_conversation(talk("old"), 3),
+        },
+    )
+    assert received == [earlier]
+    assert view.get("ses_1").turns[-1].answer == "new"
