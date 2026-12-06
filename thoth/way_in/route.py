@@ -5,6 +5,7 @@ from osiris.platform import HttpError
 
 from thoth.loop_call import LoopCall, direct
 from thoth.programs import LaunchFailed, NoSuchProgram, ProgramBusy
+from thoth.way_in.remote_error import NO_SUCH_PROGRAM
 from thoth.way_in.rpc_message import Message, RpcFailure
 from thoth.way_in.wire_types import fits
 from thoth.way_in.wire_value import decode_arguments, encode_value
@@ -34,11 +35,12 @@ class Route:
     def _result(self, args: list[object]) -> object:
         try:
             result = self.work(*args)
+        except NoSuchProgram as error:
+            return RpcFailure(NO_SUCH_PROGRAM, str(error))
         except (
             HttpError,
             OSError,
             LaunchFailed,
-            NoSuchProgram,
             ProgramBusy,
             ValueError,
         ) as error:
