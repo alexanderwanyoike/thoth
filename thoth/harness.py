@@ -95,6 +95,8 @@ class Harness:
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
+        self._seen_requests: dict[str, set[str]] = {}
+        self._request_lock = threading.Lock()
 
     def ask(
         self,
@@ -200,6 +202,8 @@ class Harness:
         if restarted:
             self._running.clear()
             self._waiting.clear()
+            with self._request_lock:
+                self._seen_requests.clear()
             self._cutting_in.clear()
             self._last_command.clear()
             self._restart_when_idle = False
@@ -346,10 +350,20 @@ class Harness:
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
 
-    def _requested(self, requested: ToolRequested) -> Decision:
+    def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
         their card."""
-        decision = self._policy().request(requested)
+        with self._request_lock:
+            seen = self._seen_requests.setdefault(requested.session, set())
+            if requested.request in seen:
+                return None
+            seen.add(requested.request)
+        try:
+            decision = self._policy().request(requested)
+        except Exception:
+            with self._request_lock:
+                seen.discard(requested.request)
+            raise
         if isinstance(decision, Asking):
             self._waiting[(decision.session, decision.request)] = decision
         return decision
@@ -366,6 +380,8 @@ class Harness:
         the Engine goes on with the message at once."""
         if not isinstance(event, Finished | Stopped | Failed):
             return
+        with self._request_lock:
+            self._seen_requests.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
         cut_in = event.session in self._cutting_in
