@@ -185,13 +185,18 @@ class Composer(Gtk.Box):
         self.entry.grab_focus()
 
     def _ask(self) -> None:
+        self._submit(self._app.ask)
+
+    def _submit(self, send: Callable[[str, tuple[Reference, ...]], None]) -> None:
         if not self._available:
             return
         buffer = self.entry.get_buffer()
-        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        if text.strip():
+        text = buffer.get_text(
+            buffer.get_start_iter(), buffer.get_end_iter(), False
+        ).strip()
+        if text:
             buffer.set_text("")
-            self._app.ask(text.strip(), self.picker.references(text.strip()))
+            send(text, self.picker.references(text))
 
     def _composer_key(
         self,
@@ -218,13 +223,7 @@ class Composer(Gtk.Box):
             self._ask()
 
     def _cut_in(self, _button: Gtk.Button) -> None:
-        if not self._available:
-            return
-        buffer = self.entry.get_buffer()
-        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        if text.strip():
-            buffer.set_text("")
-            self._app.send_now(text.strip(), self.picker.references(text.strip()))
+        self._submit(self._app.send_now)
 
     def _hold_back(self) -> None:
         """Messages still waiting go back to the composer, sent to no one."""

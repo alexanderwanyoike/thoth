@@ -92,9 +92,11 @@ class EntryPoints:
     def start_waiting(self) -> bool:
         """Start the Entry point given, once the Conversation on screen can be
         left."""
-        if self._opening is not None and self._host.service_reached:
-            session, self._opening = self._opening, None
-            self._host.open_past(session)
+        if self._opening is not None:
+            if self._host.service_reached:
+                session, self._opening = self._opening, None
+                self._host.open_past(session)
+            return False
         if self._waiting is None:
             return False
         folder, draft = self._waiting
