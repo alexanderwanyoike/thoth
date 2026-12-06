@@ -121,3 +121,51 @@ def test_a_peer_with_a_different_uid_is_refused(tmp_path) -> None:
             assert pump_until(closed)
     finally:
         server.close()
+
+
+def test_a_request_can_arrive_in_more_than_one_read(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    try:
+        with connect(path) as peer:
+            peer.sendall(b'{"jsonrpc":"2.0","id":1,')
+            assert pump_until(lambda: True)
+            peer.sendall(b'"method":"Hello","params":{"version":1}}\n')
+            assert receive(peer)["result"] == {
+                "type": "hello",
+                "version": 1,
+                "on_box": True,
+            }
+    finally:
+        server.close()
+
+
+def test_socket_server_preserves_an_existing_file(tmp_path) -> None:
+    import pytest
+
+    path = tmp_path / "box.sock"
+    path.write_text("an existing file")
+    with pytest.raises(OSError):
+        SocketServer(path, os.getuid(), lambda *_: None)
+    assert path.read_text() == "an existing file"
+
+
+def test_the_server_closes_a_connection_with_an_excessively_long_line(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr("thoth.way_in.socket_peer.MAX_LINE", 128)
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    try:
+        with connect(path) as peer:
+            peer.sendall(b"a" * 129)
+
+            def closed():
+                try:
+                    return peer.recv(1) == b""
+                except BlockingIOError:
+                    return False
+
+            assert pump_until(closed)
+    finally:
+        server.close()
