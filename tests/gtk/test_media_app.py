@@ -51,3 +51,57 @@ def test_settings_shows_the_media_section() -> None:
     window.show_providers()
 
     assert "FAL" in texts(window)
+
+
+def test_settings_controls_call_the_fake_client(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from gi.repository import Gtk
+
+    from tests.gtk.conftest import find
+    from tests.gtk.test_media_section import Keys
+    from tests.gtk.test_providers_page import CHATGPT, KEY
+    from thoth.accounts import Provider
+    from thoth.settings import Models
+    from thoth.ui.media_section import MediaSection
+    from thoth.ui.providers import ProvidersPage
+
+    window, _ = drawer()
+    app = window.app
+    accounts = FakeAccounts(
+        listed=[
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+            Provider("opencode-go", "OpenCode Go", (KEY,), False),
+        ]
+    )
+    media = Keys()
+    app.client.accounts.backend = accounts
+    app.client.accounts.media = SimpleNamespace(
+        connected=media.connected,
+        save_key=media.save,
+        remove_key=media.remove,
+        limit=media.limit,
+        set_limit=media.set_limit,
+    )
+    app.background = now
+    opened = []
+    app.open_page = opened.append
+    app.set_auto_mode = lambda _: None
+    monkeypatch.setattr("thoth.ui.settings_page._later", lambda _, done: done())
+
+    window.show_providers()
+    page = find(window, ProvidersPage)
+    find(page, Gtk.DropDown).set_selected(1)
+    assert app.client.accounts.settings() == Models(accounts.models()[1].ref, None)
+    find(page, Gtk.Button, "Sign in with ChatGPT").emit("clicked")
+    assert accounts.started and opened
+    find(page, Gtk.PasswordEntry).set_text("test-provider-key")
+    find(page, Gtk.Button, "Save").emit("clicked")
+    assert accounts.keys == [("opencode-go", "test-provider-key")]
+
+    section = find(page, MediaSection)
+    find(section, Gtk.PasswordEntry).set_text("test-media-key")
+    find(section, Gtk.Button, "Save").emit("clicked")
+    assert media.key == "test-media-key"
+    find(section, Gtk.Switch).set_active(True)
+    assert media.images is not None
