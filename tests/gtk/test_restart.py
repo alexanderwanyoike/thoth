@@ -40,7 +40,9 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
 def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
     app = harness(upgraded=True, marker=marker)
     # GLib.SOURCE_REMOVE: the timer stops once Thoth quits.
-    assert UpgradeRestart(app, app.upgrades).check() is False
+    restart = UpgradeRestart(app, app.upgrades)
+    assert restart.check() is False
+    assert restart.restarting
     assert app.quits == 1
 
 
@@ -58,23 +60,21 @@ def test_an_upgraded_harness_waits_while_an_answer_is_coming() -> None:
     assert app.quits == 0
 
 
-def test_an_upgraded_harness_waits_while_a_conversation_off_screen_is_answered() -> (
-    None
-):
+def test_an_idle_screen_restarts_while_the_service_keeps_an_answer() -> None:
     asking = Conversation()
     asking.asked("build me a timer")
     app = harness(upgraded=True, backgrounded={"ses_1": asking})
     UpgradeRestart(app, app.upgrades).check()
-    assert app.quits == 0
+    assert app.quits == 1
 
 
-def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
+def test_an_idle_screen_restarts_while_a_program_builds() -> None:
     app = harness(
         upgraded=True,
         client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: True)),
     )
     UpgradeRestart(app, app.upgrades).check()
-    assert app.quits == 0
+    assert app.quits == 1
 
 
 def test_a_harness_not_upgraded_keeps_running() -> None:
@@ -109,3 +109,30 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
     ).fix_program("timer")
 
     assert sent == asked
+
+
+def test_window_entrypoint_starts_service_before_running_and_reloads_after_upgrade(
+    monkeypatch,
+):
+    from osiris.platform import FakeRunner
+
+    from thoth.bootstrap import main
+
+    runner = FakeRunner()
+    seen = []
+
+    def build(*_):
+        assert runner.commands == ["systemctl --user start thoth.service"]
+        return SimpleNamespace(
+            run=lambda arguments: seen.append(arguments) or 0,
+            upgrade_restart=SimpleNamespace(restarting=True),
+        )
+
+    monkeypatch.setattr(main, "build", build)
+    monkeypatch.setattr(main, "SubprocessRunner", lambda *_args, **_kwargs: runner)
+    monkeypatch.setattr(main, "restart_screen", seen.append)
+    monkeypatch.setattr(
+        main.sys, "argv", ["screen.py", "--login", "--gapplication-service"]
+    )
+    assert main.main() == 0
+    assert seen == [["screen.py", "--gapplication-service"], "screen.py"]
