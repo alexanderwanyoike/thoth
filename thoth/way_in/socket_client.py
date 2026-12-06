@@ -32,9 +32,8 @@ class SocketClient:
     ) -> None:
         self._rpc = rpc = RpcClient(
             path,
-            lambda method, params: deliver(
-                lambda: self._events.receive(method, params)
-            ),
+            lambda method, params: self._events.receive(method, params),
+            deliver=deliver,
         )
         view = ConversationsView(deliver)
         self._asking = SocketAsking(rpc, view)
