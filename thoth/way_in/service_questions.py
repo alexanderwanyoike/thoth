@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 
 from thoth.conversations import (
     AskingChange,
@@ -28,6 +29,7 @@ class ServiceQuestions:
         self._emit = emit
         self._refresh = refresh
         self._pending: dict[Origin, PendingQuestion] = {}
+        self._queue_locks: dict[str, Lock] = {}
 
     def ask(
         self,
@@ -93,13 +95,19 @@ class ServiceQuestions:
         references: tuple[Reference, ...],
         token: Origin,
     ) -> None:
-        talk = self._conversation(session, None)
-        call_on_main_loop(lambda: self._remember(token, PendingQuestion(talk, None)))
-        try:
-            send(talk, text, references)
-        except Exception:
-            call_on_main_loop(lambda: self._pending.pop(token, None))
-            raise
+        lock = call_on_main_loop(lambda: self._queue_locks.setdefault(session, Lock()))
+        with lock:
+            talk = self._conversation(session, None)
+            call_on_main_loop(
+                lambda: self._remember(token, PendingQuestion(talk, None))
+            )
+            try:
+                send(talk, text, references)
+                # Wait for the report before another queue uses this Conversation.
+                call_on_main_loop(lambda: None)
+            except Exception:
+                call_on_main_loop(lambda: self._pending.pop(token, None))
+                raise
 
     def changed(self, change: AskingChange) -> None:
         for token, pending in tuple(self._pending.items()):
