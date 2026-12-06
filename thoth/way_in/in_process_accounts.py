@@ -50,3 +50,6 @@ class InProcessAccounts:
 
     def keep_model(self, model: ModelRef) -> Models:
         return self._models.keep_model(model)
+
+    def use_model(self, session: str | None, model: ModelRef) -> None:
+        self._models.use_model(session, model)
