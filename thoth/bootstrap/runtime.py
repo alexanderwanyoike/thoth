@@ -146,7 +146,9 @@ def restore_live(
     report: Callable[[Change], None],
 ) -> frozenset[str]:
     recovery.restore()
-    active = harness.restore_running()
+    active = harness.active_sessions()
+    recovery.restore_sessions(active)
+    active = harness.restore_running(active)
     lost = call_on_main_loop(
         lambda: details.restore_running(active, restarted=connected.restarted)
     )
