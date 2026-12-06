@@ -117,3 +117,17 @@ def test_workspace_files_delegates_to_its_catalog() -> None:
     client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
     assert client.files("timer") == expected
     assert calls == [("timer",)]
+
+
+def test_workspace_label_of_delegates_to_its_catalog() -> None:
+    calls = []
+    expected = "Timer"
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    catalog = SimpleNamespace(label_of=call)
+    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    assert client.label_of("timer") == expected
+    assert calls == [("timer",)]
