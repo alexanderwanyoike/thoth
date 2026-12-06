@@ -102,11 +102,13 @@ def test_terminal_asks_with_a_unique_token(clients, capsys):
 
 def test_terminal_watches_the_remote_socket(clients, capsys, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/runtime")
-    assert terminal.main(["--remote", "watch", "ses"]) == 0
+    assert terminal.main(["--remote", "watch", "ses"]) == 1
     assert clients[0].path == Path("/runtime/osiris/harness/remote.sock")
     assert clients[0].calls == [("screen.show", ["ses", True])]
     assert clients[0].waiting and clients[0].closed
-    assert json.loads(capsys.readouterr().out) == {
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "Thoth is not reachable"
+    assert json.loads(captured.out) == {
         "method": "Snapshot",
         "params": {"snapshot": {"sequence": 0}},
     }
