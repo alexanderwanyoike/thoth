@@ -29,3 +29,6 @@ class InProcessSkills:
 
     def choose(self, skill: str, choice: str) -> bool:
         return self._jobs.choose(skill, choice)
+
+    def origin(self, path: str, directory: Path) -> str:
+        return self._jobs.origin(path, directory)
