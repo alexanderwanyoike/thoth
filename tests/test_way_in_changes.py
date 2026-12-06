@@ -52,3 +52,27 @@ def test_change_round_trip(change: Change) -> None:
     assert form["sequence"] == 15
     assert isinstance(form["event"]["type"], str)
     assert decode_change(json.loads(json.dumps(form))) == (change, 15)
+
+
+def test_the_change_has_an_explicit_wire_shape() -> None:
+    assert encode_change(
+        ToolRequested("ses_1", "req", "read", ("notes.txt",), "call", ("*.txt",)),
+        12,
+    ) == {
+        "type": "change",
+        "sequence": 12,
+        "event": {
+            "type": "tool_requested",
+            "session": "ses_1",
+            "request": "req",
+            "action": "read",
+            "resources": ["notes.txt"],
+            "call": "call",
+            "patterns": ["*.txt"],
+        },
+    }
+    assert encode_change(Text("ses_1", "hi"), 13) == {
+        "type": "change",
+        "sequence": 13,
+        "event": {"type": "text", "session": "ses_1", "delta": "hi"},
+    }
