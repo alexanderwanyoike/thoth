@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thoth.accounts import Provider
+from thoth.accounts import Provider, SignIn
 from thoth.way_in.in_process_accounts import InProcessAccounts
 
 
@@ -11,6 +11,12 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
     [
         ("providers", "accounts", (), [Provider("p", "Provider", (), True)]),
         ("connect_key", "accounts", ("p", "test-key"), None),
+        (
+            "start_sign_in",
+            "accounts",
+            ("p", "method"),
+            SignIn("p", "attempt", "https://example.test", "", False),
+        ),
     ],
 )
 def test_account_client_routes_each_call(method, target, args, expected) -> None:
