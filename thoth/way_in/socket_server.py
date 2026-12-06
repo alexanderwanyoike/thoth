@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from gi.repository import GLib, GLibUnix
 
-from thoth.way_in.peer_lifecycle import PeerLifecycle
+from thoth.way_in.peer_lifecycle import NO_PEER_EVENTS, PeerLifecycle
 from thoth.way_in.rpc_message import Message, notification
 from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
@@ -27,7 +27,7 @@ class SocketServer:
         uid: int,
         dispatch: Callable[[str, str, Message], object],
         *,
-        lifecycle: PeerLifecycle = PeerLifecycle(),
+        lifecycle: PeerLifecycle = NO_PEER_EVENTS,
         on_box: bool = True,
     ) -> None:
         self._path = path
