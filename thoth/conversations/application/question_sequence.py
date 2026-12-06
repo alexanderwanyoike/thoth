@@ -1,0 +1,45 @@
+from collections import deque
+from collections.abc import Callable
+
+from thoth.conversations.domain import Conversation
+
+type QuestionRun = Callable[
+    [Callable[[], Exception | None], Callable[[Exception | None], None]], None
+]
+
+
+class QuestionSequence:
+    """Send each Conversation's questions in order, including its first."""
+
+    def __init__(self, run: QuestionRun, failed: Callable[[Exception], None]) -> None:
+        self._run = run
+        self._failed = failed
+        self._pending: dict[Conversation, deque[Callable[[], None]]] = {}
+
+    def submit(self, conversation: Conversation, work: Callable[[], None]) -> None:
+        if conversation in self._pending:
+            self._pending[conversation].append(work)
+            return
+        self._pending[conversation] = deque([work])
+        self._next(conversation)
+
+    def _next(self, conversation: Conversation) -> None:
+        pending = self._pending[conversation]
+        if not pending:
+            del self._pending[conversation]
+            return
+        work = pending.popleft()
+
+        def attempt() -> Exception | None:
+            try:
+                work()
+            except Exception as error:
+                return error
+            return None
+
+        def completed(error: Exception | None) -> None:
+            if error is not None:
+                self._failed(error)
+            self._next(conversation)
+
+        self._run(attempt, completed)

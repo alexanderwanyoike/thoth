@@ -271,8 +271,9 @@ def app() -> tuple[App, FakeEngine]:
             take_back=TakeBack(harness_now),
             stop=Stop(harness_now),
         ),
-        lambda work: stand_in.background(work, lambda _result: None),
+        lambda work, done: stand_in.background(work, done),
         lambda: stand_in.conversation,
+        stand_in._failed,
     )
     asking_reports.subscribe(stand_in._asking_changed)
     # The tests run no main loop, so what is heard is delivered at once.

@@ -36,10 +36,12 @@ def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
     jobs = Jobs()
     each = AskingJobs(ask=jobs, queue=jobs, take_back=jobs, stop=jobs)
 
-    def at_once(work: Callable[[], object]) -> None:
-        work()
+    def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
+        done(work())
 
-    return AskingPresenter(each, at_once, lambda: conversation), jobs
+    return AskingPresenter(
+        each, at_once, lambda: conversation, lambda _error: None
+    ), jobs
 
 
 def test_a_question_asked_is_shown_then_sent() -> None:

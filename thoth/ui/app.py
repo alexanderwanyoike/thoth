@@ -137,8 +137,9 @@ class Application(Adw.Application):
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
             given.asking_jobs,
-            lambda work: self.background(work, lambda _result: None),
+            self.background,
             lambda: self.conversation,
+            self._failed,
         )
         given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
