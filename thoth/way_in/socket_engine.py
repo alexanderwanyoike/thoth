@@ -5,6 +5,7 @@ from typing import cast
 from thoth.way_in.engine_state import EngineState
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import RpcClient
+from thoth.way_in.rpc_message import VERSION_MISMATCH
 from thoth.way_in.socket_area import SocketArea
 
 RETRY_SECONDS = 1
@@ -24,6 +25,7 @@ class SocketEngine(SocketArea):
         self._reconnect = reconnect
         self._on_ready = on_ready
         self._stop = Event()
+        self._reported_change = Event()
         self._state = EngineState(
             False, "Connecting to Thoth", None, starting=True, service_reached=False
         )
@@ -42,10 +44,12 @@ class SocketEngine(SocketArea):
     def _until_lost(self) -> str:
         try:
             self._connect()
-            if not self._stop.is_set():
-                self._rpc.wait_lost()
+            while not self._stop.is_set() and not self._rpc.wait_lost(0.25):
+                if self._reported_change.is_set():
+                    self._reported_change.clear()
+                    self._sync()
         except RemoteError as error:
-            if error.code == -32001:
+            if error.code == VERSION_MISMATCH:
                 return "Osiris is restarting"
         except OSError:
             pass
@@ -55,9 +59,19 @@ class SocketEngine(SocketArea):
 
     def _connect(self) -> None:
         self._rpc.start()
+        self._sync()
+
+    def _sync(self) -> None:
+        state = cast(EngineState, self._call("engine.state", timeout=2))
         if self._reconnect:
             self._on_ready()
-        self._report(cast(EngineState, self._call("engine.state")))
+        self._report(state)
+
+    def received(self, state: EngineState) -> None:
+        if self._reconnect:
+            self._reported_change.set()
+        else:
+            self.changed(state)
 
     def _report(self, state: EngineState) -> None:
         self._deliver(lambda: self.changed(state))

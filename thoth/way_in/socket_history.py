@@ -69,20 +69,26 @@ class SocketHistory(SocketArea):
 
     def _send_presence(self) -> bool:
         try:
-            return cast(bool, self._call("screen.show", *self._shown, timeout=2))
+            return self._presence_call()
         except OSError:
             return False
 
+    def _presence_call(self) -> bool:
+        return cast(bool, self._call("screen.show", *self._shown, timeout=2))
+
     def resync(self) -> None:
-        self.live()
+        self._live_read()
         with self._presence:
-            self._send_presence()
+            self._presence_call()
 
     def live(self) -> dict[str, Conversation]:
         try:
-            talks = cast(dict[str, Conversation], self._call("screen.live", timeout=2))
+            return self._live_read()
         except OSError:
             return self._view.all()
+
+    def _live_read(self) -> dict[str, Conversation]:
+        talks = cast(dict[str, Conversation], self._call("screen.live", timeout=2))
         return {session: self._view.keep(talk) for session, talk in talks.items()}
 
     def unread(self) -> frozenset[str]:

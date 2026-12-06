@@ -1,7 +1,8 @@
 import json
 from dataclasses import dataclass
 
-VERSION = 1
+VERSION = 2
+VERSION_MISMATCH = -32001
 
 type RpcId = int | str | None
 type Message = dict[str, object]

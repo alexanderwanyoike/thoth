@@ -42,7 +42,7 @@ class SocketEvents:
                     cast(ProgramChange, decode_value(params["value"]))
                 )
             case "EngineChanged":
-                self._engine.changed(cast(EngineState, decode_value(params["value"])))
+                self._engine.received(cast(EngineState, decode_value(params["value"])))
 
     def _changed(self, params: Message) -> None:
         change, _sequence = decode_change(cast(ChangeForm, params["change"]))

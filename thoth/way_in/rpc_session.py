@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from thoth.way_in.rpc_message import (
     VERSION,
+    VERSION_MISMATCH,
     Message,
     Request,
     RpcFailure,
@@ -34,7 +35,7 @@ class RpcSession:
     def _hello(self, request: Request) -> object:
         version = request.params.get("version")
         if type(version) is not int or version != VERSION:
-            return RpcFailure(-32001, "Protocol version mismatch")
+            return RpcFailure(VERSION_MISMATCH, "Protocol version mismatch")
         self.ready = True
         return {"type": "hello", "version": VERSION, "on_box": True}
 

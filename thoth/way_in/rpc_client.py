@@ -54,8 +54,8 @@ class RpcClient:
             self.close()
             raise
 
-    def wait_lost(self) -> None:
-        self._closed.wait()
+    def wait_lost(self, timeout: float | None = None) -> bool:
+        return self._closed.wait(timeout)
 
     def call(
         self, method: str, params: Message, *, timeout: float = CALL_TIMEOUT
