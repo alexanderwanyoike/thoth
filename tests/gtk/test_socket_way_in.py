@@ -6,8 +6,8 @@ from tests.gtk.test_socket_transport import pump_until
 from tests.test_harness import harness
 from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import Action, FormAsked, FormField, Reply, Text, ToolRequested
+from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.permissions import Answer, Asking
-from thoth.ui.main_loop import MainLoopReports, on_main_loop
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer

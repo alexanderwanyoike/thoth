@@ -3,7 +3,7 @@ from threading import get_ident
 
 from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import Conversation
-from thoth.ui.main_loop import on_main_loop
+from thoth.glib_loop import on_main_loop
 from thoth.way_in.conversations_view import ConversationsView
 
 

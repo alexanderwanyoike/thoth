@@ -84,6 +84,8 @@ allowed_importers =
     # binding is Gio; it draws nothing.
     thoth.permissions.adapters.dbus_admin
     thoth.bootstrap.admin_object
+    thoth.background
+    thoth.glib_loop
     # GLib file descriptor sources for the local sockets. No GTK.
     thoth.way_in.socket_server
     thoth.way_in.socket_peer

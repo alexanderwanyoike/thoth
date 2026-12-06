@@ -26,6 +26,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from thoth.background import off_main_loop
 from thoth.conversations import AskingChange, Conversation, Opened
 from thoth.engine import ModelRef
 from thoth.permissions import (
@@ -37,7 +38,6 @@ from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
-from thoth.ui.background import off_main_loop
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide

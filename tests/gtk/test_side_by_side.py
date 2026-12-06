@@ -42,6 +42,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, Event, Finished, PastTurn, Text
+from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
@@ -75,7 +76,6 @@ from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
-from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.model_choices import ModelChoices
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers

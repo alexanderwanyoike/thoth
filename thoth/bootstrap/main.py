@@ -22,6 +22,7 @@ from osiris.records.tools import RECORD_FILE, ToolRecord
 from osiris.themes.terminal import palette
 
 from thoth.accounts import ModelSelection
+from thoth.background import off_main_loop
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
@@ -56,6 +57,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef
+from thoth.glib_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
@@ -84,12 +86,10 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui.app import Application
-from thoth.ui.background import off_main_loop
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
-from thoth.ui.main_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.way_in.admin_ingress import AdminIngress

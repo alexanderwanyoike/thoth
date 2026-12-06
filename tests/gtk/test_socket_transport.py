@@ -258,7 +258,7 @@ def test_a_slow_call_does_not_block_another_socket_hello(tmp_path) -> None:
         entered.set()
         release.wait(timeout=1)
         completed.set()
-        return None
+        return
 
     path = tmp_path / "box.sock"
     server = SocketServer(path, os.getuid(), slow)

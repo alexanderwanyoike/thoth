@@ -15,6 +15,7 @@ from osiris.platform.processes import FakeProcesses, Process
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.conversations import Conversation, LiveConversations
 from thoth.engine import Finished
+from thoth.glib_loop import MainLoopReports
 from thoth.permissions import (
     EXPIRED,
     EXPIRED_REASON,
@@ -24,7 +25,6 @@ from thoth.permissions import (
 )
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
 

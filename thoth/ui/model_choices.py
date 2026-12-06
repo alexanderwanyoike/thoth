@@ -1,8 +1,8 @@
 from collections import deque
 from collections.abc import Callable
 
+from thoth.background import Background
 from thoth.engine import ModelRef
-from thoth.ui.background import Background
 from thoth.way_in import AccountsClient
 
 

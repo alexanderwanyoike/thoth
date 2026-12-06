@@ -46,6 +46,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
+from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -78,7 +79,6 @@ from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
-from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in import EngineState, WorkspaceLocation
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient

@@ -19,6 +19,7 @@ from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import Connector, State
 from thoth.conversations import Conversation, HistoryRead, PanelRead
 from thoth.engine import PastTurn
+from thoth.glib_loop import on_main_loop
 from thoth.programs import (
     BackOutcome,
     ChangesRead,
@@ -32,7 +33,6 @@ from thoth.saved_rules import SavedRule
 from thoth.settings import Models
 from thoth.skill_rules import SkillInfo
 from thoth.status import Status
-from thoth.ui.main_loop import on_main_loop
 from thoth.way_in.engine_state import EngineState
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
