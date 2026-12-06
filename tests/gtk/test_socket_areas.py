@@ -229,3 +229,45 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
     finally:
         client.close()
         server.close()
+
+
+def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) -> None:
+    from threading import get_ident
+
+    service, _calls = fake_service()
+    owner = get_ident()
+    seen = []
+    original_show = service.screen.show
+    original_read = service.conversation
+
+    def show(*args, **kwargs):
+        seen.append(get_ident())
+        return original_show(*args, **kwargs)
+
+    def read(*args):
+        seen.append(get_ident())
+        return original_read(*args)
+
+    service.screen.show = show
+    service.conversation = read
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, os.getuid(), dispatch.call)
+    client = SocketClient(path, on_main_loop)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            opened = worker.submit(client.engine.start)
+            assert pump_until(opened.done)
+            opened.result()
+            shown = worker.submit(client.screen.show, "ses_1", visible=True)
+            assert pump_until(shown.done)
+            assert shown.result()
+            read = worker.submit(client.conversation, "ses_1")
+            assert pump_until(read.done)
+            assert read.result().session == "ses_1"
+            assert seen == [owner, owner]
+    finally:
+        client.close()
+        server.close()
