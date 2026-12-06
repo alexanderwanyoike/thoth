@@ -1387,7 +1387,6 @@ def test_restore_running_does_not_return_sessions_that_the_engine_no_longer_runs
     assert subject.restore_running() == frozenset()
 
 
-
 def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
     subject, engine, _ = harness()
     subject.ask(None, "hello")

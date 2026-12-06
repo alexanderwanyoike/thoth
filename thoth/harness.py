@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -97,6 +97,7 @@ class Harness:
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
         self._seen_requests: dict[str, set[tuple[str, str]]] = {}
+        self._failed_replies: dict[str, set[str]] = {}
         self._request_lock = threading.Lock()
 
     def ask(
@@ -210,6 +211,7 @@ class Harness:
             self._waiting.clear()
             with self._request_lock:
                 self._seen_requests.clear()
+                self._failed_replies.clear()
             self._cutting_in.clear()
             self._last_command.clear()
             self._restart_when_idle = False
@@ -311,8 +313,11 @@ class Harness:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
         # The logged Engine records a refused reply (Thoth ADR 0006).
-        with suppress(HttpError):
+        try:
             self._engine.reply(session, request, answer, message)
+        except HttpError:
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(request)
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -394,6 +399,7 @@ class Harness:
             return
         with self._request_lock:
             self._seen_requests.pop(event.session, None)
+            self._failed_replies.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
         cut_in = event.session in self._cutting_in
@@ -403,6 +409,18 @@ class Harness:
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
+
+    def restore_waiting(self, event: Event) -> Event | Decision | None:
+        if isinstance(event, ToolRequested):
+            # A failed reply is not evidence that the Engine consumed the request.
+            with self._request_lock:
+                failed = self._failed_replies.get(event.session, set())
+                if event.request in failed:
+                    failed.discard(event.request)
+                    self._seen_requests.get(event.session, set()).discard(
+                        ("approval", event.request)
+                    )
+        return self.handle(event)
 
     def handle(self, event: Event) -> Event | Decision | None:
         """Apply policy to what the Engine reports; the event is passed on.

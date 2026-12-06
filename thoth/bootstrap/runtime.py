@@ -257,7 +257,9 @@ def build_runtime(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
     hearing = Hearing(the_harness, events.changes)
-    restore_waiting = RestoreWaiting(lambda: access.current.engine, hearing.heard)
+    restore_waiting = RestoreWaiting(
+        lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
+    )
 
     def card_report(change: Change) -> None:
         on_main_loop(lambda: events.changes.deliver(change))
