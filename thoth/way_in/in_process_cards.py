@@ -53,7 +53,6 @@ class InProcessCards:
     def restore_waiting(self, session: str) -> None:
         self._restore(session)
 
-
     def ended(self, change: Change) -> None:
         if isinstance(change, Finished | Stopped | Failed):
             self.answer_admin(change.session, None)

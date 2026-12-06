@@ -1,6 +1,12 @@
 from typing import Literal
 
-from thoth.conversations import AnswerRecorded, Change
+from thoth.conversations import (
+    AdminClosed,
+    AdminOpened,
+    AnswerRecorded,
+    Change,
+    FormResolved,
+)
 from thoth.engine import (
     Answered,
     Delivered,
@@ -12,14 +18,13 @@ from thoth.engine import (
 )
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.way_in.answer_event import AnswerEventForm, decode_answer, encode_answer
-from thoth.way_in.approval import ApprovalForm, decode_approval, encode_approval
+from thoth.way_in.card_event import CardEventForm, decode_card_event, encode_card_event
 from thoth.way_in.decision_event import (
     DecisionEventForm,
     decode_decision,
     encode_decision,
 )
 from thoth.way_in.ending_event import EndingEventForm, decode_ending, encode_ending
-from thoth.way_in.form import CardForm, decode_form, encode_form
 from thoth.way_in.tool_event import ToolEventForm, decode_tool, encode_tool
 from thoth.way_in.typed_form import TypedForm
 
@@ -28,8 +33,7 @@ type EventForm = (
     | DecisionEventForm
     | AnswerEventForm
     | EndingEventForm
-    | ApprovalForm
-    | CardForm
+    | CardEventForm
 )
 
 
@@ -39,10 +43,10 @@ class ChangeForm(TypedForm[Literal["change"]]):
 
 
 def _event(change: Change) -> EventForm:
-    if isinstance(change, Asking):
-        return encode_approval(change)
-    if isinstance(change, FormAsked):
-        return encode_form(change)
+    if isinstance(
+        change, Asking | FormAsked | AdminOpened | AdminClosed | FormResolved
+    ):
+        return encode_card_event(change)
     if isinstance(change, ToolCalled | ToolFinished | ToolRequested):
         return encode_tool(change)
     if isinstance(change, Allowed | Refused):
@@ -57,10 +61,14 @@ def encode_change(change: Change, sequence: int) -> ChangeForm:
 
 
 def _read_event(form: EventForm) -> Change:
-    if form["type"] == "approval":
-        return decode_approval(form)
-    if form["type"] == "form":
-        return decode_form(form)
+    if form["type"] in (
+        "approval",
+        "form",
+        "admin_opened",
+        "admin_closed",
+        "form_resolved",
+    ):
+        return decode_card_event(form)
     if form["type"] in ("tool_called", "tool_finished", "tool_requested"):
         return decode_tool(form)
     if form["type"] in ("allowed", "refused"):
