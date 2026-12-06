@@ -33,3 +33,6 @@ class InProcessPrograms:
 
     def launched(self, name: str, problem: str | None) -> None:
         self._programs.launched(name, problem)
+
+    def install(self, name: str) -> None:
+        self._programs.install(name)
