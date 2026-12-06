@@ -1,7 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from thoth.programs import ChangesRead, PreparedProgram, ProgramState
+from thoth.programs import ChangesRead, PreparedProgram, ProgramChange, ProgramState
 from thoth.way_in.in_process_programs import InProcessPrograms
 
 
@@ -118,3 +118,15 @@ def test_client_read() -> None:
     client = InProcessPrograms(jobs, changes, SimpleNamespace())
     assert client.read([("timer", "abc")]) == expected
     assert calls == [([("timer", "abc")],)]
+
+
+def test_program_changes_reach_the_client_subscriber() -> None:
+    subscribers = []
+    reports = SimpleNamespace(subscribe=lambda *jobs: subscribers.extend(jobs))
+    received = []
+    client = InProcessPrograms(SimpleNamespace(), SimpleNamespace(), reports)
+    client.subscribe(received.append)
+    event = ProgramChange("timer", ProgramState(busy="Building…"))
+    for subscriber in subscribers:
+        subscriber(event)
+    assert received == [event]
