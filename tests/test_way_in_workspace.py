@@ -52,3 +52,40 @@ def test_panel_reads_branch_connectors_and_context_from_the_service() -> None:
         context,
         1000,
     )
+
+
+def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> None:
+    from thoth.conversations import Conversation, LiveConversations
+    from thoth.log import Change
+    from thoth.programs import Installed, Program
+
+    def program(name: str) -> Program:
+        return Program(
+            name, name, "", None, "", (), HOME / "Code" / name, Installed.NOT_INSTALLED
+        )
+
+    timer, prior, newer = (program(name) for name in ("timer", "prior", "newer"))
+    live = LiveConversations()
+    conversation = Conversation()
+    conversation.asked("change things").changes = [
+        Change("Change newer", None, "newer"),
+        Change("Change prior", None, "prior"),
+    ]
+    live.keep("ses_1", conversation)
+    catalog = SimpleNamespace(
+        programs=lambda: [newer, timer, prior], files=lambda name: [Path(name + ".txt")]
+    )
+    client = InProcessWorkspace(
+        SimpleNamespace(
+            home=HOME,
+            folder=lambda _: PROJECT,
+            live=live,
+            catalog=lambda: catalog,
+            worked=lambda _: ["prior", "timer", "missing"],
+        )
+    )
+    assert client.canvas("ses_1", None) == [
+        (timer, [Path("timer.txt")]),
+        (prior, [Path("prior.txt")]),
+        (newer, [Path("newer.txt")]),
+    ]
