@@ -67,5 +67,9 @@ class HistoryDetails:
                 self._log.proposals_by_question(session),
             )
 
+    def unqueued(self, session: str, message: str) -> None:
+        if (talk := self._live.get(session)) is not None:
+            talk.unqueued(message)
+
     def forget(self, session: str) -> None:
         self._live.forget(session)
