@@ -18,6 +18,7 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
             SignIn("p", "attempt", "https://example.test", "", False),
         ),
         ("sign_in_state", "accounts", ("p", "attempt"), SignInState("pending", "")),
+        ("finish_sign_in", "accounts", ("p", "attempt", "code"), None),
     ],
 )
 def test_account_client_routes_each_call(method, target, args, expected) -> None:
