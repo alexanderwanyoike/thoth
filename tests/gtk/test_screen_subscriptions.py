@@ -115,3 +115,65 @@ def reconnect_and_leave(rpc, second, server, reports, observations):
     second.close()
     assert pump_until(lambda: not presence.looking("ses_1"))
     assert events(2, "Changed") == []
+
+
+def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
+    from thoth.glib_loop import call_on_main_loop
+    from thoth.programs import BackOutcome, WentBack
+
+    service, _ = fake_service()
+    talk = service.conversation("ses_1")
+    talk.queued("msg", "waiting")
+
+    def take_back(session, message):
+        call_on_main_loop(lambda: talk.unqueued(message))
+
+    def go_back(*_):
+        call_on_main_loop(lambda: talk.turns.clear())
+        return WentBack(BackOutcome.WENT_BACK, [])
+
+    service.take_back, service.go_back = take_back, go_back
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+    )
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
+    inboxes = [[], []]
+    clients = [
+        RpcClient(path, lambda name, data, inbox=inbox: inbox.append((name, data)))
+        for inbox in inboxes
+    ]
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def rpc(work, *args):
+                future = worker.submit(work, *args)
+                assert pump_until(future.done)
+                return future.result()
+
+            for client in clients:
+                rpc(client.start)
+                rpc(client.call, "screen.show", arguments("ses_1", True))
+            rpc(clients[0].call, "conversation.take_back", arguments("ses_1", "msg"))
+            assert pump_until(lambda: len(inboxes[0]) >= 2 and len(inboxes[1]) >= 2)
+            assert snapshots(inboxes[1])[-1]["waiting"] == []
+            assert snapshots(inboxes[1])[-1]["sequence"] == 1
+            rpc(clients[0].call, "conversation.go_back", arguments("ses_1", "msg", 1))
+            assert pump_until(lambda: len(snapshots(inboxes[1])) == 3)
+            assert snapshots(inboxes[1])[-1]["turns"] == []
+            assert snapshots(inboxes[1])[-1]["sequence"] == 2
+    finally:
+        for client in clients:
+            client.close()
+        server.close()
+
+
+def snapshots(inbox):
+    return [data["snapshot"] for name, data in inbox if name == "Snapshot"]
