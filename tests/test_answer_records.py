@@ -93,6 +93,7 @@ def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
     assert events == [
         ("credit", "ses_1"),
         ("read", "ses_1", conversation),
+        AnswerRecorded("ses_1"),
         ("move", "ses_1", Path("/home/tester/Code/timer")),
         AnswerRecorded("ses_1"),
     ]

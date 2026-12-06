@@ -239,8 +239,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         asking_reports=asking_reports,
     )
-    application = Application(connection, given)
-    return application
+    return Application(connection, given)
 
 
 def main() -> int:

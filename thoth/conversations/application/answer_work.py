@@ -41,10 +41,11 @@ class AnswerWork:
     def _recorded(self, session: str, conversation: Conversation, ended: Turn) -> None:
         if self._live.get(session) is conversation and conversation.turns[-1] is ended:
             folder = self._records.read(session, conversation)
+            self._reports.report(AnswerRecorded(session))
             if folder is not None:
                 self._run(
                     lambda: self._records.move(session, folder),
                     lambda _: self._reports.report(AnswerRecorded(session)),
                 )
-                return
+            return
         self._reports.report(AnswerRecorded(session))
