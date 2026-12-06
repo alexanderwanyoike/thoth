@@ -72,8 +72,6 @@ def ask_harness(request: AdminRequest, prompt: str) -> HarnessAnswer:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         reply = bus.call_sync(
             BUS_NAME,
-    EXPIRED,
-    EXPIRED_REASON,
             OBJECT_PATH,
             INTERFACE,
             "Ask",
