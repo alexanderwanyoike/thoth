@@ -60,7 +60,7 @@ class ServiceQuestions:
     def _conversation(self, session: str | None, folder: Path | None) -> Conversation:
         if session is None:
             return Conversation(folder=folder)
-        talk = self._client.conversation(session)
+        talk = call_on_main_loop(lambda: self._client.conversation(session))
         if talk is None:
             talk = self._client.open_past(session)
         return talk

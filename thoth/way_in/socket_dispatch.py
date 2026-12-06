@@ -1,5 +1,7 @@
 from collections.abc import Callable
+from dataclasses import replace
 
+from thoth.glib_loop import call_on_main_loop
 from thoth.way_in.area_routes import (
     accounts_routes,
     auto_mode_routes,
@@ -17,13 +19,28 @@ from thoth.way_in.service_cards import ServiceCards
 from thoth.way_in.service_questions import ServiceQuestions
 from thoth.way_in.service_reports import ServiceReports
 
+OWNER_CALLS = frozenset(
+    {
+        "history.conversation",
+        "history.statuses",
+        "screen.show",
+        "screen.live",
+        "screen.unread",
+        "engine.state",
+        "programs.state",
+        "programs.any_busy",
+        "accounts.settings",
+        "workspace.location",
+    }
+)
+
 
 class SocketDispatch:
     def __init__(self, client: Client, emit: Callable[[str, Message], None]) -> None:
         questions = ServiceQuestions(client, emit)
         cards = ServiceCards(client)
         reports = ServiceReports(client, emit)
-        self._routes = (
+        routes = (
             core_routes(client, questions, cards)
             | accounts_routes(client)
             | auto_mode_routes(client)
@@ -34,6 +51,12 @@ class SocketDispatch:
             | skills_routes(client)
             | workspace_routes(client)
         )
+        self._routes = {
+            method: replace(
+                route, on_main=call_on_main_loop, owner=method in OWNER_CALLS
+            )
+            for method, route in routes.items()
+        }
         client.subscribe_asking(questions.changed)
         client.subscribe_changes(reports.changed)
         client.programs.subscribe(reports.program)

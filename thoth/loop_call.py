@@ -1,5 +1,14 @@
 from collections.abc import Callable
 from concurrent.futures import Future
+from typing import Protocol
+
+
+class LoopCall(Protocol):
+    def __call__[T](self, work: Callable[[], T]) -> T: ...
+
+
+def direct[T](work: Callable[[], T]) -> T:
+    return work()
 
 
 def call_on_loop[T](
