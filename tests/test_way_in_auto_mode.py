@@ -30,3 +30,14 @@ def test_freeing_waiting_cards_reports_the_decisions_from_the_service() -> None:
     )
     client.free()
     assert received == [decision]
+
+
+def test_restarting_the_tools_goes_through_the_client() -> None:
+    calls = []
+    client = InProcessAutoMode(
+        SimpleNamespace(),
+        SimpleNamespace(restart=lambda: calls.append(True)),
+        lambda _: None,
+    )
+    client.restart()
+    assert calls == [True]
