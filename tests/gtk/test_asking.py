@@ -67,7 +67,7 @@ def test_questions_waiting_for_the_first_id_go_to_that_conversation_in_order() -
         work.pop(0)()
 
     assert engine.sent == [("ses_1", text) for text in ("first", "second", "third")]
-    assert engine.cut == []
+    assert engine.cut == ["ses_1"]
     assert stand_in.session == "ses_1"
 
 
