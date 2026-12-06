@@ -33,9 +33,12 @@ class SocketAsking(SocketArea):
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
     ) -> None:
+        position = next(
+            (at for at, each in enumerate(conversation.turns) if each is turn), None
+        )
         self._send(
             "conversation.ask",
-            PendingQuestion(conversation, turn),
+            PendingQuestion(conversation, turn, position),
             conversation.session,
             conversation.folder,
             turn.question,
@@ -97,12 +100,14 @@ class SocketAsking(SocketArea):
             case "sent" if turn is not None and isinstance(
                 message := report.get("message"), str
             ):
-                turn.message = message
+                for each in pending.turns():
+                    each.message = message
                 return Sent(turn, message)
             case "not_sent" if turn is not None and isinstance(
                 error := report.get("error"), str
             ):
-                turn.not_sent(error)
+                for each in pending.turns():
+                    each.not_sent(error)
                 return NotSent(turn, error)
             case "queued" if isinstance(
                 message := report.get("message"), str
