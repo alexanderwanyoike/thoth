@@ -30,3 +30,6 @@ class InProcessPrograms:
 
     def any_busy(self) -> bool:
         return self._programs.any_busy()
+
+    def launched(self, name: str, problem: str | None) -> None:
+        self._programs.launched(name, problem)
