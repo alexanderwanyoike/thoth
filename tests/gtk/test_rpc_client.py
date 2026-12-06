@@ -1,0 +1,57 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+from tests.gtk.test_socket_transport import pump_until
+from thoth.way_in.rpc_client import RpcClient
+from thoth.way_in.rpc_message import RpcFailure
+from thoth.way_in.socket_server import SocketServer
+
+
+def test_the_rpc_client_matches_replies_and_receives_notifications(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    calls, notifications = [], []
+
+    def dispatch(method, params):
+        calls.append((method, params))
+        return {"type": "echo", "text": params["text"]}
+
+    server = SocketServer(path, os.getuid(), dispatch)
+    rpc = RpcClient(path, lambda method, params: notifications.append((method, params)))
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            opened = worker.submit(rpc.start)
+            assert pump_until(opened.done)
+            opened.result()
+            reply = worker.submit(rpc.call, "Echo", {"text": "hello"})
+            assert pump_until(reply.done)
+            assert reply.result() == {"type": "echo", "text": "hello"}
+            assert calls == [("Echo", {"text": "hello"})]
+            server.notify("Changed", {"sequence": 7})
+            assert pump_until(lambda: bool(notifications))
+            assert notifications == [("Changed", {"sequence": 7})]
+    finally:
+        rpc.close()
+        server.close()
+
+
+def test_the_rpc_client_reports_the_remote_error(tmp_path) -> None:
+    import pytest
+
+    from thoth.way_in.rpc_client import RemoteError
+
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: RpcFailure(-32601, "Unknown"))
+    rpc = RpcClient(path, lambda *_: None)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            opened = worker.submit(rpc.start)
+            assert pump_until(opened.done)
+            opened.result()
+            failed = worker.submit(rpc.call, "Missing", {})
+            assert pump_until(failed.done)
+            with pytest.raises(RemoteError, match="Unknown") as failure:
+                failed.result()
+            assert failure.value.code == -32601
+    finally:
+        rpc.close()
+        server.close()
