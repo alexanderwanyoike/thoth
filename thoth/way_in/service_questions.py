@@ -76,6 +76,8 @@ class ServiceQuestions:
     def _prepare(self, talk: Conversation, text: str, token: Origin) -> Turn:
         if token in self._pending:
             raise ValueError("Duplicate request token")
+        if talk.busy:
+            raise ValueError("Conversation is already working")
         turn = talk.asked(text)
         self._remember(token, PendingQuestion(talk, turn))
         if talk.session is not None:
