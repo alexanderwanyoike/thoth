@@ -53,3 +53,6 @@ class InProcessWorkspace:
 
     def programs(self) -> list[Program]:
         return self._parts.catalog().programs()
+
+    def files(self, name: str) -> list[Path]:
+        return self._parts.catalog().files(name)
