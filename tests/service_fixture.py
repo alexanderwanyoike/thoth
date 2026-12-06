@@ -75,7 +75,7 @@ def main():
     fallback.daemon = True
     fallback.start()
     try:
-        run_service(
+        exit_code = run_service(
             runtime.client,
             root / "box.sock",
             os.getuid(),
@@ -84,6 +84,7 @@ def main():
         )
     finally:
         fallback.cancel()
+    assert exit_code == os.EX_TEMPFAIL
     assert not any(
         name.startswith(
             ("gi.repository.Gtk", "gi.repository.Gdk", "gi.repository.Adw", "thoth.ui")
