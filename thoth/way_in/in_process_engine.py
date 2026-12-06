@@ -17,3 +17,13 @@ class InProcessEngine:
 
     def subscribe(self, *subscribers: Callable[[EngineState], None]) -> None:
         self._reports.subscribe(*subscribers)
+
+    def connected(self, pid: int | None) -> None:
+        self._set(EngineState(True, "", pid))
+
+    def unreachable(self, message: str) -> None:
+        self._set(EngineState(False, message, None))
+
+    def _set(self, state: EngineState) -> None:
+        self._state = state
+        self._report(state)
