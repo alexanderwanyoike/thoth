@@ -14,7 +14,8 @@ def test_asking_outcome_updates_the_current_turn_after_a_streamed_snapshot(
 ) -> None:
     tokens = []
 
-    def call(_method, params):
+    def call(_method, params, *, timeout):
+        assert timeout > 0
         tokens.append(decode_arguments(params)[-1])
 
     view = ConversationsView(lambda work: work())

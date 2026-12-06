@@ -1,4 +1,3 @@
-
 from thoth.way_in.socket_area import SocketArea
 
 

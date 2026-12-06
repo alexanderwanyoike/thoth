@@ -96,23 +96,22 @@ def test_the_rpc_client_wakes_a_pending_call_when_the_socket_closes(tmp_path) ->
 
 def test_a_stalled_peer_cannot_block_a_client_write_past_its_deadline(
     tmp_path,
-    monkeypatch,
 ) -> None:
     import socket
     from threading import Timer
 
     import pytest
 
-    monkeypatch.setattr("thoth.way_in.rpc_client.CALL_TIMEOUT", 0.05)
     outgoing, stalled = socket.socketpair()
     outgoing.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
     rpc = RpcClient(tmp_path / "box.sock", lambda *_: None)
     rpc._socket = outgoing
+    rpc._ready = True
     stop = Timer(0.5, stalled.close)
     stop.start()
     try:
         with pytest.raises(TimeoutError):
-            rpc.call("List", {"text": "a" * 200_000})
+            rpc.call("List", {"text": "a" * 200_000}, timeout=0.05)
         assert rpc._socket is None
     finally:
         stop.cancel()
