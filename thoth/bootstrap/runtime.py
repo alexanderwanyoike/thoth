@@ -25,7 +25,6 @@ from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime_parts import Runtime
 from thoth.bootstrap.runtime_reports import RuntimeReports
-from thoth.bootstrap.runtime_work import RuntimeWork
 from thoth.bootstrap.service_events import EngineServiceEvents
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
@@ -59,6 +58,7 @@ from thoth.engine import Engine, ModelRef, Stopped
 from thoth.glib_loop import call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
+from thoth.loop_work import LoopWork
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
@@ -218,7 +218,7 @@ def build_runtime(
     engine_client = InProcessEngine(events.engine, events.engine.report, listen)
     live = LiveConversations()
 
-    work = RuntimeWork(lambda error: report_work_failure(engine_client, error))
+    work = LoopWork(lambda error: report_work_failure(engine_client, error))
     answer_work = AnswerWork(
         live,
         AnswerRecords(log, lambda: catalog, the_harness, home),

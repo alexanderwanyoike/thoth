@@ -185,14 +185,14 @@ def test_upgrade_waits_for_answer_finalization(tmp_path):
     from types import SimpleNamespace
 
     from tests.gtk.test_socket_areas import fake_service
-    from thoth.bootstrap.runtime_work import RuntimeWork
     from thoth.bootstrap.service import ServiceOptions, run_service
+    from thoth.loop_work import LoopWork
 
     client, _ = fake_service()
     client.engine.start = lambda: None
     client.screen.live = dict
     client.programs.any_busy = lambda: False
-    work = RuntimeWork(lambda _: None)
+    work = LoopWork(lambda _: None)
     release = Event()
     ended = []
     busy_checks = []
