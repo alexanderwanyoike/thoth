@@ -25,7 +25,7 @@ at a time, and every PR that moves code updates the table below.
 | `log` | Not yet |
 | `engine` | Partly: Engines register by name in `bootstrap/engines.py`, and the composition root rents the one it names; Osiris's action names are its data (`Action`), and the opencode adapter translates its tool and permission names into them, so the Harness, the phrases, the step details and the Conversation see only Osiris's action names, though the step details, the Conversation, the Harness's sudo check, the task list and the window's page opening still read opencode's input keys, and the Conversation skips its `execute` tool by name; the opencode adapter is in `thoth/engine/adapters/opencode`, split by job: finding its service, reading its event stream, reading its messages, the Engine's calls, and the starting rules and the Reviewer it writes into opencode's own config; the Engine port and its events are still in `thoth/engine/__init__.py`, and the reader of opencode's config file is still `thoth/engine_config.py`, shared with the tools module's config adapter; it could go in the engine module's domain, but would bring an opencode path into the engine module's public API |
 | `ui` (the window) | Partly: the window is the `thoth.ui` package, the only one with GTK, and only the composition root imports it; it reads module data and its Way in Client, with an import contract for the module data; the Program card's, asking's, changes', the history's, the approval card's, the form card's, the admin card's, the proposal card's, the Skills tab's and the connectors page's presenters, and placement, are plain Python whose modules import no GTK, which a contract holds, though the package's `__init__` sets the GTK versions, so their tests run with the GTK tests; the Go back dialog only draws the view the changes presenter words, and the sidebar and the delete dialog only draw the history presenter's views; the Cinnamon extension's D-Bus calls are one adapter, which the composition root builds; the application (`thoth/ui/app.py`) mostly builds the window's jobs and hands them what they need: the cards, the Canvas and the Conversation panel, the past Conversations, the picker's offers, the Settings tabs' data, the Entry points, the Engine's events and the reactions to its changes, and the restart onto upgraded code are each an object that reads the application through a host protocol or is given callables; it keeps its selection, unnamed draft, footer, and other local view state; presence, unread and live Conversation reads use the client; the window is a socket-backed Screen and imports no Engine adapter or credential state; the service alone registers the admin object and expires requests; the other views and presenters are not split yet |
-| `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server; the shared runtime builder composes the Engine connection, the stand-in connection and the Harness for either entry point, on the stand-in Engine until the Engine connects; on each connect the Engine connection gives the Harness the new Engine, wrapped in the logged Engine, and reads the Engine's events through the same wrapper ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md), [Thoth ADR 0006](adr/0006-the-engine-connection-gives-the-harness-its-engine.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle and makes Osiris's light-or-dark follower from the factory the root gives it; WorkspaceReads in conversations reads the Program catalog and panel details; AnswerWork credits shell commits through the Programs history |
+| `bootstrap` (the composition root) | Done: it builds every adapter of the window, the askpass helper and the tool server; the service runtime builder composes the Engine connection, the stand-in connection and the Harness only in the service, on the stand-in Engine until the Engine connects; on each connect the Engine connection gives the Harness the new Engine, wrapped in the logged Engine, and reads the Engine's events through the same wrapper ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md), [Thoth ADR 0006](adr/0006-the-engine-connection-gives-the-harness-its-engine.md)). The window builds no adapter; it builds Look, which watches the Theme for its restyle and makes Osiris's light-or-dark follower from the factory the root gives it; WorkspaceReads in conversations reads the Program catalog and panel details; AnswerWork credits shell commits through the Programs history |
 | Thoth service | Partly: `thoth/bootstrap/service.py` runs the service and socket on a GLib loop without GTK, subscribes to the Engine event stream before restoring known Conversations and their running state, sets the agent environment before Engine startup, and exits with temporary-failure status when an upgrade is ready and no Conversation, Program or socket request is busy; the service command is installed; the service owns the admin D-Bus object and the public desktop actions, opens the Screen for an admin card and expires the card without a Screen; the service sends desktop notices through the public Gio application and a notice click activates open-conversation; the window now connects through the socket only; login startup and the installed activation entries are next |
 | `way_in` | Partly: plain JSON forms of Conversations, turns, steps, history entries, cards and changes, with sequence numbers on Conversation snapshots and changes; the remote admin card has only its message and minutes left; the client port and in-process adapter cover asking, history, Go back, card answers and restoration, Program work and changes, models, Providers and media settings, Skills, connectors, saved rules and Auto mode, workspace reads (location, panel, Canvas and Program catalog) from the WorkspaceReads use case, Engine state, Screen presence, live and unread Conversation reads and startup, and Conversation and Program reports, and the live Conversation store applies asking results even with no Screen; the box socket transport accepts only peers of the service user, mode 0600, parses JSON-RPC lines on the GLib main loop, checks Hello and protocol version, and sends notifications; the socket dispatch calls the same client methods; the socket Client implements the client port, keeps its local Conversation projection on the Screen loop, and correlates asking reports by a request token rather than Python object identity; reports carry sequence numbers and a Conversation snapshot until subscription ordering is added; the reconnecting Socket Client reports an unavailable service or a version mismatch, retains display reads while offline, refreshes its Conversation projection and re-reports presence on reconnect and after Engine recovery; failed synchronization retries the connection; Hello version 2 identifies the added service availability field; the window uses the reconnecting Socket Client; the service entry point serves the box socket |
 | Window as a Screen through the Way in | Partly: asks, queues, sends now, takes back, stops, goes back, loads history with statuses, opens Conversations with recorded changes, archives and deletes through the box socket Client; answers approval, form and admin cards and restores waiting cards through the client; receives Conversation, card lifecycle, Program status and asking reports through that client; uses it to try, install and fix Programs and read question changes, and starts prepared Programs locally; reads and changes accounts, models, media settings, Skills, connectors, saved rules and Auto mode through the client; reads the location, panel, Canvas and Engine state through the client; starts the connection, reports presence and reads live and unread Conversations through the client; the Screen imports only domain data and the Way in |
@@ -51,11 +51,11 @@ packages directly, past the core and its import rules.
 
 ![Thoth's target shape: the composition root, the window, eight modules, the Osiris package and what is outside](architecture/modules.svg)
 
-Thoth is a modular monolith, one package cut into modules by domain. It
-currently runs as one process when the window starts. The independent service can also run without a window. The target runs as two processes: the Thoth
-service owns the Conversations, Harness, permissions, Thoth log and Engine
-connection, and the GTK window is a Screen. The Way in connects them. Each module owns its data. Another module uses it only
-through the names its `__init__.py` exports.
+Thoth is one package cut into modules by domain, running in two processes.
+The Thoth service owns the Conversations, Harness, permissions, Thoth log
+and Engine connection. It runs without a window. The GTK window is a Screen
+that connects to it through the Way in. Each module owns its data. Another
+module uses it only through the names its `__init__.py` exports.
 
 | Module | What it owns |
 |---|---|
@@ -149,23 +149,24 @@ to look again.
   one. The Hearing use case takes each Engine event through the Harness and
   reports what the Harness makes of it, and ProgramJobs reports each change
   of a Program card's status.
-- Each job that reacts to a change is its own subscriber. In the window
+- Each job that reacts to a change is its own subscriber. In the service
   LiveConversations applies each Engine change to the Conversation it
   names. AnswerWork records commands and the ended answer, including Program
   changes, proposals and its Project, then reports AnswerRecorded.
   ConversationNotices decides unread and notices from ScreenPresence; DesktopNotices uses the existing Gio notification backend in the service.
-  EngineReactions handles drawing and the web page. A
+  In the Screen, EngineReactions handles drawing and the web page. A
   Conversation left off screen stays in the conversations module.
 - A GLib adapter passes each report to the owner loop. Engine I/O and Hearing run on the Engine stream worker; the loop applies the reported changes. EngineServiceEvents reports connection state through the same GLib adapter.
-- The Way in will carry the reports as JSON-RPC 2.0 notifications, with one
-  JSON message per line. Calls get responses. Before the split, the window
-  uses an in-process client adapter of the same port. Asking, history and Go
-  back and card answers use that client now. The local admin helper enters through its existing D-Bus name and path. The headless service owns that name and the public desktop actions, and forwards desktop actions to the private Screen name. The window registers under the private Screen name; the final login setup installs its activation target. The public name and helper path do not change. Admin open and close reports go through the client; the service alone expires the card when it runs headless. Program work and question changes use the client too; the
-  Screen starts the prepared Program and reports the result. Other areas move
-  onto it in later cards. Model selection, Providers and media settings also
-  use the client. The Engine supplies no allowance; the Conversation carries
-  the tokens spent. Skills, connectors, saved rules and Auto mode also use
-  the client; their Engine ports stay at the connection.
+- The Way in carries reports as JSON-RPC 2.0 notifications, with one JSON
+  message per line. Calls get responses. The window uses a socket Client for
+  Conversation, card, Program, account, media, tool and workspace calls.
+  The local admin helper uses the existing public D-Bus name and path, owned
+  by the service. It forwards desktop actions to the private Screen name.
+  The final login setup installs its activation target. The service expires
+  admin cards. The Screen starts prepared Programs and opens local pages.
+  If the service is unavailable, the Screen retains its draft and last
+  display data, and the Client reconnects. The Engine connection stays in
+  the service.
 - The service uses a GLib main loop without GTK. Its `thoth.service` user
   unit runs `/usr/bin/thoth-service`. It accepts connections through
   `box.sock` and `remote.sock` under `$XDG_RUNTIME_DIR/osiris/harness/`, both
