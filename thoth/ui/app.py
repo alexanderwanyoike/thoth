@@ -329,9 +329,6 @@ class Application(Adw.Application):
     def open_past(self, session: str) -> None:
         self.history.open_past(session)
 
-    def restore_waiting(self, session: str) -> None:
-        self.history.restore_waiting(session)
-
     @property
     def skill_jobs(self) -> SkillsClient:
         return self.client.skills

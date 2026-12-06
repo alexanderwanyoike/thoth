@@ -1,5 +1,5 @@
 """The past Conversations the sidebar lists: loading them, opening one,
-archiving and deleting, and bringing back the cards one still waits on."""
+archiving and deleting."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -39,8 +39,6 @@ class HistoryHost(Protocol):
     def leave(self) -> bool: ...
 
     def load_history(self) -> None: ...
-
-    def restore_waiting(self, session: str) -> None: ...
 
     def update_panel(self) -> None: ...
 
@@ -116,13 +114,5 @@ class ConversationHistory:
             self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()
-            self._host.restore_waiting(session)
 
         self._host.background(lambda: self._client.open_past(session), opened)
-
-    def restore_waiting(self, session: str) -> None:
-        """Bring back the cards of requests and forms the Engine still waits
-        on, which a restart of the drawer lost while the Engine kept them."""
-        self._host.background(
-            lambda: self._client.cards.restore_waiting(session), lambda _: None
-        )

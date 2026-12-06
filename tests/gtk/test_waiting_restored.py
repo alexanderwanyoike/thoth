@@ -18,7 +18,7 @@ def test_a_request_still_waiting_comes_back_as_its_card() -> None:
     stand_in.requests = SimpleNamespace(
         waiting=lambda s: [ToolRequested(s, "per_1", Action.COMMAND, ("ls /etc",))]
     )
-    stand_in.restore_waiting(session)
+    stand_in.client.cards.restore_waiting(session)
     turn = conversation.turns[-1]
     assert turn.held is not None or turn.asking is not None
 
@@ -35,6 +35,7 @@ def test_a_form_still_open_comes_back_as_its_card_and_answers_the_engine() -> No
     )
     stand_in.requests = SimpleNamespace(waiting=lambda _session: [mood])
     stand_in.open_past("ses_9")
+    stand_in.client.cards.restore_waiting("ses_9")
     turn = stand_in.conversation.turns[-1]
     assert turn.form == mood
     card = stand_in.permission_cards.form_card(turn)
@@ -54,7 +55,7 @@ def test_what_the_engine_still_waits_on_is_heard_through_the_use_case() -> None:
     heard: list[object] = []
     stand_in.hearing = SimpleNamespace(heard=heard.append)
 
-    stand_in.restore_waiting(session)
+    stand_in.client.cards.restore_waiting(session)
 
     assert heard == [request]
 

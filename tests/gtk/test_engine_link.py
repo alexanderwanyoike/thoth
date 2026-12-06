@@ -591,7 +591,6 @@ def history_window(client: object) -> main.Application:
     app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
     app.update_canvas = lambda: None
-    app.restore_waiting = lambda _session: None
     return app
 
 
