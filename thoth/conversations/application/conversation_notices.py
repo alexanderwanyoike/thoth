@@ -3,7 +3,8 @@ from thoth.conversations.application.screen_presence import ScreenPresence
 from thoth.conversations.application.unread import Unread
 from thoth.conversations.domain import Change, notice_of
 from thoth.conversations.ports import Notices
-from thoth.engine import Failed, Finished, Stopped
+from thoth.engine import Failed, Finished, FormAsked, Stopped
+from thoth.permissions import Asking
 
 
 class ConversationNotices:
@@ -23,7 +24,11 @@ class ConversationNotices:
         conversation = self._live.get(change.session)
         if conversation is None:
             return
-        if isinstance(change, Finished | Stopped | Failed) and self._unread.ended(
-            change, looking=self._screens.looking(change.session)
+        looking = self._screens.looking(change.session)
+        if isinstance(change, Asking | FormAsked):
+            if not looking:
+                self._notices.send(change.session, notice_of(conversation))
+        elif isinstance(change, Finished | Stopped | Failed) and self._unread.ended(
+            change, looking=looking
         ):
             self._notices.send(change.session, notice_of(conversation))
