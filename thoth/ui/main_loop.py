@@ -2,6 +2,7 @@
 use cases' reports to GTK's main loop."""
 
 from collections.abc import Callable
+from threading import current_thread, main_thread
 
 from gi.repository import GLib
 
@@ -27,3 +28,10 @@ class MainLoopReports[Reported]:
     def _on_main_loop(self, change: Reported) -> bool:
         self.deliver(change)
         return False
+
+
+def on_main_loop(work: Callable[[], None]) -> None:
+    if current_thread() is main_thread():
+        work()
+    else:
+        GLib.idle_add(work)

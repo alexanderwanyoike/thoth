@@ -79,7 +79,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
-from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.main_loop import MainLoopReports, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 
@@ -201,6 +201,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
             ),
             lambda session: application.withdraw_notification(session),
         ),
+        on_main_loop,
     )
     reports.subscribe(notices.changed)
     processes = ProcFs()

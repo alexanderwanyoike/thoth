@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from threading import current_thread, main_thread
 
 from gi.repository import Gio, GLib
 
@@ -26,7 +25,4 @@ class WindowNotices:
         self._send(session, notification)
 
     def withdraw(self, session: str) -> None:
-        if current_thread() is main_thread():
-            self._withdraw(session)
-        else:
-            GLib.idle_add(self._withdraw, session)
+        self._withdraw(session)
