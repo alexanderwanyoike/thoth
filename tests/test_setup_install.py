@@ -56,6 +56,10 @@ def test_the_launcher_and_its_service_files_are_written_under_the_root(
     launcher = tmp_path / "usr/bin/osiris-harness"
     assert launcher.read_text() == setup.LAUNCHER
     assert launcher.stat().st_mode & 0o777 == 0o755
+    service_launcher = tmp_path / "usr/bin/thoth-service"
+    assert service_launcher.stat().st_mode & 0o777 == 0o755
+    assert "service.py" in service_launcher.read_text()
+    assert (tmp_path / "usr/share/osiris/harness/service.py").is_file()
     service = tmp_path / "usr/share/dbus-1/services/dev.osiris.Harness.service"
     assert service.read_text() == setup.SERVICE
     autostart = tmp_path / "etc/xdg/autostart/osiris-harness.desktop"
