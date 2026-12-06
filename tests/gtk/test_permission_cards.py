@@ -84,3 +84,29 @@ def test_no_form_asked_draws_an_empty_card() -> None:
     card = permission_cards.form_card(Turn("List /etc"))
     assert isinstance(card, Gtk.Box)
     assert card.get_first_child() is None
+
+
+def test_a_form_submission_that_loses_its_socket_keeps_its_answers():
+    from thoth.engine import FormAsked, FormField
+
+    from .conftest import find, now
+
+    form = FormAsked(
+        "ses_1", "form", (FormField("name", "Name", "Which?", custom=True),)
+    )
+
+    def refused(*_):
+        raise ConnectionError("Thoth is not reachable")
+
+    client = SimpleNamespace(answer_form=refused)
+    host = SimpleNamespace(background=now, load_history=lambda: None)
+    permission_cards = PermissionCards(client, host)
+    turn = Turn("Name", form=form)
+    card = permission_cards.form_card(turn)
+    entry = find(card, Gtk.Entry)
+    entry.set_text("My answer")
+    find(card, Gtk.Button, "Send").emit("clicked")
+    assert card.get_sensitive()
+    assert entry.get_text() == "My answer"
+    assert permission_cards.form_card(turn) is card
+    assert not permission_cards._sending_forms

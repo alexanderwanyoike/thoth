@@ -156,3 +156,50 @@ def test_auto_mode_does_not_send_while_the_service_is_absent():
     state = EngineState(True, "", 42)
     app.set_auto_mode(True)
     assert str(failures[0]) == "Lost during request"
+
+
+def test_cold_open_retries_when_service_reaches_the_screen_before_engine():
+    from thoth.ui.engine_events import EngineEvents
+    from thoth.way_in.engine_state import EngineState
+
+    calls = []
+    host = SimpleNamespace(
+        clear_problem=lambda: None,
+        refresh=lambda: None,
+        start_waiting=lambda: calls.append("open"),
+        refresh_offers=lambda: calls.append("offers"),
+        load_history=lambda: calls.append("history"),
+    )
+    EngineEvents(host).changed(
+        EngineState(False, "Engine unavailable", None, service_reached=True)
+    )
+    assert calls == ["open"]
+
+
+def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
+    waiting = []
+    host = SimpleNamespace(
+        background=lambda work, done: waiting.append((work, done)),
+        refresh=lambda: None,
+        service_reached=True,
+    )
+
+    def refused(*_):
+        raise ConnectionError("Service unavailable")
+
+    cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    try:
+        card = cards.card(request, session="ses_1")
+        find(card, Gtk.PasswordEntry).set_text("synthetic")
+        find(card, Gtk.Button, "Allow").emit("clicked")
+        assert not card.get_sensitive()
+        find(card, Gtk.Button, "Deny").emit("clicked")
+        assert len(waiting) == 1
+        assert not cards.card(replace(request), session="ses_1").get_sensitive()
+        work, done = waiting.pop()
+        done(work())
+        assert card.get_sensitive()
+        assert find(card, Gtk.PasswordEntry).get_text() == ""
+    finally:
+        cards.clear()

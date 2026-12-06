@@ -684,11 +684,20 @@ def test_the_window_sets_auto_mode_with_one_client_command() -> None:
 
     client = SimpleNamespace(set=lambda *, on: done.append(f"set {on}"))
     app = main.Application(given(connection=FakeConnection(), auto_mode_client=client))
-    app.background = lambda *_: pytest.fail("The service schedules Auto mode work")
+    pending = []
+    app.background = lambda work, finished: pending.append((work, finished))
     app.drawer = Redrawn()
 
     app.set_auto_mode(True)
+    app.set_auto_mode(False)
+    assert done == []
+    assert len(pending) == 1
+    work, finished = pending.pop(0)
+    finished(work())
     assert done == ["set True", "redrawn"]
+    work, finished = pending.pop(0)
+    finished(work())
+    assert done == ["set True", "redrawn", "set False", "redrawn"]
 
 
 def test_the_admin_cards_read_the_application_itself() -> None:
