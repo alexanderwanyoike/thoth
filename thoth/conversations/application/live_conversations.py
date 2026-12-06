@@ -28,28 +28,39 @@ class LiveConversations:
         conversation = self.get(change.session)
         if conversation is None or isinstance(change, AnswerRecorded):
             return
+        if isinstance(change, AdminOpened | AdminClosed):
+            self._admin_change(conversation, change)
+        elif isinstance(change, FormSubmitting | FormResolved):
+            self._form_change(conversation, change)
+        else:
+            conversation.apply(change)
+
+    @staticmethod
+    def _admin_change(
+        conversation: Conversation, change: AdminOpened | AdminClosed
+    ) -> None:
         if isinstance(change, AdminOpened):
             conversation.needs_password(change.request)
-        elif isinstance(change, AdminClosed):
-            if change.expired:
-                conversation.password_expired()
-            else:
-                conversation.password_answered()
-        elif isinstance(change, FormSubmitting):
+        elif change.expired:
+            conversation.password_expired()
+        else:
+            conversation.password_answered()
+
+    @staticmethod
+    def _form_change(
+        conversation: Conversation, change: FormSubmitting | FormResolved
+    ) -> None:
+        if isinstance(change, FormSubmitting):
             if (
                 conversation.turns
                 and (form := conversation.turns[-1].form) is not None
                 and form.form == change.form
             ):
                 conversation.form_answered()
-        elif isinstance(change, FormResolved):
-            if change.why is None:
-                if conversation.turns and conversation.turns[-1].form == change.form:
-                    conversation.form_answered()
-            else:
-                conversation.form_refused(change.form, change.why)
-        else:
-            conversation.apply(change)
+        elif change.why is not None:
+            conversation.form_refused(change.form, change.why)
+        elif conversation.turns and conversation.turns[-1].form == change.form:
+            conversation.form_answered()
 
     def opened(self, change: AskingChange) -> None:
         if isinstance(change, Opened):
