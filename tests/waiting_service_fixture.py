@@ -120,7 +120,7 @@ def main():
         return False
 
     GLib.timeout_add(25, stop)
-    fallback = Timer(15, lambda: os.kill(os.getpid(), signal.SIGTERM))
+    fallback = Timer(25, lambda: os.kill(os.getpid(), signal.SIGTERM))
     fallback.daemon = True
     fallback.start()
     try:

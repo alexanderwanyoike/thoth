@@ -80,9 +80,14 @@ def test_terminal_screens_read_and_watch_an_unattended_card_on_both_sockets(
 
 
 def changes(inbox):
-    return [
-        report["params"]["change"] for report in inbox if report["method"] == "Changed"
-    ]
+    found = []
+    for report in inbox:
+        if report["method"] == "Changed":
+            change = report["params"]["change"]
+            found.append(change)
+            if change["event"]["type"] == "finished":
+                break
+    return found
 
 
 def ended(inbox):

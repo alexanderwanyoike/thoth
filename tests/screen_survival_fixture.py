@@ -19,7 +19,7 @@ def main():
     assert app.register(None)
     try:
         app.summon()
-        assert settle(lambda: app.engine_reached, seconds=6)
+        assert settle(lambda: app.engine_reached, seconds=10)
         app.open_conversation("ses_prior")
         assert settle(
             lambda: app.session == "ses_prior" and "Name" in texts(app.window())

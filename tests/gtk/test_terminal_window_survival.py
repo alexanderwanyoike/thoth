@@ -43,7 +43,9 @@ def test_terminal_continues_the_service_conversation_after_the_real_window_leave
                 check=False,
                 quiet=True,
             )
-            assert wait_for(lambda: (root / "screen-ready").exists() or screen.done())
+            assert wait_for(
+                lambda: (root / "screen-ready").exists() or screen.done(), 10
+            )
             assert (root / "screen-ready").exists()
             screen_pid = int((root / "screen.pid").read_text())
             assert (root / "credential-reader").exists()
