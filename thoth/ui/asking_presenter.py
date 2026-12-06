@@ -71,6 +71,9 @@ class AskingPresenter:
             lambda: self._queued_work(conversation, text, references, now=now),
         )
 
+    def awaiting_id(self, conversation: Conversation) -> bool:
+        return conversation.session is None and self._sequence.waiting(conversation)
+
     def take_back(self, message: str) -> str:
         """Take a waiting message back; its text, or nothing if it has gone."""
         conversation = self._on_screen()

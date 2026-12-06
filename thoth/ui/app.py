@@ -339,6 +339,8 @@ class Application(Adw.Application):
         """Keep the Conversation on screen while Osiris still works on it;
         False while its first question is on the way, as it has no session
         to be kept by until the Engine opens one."""
+        if self.asking.awaiting_id(self.conversation):
+            return False
         if not self.conversation.busy:
             return True
         if self.session is None:

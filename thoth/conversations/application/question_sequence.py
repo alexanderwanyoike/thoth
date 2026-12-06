@@ -25,6 +25,9 @@ class QuestionSequence:
         self._pending[conversation] = deque([work])
         self._next(conversation)
 
+    def waiting(self, conversation: Conversation) -> bool:
+        return bool(self._pending.get(conversation))
+
     def _next(self, conversation: Conversation) -> None:
         pending = self._pending[conversation]
         if not pending:
