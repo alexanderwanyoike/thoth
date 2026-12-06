@@ -3,6 +3,8 @@ whose command asks, answered once, by the person or by lapsing (ADR 0018)."""
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -12,12 +14,12 @@ from osiris.platform.processes import FakeProcesses, Process
 
 from thoth.conversations import Conversation
 from thoth.engine import Finished
-from thoth.permissions import AdminRequests, request_of
+from thoth.permissions import EXPIRED, EXPIRED_REASON, AdminRequests, request_of
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.engine_reactions import EngineReactions
 
-from .conftest import find
+from .conftest import find, texts
 
 ME = 1000
 SUDO_LINE = ("/usr/bin/sudo", "-k", "-A", "pacman", "-S", "cowsay")
@@ -90,13 +92,14 @@ def app(
     sudo_session: str | None = "ses_1",
     engine: int | None = 50,
     processes: FakeProcesses = PROCESSES,
+    clock: Callable[[], float] = time.time,
 ) -> SimpleNamespace:
     """The admin cards, over the Conversation on screen asking to install
     cowsay; ``brought_up`` and ``redrawn`` record what the window was asked."""
     talk = Conversation()
     talk.asked("install cowsay")
     harness, log = Harness(sudo_session), Log()
-    requests = AdminRequests(processes, harness, log, uid=ME)
+    requests = AdminRequests(processes, harness, log, uid=ME, clock=clock)
     state = SimpleNamespace(
         conversation=talk, admin_requests=requests, admin_log=log,
         brought_up=[], redrawn=[],
@@ -110,6 +113,7 @@ def app(
             bring_up=state.brought_up.append,
             refresh=lambda: state.redrawn.append(True),
         ),
+        clock=clock,
     )
     return state
 
@@ -286,13 +290,21 @@ def test_a_card_left_unanswered_lapses_by_itself(
     monkeypatch.setattr(
         "thoth.ui.admin_cards.GLib.timeout_add_seconds", timeout_add_seconds
     )
-    state, call = app(), Call()
+    now = [100.0]
+    state, call = app(clock=lambda: now[0]), Call()
     state.cards.asked(300, COMMAND, call)
+    card = state.cards.card(state.conversation.turns[-1].admin)
     (lapsed,) = timers
     assert callable(lapsed)
+    assert "Expires in 5 min" in texts(card)
+    now[0] += 60
+    assert lapsed() is True
+    assert "Expires in 4 min" in texts(card)
+    now[0] = 390.0
     assert lapsed() is False
-    assert (call.allowed, call.denied) == ([], 1)
+    assert (call.allowed, call.denied, call.refused) == ([], 0, [EXPIRED])
     assert state.conversation.turns[-1].admin is None
+    assert state.conversation.turns[-1].note == EXPIRED_REASON
 
 
 def test_a_request_no_card_shows_draws_an_empty_card() -> None:
