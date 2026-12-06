@@ -95,3 +95,19 @@ def test_bringing_back_an_unread_conversation_withdraws_its_notice() -> None:
     assert not job.read_if_unread("ses_1")
     assert unread.sessions() == frozenset()
     assert withdrawn == ["ses_1"]
+
+
+def test_a_visible_screen_reads_the_conversation_it_shows() -> None:
+    unread, withdrawn = Unread(Kept()), []
+    unread.ended(Finished("ses_1"), looking=False)
+    job = ConversationNotices(
+        LiveConversations(),
+        ScreenPresence(),
+        unread,
+        SimpleNamespace(withdraw=withdrawn.append),
+    )
+
+    assert not job.show("first", "ses_1", visible=False)
+    assert job.show("second", "ses_1", visible=True)
+    assert unread.sessions() == frozenset()
+    assert withdrawn == ["ses_1"]
