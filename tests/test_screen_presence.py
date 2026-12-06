@@ -30,3 +30,52 @@ def test_an_answer_seen_on_either_screen_does_not_become_unread() -> None:
     jobs.changed(event)
     assert unread.sessions() == frozenset()
     assert notices == []
+
+
+def test_an_answer_no_visible_screen_shows_becomes_unread_with_a_notice() -> None:
+    from thoth.conversations import Notice
+    from thoth.engine import Text
+
+    live, screens, unread = LiveConversations(), ScreenPresence(), Unread(Kept())
+    sent = []
+    job = ConversationNotices(
+        live,
+        screens,
+        unread,
+        SimpleNamespace(send=lambda session, notice: sent.append((session, notice))),
+    )
+    conversation = Conversation()
+    conversation.asked("first")
+    live.keep("ses_1", conversation)
+    screens.show("one", "ses_1", visible=False)
+    screens.show("two", "ses_2", visible=True)
+    live.apply(Text("ses_1", "answer"))
+    event = Finished("ses_1")
+    live.apply(event)
+    job.changed(event)
+
+    assert unread.sessions() == {"ses_1"}
+    assert sent == [("ses_1", Notice("Osiris replied", "first\nanswer"))]
+
+
+def test_a_card_waiting_away_from_every_visible_screen_sends_a_notice() -> None:
+    from thoth.engine import Action
+    from thoth.permissions import Asking
+
+    live, screens, unread = LiveConversations(), ScreenPresence(), Unread(Kept())
+    sent = []
+    job = ConversationNotices(
+        live,
+        screens,
+        unread,
+        SimpleNamespace(send=lambda session, notice: sent.append((session, notice))),
+    )
+    conversation = Conversation()
+    conversation.asked("first")
+    live.keep("ses_1", conversation)
+    event = Asking("ses_1", "per_1", Action.READ, ("file.txt",))
+    live.apply(event)
+    job.changed(event)
+
+    assert len(sent) == 1 and sent[0][0] == "ses_1"
+    assert unread.sessions() == frozenset()
