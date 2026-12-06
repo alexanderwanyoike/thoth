@@ -88,3 +88,19 @@ def test_window_process_has_no_engine_connector_and_displays_offline_footer(tmp_
         )
         == "The real Screen remained usable without the service or Engine credentials."
     )
+
+
+def test_real_screen_footer_reports_mismatch_and_recovers_the_cold_card(tmp_path):
+    runner = SubprocessRunner(sink=lambda _: None)
+    assert (
+        runner.capture(
+            "dbus-run-session",
+            "--",
+            sys.executable,
+            "-m",
+            "tests.screen_bootstrap_fixture",
+            str(tmp_path),
+            "online",
+        )
+        == "The real Screen recovered from a version mismatch and drew the saved card."
+    )
