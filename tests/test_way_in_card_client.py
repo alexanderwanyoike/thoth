@@ -73,3 +73,20 @@ def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
     cards.answer_admin("ses_3", None)
     assert answers == [("ses_1", "test password"), ("ses_2", None), ("ses_3", None)]
     assert reports == [AdminClosed("ses_1", False), AdminClosed("ses_2", True)]
+
+
+def test_expiring_an_admin_card_through_the_client_reports_the_close() -> None:
+    from thoth.conversations import AdminClosed
+
+    reports = []
+    outcomes = iter((False, True))
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(),
+        SimpleNamespace(expire=lambda _: next(outcomes)),
+        lambda _: None,
+        reports.append,
+    )
+    assert not cards.expire_admin("ses_1")
+    assert cards.expire_admin("ses_1")
+    assert reports == [AdminClosed("ses_1", True)]
