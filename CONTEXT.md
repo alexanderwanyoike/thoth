@@ -12,6 +12,8 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | Word | Meaning | Avoid |
 |---|---|---|
 | **Thoth** | The agentic development environment built into Osiris: the Conversations, the Canvas, the permissions, the tools and what it builds, around an agent loop it rents from the Engine. The person sees it called **Osiris**. | Harness (the old name), assistant, agent, copilot |
+| **Screen** | Anything that shows Thoth to the person through the Way in. | |
+| **Way in** | The one way a Screen talks to the Thoth service. | |
 | **Engine** | What Thoth rents for model access and the agent loop; opencode first (ADR 0015). | backend |
 | **Provider** | A company whose models the Engine reaches with the person's own account, such as ChatGPT. | subscription, backend |
 | **Media provider** | A service that makes pictures on the person's own key, apart from the Engine. FAL first. | |
