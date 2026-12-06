@@ -15,6 +15,8 @@ from osiris.programs.programs import Programs
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
+    AnswerRecords,
+    AnswerWork,
     Archive,
     Ask,
     AskingJobs,
@@ -157,7 +159,7 @@ def app() -> tuple[App, FakeEngine]:
         files=files,
         runner=FakeRunner(),
         _programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
-        _program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+        program_history=lambda: OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         program_commits=lambda: Programs(files, FakeRunner(), HOME),
         skill_jobs=SkillJobs(
             EngineConfigFile(files, HOME),
@@ -180,8 +182,30 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
-    stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.program_history())
-    stand_in.reports.subscribe(stand_in.live.apply, *stand_in.reactions.subscribers())
+    stand_in.reactions = EngineReactions(stand_in)
+    recorder = AnswerRecords(
+        log,
+        lambda: stand_in.program_history(),
+        SimpleNamespace(
+            folder_of=lambda session: stand_in.harness.folder_of(session),
+            worked_on=lambda session, folder: stand_in.harness.worked_on(
+                session, folder
+            ),
+        ),
+        HOME,
+    )
+    answer_work = AnswerWork(
+        live,
+        recorder,
+        lambda job, done: stand_in.background(job, done),
+        SimpleNamespace(report=stand_in.reports.deliver),
+    )
+    stand_in.reports.subscribe(
+        stand_in.live.apply,
+        answer_work.ran,
+        answer_work.ended,
+        *stand_in.reactions.subscribers(),
+    )
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
     stand_in.changes = ShowChanges(
@@ -283,6 +307,7 @@ def app() -> tuple[App, FakeEngine]:
         stand_in._failed,
     )
     asking_reports.subscribe(stand_in.live.opened, stand_in._asking_changed)
+    stand_in.reports.subscribe(stand_in.admin_cards.ended)
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
         harness, SimpleNamespace(report=stand_in.reports.deliver)

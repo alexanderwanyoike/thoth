@@ -23,7 +23,6 @@ from thoth.permissions import (
 )
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.engine_reactions import EngineReactions
 
 from .conftest import find, texts
 
@@ -192,14 +191,7 @@ def test_a_second_request_while_one_waits_is_refused() -> None:
 def test_an_answer_that_ends_lets_its_card_lapse() -> None:
     state, call = app(), Call()
     state.cards.asked(300, COMMAND, call)
-    window = SimpleNamespace(
-        admin_cards=state.cards, backgrounded={}, log=object(), harness=None,
-        asking=SimpleNamespace(working=lambda _conversation: False),
-        home=None, background=lambda _work, _done: None,
-        load_history=lambda: None, conversation_of=lambda _session: Conversation(),
-    )  # fmt: skip
-
-    EngineReactions(window, lambda: None).end_answer(Finished("ses_1"))
+    state.cards.ended(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 1)
 

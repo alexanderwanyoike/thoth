@@ -25,6 +25,8 @@ from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
+    AnswerRecords,
+    AnswerWork,
     Archive,
     Ask,
     AskingChange,
@@ -171,7 +173,17 @@ def build(files: FileSystem, identity: Identity) -> Application:
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
     live = LiveConversations()
-    reports.subscribe(live.apply)
+
+    def run_answer_work[T](work: Callable[[], T], done: Callable[[T], None]) -> None:
+        application.background(work, done)
+
+    answer_work = AnswerWork(
+        live,
+        AnswerRecords(log, lambda: catalog, the_harness, home),
+        run_answer_work,
+        reports,
+    )
+    reports.subscribe(live.apply, answer_work.ran, answer_work.ended)
     asking_reports.subscribe(live.opened)
     unread = Unread(UnreadFile(files, home))
     processes = ProcFs()
@@ -205,7 +217,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         connector_jobs=ConnectorJobs(engine_config),
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
         programs=catalog,
-        program_history=catalog,
         changes=ShowChanges(programs),
         going_back=GoBack(the_harness, log),
         program_reports=program_reports,
@@ -227,7 +238,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         asking_reports=asking_reports,
     )
-    return Application(connection, given)
+    application = Application(connection, given)
+    return application
 
 
 def main() -> int:

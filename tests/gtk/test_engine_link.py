@@ -18,6 +18,8 @@ from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
+    AnswerRecords,
+    AnswerWork,
     Archive,
     Ask,
     AskingJobs,
@@ -111,7 +113,11 @@ def given(**fakes: object) -> Given:
     reports = fakes.get("reports") or MainLoopReports()
     asking = fakes.get("asking_reports") or MainLoopReports()
     live = LiveConversations()
-    reports.subscribe(live.apply)
+    recorder = AnswerRecords(
+        log, lambda: OsirisPrograms(Programs(files, FakeRunner(), HOME)), harness, HOME
+    )
+    work = AnswerWork(live, recorder, lambda job, done: done(job()), reports)
+    reports.subscribe(live.apply, work.ran, work.ended)
     asking.subscribe(live.opened)
     unread = Unread(UnreadFile(files, HOME))
     setting = AutoModeFile(files, HOME)
@@ -155,7 +161,6 @@ def given(**fakes: object) -> Given:
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         program_jobs=SimpleNamespace(any_busy=lambda: False),
         programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
-        program_history=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         program_reports=fakes.get("program_reports") or MainLoopReports(),
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
@@ -277,14 +282,14 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
 
     app = main.Application(FakeConnection(), given(reports=reports))
 
-    assert reports.subscribers == [
-        app.live.apply,
+    assert reports.subscribers[0] == app.live.apply
+    assert [job.__name__ for job in reports.subscribers[1:3]] == ["ran", "ended"]
+    assert reports.subscribers[3:] == [
         app.reactions.draw,
         app.reactions.open_web_page,
         app.reactions.mark_unread,
         app.reactions.notify_change,
-        app.reactions.log_steps,
-        app.reactions.end_answer,
+        app.admin_cards.ended,
     ]
 
 

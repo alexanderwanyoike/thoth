@@ -8,7 +8,8 @@ from typing import Protocol
 
 from gi.repository import Gio, GLib, Gtk
 
-from thoth.conversations import Conversation
+from thoth.conversations import Change, Conversation
+from thoth.engine import Failed, Finished, Stopped
 from thoth.permissions import (
     REFUSED,
     AdminCall,
@@ -138,6 +139,10 @@ class AdminCards:
             if shown.request is request:
                 return shown.card
         return Gtk.Box()
+
+    def ended(self, change: Change) -> None:
+        if isinstance(change, Finished | Stopped | Failed):
+            self.answer(change.session, None)
 
     def answer(self, session: str, password: str | None) -> None:
         outcome = self._requests.answer(session, password)

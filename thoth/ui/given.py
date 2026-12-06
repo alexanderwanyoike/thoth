@@ -10,7 +10,6 @@ from pathlib import Path
 from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
-from thoth.changes import ProgramHistory
 from thoth.conversations import (
     AskingChange,
     AskingJobs,
@@ -87,8 +86,6 @@ class Given:
     program_jobs: ProgramWork
     #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.
     programs: ProgramCatalog
-    #: What credits shell commits to the Programs a question worked on.
-    program_history: ProgramHistory
     #: Where the window hears that a Program's card has a new status.
     program_reports: Subscriptions[ProgramChange]
     #: Reads the files a question changed, for the changes view.
