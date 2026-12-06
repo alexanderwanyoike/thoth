@@ -2,6 +2,7 @@
 a card in the Conversation whose command asks, answered once, by the person
 or by lapsing (Osiris ADR 0018)."""
 
+import time
 from collections.abc import Callable
 from typing import Protocol
 
@@ -9,7 +10,6 @@ from gi.repository import Gio, GLib, Gtk
 
 from thoth.conversations import Conversation
 from thoth.permissions import (
-    HARNESS_GIVES_UP,
     REFUSED,
     AdminCall,
     AdminRequest,
@@ -17,7 +17,7 @@ from thoth.permissions import (
     Show,
 )
 from thoth.ui.admin_card import AdminCard
-from thoth.ui.admin_presenter import admin_view
+from thoth.ui.admin_presenter import admin_view, expiry_text
 from thoth.ui.admin_shown import AdminShown
 
 
@@ -44,10 +44,13 @@ class AdminCards:
         requests: AdminRequests,
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
         host: AdminHost,
+        *,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self._requests = requests
         self._call_of = call_of
         self._host = host
+        self._clock = clock
         self.shown: dict[str, AdminShown] = {}
 
     def method_call(
@@ -104,17 +107,23 @@ class AdminCards:
     def _show(self, shown: Show, conversation: Conversation) -> None:
         session, request = shown.session, shown.request
         card = AdminCard(
-            admin_view(request),
+            admin_view(request, clock=self._clock),
             on_allow=lambda password: self.answer(session, password),
             on_deny=lambda: self.answer(session, None),
         )
 
-        def lapsed() -> bool:
-            self.answer(session, None)
-            # GLib.SOURCE_REMOVE, which GI leaves untyped: the timer runs once.
-            return False
+        deadline = request.expires_at
+        assert deadline is not None
 
-        lapse = GLib.timeout_add_seconds(HARNESS_GIVES_UP, lapsed)
+        def tick() -> bool:
+            expiry = expiry_text(deadline, self._clock)
+            if expiry is None:
+                self._expire(session)
+                return False
+            card.set_expiry(expiry)
+            return True
+
+        lapse = GLib.timeout_add_seconds(1, tick)
         self.shown[session] = AdminShown(request, card, lapse)
         conversation.needs_password(request)
         self._host.bring_up(session)
@@ -130,12 +139,25 @@ class AdminCards:
         return Gtk.Box()
 
     def answer(self, session: str, password: str | None) -> None:
+        if self._expire(session):
+            return
+        if self._requests.answer(session, password):
+            self._close(session, expired=False)
+
+    def _expire(self, session: str) -> bool:
+        if not self._requests.expire(session):
+            return False
+        self._close(session, expired=True)
+        return True
+
+    def _close(self, session: str, *, expired: bool) -> None:
         shown = self.shown.pop(session, None)
         if shown is not None:
             GLib.source_remove(shown.lapse)
-        if not self._requests.answer(session, password):
-            return
         conversation = self._host.conversation_of(session)
         if conversation is not None:
-            conversation.password_answered()
+            if expired:
+                conversation.password_expired()
+            else:
+                conversation.password_answered()
         self._host.refresh()

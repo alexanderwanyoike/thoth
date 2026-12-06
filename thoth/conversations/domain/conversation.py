@@ -27,7 +27,14 @@ from thoth.engine import (
 )
 from thoth.log import Change
 from thoth.markdown import next_step
-from thoth.permissions import AdminRequest, Allowed, Asking, Decision, Refused
+from thoth.permissions import (
+    EXPIRED_REASON,
+    AdminRequest,
+    Allowed,
+    Asking,
+    Decision,
+    Refused,
+)
 from thoth.proposals import Proposal
 from thoth.status import Status
 from thoth.tasks import TASK_TOOL, tasks_of
@@ -179,6 +186,12 @@ class Conversation:
     def password_answered(self) -> None:
         for turn in self.turns:
             turn.admin = None
+
+    def password_expired(self) -> None:
+        for turn in self.turns:
+            if turn.admin is not None:
+                turn.admin = None
+                turn.note = EXPIRED_REASON
 
     def form_answered(self) -> None:
         if self.turns:

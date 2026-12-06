@@ -43,6 +43,10 @@ class AdminCard(Gtk.Box):
             note.add_css_class("harness-meta")
             self.append(note)
 
+        self._expiry = Gtk.Label(xalign=0)
+        self._expiry.add_css_class("harness-meta")
+        self.set_expiry(view.expiry)
+        self.append(self._expiry)
         self.entry = Gtk.PasswordEntry(placeholder_text="Password", hexpand=True)
         self.entry.connect("activate", lambda _e: self._allow())
         deny = Gtk.Button(label="Deny")
@@ -55,6 +59,10 @@ class AdminCard(Gtk.Box):
         actions.append(deny)
         actions.append(allow)
         self.append(actions)
+
+    def set_expiry(self, expiry: str | None) -> None:
+        self._expiry.set_visible(expiry is not None)
+        self._expiry.set_text(expiry or "")
 
     def _allow(self) -> None:
         password = password_given(self.entry.get_text())
