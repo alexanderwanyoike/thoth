@@ -861,3 +861,16 @@ def test_the_folder_still_shows_while_a_deleted_conversation_leaves_the_window()
 
     engine.where = deleted
     assert stand_in.directory == POMODORO
+
+
+def test_opening_a_conversation_keeps_the_changes_it_heard_off_screen() -> None:
+    stand_in, _engine = app()
+    original = asked(stand_in, "first")
+    stand_in.new_conversation()
+    heard(stand_in, Text("ses_1", "answer off screen"))
+    heard(stand_in, Finished("ses_1"))
+
+    stand_in.open_past("ses_1")
+
+    assert stand_in.conversation is original
+    assert stand_in.conversation.turns[-1].answer == "answer off screen"
