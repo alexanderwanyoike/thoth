@@ -2,7 +2,13 @@ import json
 
 import pytest
 
-from thoth.conversations import AnswerRecorded, Change
+from thoth.conversations import (
+    AdminClosed,
+    AdminOpened,
+    AnswerRecorded,
+    Change,
+    FormResolved,
+)
 from thoth.engine import (
     Answered,
     Choice,
@@ -19,7 +25,7 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.permissions import Allowed, Asking, Refused
+from thoth.permissions import AdminRequest, Allowed, Asking, Refused
 from thoth.way_in import decode_change, encode_change
 
 
@@ -44,6 +50,11 @@ from thoth.way_in import decode_change, encode_change
         Refused("ses_1", "read", ("a", "b"), "call", "rule"),
         Asking("ses_1", "request", "read", ("a", "b"), "call", ("*",)),
         AnswerRecorded("ses_1"),
+        AdminOpened("ses_1", AdminRequest(("test",), expires_at=150.0)),
+        AdminClosed("ses_1", True),
+        AdminClosed("ses_2", False),
+        FormResolved(FormAsked("ses_1", "req", ()), None),
+        FormResolved(FormAsked("ses_1", "req", ()), "not sent"),
     ],
 )
 def test_change_round_trip(change: Change) -> None:
