@@ -1,19 +1,15 @@
-"""The App fills the Conversation panel (#169) from the Harness, the Engine and
-the Conversation on screen."""
+"""The App fills the Conversation panel from the Way in and its Conversation."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.test_harness import GPT, HOME, asking_the_person
-from thoth.accounts import ModelInfo
+from tests.test_harness import GPT, HOME
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
-from thoth.conversations import LoggedEngine
-from thoth.engine import ModelRef
-from thoth.harness import Harness
 from thoth.log import Change
+from thoth.way_in import PanelRead, WorkspaceLocation
 
 from .test_side_by_side import app
 
@@ -43,20 +39,29 @@ class Panel:
         self.changes.append(changed)
 
 
+def set_workspace(stand_in, read: PanelRead) -> None:
+    stand_in.client.workspace = SimpleNamespace(
+        location=lambda *_: read.location, panel=lambda *_: read
+    )
+
+
+def empty_panel() -> PanelRead:
+    return PanelRead(WorkspaceLocation(HOME, "Home"), "", {}, None, 0)
+
+
 def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> None:
-    stand_in, engine = app()
-    project = HOME / "Code" / "timer"
-    stand_in.harness = Harness(
-        LoggedEngine(engine, stand_in.log, set()),
-        directory=project,
-        policy=asking_the_person(stand_in.log),
+    stand_in, _engine = app()
+    location = WorkspaceLocation(HOME / "Code" / "timer", "timer")
+    set_workspace(
+        stand_in,
+        PanelRead(
+            location,
+            "dev",
+            {"wiki": State("connected")},
+            ContextUse({"questions": 10}, used=5000),
+            100_000,
+        ),
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
-    stand_in.conversation.session, _ = stand_in.harness.ask(
-        None, "make it calm", directory=project
-    )
-    stand_in.conversation = stand_in.conversation
-    stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()
     calm = stand_in.conversation.asked("make it calm")
     calm.changes.append(
@@ -67,20 +72,8 @@ def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> N
         )
     )
     stand_in.conversation.asked("what is a theme?")
-    stand_in.servers = SimpleNamespace(
-        connector_states=lambda _d: {
-            "wiki": State("connected"),
-            "osiris": State("connected"),
-        }
-    )
-    stand_in.contexts = SimpleNamespace(
-        context_use=lambda _s: ContextUse({"questions": 10}, used=5000)
-    )
-    stand_in.accounts = SimpleNamespace(
-        models=lambda: [ModelInfo(ModelRef(GPT.provider, GPT.model), "GPT", 100_000)]
-    )
     stand_in.update_panel()
-    assert panel.where[-1][0] == "timer"
+    assert panel.where[-1] == ("timer", "dev")
     assert panel.connectors == [{"wiki": State("connected")}]
     assert panel.context == [(5000, 100_000)]
     assert panel.changes == [[(0, "make it calm", 1)]]
@@ -88,31 +81,33 @@ def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> N
 
 def test_a_panel_asked_for_before_a_conversation_reopens_is_filled_for_it() -> None:
     stand_in, _engine = app()
-    stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()
     asked: list[object] = []
-    stand_in.contexts = SimpleNamespace(
-        context_use=lambda s: asked.append(s) or ContextUse({}, used=10)
+
+    def read(session, _folder):
+        asked.append(session)
+        return empty_panel()
+
+    stand_in.client.workspace = SimpleNamespace(
+        location=lambda *_: empty_panel().location, panel=read
     )
-    stand_in.accounts = SimpleNamespace(models=lambda: [])
 
     def reopened_meanwhile(work, done):
         result = work()
-        if not asked:
-            stand_in.harness.resume("ses_past")
+        if asked == [None]:
             stand_in.conversation.session = "ses_past"
             stand_in.conversation = stand_in.conversation
         done(result)
 
     stand_in.background = reopened_meanwhile
     stand_in.update_panel()
-    assert asked == ["ses_past"]
+    assert asked == [None, "ses_past"]
     assert panel.connectors
 
 
 def test_a_conversation_with_nothing_asked_clears_the_context_card() -> None:
     stand_in, _engine = app()
-    stand_in.models = SimpleNamespace(default=GPT)
+    set_workspace(stand_in, empty_panel())
     stand_in.drawer.conversation_panel = panel = Panel()
     stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
     stand_in.accounts = SimpleNamespace(models=lambda: [])
@@ -143,9 +138,7 @@ def test_a_question_with_nothing_to_show_is_not_listed_on_the_changes_card() -> 
     """Making a Program, or a Theme, has no commit of its own to open; the
     card lists only what the Changes tab can show (#219)."""
     stand_in, _engine = app()
-    stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
-    stand_in.accounts = NotConnected().accounts
+    set_workspace(stand_in, empty_panel())
     stand_in.drawer.conversation_panel = panel = Panel()
     made = stand_in.conversation.asked("build me a habit tracker")
     made.changes.append(
@@ -162,9 +155,7 @@ def test_a_question_with_nothing_to_show_is_not_listed_on_the_changes_card() -> 
 def test_the_changes_card_counts_what_the_changes_tab_shows() -> None:
     """A theme applied beside a commit is no second change on the tab."""
     stand_in, _engine = app()
-    stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
-    stand_in.accounts = NotConnected().accounts
+    set_workspace(stand_in, empty_panel())
     stand_in.drawer.conversation_panel = panel = Panel()
     calm = stand_in.conversation.asked("make it calm")
     calm.changes += [
@@ -177,21 +168,3 @@ def test_the_changes_card_counts_what_the_changes_tab_shows() -> None:
     ]
     stand_in.update_panel()
     assert panel.changes == [[(0, "make it calm", 1)]]
-
-
-def test_the_panel_draws_a_read_from_its_client() -> None:
-    from thoth.way_in import PanelRead, WorkspaceLocation
-
-    stand_in, _engine = app()
-    stand_in.drawer.conversation_panel = panel = Panel()
-    location = WorkspaceLocation(HOME / "Code" / "timer", "timer")
-    read = PanelRead(location, "dev", {"wiki": State("connected")}, None, 0)
-    stand_in.client = SimpleNamespace(
-        workspace=SimpleNamespace(location=lambda *_: location, panel=lambda *_: read)
-    )
-
-    stand_in.update_panel()
-
-    assert panel.where[-1] == ("timer", "dev")
-    assert panel.connectors == [{"wiki": State("connected")}]
-    assert panel.context == ["nothing"]
