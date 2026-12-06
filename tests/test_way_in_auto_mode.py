@@ -41,3 +41,22 @@ def test_restarting_the_tools_goes_through_the_client() -> None:
     )
     client.restart()
     assert calls == [True]
+
+
+def test_one_auto_mode_call_keeps_the_choice_and_starts_both_jobs() -> None:
+    decision = Allowed("ses_1", "read", ("notes",))
+    kept, received, restarted, pending = [], [], [], []
+    jobs = SimpleNamespace(
+        keep=lambda *, on: kept.append(on),
+        free=lambda: [decision],
+        restart=lambda: restarted.append(True),
+    )
+    client = InProcessAutoMode(SimpleNamespace(), jobs, received.append, pending.append)
+    client.set(on=True)
+    assert kept == [True]
+    assert len(pending) == 2
+    assert received == restarted == []
+    for job in pending:
+        job()
+    assert received == [decision]
+    assert restarted == [True]
