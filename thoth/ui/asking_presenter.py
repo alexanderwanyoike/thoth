@@ -37,13 +37,8 @@ class AskingPresenter:
 
     def ask(self, text: str, references: tuple[Reference, ...]) -> None:
         conversation = self._on_screen()
-        if conversation.busy:
-            self._sequence.submit(
-                conversation, lambda: self._queued_work(conversation, text, references)
-            )
-            return
         self._sequence.submit(
-            conversation, lambda: self._ask_work(conversation, text, references)
+            conversation, lambda: self._queued_work(conversation, text, references)
         )
 
     def _ask_work(
