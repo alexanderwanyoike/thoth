@@ -67,6 +67,9 @@ class EngineConnection:
             listener.engine_connected(connected)
             for event in engine.events():
                 listener.engine_event(event)
+            listener.engine_unreachable(
+                "The Engine is not reachable: event stream ended"
+            )
         except Exception as error:  # Any error is shown, then retried.
             listener.engine_unreachable(f"The Engine is not reachable: {error}")
         self._wait()
