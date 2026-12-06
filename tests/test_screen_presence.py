@@ -147,3 +147,31 @@ def test_history_read_withdraws_a_notice_from_before_restart() -> None:
     job.read("ses_1")
     job.read("ses_1")
     assert withdrawn == ["ses_1"]
+
+
+def test_visible_presence_withdraws_the_notice_for_a_waiting_card() -> None:
+    from thoth.engine import Action
+    from thoth.permissions import Asking
+
+    live, screens, unread = LiveConversations(), ScreenPresence(), Unread(Kept())
+    sent, withdrawn = [], []
+    job = ConversationNotices(
+        live,
+        screens,
+        unread,
+        SimpleNamespace(
+            send=lambda session, notice: sent.append(session),
+            withdraw=withdrawn.append,
+        ),
+    )
+    conversation = Conversation()
+    conversation.asked("first")
+    live.keep("ses_1", conversation)
+    event = Asking("ses_1", "per_1", Action.READ, ("file.txt",))
+    live.apply(event)
+    job.changed(event)
+
+    assert sent == ["ses_1"]
+    job.show("screen", "ses_1", visible=True)
+    assert withdrawn == ["ses_1"]
+    assert unread.sessions() == frozenset()
