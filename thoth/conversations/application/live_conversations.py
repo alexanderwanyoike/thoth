@@ -1,5 +1,6 @@
 from thoth.conversations.domain import (
     AdminClosed,
+    AdminOpened,
     AnswerRecorded,
     AskingChange,
     Change,
@@ -26,7 +27,9 @@ class LiveConversations:
         conversation = self.get(change.session)
         if conversation is None or isinstance(change, AnswerRecorded):
             return
-        if isinstance(change, AdminClosed):
+        if isinstance(change, AdminOpened):
+            conversation.needs_password(change.request)
+        elif isinstance(change, AdminClosed):
             if change.expired:
                 conversation.password_expired()
             else:

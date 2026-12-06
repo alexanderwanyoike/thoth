@@ -31,6 +31,7 @@ from thoth.conversations.application import (
 )
 from thoth.conversations.domain import (
     AdminClosed,
+    AdminOpened,
     AnswerRecorded,
     AskingChange,
     Change,
@@ -66,6 +67,7 @@ from thoth.conversations.ports import (
 
 __all__ = [
     "AdminClosed",
+    "AdminOpened",
     "AnswerRecorded",
     "AnswerRecords",
     "AnswerWork",
