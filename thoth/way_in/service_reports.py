@@ -58,10 +58,15 @@ class ServiceReports:
         return self.encode_talk(self._client.conversation(session))
 
     def show(self, screen: str, session: str) -> None:
+        scope = frozenset({screen})
+        snapshot = self._snapshot(session)
+        if snapshot is None and self._client.engine.state().connected:
+            self._removed(session, scope)
+            return
         self._emit(
             "Snapshot",
-            {"type": "conversation_snapshot", "snapshot": self._snapshot(session)},
-            frozenset({screen}),
+            {"type": "conversation_snapshot", "snapshot": snapshot},
+            scope,
         )
 
     def refreshed(self, session: str) -> None:
@@ -104,9 +109,18 @@ class ServiceReports:
             self.history_changed(session)
 
     def removed(self, session: str) -> None:
-        self._sequence.pop(session, None)
+        self._advance(session)
+        self._removed(session, None)
+
+    def _removed(self, session: str, scope: frozenset[str] | None) -> None:
         self._emit(
-            "Removed", {"type": "conversation_removed", "session": session}, None
+            "Removed",
+            {
+                "type": "conversation_removed",
+                "session": session,
+                "sequence": self._sequence.get(session, 0),
+            },
+            scope,
         )
 
     def history_changed(self, session: str) -> None:

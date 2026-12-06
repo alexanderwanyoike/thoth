@@ -34,9 +34,12 @@ class SocketHistory(SocketArea):
         return self._snapshot(raw) if raw is not None else None
 
     def open_past(self, session: str) -> Conversation:
-        return self._snapshot(self._raw("history.open_past", session))
+        talk = self._snapshot(self._raw("history.open_past", session))
+        if talk is None:
+            raise ValueError("Conversation was deleted")
+        return talk
 
-    def _snapshot(self, raw: object) -> Conversation:
+    def _snapshot(self, raw: object) -> Conversation | None:
         talk, sequence = decode_conversation(cast(ConversationForm, raw))
         return self._view.snapshot(talk, sequence)[0]
 
@@ -45,7 +48,6 @@ class SocketHistory(SocketArea):
 
     def delete(self, session: str) -> None:
         self._call("history.delete", session)
-        self._view.forget(session)
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         result = cast(
@@ -89,7 +91,11 @@ class SocketHistory(SocketArea):
 
     def _live_read(self) -> dict[str, Conversation]:
         raw = cast(dict[str, dict[str, object]], self._raw("screen.live", timeout=2))
-        return {session: self._snapshot(talk) for session, talk in raw["items"].items()}
+        return {
+            session: talk
+            for session, encoded in raw["items"].items()
+            if (talk := self._snapshot(encoded)) is not None
+        }
 
     def unread(self) -> frozenset[str]:
         return self._read_or("screen.unread", frozenset())
