@@ -36,6 +36,7 @@ from thoth.engine.adapters.opencode.messages import (
     past_turns,
     tokens_in_use,
 )
+from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import Service, in_folder
 from thoth.picker import Entry, Reference
 from thoth.saved_rules import SavedRule
@@ -58,6 +59,7 @@ class OpencodeEngine:
     def __init__(self, http: HttpClient, service: Service) -> None:
         self._http = http
         self._service = service
+        self._recovery: RecoveryBoundary | None = None
 
     def _request(self, method: str, path: str, body: object | None = None) -> Any:
         return self._http.request(
@@ -323,13 +325,17 @@ class OpencodeEngine:
         return messages
 
     def history(self, session: str) -> list[PastTurn]:
-        return past_turns(self._messages(session))
+        messages = self._messages(session)
+        if self._recovery is not None:
+            self._recovery.remember(session, messages)
+        return past_turns(messages)
 
     def action(self, server: str, tool: str) -> str:
         return f"{server}_{tool}"
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         reader = EventReader()
+        boundary = RecoveryBoundary()
         lines = self._http.lines(
             self._service.url + "/api/event", headers=self._service.headers()
         )
@@ -337,8 +343,15 @@ class OpencodeEngine:
             if not line.startswith("data:"):
                 continue
             if on_ready is not None:
-                on_ready()
+                self._recovery = boundary
+                try:
+                    on_ready()
+                finally:
+                    self._recovery = None
                 on_ready = None
-            event = reader.read(json.loads(line.removeprefix("data:")))
+            packet = json.loads(line.removeprefix("data:"))
+            if boundary.includes(packet):
+                continue
+            event = reader.read(packet)
             if event is not None:
                 yield event
