@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from thoth.history import project_program
+from thoth.programs import Program
 from thoth.way_in.panel_read import PanelRead
 from thoth.way_in.workspace_location import WorkspaceLocation
 from thoth.way_in.workspace_parts import WorkspaceParts
@@ -34,3 +36,17 @@ class InProcessWorkspace:
         return PanelRead(
             location, branch(parts.runner(), location.folder), states, context, window
         )
+
+    def canvas(
+        self, session: str | None, draft_folder: Path | None
+    ) -> list[tuple[Program, list[Path]]]:
+        parts = self._parts
+        location = self.location(session, draft_folder)
+        here = project_program(location.folder, parts.home)
+        earlier = parts.worked(session) if session is not None else []
+        conversation = parts.live.get(session) if session is not None else None
+        current = conversation.programs if conversation is not None else []
+        names = list(dict.fromkeys([*([here] if here else []), *earlier, *current]))
+        catalog = parts.catalog()
+        known = {program.name: program for program in catalog.programs()}
+        return [(known[name], catalog.files(name)) for name in names if name in known]
