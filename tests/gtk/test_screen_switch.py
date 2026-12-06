@@ -50,6 +50,8 @@ def test_offline_composer_keeps_the_question_draft():
     assert not window.composer.model_menu.get_sensitive()
     assert not window.composer.allow_everything.get_sensitive()
     window.composer._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+    window.composer._send_or_stop(window.composer.send)
+    window.composer._cut_in(window.composer.send_now)
     assert window.entry.get_buffer().get_char_count() == len("Keep this draft")
     assert window.app.asked == []
 
@@ -71,6 +73,10 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
         find(card, Gtk.PasswordEntry).set_text("synthetic")
         find(card, Gtk.Button, "Allow").emit("clicked")
         assert answered == [("ses_1", "synthetic")]
+        find(card, Gtk.PasswordEntry).set_text("old")
+        replacement = cards.card(replace(request, expires_at=400.0), session="ses_1")
+        assert replacement is not card
+        assert find(card, Gtk.PasswordEntry).get_text() == ""
     finally:
         cards.clear()
 
@@ -104,3 +110,49 @@ def test_real_screen_footer_reports_mismatch_and_recovers_the_cold_card(tmp_path
         )
         == "The real Screen recovered from a version mismatch and drew the saved card."
     )
+
+
+def test_disconnecting_the_screen_discards_a_typed_admin_password(
+    tmp_path, monkeypatch
+):
+    from thoth.way_in.engine_state import EngineState
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    app = build(FakeFileSystem(), FakeIdentity(home=tmp_path))
+    request = replace(request_of(SUDO_LINE), expires_at=10**12)
+    card = app.admin_cards.card(request, session="ses_1")
+    find(card, Gtk.PasswordEntry).set_text("synthetic")
+    app._transport_changed(EngineState(False, "Lost", None, service_reached=False))
+    assert app.admin_cards.shown == {}
+    assert find(card, Gtk.PasswordEntry).get_text() == ""
+
+
+def test_auto_mode_does_not_send_while_the_service_is_absent():
+    from tests.gtk.test_engine_link import FakeConnection, fake_client, given
+    from thoth.ui.app import Application
+    from thoth.way_in.engine_state import EngineState
+
+    state = EngineState(False, "Lost", None, service_reached=False)
+    attempted = []
+    app = Application(
+        given(
+            connection=FakeConnection(),
+            client=fake_client(
+                engine=SimpleNamespace(state=lambda: state, subscribe=lambda *_: None),
+                auto_mode=SimpleNamespace(set=lambda **kw: attempted.append(kw)),
+            ),
+        )
+    )
+    app.set_auto_mode(True)
+    assert attempted == []
+
+    def gone(**_):
+        raise ConnectionError("Lost during request")
+
+    app.client.auto_mode.set = gone
+    app.drawer = SimpleNamespace(refresh=lambda: None)
+    failures = []
+    app._failed = failures.append
+    state = EngineState(True, "", 42)
+    app.set_auto_mode(True)
+    assert str(failures[0]) == "Lost during request"
