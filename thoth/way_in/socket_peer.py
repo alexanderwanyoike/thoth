@@ -20,10 +20,14 @@ class SocketPeer:
         connection: socket,
         session: RpcSession,
         closed: Callable[[SocketPeer], None],
+        started: Callable[[], None],
+        finished: Callable[[], None],
     ) -> None:
         self._connection = connection
         self.session = session
         self._closed = closed
+        self._started = started
+        self._finished = finished
         self._input = bytearray()
         self._output = bytearray()
         self._write_source = 0
@@ -67,6 +71,7 @@ class SocketPeer:
             self.send(reply(step.id, RpcFailure(-32000, "Too many pending calls")))
             return
         self._pending_calls += 1
+        self._started()
         off_main_loop(
             lambda: self.session.execute(step),
             self._completed,
@@ -79,6 +84,7 @@ class SocketPeer:
 
     def _completed(self, message: Message) -> None:
         self._pending_calls -= 1
+        self._finished()
         self.send(message)
 
     def send(self, message: Message) -> None:

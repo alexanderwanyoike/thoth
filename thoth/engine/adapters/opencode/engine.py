@@ -4,7 +4,7 @@ window uses. What opencode reports is recorded in the note on ADR 0015."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -325,7 +325,7 @@ class OpencodeEngine:
     def action(self, server: str, tool: str) -> str:
         return f"{server}_{tool}"
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         reader = EventReader()
         lines = self._http.lines(
             self._service.url + "/api/event", headers=self._service.headers()
@@ -333,6 +333,9 @@ class OpencodeEngine:
         for line in lines:
             if not line.startswith("data:"):
                 continue
+            if on_ready is not None:
+                on_ready()
+                on_ready = None
             event = reader.read(json.loads(line.removeprefix("data:")))
             if event is not None:
                 yield event

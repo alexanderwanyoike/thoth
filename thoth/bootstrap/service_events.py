@@ -25,7 +25,7 @@ class EngineServiceEvents:
         self._dispatch(lambda: self._engine.connected(connected.pid))
 
     def engine_event(self, event: Event) -> None:
-        self._dispatch(lambda: self._heard(event))
+        self._heard(event)
 
     def engine_unreachable(self, message: str) -> None:
         self._dispatch(lambda: self._engine.unreachable(message))

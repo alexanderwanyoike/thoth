@@ -23,6 +23,7 @@ class SocketServer:
         self._uid = uid
         self._dispatch = dispatch
         self._peers: set[SocketPeer] = set()
+        self._pending = 0
         self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -53,7 +54,11 @@ class SocketServer:
             if peer_uid(connection) == self._uid:
                 connection.setblocking(False)
                 peer = SocketPeer(
-                    connection, RpcSession(self._dispatch), self._peers.discard
+                    connection,
+                    RpcSession(self._dispatch),
+                    self._peers.discard,
+                    self._started,
+                    self._finished,
                 )
                 self._peers.add(peer)
                 return True
@@ -61,6 +66,15 @@ class SocketServer:
             pass
         connection.close()
         return True
+
+    def _started(self) -> None:
+        self._pending += 1
+
+    def _finished(self) -> None:
+        self._pending -= 1
+
+    def pending(self) -> bool:
+        return self._pending > 0
 
     def notify(self, method: str, params: Message) -> None:
         for peer in tuple(self._peers):

@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 from thoth.bootstrap.not_connected.error import EngineNotConnected
@@ -35,7 +35,7 @@ class NotConnectedEngine:
     ) -> str:
         raise EngineNotConnected
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         raise EngineNotConnected
 
     def revert(self, session: str, message: str) -> Revert:

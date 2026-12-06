@@ -11,7 +11,7 @@ Engine has to fit it.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -240,7 +240,7 @@ class Engine(Protocol):
         """Take back a message that is still waiting."""
         ...
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         """Every session's events, for as long as the Engine runs."""
         ...
 

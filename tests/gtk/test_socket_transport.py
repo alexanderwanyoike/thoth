@@ -285,7 +285,7 @@ def test_pending_work_survives_disconnection(tmp_path):
     def dispatch(*_):
         started.set()
         assert release.wait(5)
-        return None
+        return
 
     path = tmp_path / "box.sock"
     server = SocketServer(path, os.getuid(), dispatch)

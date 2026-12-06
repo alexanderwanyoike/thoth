@@ -51,7 +51,9 @@ def run_service(
         restarting = True
         loop.quit()
 
-    restart = RestartWhenIdle(upgrades, lambda: service_in_use(client), restart_now)
+    restart = RestartWhenIdle(
+        upgrades, lambda: server.pending() or service_in_use(client), restart_now
+    )
 
     def stop() -> bool:
         loop.quit()

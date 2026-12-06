@@ -103,7 +103,9 @@ class FakeEngine:
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        if on_ready is not None:
+            on_ready()
         return iter(self.stream)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:

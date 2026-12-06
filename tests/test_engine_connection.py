@@ -3,7 +3,7 @@ again, so the window never builds or finds an Engine itself."""
 
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from osiris.platform import FakeFileSystem
@@ -20,7 +20,9 @@ class FakeEngine:
     def __init__(self, *events: object) -> None:
         self._events = events
 
-    def events(self) -> Iterator[object]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[object]:
+        if on_ready is not None:
+            on_ready()
         yield from self._events
 
 

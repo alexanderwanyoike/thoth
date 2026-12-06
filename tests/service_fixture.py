@@ -39,7 +39,9 @@ class FixtureEngine(FakeEngine):
             else []
         )
 
-    def events(self):
+    def events(self, on_ready=None):
+        if on_ready is not None:
+            on_ready()
         while True:
             yield self.pending.get()
 
