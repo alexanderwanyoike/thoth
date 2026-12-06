@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from thoth.conversations import Conversation, State
+from thoth.conversations.domain.answer_state import State
+from thoth.conversations.domain.conversation import Conversation
 from thoth.markdown import first_line
 
 #: How much of an answer or a failure a notice tells.

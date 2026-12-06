@@ -33,6 +33,7 @@ from thoth.conversations.domain import (
     Conversation,
     HistoryRead,
     MoveNotAllowed,
+    Notice,
     NotSent,
     Opened,
     Queued,
@@ -41,6 +42,7 @@ from thoth.conversations.domain import (
     Turn,
     Waiting,
     becomes_unread,
+    notice_of,
 )
 from thoth.conversations.ports import (
     Archives,
@@ -83,6 +85,7 @@ __all__ = [
     "Logs",
     "MoveNotAllowed",
     "NotSent",
+    "Notice",
     "OpenPast",
     "Opened",
     "PastConversations",
@@ -103,4 +106,5 @@ __all__ = [
     "WorkedOn",
     "becomes_unread",
     "credit_shell_commits",
+    "notice_of",
 ]

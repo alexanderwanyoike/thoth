@@ -13,6 +13,7 @@ from thoth.conversations import (
     Conversation,
     Unread,
     becomes_unread,
+    notice_of,
 )
 from thoth.engine import (
     Action,
@@ -22,7 +23,6 @@ from thoth.engine import (
     Stopped,
     ToolCalled,
 )
-from thoth.notice import notice_of
 from thoth.permissions import Asking
 
 if TYPE_CHECKING:

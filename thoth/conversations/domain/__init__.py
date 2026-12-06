@@ -7,6 +7,7 @@ from thoth.conversations.domain.conversation import Conversation
 from thoth.conversations.domain.history_read import HistoryRead
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
+from thoth.conversations.domain.notice import Notice, notice_of
 from thoth.conversations.domain.opened import Opened
 from thoth.conversations.domain.queued import Queued
 from thoth.conversations.domain.sent import Sent
@@ -25,6 +26,7 @@ __all__ = [
     "HistoryRead",
     "MoveNotAllowed",
     "NotSent",
+    "Notice",
     "Opened",
     "Queued",
     "Sent",
@@ -32,4 +34,5 @@ __all__ = [
     "Turn",
     "Waiting",
     "becomes_unread",
+    "notice_of",
 ]
