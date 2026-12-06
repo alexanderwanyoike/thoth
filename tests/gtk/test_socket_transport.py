@@ -196,3 +196,41 @@ def test_the_server_closes_a_peer_when_its_output_buffer_is_full(
             assert not server._peers
     finally:
         server.close()
+
+
+def test_a_reply_that_cannot_be_serialized_closes_only_its_peer(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: object())
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": 1})
+            peer.sendall(b'{"jsonrpc":"2.0","id":2,"method":"List"}\n')
+            assert pump_until(lambda: not server._peers)
+        with connect(path) as other:
+            assert call(other, "Hello", {"version": 1})["result"]["version"] == 1
+    finally:
+        server.close()
+
+
+def test_a_failed_setup_after_bind_removes_only_its_socket(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "box.sock"
+
+    def cannot_chmod(*_args):
+        raise OSError("failed chmod")
+
+    monkeypatch.setattr(Path, "chmod", cannot_chmod)
+    with pytest.raises(OSError, match="failed chmod"):
+        SocketServer(path, os.getuid(), lambda *_: None)
+    assert not path.exists()
+
+
+def test_closing_does_not_remove_a_replacement_file(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    path.unlink()
+    path.write_text("other file")
+    server.close()
+    server.close()
+    assert path.read_text() == "other file"

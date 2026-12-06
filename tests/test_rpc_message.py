@@ -49,3 +49,11 @@ def test_dispatch_failure_produces_an_error_without_echoing_details(failure, cod
     assert response["id"] == 2
     assert response["error"]["code"] == code
     assert "private" not in str(response)
+
+
+def test_recursion_failure_is_a_parse_error(monkeypatch) -> None:
+    def too_deep(*_args, **_kwargs):
+        raise RecursionError
+
+    monkeypatch.setattr("thoth.way_in.rpc_message.json.loads", too_deep)
+    assert request_from(b"[]") == RpcFailure(-32700, "Parse error")
