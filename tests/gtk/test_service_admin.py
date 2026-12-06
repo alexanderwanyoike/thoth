@@ -3,6 +3,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import get_ident
 from types import SimpleNamespace
 
 from gi.repository import GLib
@@ -40,6 +41,14 @@ def admin_service(clock):
         SimpleNamespace(), SimpleNamespace(), requests, lambda _: None, reports.deliver
     )
     opened, call = [], Call()
+    owner = get_ident()
+    allow = call.allow
+
+    def allowed(password):
+        assert get_ident() == owner
+        allow(password)
+
+    call.allow = allowed
     lifecycle = AdminLifecycle(service, opened.append)
     admin = AdminObject(
         AdminIngress(requests, reports.deliver),
@@ -98,6 +107,9 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
             )
             assert pump_until(given.done)
             given.result()
+            repeated = worker.submit(client.cards.answer_admin, "ses_1", "duplicate")
+            assert pump_until(repeated.done)
+            repeated.result()
             assert state.call.allowed == ["synthetic-test-password"]
             assert pump_until(
                 lambda: any(isinstance(change, AdminClosed) for change in changes)
@@ -183,3 +195,17 @@ def test_service_owns_admin_name_and_forwards_desktop_actions():
     finally:
         desktop.close()
     assert calls[-1] == ("unregister", 2)
+
+
+def test_public_desktop_action_crosses_a_real_session_bus_without_gtk():
+    import sys
+
+    from osiris.platform import SubprocessRunner
+
+    runner = SubprocessRunner(sink=lambda _: None)
+    assert (
+        runner.capture(
+            "dbus-run-session", "--", sys.executable, "-m", "tests.service_bus_fixture"
+        )
+        == "The public action reached the Screen without GTK."
+    )

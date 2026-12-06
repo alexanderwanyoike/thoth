@@ -150,11 +150,23 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     calls = []
+    desktops = []
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        service,
+        "DesktopBus",
+        lambda app, admin: (
+            desktops.append((app.get_application_id(), admin))
+            or SimpleNamespace(open=lambda _: None, close=lambda: None)
+        ),
+    )
     monkeypatch.setattr(
         service, "run_service", lambda *args, **_kwargs: calls.append(args) or 0
     )
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
+    assert desktops[0][0] == "dev.osiris.Harness"
 
 
 def test_upgrade_waits_for_answer_finalization(tmp_path):
