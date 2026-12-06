@@ -11,7 +11,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
-from tests.test_harness import GPT, HOME, FakeEngine, asking_the_person
+from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     Archive,
@@ -128,7 +128,7 @@ def app() -> tuple[App, FakeEngine]:
         directory=HOME,
         policy=asking_the_person(log),
     )
-    harness.use_model(GPT)
+    harness.use_model(None, GPT)
     stand_in = App(
         harness=harness,
         log=log,
@@ -253,10 +253,15 @@ def app() -> tuple[App, FakeEngine]:
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
-        ask=lambda text, refs=(): stand_in.harness.ask(text, refs),
-        send_now=lambda text, refs=(): stand_in.harness.send_now(text, refs),
-        withdraw=lambda message: stand_in.harness.withdraw(message),
-        stop=lambda: stand_in.harness.stop(),
+        start=lambda text, directory=None: stand_in.harness.start(text, directory),
+        ask=lambda session, text, refs=(), **kwargs: stand_in.harness.ask(
+            session, text, refs, **kwargs
+        ),
+        send_now=lambda session, text, refs=(): stand_in.harness.send_now(
+            session, text, refs
+        ),
+        withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
+        stop=lambda session: stand_in.harness.stop(session),
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
@@ -294,7 +299,9 @@ def heard(stand_in: App, event: Event) -> None:
 def asked(stand_in: App, text: str) -> Conversation:
     """A question sent on the Conversation on screen, as the drawer sends it."""
     stand_in.conversation.asked(text)
-    stand_in.harness.ask(text)
+    stand_in.conversation.session, _ = stand_in.harness.ask(
+        stand_in.session, text, directory=stand_in.directory
+    )
     return stand_in.conversation
 
 
@@ -741,6 +748,7 @@ def test_an_answer_ending_off_screen_credits_the_program_it_runs_in() -> None:
     stand_in.program_history = lambda: OsirisPrograms(
         Credits({"pomodoro": [("abc123", "Add a pause")]})
     )
+    stand_in.conversation.folder = POMODORO
     asked(stand_in, "add a pause button")
     stand_in.new_conversation()
     heard(stand_in, Finished("ses_1"))
@@ -753,6 +761,7 @@ def test_a_gone_program_does_not_keep_the_others_from_being_credited() -> None:
     stand_in.program_history = lambda: OsirisPrograms(
         Credits({"pomodoro": [("abc123", "Add a pause")]})
     )
+    stand_in.conversation.folder = POMODORO
     asked(stand_in, "tidy both")
     stand_in.log.write(
         "changed", session="ses_1", summary="Made Gone", undo=None, program="gone"
@@ -798,7 +807,7 @@ def test_changes_are_shown_for_the_conversation_they_were_asked_in() -> None:
         )
     )
     stand_in.question_changes.show_changes(turn)
-    stand_in.harness.new_conversation()
+    stand_in.conversation = Conversation()
     for work, done in later:
         done(work())
     assert stand_in.drawer.changes_for == ["ses_1"]
@@ -826,7 +835,7 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
         policy=asking_the_person(stand_in.log),
         tools=(("osiris", ["serve"]),),
     )
-    stand_in.harness.use_model(GPT)
+    stand_in.harness.use_model(stand_in.session, GPT)
     asked(stand_in, "build me a timer")
     attached = len(engine.attached)
     stand_in.set_auto_mode(True)

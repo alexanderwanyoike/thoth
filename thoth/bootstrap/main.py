@@ -118,7 +118,7 @@ def harness(
         connected=False,
     )
     if model is not None:
-        built.use_model(model)
+        built.use_model(None, model)
     return built
 
 

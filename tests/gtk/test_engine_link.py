@@ -298,7 +298,7 @@ def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> N
     app = build(FakeFileSystem(), FakeIdentity(home=HOME))
 
     assert isinstance(app.harness, Harness)
-    assert app.harness.directory == HOME
+    assert app.directory == HOME
 
 
 def test_before_the_engine_connects_the_window_says_it_is_starting() -> None:
@@ -386,7 +386,7 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
     app = main.Application(FakeConnection(), given(going_back=FakeGoBack()))
     app.background = lambda work, done: done(work())
     app.drawer = Drawer()
-    app.harness = SimpleNamespace(session="ses_1")
+    app.conversation.session = "ses_1"
     turn = app.conversation.asked("make it calm")
     turn.message = "msg_1"
 
@@ -502,7 +502,8 @@ def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
             load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
         )
     )
-    app.harness = SimpleNamespace(session="ses_1", running=frozenset())
+    app.conversation.session = "ses_1"
+    app.harness = SimpleNamespace(running=frozenset())
     drawn: list[str] = []
     app.drawer.clear = lambda: drawn.append("cleared")
     app.update_canvas = lambda: drawn.append("canvas")

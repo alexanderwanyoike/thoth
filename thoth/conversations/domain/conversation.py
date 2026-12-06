@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
+from pathlib import Path
 
 from thoth.activity import THINKING, WRITING, Step
 from thoth.conversations.domain.answer_state import State
@@ -55,7 +56,11 @@ def _ran(name: str, call: str, arguments: Mapping[str, object]) -> Step:
 
 
 class Conversation:
-    def __init__(self) -> None:
+    def __init__(
+        self, *, session: str | None = None, folder: Path | None = None
+    ) -> None:
+        self.session = session
+        self.folder = folder
         self.turns: list[Turn] = []
         self.model: ModelRef | None = None
         self.tokens_spent = 0

@@ -247,7 +247,8 @@ class Application(Adw.Application):
     def choose_model(self, model: ModelRef) -> None:
         self.models = Models(default=model, fallback=self.models.fallback)
         save_models(self.files, self.home, self.models)
-        self.background(lambda: self.harness.use_model(model), lambda _r: None)
+        session = self.session
+        self.background(lambda: self.harness.use_model(session, model), lambda _r: None)
 
     def programs(self) -> ProgramCatalog:
         return self._programs
@@ -260,7 +261,14 @@ class Application(Adw.Application):
 
     @property
     def session(self) -> str | None:
-        return self.harness.session
+        return self.conversation.session
+
+    @property
+    def directory(self) -> Path:
+        session = self.session
+        if session is not None:
+            return self.harness.folder_of(session)
+        return self.conversation.folder or self.home
 
     @property
     def unread_sessions(self) -> frozenset[str]:
@@ -318,8 +326,7 @@ class Application(Adw.Application):
         one on screen cannot be left yet."""
         if not self.leave():
             return False
-        self.conversation = Conversation()
-        self.harness.new_conversation(folder)
+        self.conversation = Conversation(folder=folder)
         window = self.window()
         window.clear()
         window.refresh()

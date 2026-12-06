@@ -7,5 +7,5 @@ class TakeBack:
     def __init__(self, harness: Asks) -> None:
         self._harness = harness
 
-    def take_back(self, message: str) -> None:
-        self._harness.withdraw(message)
+    def take_back(self, session: str, message: str) -> None:
+        self._harness.withdraw(session, message)

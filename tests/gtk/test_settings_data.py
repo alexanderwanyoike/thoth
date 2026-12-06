@@ -13,7 +13,7 @@ def host(directory: Path) -> SimpleNamespace:
     """The application as the Settings tabs read it; each Skill job records
     what it was asked for."""
     return SimpleNamespace(
-        harness=SimpleNamespace(directory=directory),
+        directory=directory,
         skill_details="the Engine now",
         skill_jobs=SimpleNamespace(
             skills=lambda engine, where: [(engine, where)],

@@ -16,7 +16,7 @@ def host(drawer: object | None) -> SimpleNamespace:
     side = SimpleNamespace(
         drawer=drawer,
         conversation=Conversation(),
-        harness=SimpleNamespace(directory=Path("/home/tester")),
+        directory=Path("/home/tester"),
         home=Path("/home/tester"),
         log=SimpleNamespace(programs_of=lambda _session: []),
         session=None,

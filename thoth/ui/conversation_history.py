@@ -131,8 +131,7 @@ class ConversationHistory:
             return
         self._host.withdraw_notification(session)
         past_open = self._jobs.open
-        # Shown at once and kept by its session until the Harness has made it
-        # current, so its events reach it while resume is under way.
+        # Kept by its session so events reach it while resume is under way.
         live = self._host.backgrounded.get(session)
         if live is not None:
             self._host.conversation = live
@@ -167,9 +166,11 @@ class ConversationHistory:
         """A past Conversation with its tokens and Program cards, which
         the Engine's history does not carry and the log does."""
         log = self._host.log
-        return Conversation.restored(
+        conversation = Conversation.restored(
             past,
             tokens_spent=log.tokens_spent(session),
             changes=log.changes_by_question(session),
             proposals=log.proposals_by_question(session),
         )
+        conversation.session = session
+        return conversation

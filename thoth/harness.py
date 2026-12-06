@@ -74,7 +74,6 @@ class Harness:
         if connected:
             self._connected.set()
         self._model: ModelRef | None = None
-        self._directory = directory
         #: Where a Conversation with no Project runs.
         self._home = directory
         #: The tool servers, by name and command, which the Engine keeps per folder.
@@ -84,10 +83,8 @@ class Harness:
         self._attaching = threading.Lock()
         #: A restart of the tool servers held until no answer runs.
         self._restart_when_idle = False
-        self._session: str | None = None
-        #: Sessions working on a question, served whichever one is on screen,
-        #: and the folder each runs in.
-        self._running: dict[str, Path] = {}
+        self._folders: dict[str, Path] = {}
+        self._running: set[str] = set()
         #: How a request is answered now: Auto mode or asking the person.
         self._policy = policy
         #: Each session's latest command: when it was noted, counted across
@@ -99,21 +96,39 @@ class Harness:
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
 
-    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str:
-        """Send a question; while the session works it waits and steers the
-        model at its next step. Answers where it waits."""
+    def start(self, text: str, directory: Path | None = None) -> str:
+        """Open and follow a Conversation before its first question is sent."""
+        self._connected.wait()
+        directory = directory or self._home
+        self._ready(directory)
+        session = self._engine.start(self._model, directory)
+        self._folders[session] = directory
+        self._engine.rename(session, title_of(text))
+        return session
+
+    def ask(
+        self,
+        session: str | None,
+        text: str,
+        references: tuple[Reference, ...] = (),
+        *,
+        directory: Path | None = None,
+    ) -> tuple[str, str]:
+        """Send a question, opening a Conversation if none is named.
+        Return the Conversation and message IDs."""
         with self._turns:
             turn = self._asked
             self._asked += 1
         self._connected.wait()
         with self._in_turn(turn):
-            directory, session = self._directory, self._session
-            self._ready(directory)
             if session is None:
-                session = self._session = self._engine.start(self._model, directory)
-                self._engine.rename(session, title_of(text))
-            self._running[session] = directory
-            return self._engine.send(session, text, references)
+                session = self.start(text, directory or self._home)
+            else:
+                folder = self.folder_of(session)
+                self._ready(folder)
+                self._folders[session] = folder
+            self._running.add(session)
+            return session, self._engine.send(session, text, references)
 
     @contextmanager
     def _in_turn(self, turn: int) -> Iterator[None]:
@@ -126,38 +141,29 @@ class Harness:
                 self._serving += 1
                 self._turns.notify_all()
 
-    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str:
-        """Send while the session works, stopping its step at once so the
-        model takes this next. Answers where it waits until then."""
-        session = self._session
-        working = session is not None and session in self._running
-        message = self.ask(text, references)
-        if session is not None and working:
+    def send_now(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str:
+        """Send while a Conversation works, stopping its step at once."""
+        working = session in self._running
+        _, message = self.ask(session, text, references)
+        if working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
         return message
 
-    def withdraw(self, message: str) -> None:
-        """Take back a message still waiting in the session on screen."""
-        if self._session is None:
-            return
-        self._engine.withdraw(self._session, message)
-
-    @property
-    def session(self) -> str | None:
-        return self._session
+    def withdraw(self, session: str, message: str) -> None:
+        """Take back a message still waiting in the named Conversation."""
+        self._engine.withdraw(session, message)
 
     @property
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
 
-    @property
-    def directory(self) -> Path:
-        """The folder the session runs in: its Project, or home for none."""
-        return self._directory
-
     def folder_of(self, session: str) -> Path:
-        """Where any session runs, as the Engine has it."""
+        """Where a Conversation runs."""
+        if session in self._folders:
+            return self._folders[session]
         return self._engine.where(session)
 
     def conversations(self) -> list[Past]:
@@ -174,8 +180,8 @@ class Harness:
             self._tools_in.add(directory)
 
     def reconnect(self, engine: Engine, *, restarted: bool) -> None:
-        """Go on with a new connection to the Engine, in the same Conversation:
-        the service keeps its sessions. A restarted service took with it the
+        """Go on with a new connection to the Engine: the service keeps
+        its sessions. A restarted service took with it the
         answers it was running, the actions held for the person and its tool
         servers; one that ran on still holds them."""
         with self._attaching:
@@ -192,10 +198,11 @@ class Harness:
         self._connected.set()
 
     def restart_tools(self) -> None:
-        """Attach every tool server again where it runs now; other folders get
-        fresh ones when next used."""
+        """Attach every tool server again in the folders in use."""
+        folders = sorted(self._tools_in)
         self._tools_in.clear()
-        self._ready(self._directory)
+        for folder in folders:
+            self._ready(folder)
 
     def restart_tools_once_idle(self) -> None:
         """Restart the tool servers now, or once no answer runs: a restart
@@ -208,16 +215,9 @@ class Harness:
     def resume(self, session: str) -> list[PastTurn]:
         """Continue a past Conversation, in its folder; returns what was said."""
         directory = self._engine.where(session)
-        self._session = session
-        self._directory = directory
+        self._folders[session] = directory
         self._ready(directory)
         return self._engine.history(session)
-
-    def new_conversation(self, folder: Path | None = None) -> None:
-        """The next question opens a new session, in ``folder``'s Project or in
-        none; the old one is left as it is."""
-        self._session = None
-        self._directory = folder or self._home
 
     def archive(self, session: str) -> None:
         self._engine.archive(session)
@@ -225,26 +225,20 @@ class Harness:
     def delete(self, session: str) -> None:
         """Erase a Conversation; what it did stays done (CONTEXT.md)."""
         self._engine.delete(session)
-        self._running.pop(session, None)
-        if session == self._session:
-            self.new_conversation()
+        self._running.discard(session)
+        self._folders.pop(session, None)
 
     def worked_on(self, session: str, folder: Path) -> None:
         """A Conversation with no Project takes the Project of the first Program
-        it works on; one already in a Project stays there (CONTEXT.md). Only the
-        current one is moved here; the history's pass over misplaced
-        Conversations moves the rest."""
-        if session != self._session or self._directory != self._home:
-            return
-        self.move(self._session, folder)
+        it works on; one already in a Project stays there (CONTEXT.md)."""
+        if self.folder_of(session) == self._home:
+            self.move(session, folder)
 
     def move(self, session: str, folder: Path) -> None:
         self._ready(folder)
         self._engine.move(session, folder)
-        if session == self._session:
-            self._directory = folder
-        if session in self._running:
-            self._running[session] = folder
+        if session in self._folders:
+            self._folders[session] = folder
 
     def go_back(self, session: str, message: str) -> Revert | None:
         """Go back to before ``message``: its files and the Conversation, which
@@ -264,14 +258,13 @@ class Harness:
         self._engine.keep_revert(session)
         return revert
 
-    def use_model(self, model: ModelRef) -> None:
-        """Answer with this model from now on, in this conversation too."""
+    def use_model(self, session: str | None, model: ModelRef) -> None:
+        """Set the default model and switch the named Conversation, if any."""
         self._model = model
-        if self._session is not None:
-            self._engine.switch_model(self._session, model)
+        if session is not None:
+            self._engine.switch_model(session, model)
 
-    def stop(self, session: str | None = None) -> None:
-        session = session or self._session
+    def stop(self, session: str | None) -> None:
         if session is not None:
             self._engine.stop(session)
 
@@ -369,7 +362,7 @@ class Harness:
         cut_in = event.session in self._cutting_in
         self._cutting_in.discard(event.session)
         if not (cut_in and isinstance(event, Stopped)):
-            self._running.pop(event.session, None)
+            self._running.discard(event.session)
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
@@ -379,7 +372,7 @@ class Harness:
 
         None for another program's session: the Engine's stream carries them all.
         """
-        if event.session != self._session and event.session not in self._running:
+        if event.session not in self._folders:
             return None
         self._ended(event)
         match event:

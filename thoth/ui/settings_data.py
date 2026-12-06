@@ -2,10 +2,10 @@
 screen runs: its Skills, its connectors' states and the rules the Engine
 keeps."""
 
+from pathlib import Path
 from typing import Protocol
 
 from thoth.connectors import State as ConnectorState
-from thoth.harness import Harness
 from thoth.permissions import PermissionJobs, SavedRules
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
@@ -17,7 +17,9 @@ class SettingsHost(Protocol):
     """What the Settings tabs read of the application, each time, as the
     Engine's ports change on each connect."""
 
-    harness: Harness
+    @property
+    def directory(self) -> Path: ...
+
     skill_jobs: SkillWork
     connector_jobs: ConnectorWork
     permission_jobs: PermissionJobs
@@ -39,12 +41,12 @@ class SettingsData:
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
         host = self._host
-        return host.skill_jobs.skills(host.skill_details, host.harness.directory)
+        return host.skill_jobs.skills(host.skill_details, host.directory)
 
     def skill_origin(self, path: str) -> str:
-        return self._host.skill_jobs.origin(path, self._host.harness.directory)
+        return self._host.skill_jobs.origin(path, self._host.directory)
 
     def connector_states(self) -> dict[str, ConnectorState]:
         """As the Engine finds each server for the Conversation on screen."""
         host = self._host
-        return host.connector_jobs.states(host.servers, host.harness.directory)
+        return host.connector_jobs.states(host.servers, host.directory)

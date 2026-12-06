@@ -51,8 +51,10 @@ def test_the_panel_shows_where_it_runs_its_connectors_context_and_changes() -> N
         directory=project,
         policy=asking_the_person(stand_in.log),
     )
-    stand_in.harness.use_model(GPT)
-    stand_in.harness.ask("make it calm")
+    stand_in.harness.use_model(stand_in.session, GPT)
+    stand_in.conversation.session, _ = stand_in.harness.ask(
+        None, "make it calm", directory=project
+    )
     stand_in.models = SimpleNamespace(default=GPT)
     stand_in.drawer.conversation_panel = panel = Panel()
     calm = stand_in.conversation.asked("make it calm")
@@ -97,6 +99,7 @@ def test_a_panel_asked_for_before_a_conversation_reopens_is_filled_for_it() -> N
         result = work()
         if not asked:
             stand_in.harness.resume("ses_past")
+            stand_in.conversation.session = "ses_past"
         done(result)
 
     stand_in.background = reopened_meanwhile
@@ -121,7 +124,7 @@ def test_the_panel_follows_the_conversation_on_screen_into_its_project() -> None
     (#221)."""
     stand_in, _engine = app()
     del stand_in.load_history
-    stand_in.harness.ask("build me a timer")
+    stand_in.conversation.session, _ = stand_in.harness.ask(None, "build me a timer")
     stand_in.log.write("changed", session="ses_1", program="pomodoro")
     stand_in.files.directories.add(HOME / "Code" / "pomodoro")
     stand_in.models = SimpleNamespace(default=GPT)

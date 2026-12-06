@@ -12,7 +12,6 @@ from thoth.accounts import Accounts
 from thoth.connectors import State as ConnectorState
 from thoth.context import ContextUse, slices
 from thoth.conversations import Contexts, Conversation
-from thoth.harness import Harness
 from thoth.history import project_program
 from thoth.log import HarnessLog
 from thoth.programs import Program, ProgramCatalog
@@ -39,7 +38,10 @@ class SideHost(Protocol):
 
     drawer: Drawer | None
     conversation: Conversation
-    harness: Harness
+
+    @property
+    def directory(self) -> Path: ...
+
     home: Path
     models: Models
     servers: Servers
@@ -77,7 +79,7 @@ class ConversationSide:
             self._host.drawer.conversation_panel,
             self._host.conversation,
         )
-        directory, session = self._host.harness.directory, self._host.session
+        directory, session = self._host.directory, self._host.session
         project = project_name(directory, self._host.home)
         model = conversation.model or self._host.models.default
         turns = conversation.turns
@@ -146,7 +148,7 @@ class ConversationSide:
             self._host.log.programs_of(self._host.session) if self._host.session else []
         )
         # A Conversation in a Program's Project is about that Program first.
-        here = project_program(self._host.harness.directory, self._host.home)
+        here = project_program(self._host.directory, self._host.home)
         names = list(
             dict.fromkeys(
                 [*([here] if here else []), *earlier, *self._host.conversation.programs]

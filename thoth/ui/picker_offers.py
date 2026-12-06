@@ -7,7 +7,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from thoth.harness import Harness
 from thoth.history import project_program
 from thoth.picker import Entry, project_files
 from thoth.programs import NoSuchProgram, ProgramCatalog
@@ -25,7 +24,9 @@ class OffersHost(Protocol):
 
     def window(self) -> Drawer: ...
 
-    harness: Harness
+    @property
+    def directory(self) -> Path: ...
+
     home: Path
     skills: Skills
     servers: Servers
@@ -53,7 +54,7 @@ class PickerOffers:
         Project's files and connectors, and the skills a session there can
         load."""
         host = self._host
-        directory = host.harness.directory
+        directory = host.directory
         here = project_program(directory, host.home)
         programs, skills, servers = host.programs(), host.skills, host.servers
         skill_jobs, connector_jobs = host.skill_jobs, host.connector_jobs
@@ -71,7 +72,7 @@ class PickerOffers:
             }
 
         def found(offers: dict[str, list[Entry]]) -> None:
-            if host.harness.directory == directory:
+            if host.directory == directory:
                 self._offers = offers
                 host.window().picker.refresh()
 

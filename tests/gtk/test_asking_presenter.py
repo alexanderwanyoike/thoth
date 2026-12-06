@@ -14,8 +14,10 @@ class Jobs:
     def __init__(self) -> None:
         self.done: list[tuple[object, ...]] = []
 
-    def ask(self, turn: object, text: str, references: tuple[object, ...]) -> None:
-        self.done.append(("ask", turn, text))
+    def ask(
+        self, conversation: Conversation, turn, references: tuple[object, ...]
+    ) -> None:
+        self.done.append(("ask", turn, turn.question))
 
     def queue(self, conversation: object, text: str, references: object) -> None:
         self.done.append(("queue", conversation, text))
@@ -23,11 +25,11 @@ class Jobs:
     def send_now(self, conversation: object, text: str, references: object) -> None:
         self.done.append(("send_now", conversation, text))
 
-    def take_back(self, message: str) -> None:
-        self.done.append(("take_back", message))
+    def take_back(self, session: str, message: str) -> None:
+        self.done.append(("take_back", session, message))
 
-    def stop(self) -> None:
-        self.done.append(("stop",))
+    def stop(self, session: str | None) -> None:
+        self.done.append(("stop", session))
 
 
 def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
@@ -52,7 +54,7 @@ def test_a_question_asked_is_shown_then_sent() -> None:
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
-    conversation = Conversation()
+    conversation = Conversation(session="ses_1")
     conversation.asked("make it calm")
     subject, jobs = presenter(conversation)
 
@@ -63,7 +65,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
 
 
 def test_a_question_sent_now_cuts_in_on_the_conversation_on_screen() -> None:
-    conversation = Conversation()
+    conversation = Conversation(session="ses_1")
     subject, jobs = presenter(conversation)
 
     subject.send_now("count to ten", ())
@@ -72,13 +74,13 @@ def test_a_question_sent_now_cuts_in_on_the_conversation_on_screen() -> None:
 
 
 def test_a_queued_question_taken_back_leaves_the_conversation() -> None:
-    conversation = Conversation()
+    conversation = Conversation(session="ses_1")
     conversation.queued("msg_2", "and darker")
     subject, jobs = presenter(conversation)
 
     assert subject.take_back("msg_2") == "and darker"
     assert conversation.waiting == []
-    assert jobs.done == [("take_back", "msg_2")]
+    assert jobs.done == [("take_back", "ses_1", "msg_2")]
 
 
 def test_a_message_already_gone_is_not_taken_back() -> None:
@@ -93,7 +95,7 @@ def test_stop_stops_the_answer() -> None:
 
     subject.stop()
 
-    assert jobs.done == [("stop",)]
+    assert jobs.done == [("stop", None)]
 
 
 def test_a_sent_question_keeps_the_message_it_went_as() -> None:
