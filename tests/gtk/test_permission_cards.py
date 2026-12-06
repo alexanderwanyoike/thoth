@@ -111,3 +111,26 @@ def test_a_form_submission_that_loses_its_socket_keeps_its_answers():
     assert entry.get_text() == "My answer"
     assert permission_cards.form_card(turn) is card
     assert not permission_cards._sending_forms
+
+
+def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
+    from thoth.engine import FormAsked, FormField
+    from thoth.way_in.remote_error import RemoteError
+
+    messages = []
+    waiting = []
+    host = SimpleNamespace(
+        background=lambda work, done: waiting.append((work, done)),
+        load_history=lambda: None,
+        show_card_problem=messages.append,
+    )
+
+    def answer(*_):
+        raise RemoteError(-32004, "answered on another screen")
+
+    cards = PermissionCards(SimpleNamespace(answer_form=answer), host)
+    form = FormAsked("ses_1", "form", (FormField("name", "Name", "Name?"),))
+    cards.answer_form(form, {"name": "Timer"})
+    work, done = waiting.pop()
+    done(work())
+    assert messages == ["answered on another screen"]

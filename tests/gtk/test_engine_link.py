@@ -923,3 +923,16 @@ def test_a_local_problem_does_not_hide_why_the_engine_is_unreachable() -> None:
     app.problem = "the disk is full"
 
     assert app.footer_line() == "Engine refused connection"
+
+
+def test_a_card_conflict_is_visible_while_engine_is_connected():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7),
+        subscribe=lambda *_: None,
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.show_card_problem("answered on another screen")
+    assert app.footer_line() == "answered on another screen"

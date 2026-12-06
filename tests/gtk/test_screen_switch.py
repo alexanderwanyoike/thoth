@@ -209,3 +209,28 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
     finally:
         cards.clear()
 
+
+
+def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
+    from thoth.way_in.remote_error import RemoteError
+
+    waiting = []
+    messages = []
+    host = SimpleNamespace(
+        background=lambda work, done: waiting.append((work, done)),
+        refresh=lambda: None,
+        service_reached=True,
+        show_card_problem=messages.append,
+    )
+
+    def refused(*_):
+        raise RemoteError(-32004, "answered on another screen")
+
+    cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="id")
+    cards.card(request, session="ses_1")
+    cards.answer("ses_1", None)
+    cards.clear()
+    work, done = waiting.pop()
+    done(work())
+    assert messages == ["answered on another screen"]
