@@ -144,6 +144,9 @@ class LoggedEngine:
     def move(self, session: str, directory: Path) -> None:
         self._engine.move(session, directory)
 
+    def active_sessions(self) -> frozenset[str]:
+        return self._engine.active_sessions()
+
     def conversations(self) -> list[Past]:
         return self._engine.conversations()
 

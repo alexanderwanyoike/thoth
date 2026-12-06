@@ -168,6 +168,9 @@ class FakeEngine:
     def history(self, session: str) -> list[PastTurn]:
         return self.past
 
+    def active_sessions(self) -> frozenset[str]:
+        return frozenset()
+
     def conversations(self) -> list[Past]:
         return [Past("ses_1", "hello", HOME, 1.0)]
 

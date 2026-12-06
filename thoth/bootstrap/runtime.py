@@ -138,6 +138,14 @@ def harness(
     return built
 
 
+def restore_live(
+    recovery: RecoverConversations, harness: Harness, details: HistoryDetails
+) -> None:
+    recovery.restore()
+    active = harness.restore_running()
+    call_on_main_loop(lambda: details.restore_running(active))
+
+
 def build_runtime(
     files: FileSystem,
     identity: Identity,
@@ -165,7 +173,7 @@ def build_runtime(
     def on_connected(connected: Connected) -> None:
         access.use(connected)
         if recover:
-            recovery.restore()
+            restore_live(recovery, the_harness, history_details)
 
     connection = EngineConnection(
         connector,

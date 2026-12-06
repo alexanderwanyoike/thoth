@@ -94,6 +94,9 @@ class NotConnectedEngine:
     def has_tools(self, name: str, directory: Path) -> bool:
         return False
 
+    def active_sessions(self) -> frozenset[str]:
+        return frozenset()
+
     def conversations(self) -> list[Past]:
         return []
 

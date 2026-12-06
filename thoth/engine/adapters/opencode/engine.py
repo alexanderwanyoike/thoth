@@ -269,6 +269,9 @@ class OpencodeEngine:
     def move(self, session: str, directory: Path) -> None:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
+    def active_sessions(self) -> frozenset[str]:
+        return frozenset(self._get("/api/session/active")["data"])
+
     def conversations(self) -> list[Past]:
         sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]
         found = []
