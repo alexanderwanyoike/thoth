@@ -35,6 +35,8 @@ class InProcessCards:
         if decision is None:
             return CardAnswerConflict()
         self._report(decision)
+        if self._approval.needs_restore(asking):
+            self._restore(asking.session)
         return None
 
     def answer_form(

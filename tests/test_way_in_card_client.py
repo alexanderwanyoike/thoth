@@ -14,7 +14,7 @@ def test_approval_answer_through_the_client_reports_the_closed_card() -> None:
         return allowed
 
     cards = InProcessCards(
-        SimpleNamespace(answer=answer),
+        SimpleNamespace(answer=answer, needs_restore=lambda _: False),
         SimpleNamespace(),
         SimpleNamespace(),
         lambda _: None,
@@ -179,3 +179,18 @@ def test_a_failed_waiting_read_other_than_deletion_is_retried_by_connection():
 
     with pytest.raises(HttpError, match="HTTP 500"):
         RestoreWaiting(lambda: SimpleNamespace(waiting=broken), lambda _: None)("ses")
+
+
+def test_a_failed_approval_reply_checks_the_engines_pending_requests_immediately():
+    asked = Asking("ses_1", "request_1", "read", ("notes",), "call_1")
+    allowed = Allowed("ses_1", "read", ("notes",), "call_1")
+    changes = []
+    cards = InProcessCards(
+        SimpleNamespace(answer=lambda *_: allowed, needs_restore=lambda _: True),
+        SimpleNamespace(),
+        SimpleNamespace(),
+        lambda session: changes.append(("restored", session)),
+        lambda change: changes.append(("reported", change)),
+    )
+    cards.answer_approval(asked, Answer.ONCE, "")
+    assert changes == [("reported", allowed), ("restored", "ses_1")]

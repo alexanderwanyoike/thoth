@@ -410,6 +410,10 @@ class Harness:
             self._restart_when_idle = False
             self.restart_tools()
 
+    def reply_failed(self, session: str, request: str) -> bool:
+        with self._request_lock:
+            return request in self._failed_replies.get(session, set())
+
     def restore_waiting(self, event: Event) -> Event | Decision | None:
         if isinstance(event, ToolRequested):
             # A failed reply is not evidence that the Engine consumed the request.
