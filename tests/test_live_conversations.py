@@ -41,3 +41,29 @@ def test_form_results_do_not_replace_a_newer_waiting_card() -> None:
     assert turn.form == new
     live.apply(FormResolved(new, None))
     assert turn.form is None
+
+
+def test_a_late_form_refusal_belongs_to_its_original_submission_and_turn() -> None:
+    from thoth.conversations import FormResolved, FormSubmitting
+    from thoth.engine import Finished, FormAsked
+
+    live = LiveConversations()
+    talk = Conversation()
+    turn = talk.asked("first")
+    live.keep("ses_1", talk)
+    old = FormAsked("ses_1", "old", ())
+    new = FormAsked("ses_1", "new", ())
+    live.apply(old)
+    live.apply(FormSubmitting("ses_1", "old"))
+    live.apply(new)
+    live.apply(FormSubmitting("ses_1", "new"))
+    live.apply(FormResolved(old, "refused"))
+    assert turn.form is None
+    live.apply(FormResolved(new, "refused"))
+    assert turn.form == new
+
+    live.apply(FormSubmitting("ses_1", "new"))
+    live.apply(Finished("ses_1"))
+    latest = talk.asked("second")
+    live.apply(FormResolved(new, "refused"))
+    assert latest.form is None
