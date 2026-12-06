@@ -271,3 +271,32 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
     finally:
         client.close()
         server.close()
+
+
+def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) -> None:
+    from thoth.programs import NoSuchProgram
+
+    service, _calls = fake_service()
+
+    def missing(_name):
+        raise NoSuchProgram("gone")
+
+    service.workspace.files = missing
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, os.getuid(), dispatch.call)
+    client = SocketClient(path, on_main_loop)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            opened = worker.submit(client.engine.start)
+            assert pump_until(opened.done)
+            opened.result()
+            failed = worker.submit(client.workspace.files, "gone")
+            assert pump_until(failed.done)
+            with pytest.raises(NoSuchProgram, match="gone"):
+                failed.result()
+    finally:
+        client.close()
+        server.close()
