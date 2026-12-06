@@ -20,7 +20,6 @@ reports to the window (thoth/ui/drawer.py). The Engine's events arrive on
 a thread and are handed to the main loop one at a time.
 """
 
-import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -32,7 +31,6 @@ from thoth.engine import ModelRef
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
-    agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
@@ -45,7 +43,6 @@ from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_events import EngineEvents
-from thoth.ui.engine_link import EngineLink
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
@@ -77,9 +74,8 @@ class Application(Adw.Application):
     # mypy cannot infer it from the constructor.
     history: ConversationHistory
 
-    def __init__(self, connection: EngineLink, given: Given):
+    def __init__(self, given: Given):
         super().__init__(application_id=APP_ID)
-        self.connection = connection
         self.drawer: Drawer | None = None
         self.live = given.live
         self.notices = given.notices
@@ -93,7 +89,6 @@ class Application(Adw.Application):
         self.screen = ConversationScreen(
             self.live, self._show_presence, self.client.conversation
         )
-        self.engine_listener = given.engine_listener
         self.home = given.home
         self.unread = given.unread
         self.launcher = given.launcher
@@ -150,9 +145,6 @@ class Application(Adw.Application):
         # Resident: closing keeps the conversation and the Engine connection.
         self.hold()
         self.look = Look(self.home, self._restyle, self.look_parts)
-        # Before the Engine is started, which inherits it, so the agent's sudo
-        # asks here.
-        os.environ.update(agent_environment(os.environ))
         self.drawer = Drawer(self)
         self.drawer.refresh()
         threading.Thread(target=self._listen, daemon=True).start()
@@ -401,7 +393,7 @@ class Application(Adw.Application):
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        self.connection.run(self.engine_listener)
+        self.client.engine.start()
 
     def conversation_of(self, session: str) -> Conversation | None:
         return self.client.conversation(session) or self.live.get(session)

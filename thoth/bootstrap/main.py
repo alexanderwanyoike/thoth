@@ -1,5 +1,6 @@
 """Builds Thoth and starts it. The launcher in apps/harness calls main()."""
 
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -70,6 +71,7 @@ from thoth.permissions import (
     RequestPolicy,
     SavedRuleJobs,
     TurnAutoMode,
+    agent_environment,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.permissions.adapters.dbus_admin import DBusAdminCall
@@ -197,7 +199,12 @@ def build(files: FileSystem, identity: Identity) -> Application:
     catalog = OsirisPrograms(programs)
     reports = MainLoopReports[Change]()
     engine_reports = MainLoopReports[EngineState]()
-    engine_client = InProcessEngine(engine_reports, engine_reports.report)
+
+    def listen() -> None:
+        os.environ.update(agent_environment(os.environ))
+        connection.run(EngineServiceEvents(engine_client, hearing.heard))
+
+    engine_client = InProcessEngine(engine_reports, engine_reports.report, listen)
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
     live = LiveConversations()
@@ -284,7 +291,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         upgrades=watched_upgrades(files),
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),
-        engine_listener=EngineServiceEvents(engine_client, hearing.heard),
         launcher=GioLauncher(),
         extension=CinnamonExtension(session_bus),
         client=InProcessClient(
@@ -344,7 +350,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
             )
         ),
     )
-    application = Application(connection, given)
+    application = Application(given)
     return application
 
 

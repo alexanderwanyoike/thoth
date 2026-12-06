@@ -7,7 +7,7 @@ from thoth.engine import Event
 from thoth.way_in.in_process_engine import InProcessEngine
 
 if TYPE_CHECKING:
-    from thoth.ui.engine_link import Connection
+    from thoth.bootstrap.engine_link import Connection
 
 
 class EngineServiceEvents:

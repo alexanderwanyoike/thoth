@@ -17,7 +17,6 @@ from thoth.conversations import (
 from thoth.permissions import (
     AdminCall,
 )
-from thoth.ui.engine_link import EngineListener
 from thoth.ui.launches import Launches
 from thoth.ui.look_parts import LookParts
 from thoth.ui.placement import Extension
@@ -40,8 +39,6 @@ class Given:
     #: Osiris's user sheet, kept loaded while the window runs.
     user_css: object
     look_parts: LookParts
-    #: Service listener while both processes are still one.
-    engine_listener: EngineListener
     client: Client
     #: Starts a prepared Program on this Screen.
     launcher: Launches

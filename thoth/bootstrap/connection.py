@@ -11,7 +11,7 @@ from thoth.engine import Engine
 
 if TYPE_CHECKING:
     # Only for the type checker: importing the window's package loads GTK.
-    from thoth.ui.engine_link import ConnectedEngine, EngineListener
+    from thoth.bootstrap.engine_link import ConnectedEngine, EngineListener
 
 
 @dataclass(frozen=True)
