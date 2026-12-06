@@ -786,14 +786,13 @@ def test_model_choice_and_media_settings_use_the_fake_client() -> None:
     media = object()
     account_client = SimpleNamespace(
         settings=lambda: Models(chosen, None),
-        keep_model=lambda model: calls.append(("keep", model)),
-        use_model=lambda session, model: calls.append(("use", session, model)),
+        choose_model=lambda session, model: calls.append((session, model)),
         media=media,
     )
     app = history_window(fake_client(accounts=account_client))
     app.conversation = Conversation(session="ses_1")
     app.choose_model(chosen)
 
-    assert calls == [("keep", chosen), ("use", "ses_1", chosen)]
+    assert calls == [("ses_1", chosen)]
     assert app.models == Models(chosen, None)
     assert app.media_settings is media

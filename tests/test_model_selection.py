@@ -23,7 +23,6 @@ def test_model_selection_keeps_the_default_and_uses_it_in_the_named_conversation
     )
 
     assert selection.settings() == Models(None, fallback)
-    assert selection.keep_model(chosen) == Models(chosen, fallback)
+    assert selection.choose_model("ses_1", chosen) == Models(chosen, fallback)
     assert load_models(files, home) == Models(chosen, fallback)
-    selection.use_model("ses_1", chosen)
     assert used == [("ses_1", chosen)]
