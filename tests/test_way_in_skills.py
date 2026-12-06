@@ -13,6 +13,12 @@ from thoth.way_in.in_process_skills import InProcessSkills
         ("choice", ("review",), ("review",), "on"),
         ("offered", (Path("/home/tester"),), ("skills", Path("/home/tester")), []),
         ("choose", ("review", "off"), ("review", "off"), True),
+        (
+            "origin",
+            ("review", Path("/home/tester")),
+            ("review", Path("/home/tester")),
+            "Yours",
+        ),
     ],
 )
 def test_skills_client_routes_each_call(method, args, delegated, expected) -> None:
