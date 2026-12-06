@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.test_harness import GPT, HOME
-from thoth.bootstrap.not_connected import NotConnected
+from tests.test_harness import HOME
 from thoth.connectors import State
 from thoth.context import ContextUse
 from thoth.log import Change
@@ -109,8 +108,6 @@ def test_a_conversation_with_nothing_asked_clears_the_context_card() -> None:
     stand_in, _engine = app()
     set_workspace(stand_in, empty_panel())
     stand_in.drawer.conversation_panel = panel = Panel()
-    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
-    stand_in.accounts = SimpleNamespace(models=lambda: [])
     stand_in.update_panel()
     assert panel.context == ["nothing"]
 
@@ -125,9 +122,6 @@ def test_the_panel_follows_the_conversation_on_screen_into_its_project() -> None
     stand_in.conversation = stand_in.conversation
     stand_in.log.write("changed", session="ses_1", program="pomodoro")
     stand_in.files.directories.add(HOME / "Code" / "pomodoro")
-    stand_in.models = SimpleNamespace(default=GPT)
-    stand_in.contexts = SimpleNamespace(context_use=lambda _s: None)
-    stand_in.accounts = NotConnected().accounts
     stand_in.drawer.show_history = lambda *_groups: None
     stand_in.drawer.conversation_panel = panel = Panel()
     stand_in.load_history()
