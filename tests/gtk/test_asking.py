@@ -243,3 +243,16 @@ def test_a_question_already_on_its_way_keeps_the_conversation_off_screen() -> No
     heard(stand_in, Text("ses_1", "second answer"))
     assert original.turns[-1].question == "second"
     assert original.turns[-1].answer == "second answer"
+
+
+def test_stop_pressed_before_the_first_id_uses_it_when_the_job_runs() -> None:
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+
+    stand_in.ask("first")
+    stand_in.stop()
+    while work:
+        work.pop(0)()
+
+    assert engine.stopped == ["ses_1"]
