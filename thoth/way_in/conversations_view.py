@@ -1,8 +1,8 @@
 from collections.abc import Callable
-from concurrent.futures import Future
 from threading import get_ident
 
 from thoth.conversations import Conversation
+from thoth.loop_call import call_on_loop
 
 
 class ConversationsView:
@@ -12,18 +12,7 @@ class ConversationsView:
         self._owner = get_ident()
 
     def _on_owner[T](self, work: Callable[[], T]) -> T:
-        if get_ident() == self._owner:
-            return work()
-        result: Future[T] = Future()
-
-        def complete() -> None:
-            try:
-                result.set_result(work())
-            except Exception as error:
-                result.set_exception(error)
-
-        self._deliver(complete)
-        return result.result()
+        return call_on_loop(work, self._deliver, lambda: get_ident() == self._owner)
 
     def get(self, session: str) -> Conversation | None:
         return self._on_owner(lambda: self._talks.get(session))
