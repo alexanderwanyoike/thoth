@@ -10,3 +10,6 @@ class InProcessMedia:
 
     def save_key(self, key: str) -> None:
         self._settings.save_key(key)
+
+    def remove_key(self) -> None:
+        self._settings.remove_key()
