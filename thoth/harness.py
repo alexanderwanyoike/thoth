@@ -17,6 +17,7 @@ from thoth.engine import (
     Failed,
     Finished,
     FormAnswer,
+    FormAsked,
     ModelRef,
     Past,
     PastTurn,
@@ -95,7 +96,7 @@ class Harness:
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
-        self._seen_requests: dict[str, set[str]] = {}
+        self._seen_requests: dict[str, set[tuple[str, str]]] = {}
         self._request_lock = threading.Lock()
 
     def ask(
@@ -353,20 +354,26 @@ class Harness:
     def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
         their card."""
-        with self._request_lock:
-            seen = self._seen_requests.setdefault(requested.session, set())
-            if requested.request in seen:
-                return None
-            seen.add(requested.request)
+        key = ("approval", requested.request)
+        if not self._first_card(requested.session, key):
+            return None
         try:
             decision = self._policy().request(requested)
         except Exception:
             with self._request_lock:
-                seen.discard(requested.request)
+                self._seen_requests.get(requested.session, set()).discard(key)
             raise
         if isinstance(decision, Asking):
             self._waiting[(decision.session, decision.request)] = decision
         return decision
+
+    def _first_card(self, session: str, key: tuple[str, str]) -> bool:
+        with self._request_lock:
+            seen = self._seen_requests.setdefault(session, set())
+            if key in seen:
+                return False
+            seen.add(key)
+            return True
 
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
@@ -405,4 +412,8 @@ class Harness:
                 self._called(event)
             case ToolRequested():
                 return self._requested(event)
+            case FormAsked() if not self._first_card(
+                event.session, ("form", event.form)
+            ):
+                return None
         return event
