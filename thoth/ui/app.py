@@ -262,10 +262,10 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
-        self.client.accounts.keep_model(model)
         session = self.session
         self.background(
-            lambda: self.client.accounts.use_model(session, model), lambda _r: None
+            lambda: self.client.accounts.choose_model(session, model),
+            lambda _: self.refresh(),
         )
 
     def programs(self) -> ProgramCatalog:

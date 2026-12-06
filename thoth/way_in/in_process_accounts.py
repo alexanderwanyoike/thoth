@@ -48,8 +48,5 @@ class InProcessAccounts:
     def settings(self) -> Models:
         return self._models.settings()
 
-    def keep_model(self, model: ModelRef) -> Models:
-        return self._models.keep_model(model)
-
-    def use_model(self, session: str | None, model: ModelRef) -> None:
-        self._models.use_model(session, model)
+    def choose_model(self, session: str | None, model: ModelRef) -> Models:
+        return self._models.choose_model(session, model)
