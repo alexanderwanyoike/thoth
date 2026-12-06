@@ -71,3 +71,20 @@ def test_a_worker_waits_for_a_history_state_change_on_the_main_loop() -> None:
     thread.join(timeout=1)
     assert results == [True, "failed"]
     assert call_on_main_loop(on_main)
+
+
+def test_a_report_from_a_subscriber_follows_the_report_that_caused_it() -> None:
+    from thoth.conversations import AdminClosed
+
+    reports = MainLoopReports()
+    heard = []
+    ended = Finished("ses_1")
+    closed = AdminClosed("ses_1", False)
+
+    def derive(change) -> None:
+        if change == ended:
+            reports.deliver(closed)
+
+    reports.subscribe(derive, heard.append)
+    reports.deliver(ended)
+    assert heard == [ended, closed]
