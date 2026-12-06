@@ -62,3 +62,56 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     event = Text("ses_1", "hi")
     Hearing(subject, changes).heard(event)
     assert heard == [event]
+
+
+def test_history_operations_finish_the_live_state_without_a_window() -> None:
+    from pathlib import Path
+
+    from tests.test_conversations_history import Engine, Kept
+    from thoth.conversations import (
+        Archive,
+        Delete,
+        HistoryDetails,
+        HistoryJobs,
+        LiveConversations,
+        LoadHistory,
+        OpenPast,
+        Unread,
+    )
+    from thoth.engine import PastTurn
+    from thoth.programs import BackOutcome, WentBack
+
+    engine = Engine()
+    live, unread = LiveConversations(), Unread(Kept())
+    log = SimpleNamespace(
+        tokens_spent=lambda _: 10,
+        changes_by_question=lambda _: [],
+        proposals_by_question=lambda _: [],
+    )
+    home = Path("/home/tester")
+    details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
+    client = InProcessClient(
+        SimpleNamespace(),
+        HistoryJobs(
+            LoadHistory(engine, log, lambda _: True, home),
+            OpenPast(engine, unread),
+            Archive(engine, unread),
+            Delete(engine, unread),
+            details,
+        ),
+        SimpleNamespace(
+            go_back=lambda *_: WentBack(
+                BackOutcome.WENT_BACK, [PastTurn("prior", "answer", None)]
+            )
+        ),
+        Reports(),
+        Reports(),
+    )
+
+    opened = client.open_past("ses_1")
+    assert client.conversation("ses_1") is opened
+    client.go_back("ses_1", "msg_1", 1)
+    restored = client.conversation("ses_1")
+    assert restored is not None and restored.turns[0].question == "prior"
+    client.delete("ses_1")
+    assert client.conversation("ses_1") is None
