@@ -55,7 +55,12 @@ class SocketPeer:
         return True
 
     def send(self, message: Message) -> None:
-        self._output.extend(line_of(message))
+        try:
+            line = line_of(message)
+        except ValueError, TypeError, RecursionError:
+            self.close()
+            return
+        self._output.extend(line)
         if len(self._output) > MAX_OUTPUT:
             self.close()
         elif not self._write_source:

@@ -23,15 +23,19 @@ class SocketServer:
         self._uid = uid
         self._dispatch = dispatch
         self._peers: set[SocketPeer] = set()
+        self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self._listener.bind(str(path))
+            info = path.lstat()
+            self._identity = (info.st_dev, info.st_ino)
             path.chmod(0o600)
             self._listener.listen()
             self._listener.setblocking(False)
         except OSError:
             self._listener.close()
+            self._unlink()
             raise
         self._source = GLibUnix.fd_add_full(
             GLib.PRIORITY_DEFAULT,
@@ -66,6 +70,19 @@ class SocketServer:
     def close(self) -> None:
         for peer in tuple(self._peers):
             peer.close()
-        GLib.source_remove(self._source)
+        if self._source:
+            GLib.source_remove(self._source)
+            self._source = 0
         self._listener.close()
-        self._path.unlink(missing_ok=True)
+        self._unlink()
+
+    def _unlink(self) -> None:
+        if self._identity is None:
+            return
+        try:
+            info = self._path.lstat()
+        except FileNotFoundError:
+            return
+        if (info.st_dev, info.st_ino) == self._identity:
+            self._path.unlink(missing_ok=True)
+        self._identity = None

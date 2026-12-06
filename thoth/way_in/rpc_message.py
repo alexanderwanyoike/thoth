@@ -28,7 +28,7 @@ def _invalid_constant(word: str) -> None:
 def request_from(line: bytes) -> Request | RpcFailure:
     try:
         value: object = json.loads(line, parse_constant=_invalid_constant)
-    except ValueError, UnicodeError:
+    except ValueError, RecursionError:
         return RpcFailure(-32700, "Parse error")
     if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
         return RpcFailure(-32600, "Invalid Request")

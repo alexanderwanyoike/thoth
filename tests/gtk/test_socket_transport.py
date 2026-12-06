@@ -130,7 +130,12 @@ def test_a_request_can_arrive_in_more_than_one_read(tmp_path) -> None:
     try:
         with connect(path) as peer:
             peer.sendall(b'{"jsonrpc":"2.0","id":1,')
-            assert pump_until(lambda: True)
+            assert pump_until(
+                lambda: (
+                    bool(server._peers)
+                    and next(iter(server._peers))._input == b'{"jsonrpc":"2.0","id":1,'
+                )
+            )
             peer.sendall(b'"method":"Hello","params":{"version":1}}\n')
             assert receive(peer)["result"] == {
                 "type": "hello",
