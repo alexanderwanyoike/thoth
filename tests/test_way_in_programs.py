@@ -1,7 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from thoth.programs import PreparedProgram, ProgramState
+from thoth.programs import ChangesRead, PreparedProgram, ProgramState
 from thoth.way_in.in_process_programs import InProcessPrograms
 
 
@@ -103,3 +103,18 @@ def test_client_fix() -> None:
             "Timer",
         )
     ]
+
+
+def test_client_read() -> None:
+    calls = []
+    expected = ChangesRead((), (), False)
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    jobs = SimpleNamespace()
+    changes = SimpleNamespace(read=call)
+    client = InProcessPrograms(jobs, changes, SimpleNamespace())
+    assert client.read([("timer", "abc")]) == expected
+    assert calls == [([("timer", "abc")],)]
