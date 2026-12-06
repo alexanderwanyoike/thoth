@@ -148,15 +148,18 @@ class Conversation:
                 )
             )
             talk.model = turn.model or talk.model
-        for answer, made in zip(
-            reversed(talk.turns), reversed(changes or []), strict=False
-        ):
+        talk.restore_records(changes or [], proposals or [])
+        return talk
+
+    def restore_records(
+        self, changes: list[list[Change]], proposals: list[list[Proposal]]
+    ) -> None:
+        for answer, made in zip(reversed(self.turns), reversed(changes), strict=False):
             answer.changes = made
         for answer, proposed in zip(
-            reversed(talk.turns), reversed(proposals or []), strict=False
+            reversed(self.turns), reversed(proposals), strict=False
         ):
             answer.proposals = proposed
-        return talk
 
     def queued(self, message: str, text: str) -> None:
         self.waiting.append(Waiting(message, text))

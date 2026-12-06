@@ -147,6 +147,11 @@ class ConversationHistory:
             if live is None:
                 self._host.conversation = self.restored(session, past)
                 self._host.window().clear()
+            elif not live.busy and not live.waiting:
+                live.restore_records(
+                    self._host.log.changes_by_question(session),
+                    self._host.log.proposals_by_question(session),
+                )
             self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()

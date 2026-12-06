@@ -166,8 +166,8 @@ class EngineReactions:
         ended = conversation.turns[-1] if conversation.turns else None
 
         def credited(_result: None) -> None:
-            # A question asked meanwhile is the latest now; the ended one's
-            # changes come back when the Conversation is opened again.
+            # A later question must not get the ended answer's records. The
+            # history reads the stored records again when the answer is idle.
             latest = conversation.turns[-1] if conversation.turns else None
             if latest is ended:
                 self._changed(session, conversation)
