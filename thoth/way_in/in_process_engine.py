@@ -29,5 +29,5 @@ class InProcessEngine:
         self._report(state)
 
     def work_failed(self, error: Exception) -> None:
-        if not self._state.connected:
+        if self._state.starting:
             self.unreachable(str(error))
