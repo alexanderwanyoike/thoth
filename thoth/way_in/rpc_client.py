@@ -1,0 +1,128 @@
+import json
+import socket
+from collections.abc import Callable
+from concurrent.futures import Future
+from contextlib import suppress
+from pathlib import Path
+from threading import Lock, Thread
+
+from thoth.way_in.remote_error import RemoteError as RemoteError
+from thoth.way_in.rpc_message import VERSION, Message, line_of
+
+MAX_REPLY = 8 * 1024 * 1024
+CALL_TIMEOUT = 30
+
+
+class RpcClient:
+    def __init__(
+        self,
+        path: Path,
+        notify: Callable[[str, Message], None],
+    ) -> None:
+        self._path = path
+        self._notify = notify
+        self._lock = Lock()
+        self._socket: socket.socket | None = None
+        self._pending: dict[int, Future[object]] = {}
+        self._next = 0
+
+    def start(self) -> None:
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            connection.connect(str(self._path))
+        except OSError:
+            connection.close()
+            raise
+        with self._lock:
+            self._socket = connection
+        Thread(target=self._read, args=(connection,), daemon=True).start()
+        try:
+            self.call("Hello", {"version": VERSION, "on_box": True})
+        except Exception:
+            self.close()
+            raise
+
+    def call(self, method: str, params: Message) -> object:
+        with self._lock:
+            connection = self._socket
+            if connection is None:
+                raise ConnectionError("Thoth is not reachable")
+            self._next += 1
+            request_id = self._next
+            response: Future[object] = Future()
+            self._pending[request_id] = response
+            try:
+                connection.sendall(
+                    line_of(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": request_id,
+                            "method": method,
+                            "params": params,
+                        }
+                    )
+                )
+            except OSError, ValueError, TypeError:
+                self._pending.pop(request_id)
+                raise
+        try:
+            return response.result(timeout=CALL_TIMEOUT)
+        finally:
+            with self._lock:
+                self._pending.pop(request_id, None)
+
+    def _read(self, connection: socket.socket) -> None:
+        try:
+            with connection.makefile("rb") as stream:
+                while line := stream.readline(MAX_REPLY + 1):
+                    if len(line) > MAX_REPLY:
+                        break
+                    self._received(json.loads(line))
+        except OSError, ValueError, RecursionError:
+            pass
+        finally:
+            self._lost(connection)
+
+    def _received(self, value: object) -> None:
+        if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
+            return
+        if type(request_id := value.get("id")) is int:
+            with self._lock:
+                pending = self._pending.pop(request_id, None)
+            if pending is not None:
+                self._complete(pending, value)
+        elif isinstance(method := value.get("method"), str):
+            params = value.get("params")
+            if isinstance(params, dict):
+                self._notify(method, params)
+
+    @staticmethod
+    def _complete(pending: Future[object], value: Message) -> None:
+        if isinstance(error := value.get("error"), dict):
+            code, message = error.get("code"), error.get("message")
+            if type(code) is int and isinstance(message, str):
+                pending.set_exception(RemoteError(code, message))
+                return
+        if "result" in value:
+            pending.set_result(value["result"])
+            return
+        pending.set_exception(ConnectionError("Invalid response from Thoth"))
+
+    def _lost(self, connection: socket.socket) -> None:
+        with self._lock:
+            if self._socket is connection:
+                self._socket = None
+                pending, self._pending = self._pending, {}
+            else:
+                pending = {}
+        connection.close()
+        for future in pending.values():
+            future.set_exception(ConnectionError("Thoth is not reachable"))
+
+    def close(self) -> None:
+        with self._lock:
+            connection = self._socket
+        if connection is not None:
+            with suppress(OSError):
+                connection.shutdown(socket.SHUT_RDWR)
+            self._lost(connection)
