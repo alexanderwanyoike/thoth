@@ -16,25 +16,40 @@ from thoth.ui.history_presenter import ConversationRow, SidebarView
 from .conftest import a_program, texts, widgets
 
 
-class FakeApp(Adw.Application):
+class FakeAccountArea:
     def __init__(self) -> None:
-        super().__init__(application_id="dev.osiris.HarnessTest")
-        self.conversation = Conversation()
-        self.accounts = NotConnected().accounts
-        self.connector_jobs = SimpleNamespace(
-            read=lambda: [], save=lambda _c: True, remove=lambda _n: True
-        )
-        self.media_settings = SimpleNamespace(
+        self.backend = NotConnected().accounts
+        self.model_settings = Models(None, None)
+        self.media = SimpleNamespace(
             connected=lambda: False,
             save_key=lambda _key: None,
             remove_key=lambda: None,
             limit=lambda: None,
             set_limit=lambda _images: None,
         )
+
+    def __getattr__(self, name: str):
+        return getattr(self.backend, name)
+
+    def settings(self) -> Models:
+        return self.model_settings
+
+    def choose_model(self, _session, model) -> Models:
+        self.model_settings = Models(model, self.model_settings.fallback)
+        return self.model_settings
+
+
+class FakeApp(Adw.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id="dev.osiris.HarnessTest")
+        self.conversation = Conversation()
+        self.client = SimpleNamespace(accounts=FakeAccountArea())
+        self.connector_jobs = SimpleNamespace(
+            read=lambda: [], save=lambda _c: True, remove=lambda _n: True
+        )
         self.skill_jobs = SimpleNamespace(
             choice=lambda _skill: "on", choose=lambda _skill, _choice: True
         )
-        self.models = Models(None, None)
         self.in_auto_mode = False
 
         class Look:
@@ -59,6 +74,29 @@ class FakeApp(Adw.Application):
         # The Settings tabs and the proposal cards read this fake directly.
         self.settings_data = self
         self.proposal_cards = SimpleNamespace(card=self.proposal_card)
+
+    @property
+    def accounts(self):
+        return self.client.accounts
+
+    @accounts.setter
+    def accounts(self, backend) -> None:
+        self.client.accounts.backend = backend
+
+    @property
+    def models(self) -> Models:
+        return self.client.accounts.settings()
+
+    @models.setter
+    def models(self, settings: Models) -> None:
+        self.client.accounts.model_settings = settings
+
+    @property
+    def media_settings(self):
+        return self.client.accounts.media
+
+    def choose_model(self, model) -> None:
+        self.client.accounts.choose_model(self.conversation.session, model)
 
     def open_past(self, session: str) -> None:
         self.opened.append(session)
