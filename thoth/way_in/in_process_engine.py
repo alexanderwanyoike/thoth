@@ -27,3 +27,7 @@ class InProcessEngine:
     def _set(self, state: EngineState) -> None:
         self._state = state
         self._report(state)
+
+    def work_failed(self, error: Exception) -> None:
+        if not self._state.connected:
+            self.unreachable(str(error))
