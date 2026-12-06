@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
+from thoth.accounts.application import ModelSelection as ModelSelection
 from thoth.engine import ModelRef
 
 
