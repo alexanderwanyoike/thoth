@@ -28,3 +28,48 @@ def test_recovery_reads_only_conversations_not_already_live() -> None:
     assert resumed == ["ses_2"]
     assert live["ses_1"] is existing
     assert live["ses_2"].turns[0].answer == "answer"
+
+
+def test_recovered_answer_reconciles_its_final_engine_text() -> None:
+    from thoth.engine import Finished, Text
+
+    home = Path("/home/tester")
+    live = {}
+    past = [Past("ses_1", "one", home, 1.0)]
+    history = [[PastTurn("question", "AB", None, "message")]]
+    recovery = RecoverConversations(
+        lambda: past,
+        lambda _: history[0],
+        live.get,
+        lambda session, turns: live.setdefault(session, Conversation.restored(turns)),
+        direct,
+    )
+    recovery.restore()
+    talk = live["ses_1"]
+    talk.apply(Text("ses_1", "B"))
+    history[0] = [PastTurn("question", "ABC", None, "message")]
+    recovery.reconcile_ending(Finished("ses_1"))
+    talk.apply(Finished("ses_1"))
+    assert talk.turns[-1].answer == "ABC"
+
+
+def test_recovery_does_not_overwrite_a_new_turn_with_old_history() -> None:
+    from thoth.engine import Finished
+
+    home = Path("/home/tester")
+    live = {}
+    prior = [PastTurn("old", "old answer", None, "old_id")]
+    recovery = RecoverConversations(
+        lambda: [Past("ses_1", "one", home, 1.0)],
+        lambda _: prior,
+        live.get,
+        lambda session, turns: live.setdefault(session, Conversation.restored(turns)),
+        direct,
+    )
+    recovery.restore()
+    talk = live["ses_1"]
+    turn = talk.asked("new")
+    turn.message = "new_id"
+    turn.answer = "new answer"
+    recovery.reconcile_ending(Finished("ses_1"))
+    assert turn.answer == "new answer"
