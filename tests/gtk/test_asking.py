@@ -221,3 +221,25 @@ def test_a_waiting_question_starts_its_own_answer_if_the_first_ends() -> None:
     assert second.question == "second"
     heard(stand_in, Text("ses_1", "second answer"))
     assert second.answer == "second answer"
+
+
+def test_a_question_already_on_its_way_keeps_the_conversation_off_screen() -> None:
+    from thoth.engine import Delivered, Finished, Text
+
+    from .test_side_by_side import heard
+
+    stand_in, engine = app()
+    original = asked(stand_in, "first")
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    stand_in.ask("second")
+    heard(stand_in, Finished("ses_1"))
+    stand_in.new_conversation()
+    while work:
+        work.pop(0)()
+
+    assert engine.sent[-1] == ("ses_1", "second")
+    heard(stand_in, Delivered("ses_1", "msg_2"))
+    heard(stand_in, Text("ses_1", "second answer"))
+    assert original.turns[-1].question == "second"
+    assert original.turns[-1].answer == "second answer"
