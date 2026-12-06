@@ -9,6 +9,7 @@ from thoth.way_in import (
     encode_admin,
     encode_approval,
     encode_form,
+    encode_remote_admin,
 )
 
 
@@ -47,3 +48,15 @@ def test_admin_card_round_trip() -> None:
     assert form["type"] == "admin"
     assert form["expires_at"] == 398.0
     assert decode_admin(json.loads(json.dumps(form))) == card
+
+
+def test_remote_admin_has_only_a_message_and_minutes_left() -> None:
+    card = AdminRequest(("test", "one"), expires_at=398.0)
+    form = json.loads(json.dumps(encode_remote_admin(card, 159.0)))
+    assert form == {
+        "type": "approve_on_box",
+        "message": "Approve on the box",
+        "minutes_left": 4,
+    }
+    assert encode_remote_admin(card, 399.0)["minutes_left"] == 0
+    assert encode_remote_admin(AdminRequest(()), 159.0)["minutes_left"] == 0
