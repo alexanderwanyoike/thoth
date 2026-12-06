@@ -58,7 +58,9 @@ class LiveConversations:
             ):
                 conversation.form_answered()
         elif change.why is not None:
-            conversation.form_refused(change.form, change.why)
+            current = conversation.turns[-1].form if conversation.turns else None
+            if current is None or current.form == change.form.form:
+                conversation.form_refused(change.form, change.why)
         elif conversation.turns and conversation.turns[-1].form == change.form:
             conversation.form_answered()
 
