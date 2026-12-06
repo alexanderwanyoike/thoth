@@ -861,3 +861,15 @@ def test_the_window_draws_engine_state_from_its_client() -> None:
     assert app.engine_reached
     assert app.engine_pid == 7
     assert len(called) == 4
+
+
+def test_a_local_problem_does_not_hide_why_the_engine_is_unreachable() -> None:
+    engine = SimpleNamespace(
+        state=lambda: EngineState(False, "Engine refused connection", None),
+        subscribe=lambda *_: None,
+    )
+    app = main.Application(FakeConnection(), given(client=fake_client(engine=engine)))
+
+    app.problem = "the disk is full"
+
+    assert app.footer_line() == "Engine refused connection"
