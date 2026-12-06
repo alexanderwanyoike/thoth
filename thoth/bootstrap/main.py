@@ -89,10 +89,14 @@ from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
+from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_connectors import InProcessConnectors
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
+from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_skills import InProcessSkills
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -242,23 +246,15 @@ def build(files: FileSystem, identity: Identity) -> Application:
         live=live,
         notices=notices,
         unread=unread,
-        auto_mode_setting=auto_mode,
-        turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
         local_admin=AdminIngress(admin_requests, card_report),
         admin_call_of=DBusAdminCall,
-        permission_jobs=permission_jobs,
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),
         harness=the_harness,
         not_connected=not_connected,
-        reports=reports,
         hearing=hearing,
-        skill_jobs=SkillJobs(
-            engine_config, FileSkillShelf(files, home), LogDecisions(log), home
-        ),
-        connector_jobs=ConnectorJobs(engine_config),
         launcher=GioLauncher(),
         programs=catalog,
         extension=CinnamonExtension(session_bus),
@@ -301,6 +297,27 @@ def build(files: FileSystem, identity: Identity) -> Application:
                             FileFalKey(files, home), FileLimitSetting(files, home)
                         )
                     ),
+                ),
+                InProcessSkills(
+                    SkillJobs(
+                        engine_config,
+                        FileSkillShelf(files, home),
+                        LogDecisions(log),
+                        home,
+                    ),
+                    lambda: access.current.engine,
+                    lambda: access.current.engine,
+                ),
+                InProcessConnectors(
+                    ConnectorJobs(engine_config), lambda: access.current.engine
+                ),
+                InProcessRules(
+                    permission_jobs.saved_rules, lambda: access.current.engine
+                ),
+                InProcessAutoMode(
+                    auto_mode,
+                    TurnAutoMode(auto_mode, the_harness, policies),
+                    card_report,
                 ),
             )
         ),

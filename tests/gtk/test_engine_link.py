@@ -49,7 +49,6 @@ from thoth.media.adapters.fal_key_file import FileFalKey
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     AdminRequests,
-    Allowed,
     Answer,
     AnswerApproval,
     AnswerForm,
@@ -79,10 +78,14 @@ from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
+from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_connectors import InProcessConnectors
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
+from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import look_parts, settle
 
@@ -95,13 +98,13 @@ FAKEABLE = frozenset(
         "harness",
         "hearing",
         "reports",
-        "skill_jobs",
+        "skills_client",
         "program_reports",
         "extension",
         "asking_reports",
         "client",
-        "turn_auto_mode",
-        "permission_jobs",
+        "auto_mode_client",
+        "rules_client",
     }
 )
 
@@ -158,32 +161,15 @@ def given(**fakes: object) -> Given:
         live=live,
         notices=notices,
         unread=unread,
-        auto_mode_setting=setting,
         local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
         admin_call_of=DBusAdminCall,
-        permission_jobs=fakes.get("permission_jobs") or permissions,
-        turn_auto_mode=fakes.get("turn_auto_mode")
-        or TurnAutoMode(
-            setting,
-            harness,
-            Policies(setting, AutoMode(harness, log), AskThePerson(log)),
-        ),
         upgrades=(),
         log=log,
         user_css=UserCss(HOME / "gtk.css"),
         look_parts=look_parts(),
         harness=harness,
         not_connected=not_connected,
-        reports=reports,
         hearing=fakes.get("hearing") or Hearing(harness, reports),
-        skill_jobs=fakes.get("skill_jobs")
-        or SkillJobs(
-            EngineConfigFile(files, HOME),
-            FileSkillShelf(files, HOME),
-            LogDecisions(log),
-            HOME,
-        ),
-        connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         launcher=SimpleNamespace(),
         programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
@@ -225,6 +211,35 @@ def given(**fakes: object) -> Given:
                         )
                     ),
                 ),
+                fakes.get("skills_client")
+                or InProcessSkills(
+                    SkillJobs(
+                        EngineConfigFile(files, HOME),
+                        FileSkillShelf(files, HOME),
+                        LogDecisions(log),
+                        HOME,
+                    ),
+                    lambda: not_connected.engine,
+                    lambda: not_connected.engine,
+                ),
+                InProcessConnectors(
+                    ConnectorJobs(EngineConfigFile(files, HOME)),
+                    lambda: not_connected.engine,
+                ),
+                fakes.get("rules_client")
+                or InProcessRules(
+                    permissions.saved_rules, lambda: not_connected.engine
+                ),
+                fakes.get("auto_mode_client")
+                or InProcessAutoMode(
+                    setting,
+                    TurnAutoMode(
+                        setting,
+                        harness,
+                        Policies(setting, AutoMode(harness, log), AskThePerson(log)),
+                    ),
+                    lambda change: reports.deliver(change),
+                ),
             )
         ),
     )
@@ -235,6 +250,10 @@ def fake_client(**calls: object) -> object:
         "subscribe_changes": lambda *_subscribers: None,
         "subscribe_asking": lambda *_subscribers: None,
         "cards": SimpleNamespace(),
+        "skills": SimpleNamespace(),
+        "connectors": SimpleNamespace(),
+        "rules": SimpleNamespace(),
+        "auto_mode": SimpleNamespace(enabled=lambda: False),
         "programs": SimpleNamespace(subscribe=lambda *_: None, any_busy=lambda: False),
         "accounts": SimpleNamespace(
             settings=lambda: Models(None, None), providers=lambda: [], models=lambda: []
@@ -395,7 +414,7 @@ def test_a_proposed_skill_is_kept_through_the_tools_use_case() -> None:
             self.kept.append(proposal)
 
     jobs = FakeSkillJobs()
-    app = main.Application(FakeConnection(), given(skill_jobs=jobs))
+    app = main.Application(FakeConnection(), given(skills_client=jobs))
     app.drawer = Drawer()
     review = Proposal("review", "Reviews a change", "Read the diff.")
 
@@ -598,15 +617,13 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
     """Kept on the main loop, so two quick clicks land in the order made;
     freeing and restarting are jobs of their own, so one failing cannot
     stop the other."""
-    allowed = Allowed("ses_2", "edit", ("a.txt",))
     done: list[str] = []
 
     def keep(*, on: bool) -> None:
         done.append(f"kept {on}")
 
-    def free() -> list[Allowed]:
+    def free() -> None:
         done.append("freed")
-        return [allowed]
 
     class Redrawn(Drawer):
         def refresh(self) -> None:
@@ -619,7 +636,7 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
         keep=keep, free=free, restart=lambda: done.append("restarted")
     )
     app = main.Application(
-        FakeConnection(), given(turn_auto_mode=use_case, reports=reports)
+        FakeConnection(), given(auto_mode_client=use_case, reports=reports)
     )
     later: list[tuple[object, object]] = []
     app.background = lambda work, then: later.append((work, then))
@@ -631,7 +648,7 @@ def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() ->
     for work, then in later:
         then(work())
     assert sorted(done[2:]) == ["freed", "restarted"]
-    assert reports.delivered == [allowed]
+    assert reports.delivered == []
 
 
 def test_the_admin_cards_read_the_application_itself() -> None:
@@ -642,11 +659,13 @@ def test_the_admin_cards_read_the_application_itself() -> None:
     assert vars(app.admin_cards)["_host"] is app
 
 
-def answering_window(*, jobs: object = None, cards: object = None) -> main.Application:
+def answering_window(*, rules: object = None, cards: object = None) -> main.Application:
     app = main.Application(
         FakeConnection(),
         given(
-            permission_jobs=jobs, client=fake_client(cards=cards or SimpleNamespace())
+            client=fake_client(
+                cards=cards or SimpleNamespace(), rules=rules or SimpleNamespace()
+            )
         ),
     )
     app.background = lambda work, then: then(work())
@@ -681,21 +700,18 @@ def test_answering_a_form_goes_through_the_client() -> None:
     assert answered == [(form, {"color": "blue"})]
 
 
-def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
+def test_saved_rules_are_read_and_taken_back_through_the_client() -> None:
     rule = SavedRule("rul_1", "edit", "*.css", None)
-    done: list[tuple[str, object, object]] = []
-    jobs = SimpleNamespace(
-        saved_rules=SimpleNamespace(
-            rules=lambda saved: done.append(("read", saved, None)) or [rule],
-            remove=lambda saved, taken: done.append(("removed", saved, taken)),
-        )
+    done = []
+    rules = SimpleNamespace(
+        rules=lambda: done.append("read") or [rule],
+        remove=lambda taken: done.append(("removed", taken)),
     )
-    app = answering_window(jobs=jobs)
+    app = answering_window(rules=rules)
 
     assert app.settings_data.read_saved_rules() == [rule]
     app.settings_data.remove_saved_rule(rule)
-
-    assert done == [("read", app.saved, None), ("removed", app.saved, rule)]
+    assert done == ["read", ("removed", rule)]
 
 
 def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:

@@ -10,20 +10,13 @@ from gi.repository import GLib
 
 from thoth.conversations import Contexts
 from thoth.engine import Event
-from thoth.permissions import Requests, SavedRules
-from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.engine_link import Connection, Hears
 
 
 class EventsHost(Protocol):
     """What the Engine's connection changes and calls on the application."""
 
-    skills: Skills
-    servers: Servers
     contexts: Contexts
-    skill_details: SkillDetails
-    saved: SavedRules
-    requests: Requests
     hearing: Hears
     #: Whether the Engine has connected once; until then the footer says
     #: what holds it up.
@@ -58,13 +51,7 @@ class EngineEvents:
         GLib.idle_add(_once, host.load_history)
 
     def use(self, connection: Connection) -> None:
-        host, engine = self._host, connection.engine
-        host.skills = engine
-        host.servers = engine
-        host.contexts = engine
-        host.skill_details = engine
-        host.saved = engine
-        host.requests = engine
+        self._host.contexts = connection.engine
 
     def engine_event(self, event: Event) -> None:
         self._host.hearing.heard(event)

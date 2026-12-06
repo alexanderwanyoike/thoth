@@ -33,15 +33,11 @@ from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
-    Decision,
-    Requests,
-    SavedRules,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramCatalog, ProgramChange
 from thoth.settings import Models
-from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
@@ -64,7 +60,7 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
-from thoth.way_in import AccountsClient, MediaClient
+from thoth.way_in import AccountsClient, ConnectorsClient, MediaClient, SkillsClient
 
 APP_ID = "dev.osiris.Harness"
 
@@ -73,12 +69,7 @@ class Application(Adw.Application):
     #: Made once GTK has started, before the window.
     look: Look
     # The Engine's ports, which EngineEvents sets on each connect.
-    skills: Skills
-    servers: Servers
     contexts: Contexts
-    skill_details: SkillDetails
-    saved: SavedRules
-    requests: Requests
     # Declared here as the window reads it across an import cycle, where
     # mypy cannot infer it from the constructor.
     history: ConversationHistory
@@ -100,10 +91,7 @@ class Application(Adw.Application):
             self.live, self._show_presence, self.client.conversation
         )
         self.harness: Harness = given.harness
-        self.skill_jobs = given.skill_jobs
-        self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
-        self.reports = given.reports
         self.log = given.log
         self.files = given.files
         self.home = given.home
@@ -129,11 +117,8 @@ class Application(Adw.Application):
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
         self.proposal_cards = ProposalCards(
-            given.skill_jobs, redraw=lambda: self.refresh()
+            self.client.skills, redraw=lambda: self.refresh()
         )
-        self.auto_mode_setting = given.auto_mode_setting
-        self.turn_auto_mode = given.turn_auto_mode
-        self.permission_jobs = given.permission_jobs
         self.history = ConversationHistory(self, self.client)
         self.user_css = given.user_css
         self.look_parts = given.look_parts
@@ -325,18 +310,23 @@ class Application(Adw.Application):
         self.history.restore_waiting(session)
 
     @property
+    def skill_jobs(self) -> SkillsClient:
+        return self.client.skills
+
+    @property
+    def connector_jobs(self) -> ConnectorsClient:
+        return self.client.connectors
+
+    @property
     def in_auto_mode(self) -> bool:
-        return self.auto_mode_setting.auto_mode()
+        return self.client.auto_mode.enabled()
 
     def set_auto_mode(self, on: bool) -> None:
-        self.turn_auto_mode.keep(on=on)
+        mode = self.client.auto_mode
+        mode.keep(on=on)
         self.window().refresh()
-        self.background(self.turn_auto_mode.free, self._freed)
-        self.background(self.turn_auto_mode.restart, lambda _r: None)
-
-    def _freed(self, decisions: list[Decision]) -> None:
-        for decision in decisions:
-            self.reports.deliver(decision)
+        self.background(mode.free, lambda _: None)
+        self.background(mode.restart, lambda _: None)
 
     def window(self) -> Drawer:
         """The window, which exists once the application has started."""

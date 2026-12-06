@@ -76,6 +76,22 @@ class FakeApp(Adw.Application):
         self.proposal_cards = SimpleNamespace(card=self.proposal_card)
 
     @property
+    def skill_jobs(self):
+        return self.client.skills
+
+    @skill_jobs.setter
+    def skill_jobs(self, client) -> None:
+        self.client.skills = client
+
+    @property
+    def connector_jobs(self):
+        return self.client.connectors
+
+    @connector_jobs.setter
+    def connector_jobs(self, client) -> None:
+        self.client.connectors = client
+
+    @property
     def accounts(self):
         return self.client.accounts
 

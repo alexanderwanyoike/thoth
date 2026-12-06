@@ -23,6 +23,10 @@ class InProcessClient:
         self.cards = parts.cards
         self.programs = parts.programs
         self.accounts = parts.accounts
+        self.skills = parts.skills
+        self.connectors = parts.connectors
+        self.rules = parts.rules
+        self.auto_mode = parts.auto_mode
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]

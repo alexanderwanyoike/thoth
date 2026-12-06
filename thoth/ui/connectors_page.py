@@ -21,7 +21,7 @@ from thoth.ui.connectors_presenter import (
     settling,
     state_view,
 )
-from thoth.ui.tool_work import ConnectorStore
+from thoth.way_in import ConnectorsClient
 
 
 class ConnectorsPage(Gtk.Box):
@@ -32,7 +32,7 @@ class ConnectorsPage(Gtk.Box):
 
     def __init__(
         self,
-        store: ConnectorStore,
+        store: ConnectorsClient,
         states: Callable[[], dict[str, State]],
         background: Background,
         later: Later = lambda _s, _t: None,

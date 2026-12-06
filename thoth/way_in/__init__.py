@@ -10,6 +10,7 @@ from thoth.way_in.approval import (
     encode_approval as encode_approval,
 )
 from thoth.way_in.asking_client import AskingClient as AskingClient
+from thoth.way_in.auto_mode_client import AutoModeClient as AutoModeClient
 from thoth.way_in.back_client import BackClient as BackClient
 from thoth.way_in.cards_client import CardsClient as CardsClient
 from thoth.way_in.change import (
@@ -18,6 +19,7 @@ from thoth.way_in.change import (
     encode_change as encode_change,
 )
 from thoth.way_in.client import Client as Client
+from thoth.way_in.connectors_client import ConnectorsClient as ConnectorsClient
 from thoth.way_in.conversation import (
     ConversationForm as ConversationForm,
     decode_conversation as decode_conversation,
@@ -41,6 +43,8 @@ from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
     encode_remote_admin as encode_remote_admin,
 )
+from thoth.way_in.rules_client import RulesClient as RulesClient
+from thoth.way_in.skills_client import SkillsClient as SkillsClient
 from thoth.way_in.step import (
     StepForm as StepForm,
     decode_step as decode_step,

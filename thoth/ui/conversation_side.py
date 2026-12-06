@@ -16,10 +16,8 @@ from thoth.log import HarnessLog
 from thoth.programs import Program, ProgramCatalog
 from thoth.settings import Models
 from thoth.titles import title_of
-from thoth.tools import Servers
 from thoth.ui.question_changes import QuestionChanges
-from thoth.ui.tool_work import ConnectorWork
-from thoth.way_in import AccountsClient
+from thoth.way_in import AccountsClient, ConnectorsClient
 from thoth.where import branch, project_name
 
 if TYPE_CHECKING:
@@ -47,13 +45,14 @@ class SideHost(Protocol):
     @property
     def models(self) -> Models: ...
 
-    servers: Servers
     contexts: Contexts
 
     @property
     def accounts(self) -> AccountsClient: ...
 
-    connector_jobs: ConnectorWork
+    @property
+    def connector_jobs(self) -> ConnectorsClient: ...
+
     runner: CommandRunner
     log: HarnessLog
     question_changes: QuestionChanges
@@ -98,15 +97,11 @@ class ConversationSide:
             ],
             lambda at: self._host.question_changes.show_changes(turns[at]),
         )
-        servers, contexts, accounts = (
-            self._host.servers,
-            self._host.contexts,
-            self._host.accounts,
-        )
+        contexts, accounts = self._host.contexts, self._host.accounts
         connector_jobs = self._host.connector_jobs
 
         def gather() -> Gathered:
-            states = connector_jobs.states(servers, directory)
+            states = connector_jobs.states(directory)
             use = contexts.context_use(session) if session else None
             window = (
                 next((m.context for m in accounts.models() if m.ref == model), 0)

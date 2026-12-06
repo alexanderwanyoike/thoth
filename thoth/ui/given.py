@@ -11,7 +11,6 @@ from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
 from thoth.conversations import (
-    Change,
     ConversationNotices,
     LiveConversations,
     Unread,
@@ -20,17 +19,12 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import (
     AdminCall,
-    AutoModeSetting,
-    PermissionJobs,
-    TurnAutoMode,
 )
 from thoth.programs import ProgramCatalog
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.launches import Launches
 from thoth.ui.look_parts import LookParts
 from thoth.ui.placement import Extension
-from thoth.ui.subscriptions import Subscriptions
-from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
 from thoth.way_in import Client, LocalAdmin
 
@@ -43,12 +37,6 @@ class Given:
     live: LiveConversations
     notices: ConversationNotices
     unread: Unread
-    #: Whether the person has turned Auto mode on.
-    auto_mode_setting: AutoModeSetting
-    #: Turns Auto mode on or off and says what that freed.
-    turn_auto_mode: TurnAutoMode
-    #: Answers approval and form cards, and reads and takes back saved rules.
-    permission_jobs: PermissionJobs
     #: The local helper's ingress; not part of the Screen client.
     local_admin: LocalAdmin
     #: The helper's D-Bus call, as the use case answers it.
@@ -63,15 +51,9 @@ class Given:
     harness: Harness
     #: What the window uses until the Engine connects.
     not_connected: Connection
-    #: Where the window's jobs hear of each change, on the main loop.
-    reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
     client: Client
-    #: Reads, chooses, keeps and declines skills.
-    skill_jobs: SkillWork
-    #: Reads, saves and removes the person's MCP servers.
-    connector_jobs: ConnectorWork
     #: Starts a prepared Program on this Screen.
     launcher: Launches
     #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.

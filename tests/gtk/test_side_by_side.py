@@ -85,10 +85,14 @@ from thoth.ui.window_notices import WindowNotices
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
+from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_connectors import InProcessConnectors
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
+from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import now
 
@@ -143,6 +147,18 @@ class App(SimpleNamespace):
         return getattr(main.Application, name).__get__(self)
 
 
+def tool_clients(stand_in: App) -> None:
+    stand_in.skill_jobs = InProcessSkills(
+        stand_in.skill_jobs, lambda: stand_in.skills, lambda: stand_in.skill_details
+    )
+    stand_in.connector_jobs = InProcessConnectors(
+        stand_in.connector_jobs, lambda: stand_in.servers
+    )
+    stand_in.proposal_cards = ProposalCards(
+        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
+    )
+
+
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
@@ -178,6 +194,8 @@ def app() -> tuple[App, FakeEngine]:
         withdrawn=[],
         problem=None,
         servers=NotConnected().engine,
+        skills=NotConnected().engine,
+        skill_details=NotConnected().engine,
         saved=NotConnected().engine,
         requests=NotConnected().engine,
         files=files,
@@ -193,6 +211,7 @@ def app() -> tuple[App, FakeEngine]:
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
     )
+    tool_clients(stand_in)
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)
     )
@@ -254,9 +273,6 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.entry_points = EntryPoints(stand_in)
     stand_in.picker_offers = PickerOffers(stand_in)
     stand_in.settings_data = SettingsData(stand_in)
-    stand_in.proposal_cards = ProposalCards(
-        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
-    )
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
@@ -366,6 +382,14 @@ def app() -> tuple[App, FakeEngine]:
                         FileFalKey(files, HOME), FileLimitSetting(files, HOME)
                     )
                 ),
+            ),
+            stand_in.skill_jobs,
+            stand_in.connector_jobs,
+            InProcessRules(
+                stand_in.permission_jobs.saved_rules, lambda: stand_in.saved
+            ),
+            InProcessAutoMode(
+                setting, stand_in.turn_auto_mode, stand_in.reports.deliver
             ),
         )
     )
