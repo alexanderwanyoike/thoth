@@ -23,6 +23,8 @@ from thoth.engine import (
     FileChange,
     Finished,
     FormAnswer,
+    FormAsked,
+    FormField,
     ModelRef,
     Past,
     PastTurn,
@@ -1343,3 +1345,13 @@ def test_recovered_request_repeated_by_the_stream_is_not_opened_or_answered_twic
     assert subject.handle(request) is None
     assert subject.answer("ses_1", "request", Answer.ONCE) is None
     assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
+
+
+def test_a_recovered_form_repeated_by_the_stream_is_not_opened_again():
+    subject, _, _ = harness()
+    subject.ask(None, "hello")
+    form = FormAsked("ses_1", "form", (FormField("name", "Name", "Which?"),))
+    assert subject.handle(form) == form
+    assert subject.handle(form) is None
+    assert subject.answer_form("ses_1", "form", {"name": "Timer"}) is None
+    assert subject.handle(form) is None
