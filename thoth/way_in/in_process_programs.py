@@ -42,3 +42,6 @@ class InProcessPrograms:
 
     def read(self, commits: Sequence[tuple[str, str]]) -> ChangesRead:
         return self._changes.read(commits)
+
+    def subscribe(self, *subscribers: Callable[[ProgramChange], None]) -> None:
+        self._reports.subscribe(*subscribers)
