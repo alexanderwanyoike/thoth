@@ -1,14 +1,22 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from thoth.activity import Step
-from thoth.conversations import State, Turn
+from thoth.conversations import Conversation, State, Turn
 from thoth.engine import ModelRef
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.tasks import Progress, Task
-from thoth.way_in import decode_step, decode_turn, encode_step, encode_turn
+from thoth.way_in import (
+    decode_conversation,
+    decode_step,
+    decode_turn,
+    encode_conversation,
+    encode_step,
+    encode_turn,
+)
 
 
 def test_step_survives_a_json_round_trip() -> None:
@@ -62,3 +70,33 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
 
     waiting = Turn("Question still waiting")
     assert decode_turn(json.loads(json.dumps(encode_turn(waiting)))) == waiting
+
+
+def test_conversation_snapshot_survives_a_json_round_trip() -> None:
+    conversation = Conversation(session="ses_1", folder=Path("/home/test/project"))
+    conversation.asked("first").end(State.DONE)
+    conversation.asked("second").end(State.FAILED)
+    conversation.asked("third").move(State.ANSWERING)
+    conversation.model = ModelRef("provider", "model")
+    conversation.tokens_spent = 512
+    conversation.queued("message_4", "fourth")
+
+    form = encode_conversation(conversation, 17)
+    assert form["type"] == "conversation"
+    assert form["sequence"] == 17
+    restored, sequence = decode_conversation(json.loads(json.dumps(form)))
+    assert sequence == 17
+    assert restored.session == conversation.session
+    assert restored.folder == conversation.folder
+    assert restored.turns == conversation.turns
+    assert restored.model == conversation.model
+    assert restored.tokens_spent == conversation.tokens_spent
+    assert restored.waiting == conversation.waiting
+    assert restored.busy
+    assert encode_conversation(restored, sequence) == form
+
+    draft = encode_conversation(Conversation(), 0)
+    assert (
+        encode_conversation(*decode_conversation(json.loads(json.dumps(draft))))
+        == draft
+    )
