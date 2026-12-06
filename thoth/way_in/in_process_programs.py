@@ -39,3 +39,6 @@ class InProcessPrograms:
 
     def fix(self, name: str, label: str) -> str | None:
         return self._programs.fix(name, label)
+
+    def read(self, commits: Sequence[tuple[str, str]]) -> ChangesRead:
+        return self._changes.read(commits)
