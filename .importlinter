@@ -104,6 +104,7 @@ source_modules =
     thoth.ui.placement
     thoth.ui.program_card_view
     thoth.ui.proposal_presenter
+    thoth.ui.question_sequence
     thoth.ui.skills_presenter
 forbidden_modules =
     gi

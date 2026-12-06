@@ -1,6 +1,7 @@
 """The Screen uses domain data, never the modules' jobs or ports."""
 
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -61,33 +62,69 @@ DATA = {
     },
     "tools": set(),
     "harness": set(),
+    "bootstrap": set(),
+    "way_in": {
+        "AccountsClient",
+        "AskingClient",
+        "AutoModeClient",
+        "BackClient",
+        "CardsClient",
+        "Client",
+        "ConnectorsClient",
+        "EngineClient",
+        "EngineState",
+        "HistoryClient",
+        "MediaClient",
+        "PanelRead",
+        "ProgramsClient",
+        "RulesClient",
+        "ScreenClient",
+        "SkillsClient",
+        "WorkspaceClient",
+        "WorkspaceLocation",
+    },
 }
 
 
+def forbidden(module: str, name: str | None = None) -> bool:
+    bits = module.split(".")
+    if bits[0] != "thoth":
+        return False
+    if len(bits) == 1:
+        return name is None or name == "*" or name in DATA
+    if bits[1] not in DATA:
+        return False
+    return len(bits) != 2 or name not in DATA[bits[1]]
+
+
+def imported_names(node: ast.AST, package: str) -> list[str]:
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names if forbidden(alias.name)]
+    if isinstance(node, ast.ImportFrom):
+        module = resolve_name("." * node.level + (node.module or ""), package)
+        return [
+            f"{module}.{alias.name}"
+            for alias in node.names
+            if forbidden(module, alias.name)
+        ]
+    return []
+
+
 def module_imports(file: Path) -> list[str]:
-    found = []
-    for node in ast.walk(ast.parse(file.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            bits = node.module.split(".")
-            if len(bits) >= 2 and bits[0] == "thoth" and bits[1] in DATA:
-                for alias in node.names:
-                    if len(bits) != 2 or alias.name not in DATA[bits[1]]:
-                        found.append(
-                            f"{file.name}:{node.lineno}: {node.module}.{alias.name}"
-                        )
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                bits = alias.name.split(".")
-                if len(bits) >= 2 and bits[0] == "thoth" and bits[1] in DATA:
-                    found.append(f"{file.name}:{node.lineno}: {alias.name}")
-    return found
+    package = ".".join(("thoth", *file.relative_to(ROOT).parts[:-1]))
+    return [
+        f"{file.relative_to(ROOT)}:{node.lineno}: {name}"
+        for node in ast.walk(ast.parse(file.read_text()))
+        for name in imported_names(node, package)
+    ]
 
 
 def test_the_window_imports_only_module_data() -> None:
     violations = [
         violation
-        for file in (ROOT / "ui").glob("*.py")
-        if file.name != "askpass.py"  # The separate sudo helper is not a Screen.
+        for file in (ROOT / "ui").rglob("*.py")
+        if file
+        != ROOT / "ui" / "askpass.py"  # The separate sudo helper is not a Screen.
         for violation in module_imports(file)
     ]
     assert not violations, "\n".join(violations)
