@@ -10,6 +10,7 @@ from thoth.way_in.in_process_skills import InProcessSkills
     ("method", "args", "delegated", "expected"),
     [
         ("skills", (Path("/home/tester"),), ("details", Path("/home/tester")), []),
+        ("choice", ("review",), ("review",), "on"),
     ],
 )
 def test_skills_client_routes_each_call(method, args, delegated, expected) -> None:
