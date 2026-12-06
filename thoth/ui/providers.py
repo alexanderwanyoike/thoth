@@ -1,7 +1,7 @@
 """The Providers page: the person's accounts, and the Default model.
 
 Which Providers exist and how to sign in to each comes from the Engine, behind
-the Accounts port (thoth/accounts/); this page only draws them.
+the Way in client; this page only draws them.
 Calls to the Engine run through `background`, so the page never blocks the
 main loop; `open_page` opens a sign-in page in the browser and `later` waits
 before checking on a sign-in again. All three are passed in, so tests run the
@@ -14,7 +14,6 @@ from gi.repository import Gtk
 
 from thoth.accounts import (
     FEATURED,
-    Accounts,
     ModelInfo,
     Provider,
     SignIn,
@@ -24,6 +23,7 @@ from thoth.ui.background import Background, Later
 from thoth.ui.badge import badge
 from thoth.ui.provider_parts import add_key, connected_chip
 from thoth.ui.setting_choices import SettingChoices
+from thoth.way_in import AccountsClient
 
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
@@ -51,7 +51,7 @@ class ProvidersPage(Gtk.Box):
 
     def __init__(
         self,
-        accounts: Accounts,
+        accounts: AccountsClient,
         background: Background,
         open_page: Callable[[str], None] = lambda _url: None,
         later: Later = lambda _seconds, _then: None,

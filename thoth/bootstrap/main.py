@@ -20,6 +20,7 @@ from osiris.provision.upgrade import Upgrade
 from osiris.records.tools import RECORD_FILE, ToolRecord
 from osiris.themes.terminal import palette
 
+from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
 from thoth.bootstrap.engines import ENGINES
@@ -87,7 +88,9 @@ from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 
@@ -236,7 +239,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         files=files,
         home=home,
         runner=runner,
-        models=models,
         live=live,
         notices=notices,
         unread=unread,
@@ -259,9 +261,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         connector_jobs=ConnectorJobs(engine_config),
         launcher=GioLauncher(),
         programs=catalog,
-        media_settings=MediaSettings(
-            FileFalKey(files, home), FileLimitSetting(files, home)
-        ),
         extension=CinnamonExtension(session_bus),
         client=InProcessClient(
             InProcessParts(
@@ -293,6 +292,15 @@ def build(files: FileSystem, identity: Identity) -> Application:
                     ProgramJobs(programs, program_reports),
                     ShowChanges(programs),
                     program_reports,
+                ),
+                InProcessAccounts(
+                    lambda: access.current.accounts,
+                    ModelSelection(files, home, models, the_harness.use_model),
+                    InProcessMedia(
+                        MediaSettings(
+                            FileFalKey(files, home), FileLimitSetting(files, home)
+                        )
+                    ),
                 ),
             )
         ),

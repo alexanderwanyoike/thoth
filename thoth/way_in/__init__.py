@@ -1,3 +1,4 @@
+from thoth.way_in.accounts_client import AccountsClient as AccountsClient
 from thoth.way_in.admin import (
     AdminForm as AdminForm,
     decode_admin as decode_admin,
@@ -34,6 +35,7 @@ from thoth.way_in.history import (
 )
 from thoth.way_in.history_client import HistoryClient as HistoryClient
 from thoth.way_in.local_admin import LocalAdmin as LocalAdmin
+from thoth.way_in.media_client import MediaClient as MediaClient
 from thoth.way_in.programs_client import ProgramsClient as ProgramsClient
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,

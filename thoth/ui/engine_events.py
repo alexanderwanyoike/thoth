@@ -8,7 +8,6 @@ from typing import Protocol
 
 from gi.repository import GLib
 
-from thoth.accounts import Accounts
 from thoth.conversations import Contexts
 from thoth.engine import Event
 from thoth.permissions import Requests, SavedRules
@@ -19,7 +18,6 @@ from thoth.ui.engine_link import Connection, Hears
 class EventsHost(Protocol):
     """What the Engine's connection changes and calls on the application."""
 
-    accounts: Accounts
     skills: Skills
     servers: Servers
     contexts: Contexts
@@ -61,7 +59,6 @@ class EngineEvents:
 
     def use(self, connection: Connection) -> None:
         host, engine = self._host, connection.engine
-        host.accounts = connection.accounts
         host.skills = engine
         host.servers = engine
         host.contexts = engine

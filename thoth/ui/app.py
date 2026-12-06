@@ -27,7 +27,6 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from thoth.accounts import Accounts
 from thoth.conversations import AskingChange, Contexts, Conversation, Opened
 from thoth.engine import ModelRef
 from thoth.harness import Harness
@@ -41,7 +40,7 @@ from thoth.permissions import (
 )
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramCatalog, ProgramChange
-from thoth.settings import Models, save_models
+from thoth.settings import Models
 from thoth.tools import Servers, SkillDetails, Skills
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
@@ -64,6 +63,7 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
+from thoth.way_in import AccountsClient, MediaClient
 
 APP_ID = "dev.osiris.Harness"
 
@@ -72,7 +72,6 @@ class Application(Adw.Application):
     #: Made once GTK has started, before the window.
     look: Look
     # The Engine's ports, which EngineEvents sets on each connect.
-    accounts: Accounts
     skills: Skills
     servers: Servers
     contexts: Contexts
@@ -102,7 +101,6 @@ class Application(Adw.Application):
         self.files = given.files
         self.home = given.home
         self.runner = given.runner
-        self.models: Models = given.models
         self.unread = given.unread
         self._programs = given.programs
         self.launcher = given.launcher
@@ -138,7 +136,6 @@ class Application(Adw.Application):
         self.client.subscribe_changes(
             *self.reactions.subscribers(), self.admin_cards.changed
         )
-        self.media_settings = given.media_settings
         self.asking = AskingPresenter(
             self.client,
             self.background,
@@ -252,11 +249,24 @@ class Application(Adw.Application):
     def open_page(self, url: str) -> None:
         Gtk.UriLauncher.new(url).launch(self.window(), None, None, None)
 
+    @property
+    def accounts(self) -> AccountsClient:
+        return self.client.accounts
+
+    @property
+    def models(self) -> Models:
+        return self.client.accounts.settings()
+
+    @property
+    def media_settings(self) -> MediaClient:
+        return self.client.accounts.media
+
     def choose_model(self, model: ModelRef) -> None:
-        self.models = Models(default=model, fallback=self.models.fallback)
-        save_models(self.files, self.home, self.models)
+        self.client.accounts.keep_model(model)
         session = self.session
-        self.background(lambda: self.harness.use_model(session, model), lambda _r: None)
+        self.background(
+            lambda: self.client.accounts.use_model(session, model), lambda _r: None
+        )
 
     def programs(self) -> ProgramCatalog:
         return self._programs

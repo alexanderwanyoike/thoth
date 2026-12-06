@@ -6,21 +6,26 @@ from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
-from thoth.accounts import Accounts, ModelInfo
+from thoth.accounts import ModelInfo
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.composer_picker import Picker
 from thoth.ui.model_menu import ModelMenu
+from thoth.way_in import AccountsClient
 
 
 class ComposerHost(Protocol):
     """What the composer needs of the application."""
 
     conversation: Conversation
-    accounts: Accounts
-    models: Models
+
+    @property
+    def accounts(self) -> AccountsClient: ...
+
+    @property
+    def models(self) -> Models: ...
 
     @property
     def in_auto_mode(self) -> bool: ...

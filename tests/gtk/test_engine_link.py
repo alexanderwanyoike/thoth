@@ -14,6 +14,7 @@ from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
 from tests.test_harness import asking_the_person
+from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
@@ -77,7 +78,9 @@ from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 
@@ -152,7 +155,6 @@ def given(**fakes: object) -> Given:
         files=files,
         home=HOME,
         runner=FakeRunner(),
-        models=Models(default=None, fallback=None),
         live=live,
         notices=notices,
         unread=unread,
@@ -184,9 +186,6 @@ def given(**fakes: object) -> Given:
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
         launcher=SimpleNamespace(),
         programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
-        media_settings=MediaSettings(
-            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
-        ),
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
         client=fakes.get("client")
         or InProcessClient(
@@ -217,6 +216,15 @@ def given(**fakes: object) -> Given:
                     ),
                     fakes.get("program_reports") or MainLoopReports(),
                 ),
+                InProcessAccounts(
+                    lambda: not_connected.accounts,
+                    ModelSelection(files, HOME, Models(None, None), harness.use_model),
+                    InProcessMedia(
+                        MediaSettings(
+                            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+                        )
+                    ),
+                ),
             )
         ),
     )
@@ -228,6 +236,9 @@ def fake_client(**calls: object) -> object:
         "subscribe_asking": lambda *_subscribers: None,
         "cards": SimpleNamespace(),
         "programs": SimpleNamespace(subscribe=lambda *_: None, any_busy=lambda: False),
+        "accounts": SimpleNamespace(
+            settings=lambda: Models(None, None), providers=lambda: [], models=lambda: []
+        ),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
     }
@@ -269,7 +280,7 @@ def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
     assert settle(lambda: called == ["refresh"])
 
 
-def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
+def test_a_connection_updates_the_window_state_without_replacing_its_client() -> None:
     accounts = object()
     app = main.Application(
         FakeConnection(
@@ -285,7 +296,8 @@ def test_a_connection_gives_the_window_its_engine_and_accounts() -> None:
 
     assert app.engine_reached
     assert app.engine_pid == 7
-    assert app.accounts is accounts
+    assert app.accounts is app.client.accounts
+    assert app.accounts is not accounts
     assert app.harness is not None
     assert settle(lambda: len(called) == 4)
     assert sorted(called) == [
@@ -764,3 +776,24 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
     assert app.session == "ses_1"
     assert app.conversation is remote
     assert app.conversation.turns[-1].message == "msg_1"
+
+
+def test_model_choice_and_media_settings_use_the_fake_client() -> None:
+    from thoth.engine import ModelRef
+
+    chosen = ModelRef("provider", "chosen")
+    calls = []
+    media = object()
+    account_client = SimpleNamespace(
+        settings=lambda: Models(chosen, None),
+        keep_model=lambda model: calls.append(("keep", model)),
+        use_model=lambda session, model: calls.append(("use", session, model)),
+        media=media,
+    )
+    app = history_window(fake_client(accounts=account_client))
+    app.conversation = Conversation(session="ses_1")
+    app.choose_model(chosen)
+
+    assert calls == [("keep", chosen), ("use", "ses_1", chosen)]
+    assert app.models == Models(chosen, None)
+    assert app.media_settings is media

@@ -13,6 +13,7 @@ from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
+from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     AnswerRecords,
@@ -58,6 +59,7 @@ from thoth.permissions import (
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ShowChanges
 from thoth.programs.adapters.osiris_programs import OsirisPrograms
+from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
@@ -81,7 +83,9 @@ from thoth.ui.settings_data import SettingsData
 from thoth.ui.window_notices import WindowNotices
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 
@@ -187,9 +191,6 @@ def app() -> tuple[App, FakeEngine]:
             HOME,
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
-        media_settings=MediaSettings(
-            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
-        ),
     )
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)
@@ -351,6 +352,20 @@ def app() -> tuple[App, FakeEngine]:
             asking_reports,
             cards,
             InProcessPrograms(SimpleNamespace(), stand_in.changes, MainLoopReports()),
+            InProcessAccounts(
+                lambda: NotConnected().accounts,
+                ModelSelection(
+                    files,
+                    HOME,
+                    Models(GPT, None),
+                    lambda session, model: stand_in.harness.use_model(session, model),
+                ),
+                InProcessMedia(
+                    MediaSettings(
+                        FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+                    )
+                ),
+            ),
         )
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)

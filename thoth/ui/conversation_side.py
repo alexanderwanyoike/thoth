@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Protocol
 
 from osiris.platform import CommandRunner
 
-from thoth.accounts import Accounts
 from thoth.connectors import State as ConnectorState
 from thoth.context import ContextUse, slices
 from thoth.conversations import Contexts, Conversation
@@ -20,6 +19,7 @@ from thoth.titles import title_of
 from thoth.tools import Servers
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.tool_work import ConnectorWork
+from thoth.way_in import AccountsClient
 from thoth.where import branch, project_name
 
 if TYPE_CHECKING:
@@ -43,10 +43,16 @@ class SideHost(Protocol):
     def directory(self) -> Path: ...
 
     home: Path
-    models: Models
+
+    @property
+    def models(self) -> Models: ...
+
     servers: Servers
     contexts: Contexts
-    accounts: Accounts
+
+    @property
+    def accounts(self) -> AccountsClient: ...
+
     connector_jobs: ConnectorWork
     runner: CommandRunner
     log: HarnessLog

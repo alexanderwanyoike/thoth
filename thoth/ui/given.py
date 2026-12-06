@@ -25,11 +25,9 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.programs import ProgramCatalog
-from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.launches import Launches
 from thoth.ui.look_parts import LookParts
-from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
@@ -42,8 +40,6 @@ class Given:
     files: FileSystem
     home: Path
     runner: CommandRunner
-    #: The Default and Fallback models as saved when Thoth started.
-    models: Models
     live: LiveConversations
     notices: ConversationNotices
     unread: Unread
@@ -80,7 +76,5 @@ class Given:
     launcher: Launches
     #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.
     programs: ProgramCatalog
-    #: The FAL key and the daily picture limit.
-    media_settings: MediaWork
     #: The Cinnamon extension, which places the window.
     extension: Extension
