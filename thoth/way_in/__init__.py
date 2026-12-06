@@ -8,6 +8,11 @@ from thoth.way_in.approval import (
     decode_approval as decode_approval,
     encode_approval as encode_approval,
 )
+from thoth.way_in.change import (
+    ChangeForm as ChangeForm,
+    decode_change as decode_change,
+    encode_change as encode_change,
+)
 from thoth.way_in.conversation import (
     ConversationForm as ConversationForm,
     decode_conversation as decode_conversation,
