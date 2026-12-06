@@ -117,3 +117,32 @@ def test_a_stalled_peer_cannot_block_a_client_write_past_its_deadline(
         stop.cancel()
         rpc.close()
         stalled.close()
+
+
+def test_deferred_reports_from_a_closed_socket_do_not_reach_the_new_screen(tmp_path):
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    queued, seen = [], []
+    rpc = RpcClient(path, lambda method, data: seen.append(data), deliver=queued.append)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def start():
+                opened = worker.submit(rpc.start)
+                assert pump_until(opened.done)
+                opened.result()
+
+            start()
+            server.notify("Changed", {"sequence": 10})
+            assert pump_until(lambda: len(queued) == 1)
+            rpc.close()
+            assert pump_until(lambda: not server._peers)
+            start()
+            server.notify("Changed", {"sequence": 0})
+            assert pump_until(lambda: len(queued) == 2)
+            for deliver in queued:
+                deliver()
+            assert seen == [{"sequence": 0}]
+    finally:
+        rpc.close()
+        server.close()
