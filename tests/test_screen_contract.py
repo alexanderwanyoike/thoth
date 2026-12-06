@@ -3,6 +3,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1] / "thoth"
 
 DATA = {
@@ -89,3 +91,33 @@ def test_the_window_imports_only_module_data() -> None:
         for violation in module_imports(file)
     ]
     assert not violations, "\n".join(violations)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        "from ..conversations import Ask",
+        "from thoth import conversations",
+        "from .. import conversations",
+        "from thoth.way_in import LocalAdmin",
+        "import thoth",
+        "from thoth.bootstrap import main",
+    ),
+)
+def test_the_contract_rejects_non_data_imports(
+    tmp_path, monkeypatch, statement
+) -> None:
+    monkeypatch.setattr("tests.test_screen_contract.ROOT", tmp_path)
+    file = tmp_path / "ui" / "presenter.py"
+    file.parent.mkdir()
+    file.write_text(statement)
+    assert module_imports(file)
+
+
+def test_the_contract_checks_nested_screen_files(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("tests.test_screen_contract.ROOT", tmp_path)
+    file = tmp_path / "ui" / "parts" / "presenter.py"
+    file.parent.mkdir(parents=True)
+    file.write_text("from thoth.conversations import Ask")
+    with pytest.raises(AssertionError):
+        test_the_window_imports_only_module_data()
