@@ -14,7 +14,6 @@ from osiris.programs.programs import Programs
 
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
-from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     AnswerRecords,
@@ -41,6 +40,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, Event, Finished, PastTurn, Text
 from thoth.glib_loop import MainLoopReports

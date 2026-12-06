@@ -147,7 +147,7 @@ def test_service_watches_busy_conversations_and_programs() -> None:
 
 def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypatch):
     from thoth.bootstrap import service
-    from thoth.bootstrap.desktop_notices import DesktopNotices
+    from thoth.conversations.adapters.desktop_notices import DesktopNotices
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     calls = []

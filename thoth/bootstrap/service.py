@@ -12,9 +12,9 @@ from osiris.platform import RealFileSystem, SystemIdentity
 
 from thoth.bootstrap.admin_lifecycle import AdminLifecycle
 from thoth.bootstrap.desktop_bus import DesktopBus
-from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.upgrade_watch import watched_upgrades
+from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.permissions import BUS_NAME
 from thoth.restart import UPGRADE_POLL, RestartWhenIdle
 from thoth.upgraded import Upgraded

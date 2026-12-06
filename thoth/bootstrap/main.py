@@ -5,9 +5,9 @@ import sys
 from osiris.platform import FileSystem, Identity, RealFileSystem, SystemIdentity
 from osiris.themes.terminal import palette
 
-from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.upgrade_watch import watched_upgrades as watched_upgrades
+from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.ui.app import Application
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
