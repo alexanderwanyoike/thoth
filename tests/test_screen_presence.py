@@ -79,3 +79,19 @@ def test_a_card_waiting_away_from_every_visible_screen_sends_a_notice() -> None:
 
     assert len(sent) == 1 and sent[0][0] == "ses_1"
     assert unread.sessions() == frozenset()
+
+
+def test_bringing_back_an_unread_conversation_withdraws_its_notice() -> None:
+    unread, withdrawn = Unread(Kept()), []
+    unread.ended(Finished("ses_1"), looking=False)
+    job = ConversationNotices(
+        LiveConversations(),
+        ScreenPresence(),
+        unread,
+        SimpleNamespace(withdraw=withdrawn.append),
+    )
+
+    assert job.read_if_unread("ses_1")
+    assert not job.read_if_unread("ses_1")
+    assert unread.sessions() == frozenset()
+    assert withdrawn == ["ses_1"]
