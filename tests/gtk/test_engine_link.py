@@ -690,3 +690,26 @@ def test_the_window_is_reached_only_once_it_is_drawn() -> None:
     app = main.Application(FakeConnection(), given())
     with pytest.raises(RuntimeError):
         app.window()
+
+
+def test_history_and_a_restored_conversation_need_only_the_client() -> None:
+    from thoth.status import Status
+
+    restored = Conversation(session="ses_1", folder=HOME / "project")
+    restored.tokens_spent = 35
+    restored.asked("Make a timer").answer = "Made it."
+    app = history_window(
+        fake_client(
+            open_past=lambda _session: restored,
+            load_history=lambda: HistoryRead([], frozenset()),
+            history_statuses=lambda: {"ses_1": Status.DONE},
+            conversation=lambda _: None,
+        )
+    )
+    app.harness = object()
+    app.log = object()
+
+    assert app.history.statuses() == {"ses_1": Status.DONE}
+    app.open_past("ses_1")
+    assert app.conversation.tokens_spent == 35
+    assert app.conversation.folder == HOME / "project"
