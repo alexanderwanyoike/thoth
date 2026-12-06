@@ -22,3 +22,6 @@ class InProcessConnectors:
 
     def states(self, directory: Path) -> dict[str, State]:
         return self._jobs.states(self._servers(), directory)
+
+    def offered(self, directory: Path) -> list[Entry]:
+        return self._jobs.offered(self._servers(), directory)
