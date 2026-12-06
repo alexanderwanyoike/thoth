@@ -44,3 +44,6 @@ class InProcessAccounts:
 
     def models(self) -> list[ModelInfo]:
         return self._current().models()
+
+    def settings(self) -> Models:
+        return self._models.settings()
