@@ -275,3 +275,30 @@ def test_a_slow_call_does_not_block_another_socket_hello(tmp_path) -> None:
     finally:
         release.set()
         server.close()
+
+
+def test_pending_work_survives_disconnection(tmp_path):
+    from threading import Event
+
+    started, release = Event(), Event()
+
+    def dispatch(*_):
+        started.set()
+        assert release.wait(5)
+        return None
+
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), dispatch)
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": 1})
+            peer.sendall(b'{"jsonrpc":"2.0","id":2,"method":"Work","params":{}}\n')
+            assert pump_until(started.is_set)
+            assert server.pending()
+        assert pump_until(lambda: not server._peers)
+        assert server.pending()
+        release.set()
+        assert pump_until(lambda: not server.pending())
+    finally:
+        release.set()
+        server.close()

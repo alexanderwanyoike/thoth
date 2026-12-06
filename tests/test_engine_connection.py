@@ -221,3 +221,36 @@ def test_waiting_cards_read_the_connected_engine_without_a_window() -> None:
     )
     connection.run_once(Reader())
     assert seen == [waiting]
+
+
+def test_recovery_begins_after_the_event_stream_is_open() -> None:
+    order = []
+
+    class Recorded(FakeEngine):
+        def events(self, on_ready=None):
+            order.append("subscribed")
+            if on_ready:
+                on_ready()
+            yield Stopped("ses_1")
+
+    connection = EngineConnection(
+        lambda: Connected(Recorded(), object(), 42),
+        wait=lambda: None,
+        harness=Idle(),
+        log=FakeLog(),
+        on_connected=lambda _: order.append("recovered"),
+    )
+    connection.run_once(Listener())
+    assert order == ["subscribed", "recovered"]
+
+
+def test_engine_event_work_does_not_block_the_main_loop() -> None:
+    from thoth.bootstrap.service_events import EngineServiceEvents
+
+    event = Stopped("ses_1")
+    seen = []
+    queued = []
+    listener = EngineServiceEvents(None, seen.append, queued.append)
+    listener.engine_event(event)
+    assert seen == [event]
+    assert queued == []
