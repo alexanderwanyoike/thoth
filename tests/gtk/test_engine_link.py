@@ -27,6 +27,7 @@ from thoth.conversations import (
     ConversationNotices,
     Delete,
     Hearing,
+    HistoryDetails,
     HistoryJobs,
     HistoryRead,
     LiveConversations,
@@ -190,6 +191,9 @@ def given(**fakes: object) -> Given:
                 open=OpenPast(harness, notices),
                 archive=Archive(harness, notices),
                 delete=Delete(harness, notices),
+                details=HistoryDetails(
+                    live, unread, log, lambda: harness.running, harness.known_folder
+                ),
             ),
             GoBack(harness, log),
             reports,
@@ -202,11 +206,15 @@ def given(**fakes: object) -> Given:
 
 
 def fake_client(**calls: object) -> object:
-    return SimpleNamespace(
-        subscribe_changes=lambda *_subscribers: None,
-        subscribe_asking=lambda *_subscribers: None,
-        **calls,
-    )
+    defaults = {
+        "subscribe_changes": lambda *_subscribers: None,
+        "subscribe_asking": lambda *_subscribers: None,
+        "conversation": lambda _session: None,
+        "history_statuses": lambda: {},
+        "forget": lambda _session: None,
+        "refresh_records": lambda _session: None,
+    }
+    return SimpleNamespace(**(defaults | calls))
 
 
 class FakeConnection:
@@ -479,9 +487,11 @@ def history_window(client: object) -> main.Application:
 def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> None:
     opened: list[str] = []
 
-    def open_past(session: str) -> list[PastTurn]:
+    def open_past(session: str) -> Conversation:
         opened.append(session)
-        return [PastTurn("Make a timer", "Made it.", None)]
+        talk = Conversation.restored([PastTurn("Make a timer", "Made it.", None)])
+        talk.session = session
+        return talk
 
     app = history_window(
         fake_client(

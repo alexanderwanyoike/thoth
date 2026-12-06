@@ -9,6 +9,7 @@ from thoth.conversations.application.conversation_notices import ConversationNot
 from thoth.conversations.application.credit_shell_commits import credit_shell_commits
 from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
+from thoth.conversations.application.history_details import HistoryDetails
 from thoth.conversations.application.history_jobs import HistoryJobs
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
@@ -33,6 +34,7 @@ __all__ = [
     "ConversationNotices",
     "Delete",
     "Hearing",
+    "HistoryDetails",
     "HistoryJobs",
     "LiveConversations",
     "LoadHistory",

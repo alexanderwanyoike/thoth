@@ -8,13 +8,9 @@ from typing import TYPE_CHECKING, Protocol
 from thoth.conversations import (
     Conversation,
     HistoryRead,
-    LiveConversations,
 )
-from thoth.engine import PastTurn
-from thoth.harness import Harness
-from thoth.log import HarnessLog
 from thoth.permissions import Requests
-from thoth.status import Status, status_of
+from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
@@ -30,13 +26,10 @@ class HistoryHost(Protocol):
     time, as the Conversation on screen and the Engine's ports change."""
 
     conversation: Conversation
-    live: LiveConversations
 
     def window(self) -> Drawer: ...
 
     home: Path
-    harness: Harness
-    log: HarnessLog
     requests: Requests
     hearing: Hears
 
@@ -46,9 +39,6 @@ class HistoryHost(Protocol):
 
     @property
     def session(self) -> str | None: ...
-
-    @property
-    def unread_sessions(self) -> frozenset[str]: ...
 
     def leave(self) -> bool: ...
 
@@ -82,16 +72,7 @@ class ConversationHistory:
         self._host.background(self._client.load_history, show)
 
     def statuses(self) -> dict[str, Status]:
-        """How each Conversation stands, for the sidebar."""
-        host = self._host
-        running, unread = host.harness.running, host.unread_sessions
-        open_now = host.live.all().items()
-        waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
-        found = {
-            session: status_of(session, running=running, waiting=waiting, unread=unread)
-            for session in running | unread | waiting
-        }
-        return {session: status for session, status in found.items() if status}
+        return self._client.history_statuses()
 
     def archive(self, session: str) -> None:
         def archived(_result: None) -> None:
@@ -115,7 +96,7 @@ class ConversationHistory:
         dialog.present(self._host.window())
 
     def deleted(self, session: str, *, on_screen: bool) -> None:
-        self._host.live.forget(session)
+        self._client.forget(session)
         if on_screen:
             self._host.conversation = Conversation()
             self._host.window().clear()
@@ -127,21 +108,18 @@ class ConversationHistory:
         if session == self._host.session or not self._host.leave():
             return
         # Kept by its session so events reach it while resume is under way.
-        live = self._host.live.get(session)
+        live = self._client.conversation(session)
         if live is not None:
             self._host.conversation = live
             self._host.window().clear()
             self._host.window().refresh()
 
-        def opened(past: list[PastTurn]) -> None:
+        def opened(past: Conversation) -> None:
             if live is None:
-                self._host.conversation = self.restored(session, past)
+                self._host.conversation = past
                 self._host.window().clear()
-            elif not live.busy and not live.waiting:
-                live.restore_records(
-                    self._host.log.changes_by_question(session),
-                    self._host.log.proposals_by_question(session),
-                )
+            else:
+                self._client.refresh_records(session)
             self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()
@@ -159,17 +137,3 @@ class ConversationHistory:
                 hearing.heard(event)
 
         self._host.background(heard, lambda _result: None)
-
-    def restored(self, session: str, past: list[PastTurn]) -> Conversation:
-        """A past Conversation with its tokens and Program cards, which
-        the Engine's history does not carry and the log does."""
-        log = self._host.log
-        conversation = Conversation.restored(
-            past,
-            tokens_spent=log.tokens_spent(session),
-            changes=log.changes_by_question(session),
-            proposals=log.proposals_by_question(session),
-        )
-        conversation.session = session
-        conversation.folder = self._host.harness.known_folder(session)
-        return conversation

@@ -330,7 +330,7 @@ class Application(Adw.Application):
 
     def back_to(self, session: str, past: list[PastTurn]) -> None:
         """The Conversation as it was before a question it went back from."""
-        self.conversation = self.history.restored(session, past)
+        self.conversation = self.client.restore_past(session, past)
         self.window().clear()
         self.update_canvas()
 

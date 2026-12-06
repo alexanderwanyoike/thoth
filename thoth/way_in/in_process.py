@@ -12,6 +12,7 @@ from thoth.conversations import (
 from thoth.engine import PastTurn
 from thoth.picker import Reference
 from thoth.programs import GoBack, WentBack
+from thoth.status import Status
 from thoth.way_in.report_source import ReportSource
 
 
@@ -54,8 +55,23 @@ class InProcessClient:
     def load_history(self) -> HistoryRead:
         return self._history.load.load()
 
-    def open_past(self, session: str) -> list[PastTurn]:
-        return self._history.open.open(session)
+    def history_statuses(self) -> dict[str, Status]:
+        return self._history.details.statuses()
+
+    def conversation(self, session: str) -> Conversation | None:
+        return self._history.details.conversation(session)
+
+    def open_past(self, session: str) -> Conversation:
+        return self.restore_past(session, self._history.open.open(session))
+
+    def restore_past(self, session: str, past: list[PastTurn]) -> Conversation:
+        return self._history.details.restored(session, past)
+
+    def refresh_records(self, session: str) -> None:
+        self._history.details.refresh_records(session)
+
+    def forget(self, session: str) -> None:
+        self._history.details.forget(session)
 
     def archive(self, session: str) -> None:
         self._history.archive.archive(session)

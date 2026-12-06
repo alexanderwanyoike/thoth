@@ -24,6 +24,7 @@ from thoth.conversations import (
     ConversationNotices,
     Delete,
     Hearing,
+    HistoryDetails,
     HistoryJobs,
     LiveConversations,
     LoadHistory,
@@ -269,6 +270,13 @@ def app() -> tuple[App, FakeEngine]:
         open=OpenPast(harness_then, stand_in.notices),
         archive=Archive(harness_then, stand_in.notices),
         delete=Delete(harness_then, stand_in.notices),
+        details=HistoryDetails(
+            live,
+            stand_in.unread,
+            log,
+            lambda: stand_in.harness.running,
+            lambda session: stand_in.harness.known_folder(session),
+        ),
     )
     stand_in.admin_cards = AdminCards(
         AdminRequests(
