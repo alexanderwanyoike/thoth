@@ -76,6 +76,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_parts import InProcessParts
 
 from .conftest import look_parts, settle
 
@@ -180,24 +181,26 @@ def given(**fakes: object) -> Given:
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
         client=fakes.get("client")
         or InProcessClient(
-            AskingJobs(
-                ask=Ask(harness, asking),
-                queue=Queue(harness, asking),
-                take_back=TakeBack(harness),
-                stop=Stop(harness),
-            ),
-            HistoryJobs(
-                load=LoadHistory(harness, log, files.exists, HOME),
-                open=OpenPast(harness, notices),
-                archive=Archive(harness, notices),
-                delete=Delete(harness, notices),
-                details=HistoryDetails(
-                    live, unread, log, lambda: harness.running, harness.known_folder
+            InProcessParts(
+                AskingJobs(
+                    ask=Ask(harness, asking),
+                    queue=Queue(harness, asking),
+                    take_back=TakeBack(harness),
+                    stop=Stop(harness),
                 ),
-            ),
-            GoBack(harness, log),
-            reports,
-            asking,
+                HistoryJobs(
+                    load=LoadHistory(harness, log, files.exists, HOME),
+                    open=OpenPast(harness, notices),
+                    archive=Archive(harness, notices),
+                    delete=Delete(harness, notices),
+                    details=HistoryDetails(
+                        live, unread, log, lambda: harness.running, harness.known_folder
+                    ),
+                ),
+                GoBack(harness, log),
+                reports,
+                asking,
+            )
         ),
         changes=ShowChanges(
             SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")

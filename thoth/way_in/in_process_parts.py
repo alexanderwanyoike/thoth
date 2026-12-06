@@ -1,0 +1,14 @@
+from dataclasses import dataclass
+
+from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs
+from thoth.programs import GoBack
+from thoth.way_in.report_source import ReportSource
+
+
+@dataclass(frozen=True)
+class InProcessParts:
+    asking: AskingJobs
+    history: HistoryJobs
+    back: GoBack
+    changes: ReportSource[Change]
+    asking_reports: ReportSource[AskingChange]

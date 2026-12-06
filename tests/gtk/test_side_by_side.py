@@ -79,6 +79,7 @@ from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.window_notices import WindowNotices
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_parts import InProcessParts
 
 from .conftest import now
 
@@ -321,16 +322,18 @@ def app() -> tuple[App, FakeEngine]:
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
     stand_in.client = InProcessClient(
-        AskingJobs(
-            ask=Ask(harness_now, at_once),
-            queue=Queue(harness_now, at_once),
-            take_back=TakeBack(harness_now),
-            stop=Stop(harness_now),
-        ),
-        stand_in.history_jobs,
-        stand_in.going_back,
-        stand_in.reports,
-        asking_reports,
+        InProcessParts(
+            AskingJobs(
+                ask=Ask(harness_now, at_once),
+                queue=Queue(harness_now, at_once),
+                take_back=TakeBack(harness_now),
+                stop=Stop(harness_now),
+            ),
+            stand_in.history_jobs,
+            stand_in.going_back,
+            stand_in.reports,
+            asking_reports,
+        )
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(

@@ -18,6 +18,7 @@ from thoth.conversations import (
 from thoth.engine import Text
 from thoth.way_in import Client
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_parts import InProcessParts
 
 
 class Reports[T]:
@@ -39,16 +40,18 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     received: list[AskingChange] = []
     heard: list[Change] = []
     client: Client = InProcessClient(
-        AskingJobs(
-            Ask(subject, asking),
-            Queue(subject, asking),
-            TakeBack(subject),
-            Stop(subject),
-        ),
-        SimpleNamespace(),
-        SimpleNamespace(),
-        changes,
-        asking,
+        InProcessParts(
+            AskingJobs(
+                Ask(subject, asking),
+                Queue(subject, asking),
+                TakeBack(subject),
+                Stop(subject),
+            ),
+            SimpleNamespace(),
+            SimpleNamespace(),
+            changes,
+            asking,
+        )
     )
     client.subscribe_asking(received.append)
     client.subscribe_changes(heard.append)
@@ -91,21 +94,23 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
     home = Path("/home/tester")
     details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
     client = InProcessClient(
-        SimpleNamespace(),
-        HistoryJobs(
-            LoadHistory(engine, log, lambda _: True, home),
-            OpenPast(engine, unread),
-            Archive(engine, unread),
-            Delete(engine, unread),
-            details,
-        ),
-        SimpleNamespace(
-            go_back=lambda *_: WentBack(
-                BackOutcome.WENT_BACK, [PastTurn("prior", "answer", None)]
-            )
-        ),
-        Reports(),
-        Reports(),
+        InProcessParts(
+            SimpleNamespace(),
+            HistoryJobs(
+                LoadHistory(engine, log, lambda _: True, home),
+                OpenPast(engine, unread),
+                Archive(engine, unread),
+                Delete(engine, unread),
+                details,
+            ),
+            SimpleNamespace(
+                go_back=lambda *_: WentBack(
+                    BackOutcome.WENT_BACK, [PastTurn("prior", "answer", None)]
+                )
+            ),
+            Reports(),
+            Reports(),
+        )
     )
 
     opened = client.open_past("ses_1")

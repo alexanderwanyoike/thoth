@@ -84,6 +84,7 @@ from thoth.ui.main_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_parts import InProcessParts
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -245,29 +246,31 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         extension=CinnamonExtension(session_bus),
         client=InProcessClient(
-            AskingJobs(
-                ask=Ask(the_harness, asking_reports),
-                queue=Queue(the_harness, asking_reports),
-                take_back=TakeBack(the_harness),
-                stop=Stop(the_harness),
-            ),
-            HistoryJobs(
-                load=LoadHistory(the_harness, log, files.exists, home),
-                open=OpenPast(the_harness, notices),
-                archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
-                details=HistoryDetails(
-                    live,
-                    unread,
-                    log,
-                    lambda: the_harness.running,
-                    the_harness.known_folder,
+            InProcessParts(
+                AskingJobs(
+                    ask=Ask(the_harness, asking_reports),
+                    queue=Queue(the_harness, asking_reports),
+                    take_back=TakeBack(the_harness),
+                    stop=Stop(the_harness),
                 ),
-                on_main=call_on_main_loop,
-            ),
-            GoBack(the_harness, log),
-            reports,
-            asking_reports,
+                HistoryJobs(
+                    load=LoadHistory(the_harness, log, files.exists, home),
+                    open=OpenPast(the_harness, notices),
+                    archive=Archive(the_harness, notices),
+                    delete=Delete(the_harness, notices),
+                    details=HistoryDetails(
+                        live,
+                        unread,
+                        log,
+                        lambda: the_harness.running,
+                        the_harness.known_folder,
+                    ),
+                    on_main=call_on_main_loop,
+                ),
+                GoBack(the_harness, log),
+                reports,
+                asking_reports,
+            )
         ),
     )
     application = Application(connection, given)
