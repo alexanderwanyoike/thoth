@@ -12,6 +12,7 @@ from thoth.permissions.domain import (
     HARNESS_GIVES_UP,
     NOT_THE_AGENTS,
     REFUSED,
+    AdminOutcome,
     AdminRequest,
     CallerRefused,
     Running,
@@ -79,15 +80,14 @@ class AdminRequests:
         self._waiting[verdict.session] = _Waiting(call, request, caller)
         return Show(request, verdict.session)
 
-    def answer(self, session: str, password: str | None) -> bool:
+    def answer(self, session: str, password: str | None) -> AdminOutcome:
         """Answer a waiting request once: with the password, or refused when
-        it is None. The password goes to the helper and is not kept. False
-        when nothing waits."""
+        it is None. The password goes to the helper and is not kept."""
         if self.expire(session):
-            return True
+            return AdminOutcome.ANSWERED
         waiting = self._waiting.pop(session, None)
         if waiting is None:
-            return False
+            return AdminOutcome.MISSING
         # The helper may have been attached to while the card waited.
         if caller_sudo(self._processes, waiting.caller, uid=self._uid) is None:
             password = None
@@ -102,7 +102,7 @@ class AdminRequests:
             user=waiting.request.user,
             approved=password is not None,
         )
-        return True
+        return AdminOutcome.ANSWERED
 
     def expire(self, session: str) -> bool:
         waiting = self._waiting.get(session)

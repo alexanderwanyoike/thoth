@@ -20,6 +20,7 @@ from thoth.permissions.domain.admin_helper import (
     agent_environment,
     asks_itself,
 )
+from thoth.permissions.domain.admin_outcome import AdminOutcome
 from thoth.permissions.domain.admin_request import AdminRequest
 from thoth.permissions.domain.allowed import Allowed
 from thoth.permissions.domain.answer import Answer
@@ -55,6 +56,7 @@ __all__ = [
     "OBJECT_PATH",
     "REFUSED",
     "SHELLS",
+    "AdminOutcome",
     "AdminRequest",
     "Allowed",
     "Answer",

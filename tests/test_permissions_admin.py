@@ -15,7 +15,7 @@ from tests.test_harness import asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
 from thoth.log import HarnessLog
-from thoth.permissions import AdminRequests
+from thoth.permissions import AdminOutcome, AdminRequests
 from thoth.permissions.domain import (
     HELPER_ARGV,
     NOT_THE_AGENTS,
@@ -169,8 +169,8 @@ def test_a_second_request_while_one_waits_is_denied() -> None:
 def test_a_request_is_answered_once() -> None:
     requests, call, log, _ = asked()
 
-    assert requests.answer("ses_1", "hunter2")
-    assert not requests.answer("ses_1", "hunter2")
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.ANSWERED
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.MISSING
     assert (call.allowed, call.denied) == (["hunter2"], 0)
     assert [(f["session"], f["approved"]) for _, f in log.written] == [("ses_1", True)]
 
@@ -201,7 +201,7 @@ def test_an_answer_is_logged_without_the_password(
 def test_nothing_waiting_is_no_answer() -> None:
     requests = AdminRequests(PROCESSES, Sessions(), Log(), uid=ME)
 
-    assert not requests.answer("ses_1", "hunter2")
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.MISSING
 
 
 def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
@@ -232,8 +232,8 @@ def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
     assert not requests.expire("ses_1")
     now[0] = 390.0
 
-    assert requests.answer("ses_1", "unused")
+    assert requests.answer("ses_1", "unused") is AdminOutcome.ANSWERED
     assert (call.allowed, call.denied) == ([], 0)
     assert call.refused == ["dev.osiris.Harness.Admin.Expired"]
     assert log.written[-1][1]["expired"] is True
-    assert not requests.answer("ses_1", None)
+    assert requests.answer("ses_1", None) is AdminOutcome.MISSING

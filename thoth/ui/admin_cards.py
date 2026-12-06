@@ -12,6 +12,7 @@ from thoth.conversations import Conversation
 from thoth.permissions import (
     REFUSED,
     AdminCall,
+    AdminOutcome,
     AdminRequest,
     AdminRequests,
     Show,
@@ -141,7 +142,7 @@ class AdminCards:
     def answer(self, session: str, password: str | None) -> None:
         if self._expire(session):
             return
-        if self._requests.answer(session, password):
+        if self._requests.answer(session, password) is AdminOutcome.ANSWERED:
             self._close(session, expired=False)
 
     def _expire(self, session: str) -> bool:

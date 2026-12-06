@@ -14,7 +14,13 @@ from osiris.platform.processes import FakeProcesses, Process
 
 from thoth.conversations import Conversation
 from thoth.engine import Finished
-from thoth.permissions import EXPIRED, EXPIRED_REASON, AdminRequests, request_of
+from thoth.permissions import (
+    EXPIRED,
+    EXPIRED_REASON,
+    AdminOutcome,
+    AdminRequests,
+    request_of,
+)
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.engine_reactions import EngineReactions
@@ -140,7 +146,7 @@ def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> No
     assert state.admin_log.answers == [("ses_1", tuple(COMMAND), True)]
     assert (state.cards.shown, state.admin_requests.answer("ses_1", None)) == (
         {},
-        False,
+        AdminOutcome.MISSING,
     )
 
 
