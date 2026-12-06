@@ -56,3 +56,13 @@ def test_account_client_routes_each_call(method, target, args, expected) -> None
     client = InProcessAccounts(lambda: accounts, model, SimpleNamespace())
     assert getattr(client, method)(*args) == expected
     assert calls == [args]
+
+
+def test_provider_reads_follow_the_current_engine_connection() -> None:
+    one = Provider("one", "One", (), True)
+    two = Provider("two", "Two", (), True)
+    current = [SimpleNamespace(providers=lambda: [one])]
+    client = InProcessAccounts(lambda: current[0], SimpleNamespace(), SimpleNamespace())
+    assert client.providers() == [one]
+    current[0] = SimpleNamespace(providers=lambda: [two])
+    assert client.providers() == [two]
