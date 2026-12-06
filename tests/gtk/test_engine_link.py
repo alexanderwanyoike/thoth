@@ -186,9 +186,9 @@ def given(**fakes: object) -> Given:
         history_jobs=fakes.get("history_jobs")
         or HistoryJobs(
             load=LoadHistory(harness, log, files.exists, HOME),
-            open=OpenPast(harness, unread),
-            archive=Archive(harness, unread),
-            delete=Delete(harness, unread),
+            open=OpenPast(harness, notices),
+            archive=Archive(harness, notices),
+            delete=Delete(harness, notices),
         ),
         asking_reports=asking,
         changes=ShowChanges(

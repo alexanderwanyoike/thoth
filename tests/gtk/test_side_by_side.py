@@ -144,7 +144,7 @@ def app() -> tuple[App, FakeEngine]:
     screens = ScreenPresence()
 
     def show_presence(session: str | None, visible: bool) -> None:
-        stand_in.notices.show("window", session, visible=visible)
+        stand_in._show_presence(session, visible)
 
     stand_in = App(
         harness=harness,
@@ -269,9 +269,9 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.history_jobs = HistoryJobs(
         load=LoadHistory(harness_then, log, files.exists, HOME),
-        open=OpenPast(harness_then, stand_in.unread),
-        archive=Archive(harness_then, stand_in.unread),
-        delete=Delete(harness_then, stand_in.unread),
+        open=OpenPast(harness_then, stand_in.notices),
+        archive=Archive(harness_then, stand_in.notices),
+        delete=Delete(harness_then, stand_in.notices),
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.history_jobs)
     stand_in.admin_cards = AdminCards(

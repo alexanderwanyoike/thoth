@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import (
     Conversation,
-    ConversationNotices,
     HistoryJobs,
     HistoryRead,
     LiveConversations,
@@ -50,8 +49,6 @@ class HistoryHost(Protocol):
 
     @property
     def unread_sessions(self) -> frozenset[str]: ...
-
-    notices: ConversationNotices
 
     def leave(self) -> bool: ...
 
@@ -102,7 +99,6 @@ class ConversationHistory:
         archive = self._jobs.archive
 
         def archived(_result: None) -> None:
-            self._host.notices.dismiss(session)
             self._host.load_history()
 
         self._host.background(lambda: archive.archive(session), archived)
@@ -124,7 +120,6 @@ class ConversationHistory:
 
     def deleted(self, session: str, *, on_screen: bool) -> None:
         self._host.live.forget(session)
-        self._host.notices.dismiss(session)
         if on_screen:
             self._host.conversation = Conversation()
             self._host.window().clear()
@@ -135,7 +130,6 @@ class ConversationHistory:
     def open_past(self, session: str) -> None:
         if session == self._host.session or not self._host.leave():
             return
-        self._host.notices.dismiss(session)
         past_open = self._jobs.open
         # Kept by its session so events reach it while resume is under way.
         live = self._host.live.get(session)

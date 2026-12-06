@@ -250,9 +250,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         history_jobs=HistoryJobs(
             load=LoadHistory(the_harness, log, files.exists, home),
-            open=OpenPast(the_harness, unread),
-            archive=Archive(the_harness, unread),
-            delete=Delete(the_harness, unread),
+            open=OpenPast(the_harness, notices),
+            archive=Archive(the_harness, notices),
+            delete=Delete(the_harness, notices),
         ),
         asking_reports=asking_reports,
     )
