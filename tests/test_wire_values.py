@@ -103,3 +103,10 @@ def test_unknown_wire_types_and_invalid_arguments_are_refused() -> None:
         HOME,
         ("a", "b"),
     ]
+
+
+def test_wire_records_reject_incorrect_field_types() -> None:
+    form = encode_value(Connector("wiki", command=("wiki",)))
+    form["fields"]["name"] = 42
+    with pytest.raises(ValueError, match="Invalid"):
+        decode_value(form)
