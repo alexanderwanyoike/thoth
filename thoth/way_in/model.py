@@ -1,10 +1,10 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.engine import ModelRef
+from thoth.way_in.typed_form import TypedForm
 
 
-class ModelForm(TypedDict):
-    type: Literal["model"]
+class ModelForm(TypedForm[Literal["model"]]):
     provider: str
     model: str
 

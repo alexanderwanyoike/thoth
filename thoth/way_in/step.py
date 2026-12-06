@@ -1,10 +1,10 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.activity import Step
+from thoth.way_in.typed_form import TypedForm
 
 
-class StepForm(TypedDict):
-    type: Literal["step"]
+class StepForm(TypedForm[Literal["step"]]):
     action: str
     resources: list[str]
     allowed: bool

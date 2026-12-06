@@ -1,14 +1,14 @@
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.conversations import Conversation, Waiting
 from thoth.way_in.model import ModelForm, decode_model, encode_model
 from thoth.way_in.turn import TurnForm, decode_turn, encode_turn
+from thoth.way_in.typed_form import TypedForm
 from thoth.way_in.waiting import WaitingForm
 
 
-class ConversationForm(TypedDict):
-    type: Literal["conversation"]
+class ConversationForm(TypedForm[Literal["conversation"]]):
     sequence: int
     session: str | None
     folder: str | None

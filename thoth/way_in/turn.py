@@ -1,4 +1,4 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.conversations import State, Turn
 from thoth.way_in.model import ModelForm, decode_model, encode_model
@@ -10,10 +10,10 @@ from thoth.way_in.recorded_change import (
 )
 from thoth.way_in.step import StepForm, decode_step, encode_step
 from thoth.way_in.task import TaskForm, decode_task, encode_task
+from thoth.way_in.typed_form import TypedForm
 
 
-class TurnForm(TypedDict):
-    type: Literal["turn"]
+class TurnForm(TypedForm[Literal["turn"]]):
     question: str
     answer: str
     state: str

@@ -1,10 +1,10 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.log import Change
+from thoth.way_in.typed_form import TypedForm
 
 
-class RecordedChangeForm(TypedDict):
-    type: Literal["recorded_change"]
+class RecordedChangeForm(TypedForm[Literal["recorded_change"]]):
     summary: str
     undo: dict[str, str] | None
     program: str | None

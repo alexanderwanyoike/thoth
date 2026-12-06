@@ -1,10 +1,10 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.tasks import Progress, Task
+from thoth.way_in.typed_form import TypedForm
 
 
-class TaskForm(TypedDict):
-    type: Literal["task"]
+class TaskForm(TypedForm[Literal["task"]]):
     text: str
     progress: str
 

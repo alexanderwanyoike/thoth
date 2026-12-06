@@ -1,10 +1,10 @@
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.proposals import Proposal
+from thoth.way_in.typed_form import TypedForm
 
 
-class ProposalForm(TypedDict):
-    type: Literal["proposal"]
+class ProposalForm(TypedForm[Literal["proposal"]]):
     name: str
     description: str
     body: str

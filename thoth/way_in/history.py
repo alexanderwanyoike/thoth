@@ -1,12 +1,12 @@
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal
 
 from thoth.engine import Past
 from thoth.status import Status
+from thoth.way_in.typed_form import TypedForm
 
 
-class HistoryForm(TypedDict):
-    type: Literal["history_entry"]
+class HistoryForm(TypedForm[Literal["history_entry"]]):
     session: str
     title: str
     directory: str
