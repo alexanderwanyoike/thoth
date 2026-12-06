@@ -18,6 +18,8 @@ def main():
     root = Path(sys.argv[1])
     service, _calls = fake_service()
     service.engine.start = lambda: None
+    service.workspace.canvas = lambda *_: []
+    service.workspace.programs = lambda: []
     talk = service.conversation("ses_1")
     talk.needs_password(
         AdminRequest(("pacman", "-S", "cowsay"), expires_at=time.monotonic() + 290)
