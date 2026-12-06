@@ -23,7 +23,12 @@ from thoth.way_in.socket_workspace import SocketWorkspace
 
 class SocketClient:
     def __init__(
-        self, path: Path, deliver: Callable[[Callable[[], None]], None]
+        self,
+        path: Path,
+        deliver: Callable[[Callable[[], None]], None],
+        *,
+        reconnect: bool = False,
+        home: Path | None = None,
     ) -> None:
         self._rpc = rpc = RpcClient(
             path,
@@ -36,13 +41,15 @@ class SocketClient:
         self._history = SocketHistory(rpc, view)
         self.cards = SocketCards(rpc)
         self.accounts = SocketAccounts(rpc)
-        self.workspace = SocketWorkspace(rpc)
+        self.workspace = SocketWorkspace(rpc, home or Path.home())
         self.programs = SocketPrograms(rpc)
         self.skills = SocketSkills(rpc)
         self.connectors = SocketConnectors(rpc)
         self.rules = SocketRules(rpc)
         self.auto_mode = SocketAutoMode(rpc)
-        self.engine = SocketEngine(rpc, deliver)
+        self.engine = SocketEngine(
+            rpc, deliver, reconnect=reconnect, on_ready=self._history.resync
+        )
         self.screen = self._history
         self._events = SocketEvents(view, self._asking, self.engine, self.programs)
 
@@ -95,4 +102,4 @@ class SocketClient:
         self._asking.subscribe(*subscribers)
 
     def close(self) -> None:
-        self._rpc.close()
+        self.engine.close()

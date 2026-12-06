@@ -1,3 +1,4 @@
+from threading import Lock
 from typing import cast
 
 from thoth.conversations import Conversation, HistoryRead
@@ -12,18 +13,26 @@ class SocketHistory(SocketArea):
     def __init__(self, rpc: RpcClient, view: ConversationsView) -> None:
         super().__init__(rpc)
         self._view = view
+        self._presence = Lock()
+        self._shown: tuple[str | None, bool] = (None, False)
 
     def load_history(self) -> HistoryRead:
         return cast(HistoryRead, self._call("history.load_history"))
 
     def history_statuses(self) -> dict[str, Status]:
-        return cast(dict[str, Status], self._call("history.statuses"))
+        return self._read_or("history.statuses", {})
 
     def conversation(self, session: str) -> Conversation | None:
         return self._view.get(session) or self._read(session)
 
     def _read(self, session: str) -> Conversation | None:
-        talk = cast(Conversation | None, self._call("history.conversation", session))
+        try:
+            talk = cast(
+                Conversation | None,
+                self._call("history.conversation", session, timeout=2),
+            )
+        except OSError:
+            return None
         return self._view.keep(talk) if talk is not None else None
 
     def open_past(self, session: str) -> Conversation:
@@ -54,11 +63,27 @@ class SocketHistory(SocketArea):
         self._call("conversation.stop", session)
 
     def show(self, session: str | None, *, visible: bool) -> bool:
-        return cast(bool, self._call("screen.show", session, visible))
+        with self._presence:
+            self._shown = (session, visible)
+            return self._send_presence()
+
+    def _send_presence(self) -> bool:
+        try:
+            return cast(bool, self._call("screen.show", *self._shown, timeout=2))
+        except OSError:
+            return False
+
+    def resync(self) -> None:
+        self.live()
+        with self._presence:
+            self._send_presence()
 
     def live(self) -> dict[str, Conversation]:
-        talks = cast(dict[str, Conversation], self._call("screen.live"))
+        try:
+            talks = cast(dict[str, Conversation], self._call("screen.live", timeout=2))
+        except OSError:
+            return self._view.all()
         return {session: self._view.keep(talk) for session, talk in talks.items()}
 
     def unread(self) -> frozenset[str]:
-        return cast(frozenset[str], self._call("screen.unread"))
+        return self._read_or("screen.unread", frozenset())

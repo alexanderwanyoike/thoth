@@ -17,6 +17,9 @@ class ConversationsView:
     def get(self, session: str) -> Conversation | None:
         return self._on_owner(lambda: self._talks.get(session))
 
+    def all(self) -> dict[str, Conversation]:
+        return self._on_owner(lambda: dict(self._talks))
+
     def keep(self, talk: Conversation) -> Conversation:
         return self._on_owner(lambda: self._keep(talk))
 

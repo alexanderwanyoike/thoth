@@ -12,10 +12,10 @@ class SocketPrograms(SocketArea):
         self._subscribers: list[Callable[[ProgramChange], None]] = []
 
     def state(self, name: str) -> ProgramState:
-        return cast(ProgramState, self._call("programs.state", name))
+        return self._read_or("programs.state", ProgramState(), name)
 
     def any_busy(self) -> bool:
-        return cast(bool, self._call("programs.any_busy"))
+        return self._read_or("programs.any_busy", False)
 
     def try_program(self, name: str) -> PreparedProgram | None:
         return cast(PreparedProgram | None, self._call("programs.try_program", name))

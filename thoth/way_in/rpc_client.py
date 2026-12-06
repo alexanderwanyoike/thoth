@@ -5,7 +5,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import suppress
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 
 from thoth.way_in.remote_error import RemoteError as RemoteError
 from thoth.way_in.rpc_message import VERSION, Message, line_of
@@ -28,6 +28,9 @@ class RpcClient:
         self._socket: socket.socket | None = None
         self._pending: dict[int, Future[object]] = {}
         self._next = 0
+        self._ready = False
+        self._closed = Event()
+        self._closed.set()
 
     def start(self) -> None:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -38,18 +41,29 @@ class RpcClient:
             raise
         with self._lock:
             self._socket = connection
+            self._ready = False
+            self._closed.clear()
         Thread(target=self._read, args=(connection,), daemon=True).start()
         try:
             self.call("Hello", {"version": VERSION, "on_box": True})
+            with self._lock:
+                if self._socket is not connection:
+                    raise ConnectionError("Thoth is not reachable")
+                self._ready = True
         except Exception:
             self.close()
             raise
 
-    def call(self, method: str, params: Message) -> object:
-        deadline = time.monotonic() + CALL_TIMEOUT
+    def wait_lost(self) -> None:
+        self._closed.wait()
+
+    def call(
+        self, method: str, params: Message, *, timeout: float = CALL_TIMEOUT
+    ) -> object:
+        deadline = time.monotonic() + timeout
         with self._lock:
             connection = self._socket
-            if connection is None:
+            if connection is None or (method != "Hello" and not self._ready):
                 raise ConnectionError("Thoth is not reachable")
             self._next += 1
             request_id = self._next
@@ -120,6 +134,8 @@ class RpcClient:
         with self._lock:
             if self._socket is connection:
                 self._socket = None
+                self._ready = False
+                self._closed.set()
                 pending, self._pending = self._pending, {}
             else:
                 pending = {}
