@@ -9,6 +9,7 @@ from osiris.platform import SubprocessRunner
 from tests.gtk.test_background_service import wait_for
 from tests.gtk.test_service_admin import admin_service, request
 from tests.gtk.test_socket_transport import pump_until
+from thoth.activity import Step
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.rpc_message import VERSION
@@ -83,6 +84,7 @@ def test_service_listens_on_both_sockets_and_remote_cards_are_read_only(tmp_path
 
 def test_remote_subscriber_receives_only_the_redacted_admin_card(tmp_path):
     state = admin_service(lambda: 100.0)
+    state.talk.turns[-1].steps.append(Step("read", ("file",), input=ORDINARY_INPUT))
     servers = []
 
     def emit(method, params, scope):
@@ -124,6 +126,9 @@ def test_remote_subscriber_receives_only_the_redacted_admin_card(tmp_path):
             assert redacted["type"] == "approve_on_box"
             assert set(redacted) == {"type", "message", "minutes_left"}
             assert admin_of(opened[1]["snapshot"]) == redacted
+            assert_other_data_is_unchanged(
+                rpc, peers[1], opened[1]["snapshot"], redacted
+            )
             request_id = opened[0]["change"]["event"]["request"]["request_id"]
             args = arguments("ses_1", None, request_id)
             with pytest.raises(RemoteError, match="Approve on the box"):
@@ -140,6 +145,17 @@ def test_remote_subscriber_receives_only_the_redacted_admin_card(tmp_path):
         for server in servers:
             server.close()
         state.lifecycle.close()
+
+
+ORDINARY_INPUT = {"type": "admin", "expires_at": 120.0, "value": "ordinary tool input"}
+
+
+def assert_other_data_is_unchanged(rpc, peer, snapshot, redacted):
+    direct = rpc(peer.call, "history.conversation", arguments("ses_1"))
+    live = rpc(peer.call, "screen.live", arguments())["items"]["ses_1"]
+    for form in (snapshot, direct, live):
+        assert form["turns"][-1]["steps"][0]["input"] == ORDINARY_INPUT
+        assert admin_of(form) == redacted
 
 
 def changed(inbox, event):
