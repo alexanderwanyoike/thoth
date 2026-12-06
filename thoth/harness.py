@@ -270,9 +270,10 @@ class Harness:
         if self._session is not None:
             self._engine.switch_model(self._session, model)
 
-    def stop(self) -> None:
-        if self._session is not None:
-            self._engine.stop(self._session)
+    def stop(self, session: str | None = None) -> None:
+        session = session or self._session
+        if session is not None:
+            self._engine.stop(session)
 
     def running_sudo(self) -> str | None:
         """The session an admin request is for: of those running, the one
