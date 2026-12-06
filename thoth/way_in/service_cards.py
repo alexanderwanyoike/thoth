@@ -66,3 +66,12 @@ class ServiceCards:
             return self._client.cards.answer_form(form, answers)
         finally:
             call_on_main_loop(lambda: self._claimed.discard(key))
+
+    def admin(
+        self, session: str, password: str | None, request: str
+    ) -> RpcFailure | None:
+        turn = self._current(session)
+        if turn is None or turn.admin is None or turn.admin.request_id != request:
+            return already_answered()
+        self._client.cards.answer_admin(session, password, request_id=request)
+        return None

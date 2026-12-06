@@ -101,7 +101,7 @@ CASES = [
     ("workspace", "programs", (), [PROGRAM]),
     ("workspace", "files", ("timer",), [HOME / "file"]),
     ("workspace", "label_of", ("timer",), "Timer"),
-    ("cards", "answer_admin", ("ses_1", "fake-password"), None),
+    ("cards", "answer_admin", ("ses_1", "fake-password", "admin-id"), None),
     ("cards", "expire_admin", ("ses_1",), True),
     ("cards", "restore_waiting", ("ses_1",), None),
     ("screen", "show", ("ses_1", True), True),
@@ -171,7 +171,12 @@ def assert_request_errors(call, client):
 
 
 def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
+    from thoth.permissions import AdminRequest
+
     service, calls = fake_service()
+    service.conversation("ses_1").needs_password(
+        AdminRequest(("test",), request_id="admin-id")
+    )
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
         service,

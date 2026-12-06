@@ -60,7 +60,9 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
     clock = [100.0]
     answered = []
     client = SimpleNamespace(
-        answer_admin=lambda session, password: answered.append((session, password)),
+        answer_admin=lambda session, password, _request: answered.append(
+            (session, password)
+        ),
         expire_admin=lambda _session: False,
     )
     host = SimpleNamespace(background=now, refresh=lambda: None, service_reached=True)
@@ -206,3 +208,4 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
         assert find(card, Gtk.PasswordEntry).get_text() == ""
     finally:
         cards.clear()
+

@@ -150,7 +150,7 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     state.admin_object.asked(300, COMMAND, call)
     request = state.conversation.turns[-1].admin
     assert request is not None and request.expires_at is not None
-    assert replace(request, expires_at=None) == request_of(SUDO_LINE)
+    assert replace(request, expires_at=None, request_id=None) == request_of(SUDO_LINE)
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
     assert (state.brought_up, state.redrawn) == (["ses_1"], [True])
 

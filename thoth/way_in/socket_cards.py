@@ -20,8 +20,10 @@ class SocketCards(SocketArea):
             self._call("cards.answer_form", form.session, form.form, dict(answers)),
         )
 
-    def answer_admin(self, session: str, password: str | None) -> None:
-        self._call("cards.answer_admin", session, password)
+    def answer_admin(
+        self, session: str, password: str | None, request_id: str | None = None
+    ) -> None:
+        self._call("cards.answer_admin", session, password, request_id)
 
     def expire_admin(self, session: str) -> bool:
         return cast(bool, self._call("cards.expire_admin", session))

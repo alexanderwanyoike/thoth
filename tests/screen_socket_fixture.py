@@ -22,7 +22,11 @@ def main():
     service.workspace.programs = lambda: []
     talk = service.conversation("ses_1")
     talk.needs_password(
-        AdminRequest(("pacman", "-S", "cowsay"), expires_at=time.monotonic() + 290)
+        AdminRequest(
+            ("pacman", "-S", "cowsay"),
+            expires_at=time.monotonic() + 290,
+            request_id="fixture-admin",
+        )
     )
 
     def stop_when_asked():

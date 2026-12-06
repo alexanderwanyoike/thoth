@@ -103,7 +103,7 @@ class AdminCards:
 
         def submit() -> Exception | None:
             try:
-                self._client.answer_admin(session, password)
+                self._client.answer_admin(session, password, shown.request.request_id)
             except Exception as error:
                 return error
             return None

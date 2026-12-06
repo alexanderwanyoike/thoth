@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import get_ident
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import GLib
 from osiris.platform import FakeFileSystem
 
@@ -20,6 +21,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.permissions import EXPIRED, INTERFACE, OBJECT_PATH, AdminRequests
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -116,13 +118,19 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
             assert card.request.expires_at == 390.0
             assert state.opened == ["ses_1"]
             given = worker.submit(
-                client.cards.answer_admin, "ses_1", "synthetic-test-password"
+                client.cards.answer_admin,
+                "ses_1",
+                "synthetic-test-password",
+                card.request.request_id,
             )
             assert pump_until(given.done)
             given.result()
-            repeated = worker.submit(client.cards.answer_admin, "ses_1", "duplicate")
+            repeated = worker.submit(
+                client.cards.answer_admin, "ses_1", "duplicate", card.request.request_id
+            )
             assert pump_until(repeated.done)
-            repeated.result()
+            with pytest.raises(RemoteError, match="answered on another screen"):
+                repeated.result()
             assert state.call.allowed == ["synthetic-test-password"]
             assert pump_until(
                 lambda: any(isinstance(change, AdminClosed) for change in changes)

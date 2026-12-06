@@ -40,8 +40,14 @@ class InProcessCards:
         self._report(FormResolved(form, why))
         return why
 
-    def answer_admin(self, session: str, password: str | None) -> None:
-        outcome = self._admin.answer(session, password)
+    def answer_admin(
+        self, session: str, password: str | None, request_id: str | None = None
+    ) -> None:
+        outcome = (
+            self._admin.answer(session, password, request_id)
+            if request_id is not None
+            else self._admin.answer(session, password)
+        )
         if outcome is not AdminOutcome.MISSING:
             self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
 
