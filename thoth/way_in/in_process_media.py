@@ -13,3 +13,6 @@ class InProcessMedia:
 
     def remove_key(self) -> None:
         self._settings.remove_key()
+
+    def limit(self) -> int | None:
+        return self._settings.limit()
