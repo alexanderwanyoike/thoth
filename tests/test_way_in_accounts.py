@@ -1,0 +1,32 @@
+from types import SimpleNamespace
+
+import pytest
+
+from thoth.accounts import Provider
+from thoth.way_in.in_process_accounts import InProcessAccounts
+
+
+@pytest.mark.parametrize(
+    ("method", "target", "args", "expected"),
+    [
+        ("providers", "accounts", (), [Provider("p", "Provider", (), True)]),
+    ],
+)
+def test_account_client_routes_each_call(method, target, args, expected) -> None:
+    calls = []
+
+    def action(*given):
+        calls.append(given)
+        return expected
+
+    accounts = (
+        SimpleNamespace(**{method: action})
+        if target == "accounts"
+        else SimpleNamespace()
+    )
+    model = (
+        SimpleNamespace(**{method: action}) if target == "model" else SimpleNamespace()
+    )
+    client = InProcessAccounts(lambda: accounts, model, SimpleNamespace())
+    assert getattr(client, method)(*args) == expected
+    assert calls == [args]
