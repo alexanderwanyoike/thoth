@@ -12,7 +12,7 @@ from thoth.programs import ProgramState
 from thoth.settings import Models
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 
 
 def serve(path, service):
@@ -27,8 +27,7 @@ def serve(path, service):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     return server
 

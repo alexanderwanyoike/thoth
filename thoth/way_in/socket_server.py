@@ -1,6 +1,7 @@
 import socket
 import struct
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +20,12 @@ def peer_uid(connection: socket.socket) -> int:
     return int(uid)
 
 
+@dataclass(frozen=True)
+class PeerLifecycle:
+    connected: Callable[[str], None] = lambda _: None
+    disconnected: Callable[[str], None] = lambda _: None
+
+
 class SocketServer:
     def __init__(
         self,
@@ -26,14 +33,13 @@ class SocketServer:
         uid: int,
         dispatch: Callable[[str, str, Message], object],
         *,
-        connected: Callable[[str], None] = lambda _: None,
-        disconnected: Callable[[str], None] = lambda _: None,
+        lifecycle: PeerLifecycle = PeerLifecycle(),
     ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
-        self._connected = connected
-        self._disconnected = disconnected
+        self._connected = lifecycle.connected
+        self._disconnected = lifecycle.disconnected
         self._peers: dict[str, SocketPeer] = {}
         self._pending = 0
         self._identity: tuple[int, int] | None = None

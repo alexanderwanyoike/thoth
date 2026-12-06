@@ -23,7 +23,7 @@ from thoth.way_in import Client
 from thoth.way_in.screen_subscriptions import Presence
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_path import clear_stale_socket
-from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 
 
 def service_in_use(client: Client) -> bool:
@@ -58,8 +58,7 @@ def run_service(
         path,
         uid,
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     restarting = False
 

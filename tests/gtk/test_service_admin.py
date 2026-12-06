@@ -23,7 +23,7 @@ from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 
 
 def admin_service(clock):
@@ -95,8 +95,7 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     changes = []

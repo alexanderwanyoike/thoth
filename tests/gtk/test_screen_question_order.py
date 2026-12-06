@@ -8,7 +8,7 @@ from thoth.conversations import LiveConversations, Queued
 from thoth.glib_loop import MainLoopReports
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 from thoth.way_in.wire_value import arguments
 
 
@@ -38,8 +38,7 @@ def test_queue_acknowledgements_belong_to_the_originating_screen(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     inboxes = [[], []]
     peers = [

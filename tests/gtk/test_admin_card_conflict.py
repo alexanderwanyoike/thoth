@@ -8,7 +8,7 @@ from tests.gtk.test_socket_transport import pump_until
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 from thoth.way_in.wire_value import arguments
 
 
@@ -24,8 +24,7 @@ def test_a_previous_admin_request_cannot_answer_the_next_one(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     first, second = [RpcClient(path, lambda *_: None) for _ in range(2)]
     try:
