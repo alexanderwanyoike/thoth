@@ -51,6 +51,11 @@ class EngineReactions:
 
     def draw(self, change: Change) -> None:
         if isinstance(change, ConversationRefreshed) and change.history:
+            if change.removed and self._host.conversation.session == change.session:
+                self._host.conversation = Conversation()
+                self._host.window().clear()
+                self._host.window().refresh()
+                self._host.update_canvas()
             self._host.load_history()
             return
         conversation = self._host.conversation_of(change.session)

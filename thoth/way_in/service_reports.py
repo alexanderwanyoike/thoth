@@ -103,6 +103,12 @@ class ServiceReports:
         ):
             self.history_changed(session)
 
+    def removed(self, session: str) -> None:
+        self._sequence.pop(session, None)
+        self._emit(
+            "Removed", {"type": "conversation_removed", "session": session}, None
+        )
+
     def history_changed(self, session: str) -> None:
         self._emit(
             "HistoryChanged", {"type": "history_changed", "session": session}, None

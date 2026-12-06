@@ -25,7 +25,7 @@ class ServiceHistory:
 
     def delete(self, session: str) -> None:
         self._client.delete(session)
-        self._refresh(session)
+        call_on_main_loop(lambda: self._reports.removed(session))
 
     def _refresh(self, session: str) -> None:
         call_on_main_loop(lambda: self._reports.refreshed(session))

@@ -5,3 +5,4 @@ from dataclasses import dataclass
 class ConversationRefreshed:
     session: str
     history: bool = False
+    removed: bool = False

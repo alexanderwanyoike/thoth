@@ -42,6 +42,11 @@ class SocketEvents:
                 changed_session := params.get("session"), str
             ):
                 self._publish(ConversationRefreshed(changed_session, history=True))
+            case "Removed" if isinstance(removed_session := params.get("session"), str):
+                self._view.forget(removed_session)
+                self._publish(
+                    ConversationRefreshed(removed_session, history=True, removed=True)
+                )
             case "Changed":
                 self._changed(params)
             case "ProgramChanged":
