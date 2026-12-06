@@ -11,6 +11,7 @@ type Message = dict[str, object]
 class RpcFailure:
     code: int
     message: str
+    request_id: RpcId = None
 
 
 @dataclass(frozen=True)
@@ -20,9 +21,13 @@ class Request:
     params: Message
 
 
+def _invalid_constant(word: str) -> None:
+    raise ValueError(f"Invalid JSON constant: {word}")
+
+
 def request_from(line: bytes) -> Request | RpcFailure:
     try:
-        value: object = json.loads(line)
+        value: object = json.loads(line, parse_constant=_invalid_constant)
     except ValueError, UnicodeError:
         return RpcFailure(-32700, "Parse error")
     if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
@@ -37,7 +42,7 @@ def request_from(line: bytes) -> Request | RpcFailure:
         return RpcFailure(-32600, "Invalid Request")
     params = value.get("params", {})
     if not isinstance(params, dict):
-        return RpcFailure(-32602, "Invalid params")
+        return RpcFailure(-32602, "Invalid params", id_)
     return Request(id_, method, params)
 
 

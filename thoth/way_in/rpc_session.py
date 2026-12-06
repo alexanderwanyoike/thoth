@@ -20,7 +20,7 @@ class RpcSession:
     def receive(self, line: bytes) -> Message:
         request = request_from(line)
         if isinstance(request, RpcFailure):
-            return reply(None, request)
+            return reply(request.request_id, request)
         return reply(request.id, self._call(request))
 
     def _call(self, request: Request) -> object:
