@@ -85,3 +85,50 @@ def stop(root, service):
     assert service.result(timeout=8) == "Waiting service exited."
     marker.unlink()
     assert not (root / "box.sock").exists()
+
+
+def test_runtime_restores_cards_before_engine_connection_report(tmp_path, monkeypatch):
+    from osiris.platform import FakeIdentity, RealFileSystem
+
+    from tests.fake_notices import SilentNotices
+    from tests.gtk.test_socket_transport import pump_until
+    from tests.waiting_service_fixture import WaitingEngine
+    from thoth.bootstrap import runtime as assembly
+    from thoth.bootstrap.connection import Connected, EngineConnection
+    from thoth.bootstrap.not_connected import NotConnected
+
+    monkeypatch.setattr(EngineConnection, "run", EngineConnection.run_once)
+    monkeypatch.setattr(assembly, "RECONNECT_SECONDS", 0)
+    monkeypatch.setattr(assembly, "agent_environment", lambda _: {})
+    home = tmp_path / "home"
+    home.mkdir()
+    (tmp_path / "pending").touch()
+    engine = WaitingEngine(tmp_path, "form", False)
+
+    def events(on_ready):
+        on_ready()
+        return iter(())
+
+    engine.events = events
+    runtime = assembly.build_runtime(
+        RealFileSystem(),
+        FakeIdentity(home=home),
+        SilentNotices(),
+        connect=lambda: Connected(engine, NotConnected().accounts, 1),
+        recover=True,
+    )
+    cards_at_connect = []
+    runtime.client.engine.subscribe(
+        lambda state: (
+            cards_at_connect.append(
+                runtime.client.conversation("ses_prior").turns[-1].form
+            )
+            if state.connected
+            else None
+        )
+    )
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        connected = worker.submit(runtime.client.engine.start)
+        assert pump_until(connected.done)
+        connected.result()
+    assert cards_at_connect == [engine.card]

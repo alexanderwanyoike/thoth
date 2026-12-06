@@ -1355,3 +1355,24 @@ def test_a_recovered_form_repeated_by_the_stream_is_not_opened_again():
     assert subject.handle(form) is None
     assert subject.answer_form("ses_1", "form", {"name": "Timer"}) is None
     assert subject.handle(form) is None
+
+
+def test_a_failed_policy_read_does_not_lose_a_waiting_card():
+    attempted = []
+
+    def decide(request):
+        attempted.append(request)
+        if len(attempted) == 1:
+            raise OSError("Policy not ready")
+        return Asking(
+            request.session, request.request, request.action, request.resources
+        )
+
+    subject = Harness(
+        FakeEngine(), directory=HOME, policy=lambda: SimpleNamespace(request=decide)
+    )
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    with pytest.raises(OSError, match="Policy not ready"):
+        subject.handle(request)
+    assert isinstance(subject.handle(request), Asking)
