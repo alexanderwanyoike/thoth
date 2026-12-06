@@ -10,6 +10,7 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
     ("method", "target", "args", "expected"),
     [
         ("providers", "accounts", (), [Provider("p", "Provider", (), True)]),
+        ("connect_key", "accounts", ("p", "test-key"), None),
     ],
 )
 def test_account_client_routes_each_call(method, target, args, expected) -> None:
