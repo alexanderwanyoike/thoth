@@ -237,3 +237,12 @@ def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
     assert call.refused == ["dev.osiris.Harness.Admin.Expired"]
     assert log.written[-1][1]["expired"] is True
     assert requests.answer("ses_1", None) is AdminOutcome.MISSING
+
+
+def test_the_password_deadline_uses_elapsed_time_not_the_wall_clock() -> None:
+    from time import monotonic
+
+    before = monotonic()
+    _, _, _, shown = asked()
+    assert shown is not None and shown.request.expires_at is not None
+    assert before + 290 <= shown.request.expires_at <= monotonic() + 290
