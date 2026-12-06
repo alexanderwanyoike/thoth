@@ -8,6 +8,11 @@ from thoth.way_in.conversation import (
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.form import (
+    CardForm as CardForm,
+    decode_form as decode_form,
+    encode_form as encode_form,
+)
 from thoth.way_in.history import (
     HistoryForm as HistoryForm,
     decode_history as decode_history,
