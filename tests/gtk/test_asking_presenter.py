@@ -68,6 +68,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
 
 def test_a_question_sent_now_cuts_in_on_the_conversation_on_screen() -> None:
     conversation = Conversation(session="ses_1")
+    conversation.asked("count to sixty")
     subject, jobs = presenter(conversation)
 
     subject.send_now("count to ten", ())

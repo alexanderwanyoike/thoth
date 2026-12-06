@@ -181,6 +181,7 @@ def test_an_answer_that_ends_lets_its_card_lapse() -> None:
     state.cards.asked(300, COMMAND, call)
     window = SimpleNamespace(
         admin_cards=state.cards, backgrounded={}, log=object(), harness=None,
+        asking=SimpleNamespace(waiting=lambda _conversation: False),
         home=None, background=lambda _work, _done: None,
         load_history=lambda: None, conversation_of=lambda _session: Conversation(),
     )  # fmt: skip

@@ -40,8 +40,9 @@ class AskingPresenter:
                 conversation, lambda: self._queued_work(conversation, text, references)
             )
             return
-        work = self._ask_work(conversation, text, references)
-        self._sequence.submit(conversation, lambda: work)
+        self._sequence.submit(
+            conversation, lambda: self._ask_work(conversation, text, references)
+        )
 
     def _ask_work(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
@@ -57,7 +58,7 @@ class AskingPresenter:
         *,
         now: bool = False,
     ) -> Callable[[], None]:
-        if conversation.session is None:
+        if conversation.session is None or not conversation.busy:
             return self._ask_work(conversation, text, references)
         queue = self._jobs.queue
         send = queue.send_now if now else queue.queue
@@ -71,8 +72,8 @@ class AskingPresenter:
             lambda: self._queued_work(conversation, text, references, now=now),
         )
 
-    def awaiting_id(self, conversation: Conversation) -> bool:
-        return conversation.session is None and self._sequence.waiting(conversation)
+    def waiting(self, conversation: Conversation) -> bool:
+        return self._sequence.waiting(conversation)
 
     def take_back(self, message: str) -> str:
         """Take a waiting message back; its text, or nothing if it has gone."""
