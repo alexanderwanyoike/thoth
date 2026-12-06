@@ -32,6 +32,7 @@ from thoth.way_in.in_process_skills import InProcessSkills
             (Proposal("review", "Review", "Read"),),
             None,
         ),
+        ("decided", ("review",), ("review",), True),
     ],
 )
 def test_skills_client_routes_each_call(method, args, delegated, expected) -> None:
