@@ -91,8 +91,8 @@ class ConversationHistory:
         dialog.connect("response", chosen)
         dialog.present(self._host.window())
 
-    def deleted(self, _session: str, *, on_screen: bool) -> None:
-        if on_screen:
+    def deleted(self, session: str, *, on_screen: bool) -> None:
+        if on_screen and self._host.session == session:
             self._host.conversation = Conversation()
             self._host.window().clear()
             self._host.window().refresh()
