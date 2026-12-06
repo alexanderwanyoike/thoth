@@ -26,3 +26,6 @@ class InProcessSkills:
 
     def offered(self, directory: Path) -> list[Entry]:
         return self._jobs.offered(self._skills(), directory)
+
+    def choose(self, skill: str, choice: str) -> bool:
+        return self._jobs.choose(skill, choice)
