@@ -124,6 +124,11 @@ says why adapters are at the top.
 - Until the Engine connects, a not-connected Engine stands in (Null Object,
   under Patterns), and the Harness holds a question until the first connect
   ([Thoth ADR 0005](adr/0005-the-harness-is-built-before-the-engine-connects.md)).
+- Ask reports a new Conversation's ID before it sends its first question to
+  the Engine, so the window can route the answer as it arrives. QuestionSequence
+  sends the questions from each Conversation in order, including those asked
+  while the first ID is still on its way. The Harness also orders questions
+  that reach it from different Conversations.
 
 There is no IoC container.
 [Thoth ADR 0002](adr/0002-dependency-injection-by-hand.md) says why, and when
