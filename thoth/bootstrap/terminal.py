@@ -115,8 +115,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = client.call(method, params)
         if args.command == "watch":
             client.wait_lost()
-        else:
-            write(result)
+            print("Thoth is not reachable", file=sys.stderr)
+            return 1
+        write(result)
         return 0
     except (RemoteError, OSError) as error:
         print(str(error), file=sys.stderr)

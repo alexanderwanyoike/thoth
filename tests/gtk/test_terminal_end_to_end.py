@@ -28,7 +28,10 @@ def watch(runner, worker, path, reports):
     return worker.submit(
         runner.stream,
         *command(path, "watch", "ses_prior"),
-        on_line=lambda line: reports.append(json.loads(line)),
+        check=False,
+        on_line=lambda line: (
+            reports.append(json.loads(line)) if line.startswith("{") else None
+        ),
     )
 
 
@@ -76,7 +79,9 @@ def test_terminal_screens_read_and_watch_an_unattended_card_on_both_sockets(
         finally:
             stop(tmp_path, service)
         for watcher in watchers:
-            assert watcher.result(timeout=5).ok
+            result = watcher.result(timeout=5)
+            assert result.returncode == 1
+            assert "Thoth is not reachable" in result.stdout
 
 
 def changes(inbox):
