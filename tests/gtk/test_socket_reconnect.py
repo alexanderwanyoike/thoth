@@ -10,9 +10,10 @@ from thoth.conversations import WorkspaceLocation
 from thoth.glib_loop import on_main_loop
 from thoth.programs import ProgramState
 from thoth.settings import Models
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
+from thoth.way_in.socket_server import SocketServer
 
 
 def serve(path, service):

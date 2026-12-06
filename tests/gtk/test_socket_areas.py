@@ -34,10 +34,11 @@ from thoth.settings import Models
 from thoth.skill_rules import SkillInfo
 from thoth.status import Status
 from thoth.way_in.engine_state import EngineState
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
+from thoth.way_in.socket_server import SocketServer
 from thoth.way_in.wire_value import arguments
 
 SIGN_IN = SignIn("provider", "attempt", "https://example.test", "", True)

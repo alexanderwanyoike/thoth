@@ -11,10 +11,11 @@ from thoth.conversations import Hearing
 from thoth.engine import Action, FormAsked, FormField, ToolRequested
 from thoth.glib_loop import MainLoopReports
 from thoth.permissions import Answer
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
+from thoth.way_in.socket_server import SocketServer
 from thoth.way_in.wire_value import arguments
 
 

@@ -1,12 +1,12 @@
 import socket
 import struct
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
 from gi.repository import GLib, GLibUnix
 
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.rpc_message import Message, notification
 from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
@@ -18,12 +18,6 @@ def peer_uid(connection: socket.socket) -> int:
     )
     _pid, uid, _gid = struct.unpack("iII", credentials)
     return int(uid)
-
-
-@dataclass(frozen=True)
-class PeerLifecycle:
-    connected: Callable[[str], None] = lambda _: None
-    disconnected: Callable[[str], None] = lambda _: None
 
 
 class SocketServer:

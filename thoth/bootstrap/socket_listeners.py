@@ -1,11 +1,12 @@
 from pathlib import Path
 
 from thoth.way_in import Client
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.rpc_message import Message
 from thoth.way_in.screen_subscriptions import Presence
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_path import clear_stale_socket
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
+from thoth.way_in.socket_server import SocketServer
 
 
 class SocketListeners:

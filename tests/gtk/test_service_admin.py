@@ -21,9 +21,10 @@ from thoth.permissions import EXPIRED, INTERFACE, OBJECT_PATH, AdminRequests
 from thoth.way_in import CardAnswerConflict
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
+from thoth.way_in.socket_server import SocketServer
 
 
 def admin_service(clock):
