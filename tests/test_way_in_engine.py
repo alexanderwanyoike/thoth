@@ -41,3 +41,14 @@ def test_the_engine_listener_reports_state_and_forwards_events_without_a_screen(
     listener.engine_unreachable("lost")
     assert heard == [Text("ses_1", "answer")]
     assert changes == [EngineState(True, "", 9), EngineState(False, "lost", None)]
+
+
+def test_background_service_failure_reports_the_preconnect_problem() -> None:
+    changes = []
+    client = InProcessEngine(SimpleNamespace(), changes.append)
+    client.work_failed(OSError("disk full"))
+    assert client.state().problem == "disk full"
+    assert changes == [EngineState(False, "disk full", None)]
+    client.connected(1)
+    client.work_failed(OSError("another problem"))
+    assert client.state() == EngineState(True, "", 1)
