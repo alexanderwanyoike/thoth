@@ -44,7 +44,14 @@ def run_service(
     )
     clear_stale_socket(path, uid)
     server = SocketServer(path, uid, dispatch.call)
-    restart = RestartWhenIdle(upgrades, lambda: service_in_use(client), loop.quit)
+    restarting = False
+
+    def restart_now() -> None:
+        nonlocal restarting
+        restarting = True
+        loop.quit()
+
+    restart = RestartWhenIdle(upgrades, lambda: service_in_use(client), restart_now)
 
     def stop() -> bool:
         loop.quit()
@@ -63,7 +70,7 @@ def run_service(
             if loop.get_context().find_source_by_id(source) is not None:
                 GLib.source_remove(source)
         server.close()
-    return 0
+    return os.EX_TEMPFAIL if restarting else 0
 
 
 def main() -> int:
