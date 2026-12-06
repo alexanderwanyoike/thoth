@@ -29,6 +29,12 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
         ),
         ("models", "accounts", (), [ModelInfo(ModelRef("p", "m"), "Model")]),
         ("settings", "model", (), Models(None, None)),
+        (
+            "keep_model",
+            "model",
+            (ModelRef("p", "m"),),
+            Models(ModelRef("p", "m"), None),
+        ),
     ],
 )
 def test_account_client_routes_each_call(method, target, args, expected) -> None:
