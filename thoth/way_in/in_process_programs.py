@@ -36,3 +36,6 @@ class InProcessPrograms:
 
     def install(self, name: str) -> None:
         self._programs.install(name)
+
+    def fix(self, name: str, label: str) -> str | None:
+        return self._programs.fix(name, label)
