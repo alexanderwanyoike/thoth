@@ -103,3 +103,17 @@ def test_workspace_programs_delegates_to_its_catalog() -> None:
     client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
     assert client.programs() == expected
     assert calls == [()]
+
+
+def test_workspace_files_delegates_to_its_catalog() -> None:
+    calls = []
+    expected = [Path("README.md")]
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    catalog = SimpleNamespace(files=call)
+    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    assert client.files("timer") == expected
+    assert calls == [("timer",)]
