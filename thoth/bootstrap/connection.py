@@ -43,11 +43,13 @@ class EngineConnection:
         *,
         harness: Reconnects,
         log: Logs,
+        on_connected: Callable[[Connected], None] = lambda _: None,
     ) -> None:
         self._connect = connect
         self._wait = wait
         self._harness = harness
         self._log = log
+        self._on_connected = on_connected
         #: The sessions Thoth works in, which outlive a connect.
         self._ours: set[str] = set()
 
@@ -61,6 +63,7 @@ class EngineConnection:
             connected = self._connect()
             engine = LoggedEngine(connected.engine, self._log, self._ours)
             self._harness.reconnect(engine, restarted=connected.restarted)
+            self._on_connected(connected)
             listener.engine_connected(connected)
             for event in engine.events():
                 listener.engine_event(event)

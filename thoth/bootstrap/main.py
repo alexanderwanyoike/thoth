@@ -21,6 +21,7 @@ from osiris.records.tools import RECORD_FILE, ToolRecord
 from osiris.themes.terminal import palette
 
 from thoth.bootstrap.connection import EngineConnection
+from thoth.bootstrap.engine_access import EngineAccess
 from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
@@ -161,6 +162,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     models = load_models(files, home)
     not_connected = NotConnected()
+    access = EngineAccess(not_connected)
 
     # Auto mode allows through the Harness, so the policies are built after
     # it; the Harness reaches them only once a request comes.
@@ -173,6 +175,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         wait=lambda: time.sleep(RECONNECT_SECONDS),
         harness=the_harness,
         log=log,
+        on_connected=access.use,
     )
     auto_mode = AutoModeFile(files, home)
     policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
@@ -224,7 +227,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         permission_jobs.approval,
         permission_jobs.form,
         admin_requests,
-        RestoreWaiting(lambda: application.requests, hearing.heard),
+        RestoreWaiting(lambda: access.current.engine, hearing.heard),
         card_report,
     )
     reports.subscribe(cards.ended)
