@@ -24,3 +24,6 @@ class InProcessPrograms:
 
     def try_program(self, name: str) -> PreparedProgram | None:
         return self._programs.prepare_try(name)
+
+    def state(self, name: str) -> ProgramState:
+        return self._programs.state(name)
