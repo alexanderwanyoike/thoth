@@ -1,0 +1,111 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Thread
+
+import pytest
+
+from tests.gtk.test_socket_areas import SETTINGS, fake_service
+from tests.gtk.test_socket_transport import pump_until
+from thoth.conversations import WorkspaceLocation
+from thoth.glib_loop import on_main_loop
+from thoth.programs import ProgramState
+from thoth.settings import Models
+from thoth.way_in.socket_client import SocketClient
+from thoth.way_in.socket_dispatch import SocketDispatch
+from thoth.way_in.socket_server import SocketServer
+
+
+def serve(path, service):
+    dispatch = SocketDispatch(
+        service, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, os.getuid(), dispatch.call)
+    return server
+
+
+def call_from_screen(work, *args, **kwargs):
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        result = worker.submit(work, *args, **kwargs)
+        assert pump_until(result.done)
+        return result.result()
+
+
+def test_screen_recovers_when_the_service_starts_and_restarts(tmp_path):
+    path = tmp_path / "box.sock"
+    client = SocketClient(path, on_main_loop, reconnect=True)
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    server = None
+    try:
+        assert pump_until(
+            lambda: client.engine.state().problem == "Thoth is not reachable"
+        )
+        assert not client.engine.state().service_reached
+        service, _ = fake_service()
+        server = serve(path, service)
+        assert pump_until(
+            lambda: (
+                client.engine.state().service_reached
+                and client.engine.state().connected
+            )
+        )
+        assert call_from_screen(client.accounts.settings) == SETTINGS
+        assert call_from_screen(client.screen.show, "ses_1", visible=True)
+        server.close()
+        server = None
+        assert pump_until(lambda: not client.engine.state().service_reached)
+        assert client.accounts.settings() == SETTINGS
+        new, calls = fake_service()
+        new.conversation("ses_1").turns[-1].answer = "updated while the Screen was away"
+        server = serve(path, new)
+        assert pump_until(lambda: client.engine.state().connected)
+        talk = client.conversation("ses_1")
+        assert talk.turns[-1].answer == "updated while the Screen was away"
+        assert ("screen", "show", ("ses_1", True)) in calls
+    finally:
+        client.close()
+        if server is not None:
+            server.close()
+        listener.join(timeout=3)
+    assert not listener.is_alive()
+
+
+def test_a_version_mismatch_reports_restart_and_tries_again(tmp_path, monkeypatch):
+    from thoth.way_in import rpc_client
+
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True)
+    monkeypatch.setattr(rpc_client, "VERSION", 999)
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    try:
+        assert pump_until(
+            lambda: client.engine.state().problem == "Osiris is restarting"
+        )
+        assert not client.engine.state().service_reached
+        monkeypatch.setattr(rpc_client, "VERSION", 1)
+        assert pump_until(lambda: client.engine.state().connected)
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)
+
+
+def test_absent_service_has_safe_screen_reads_but_does_not_accept_actions(tmp_path):
+    client = SocketClient(tmp_path / "absent.sock", on_main_loop, home=tmp_path)
+    assert client.accounts.settings() == Models(None, None)
+    assert client.workspace.location(None, None) == WorkspaceLocation(tmp_path, "")
+    assert client.workspace.programs() == []
+    assert client.programs.state("timer") == ProgramState()
+    assert not client.programs.any_busy()
+    assert client.screen.live() == {}
+    assert client.screen.unread() == frozenset()
+    assert not client.screen.show(None, visible=False)
+    assert client.conversation("missing") is None
+    assert client.history_statuses() == {}
+    assert not client.auto_mode.enabled()
+    assert client.skills.decided("missing") is None
+    with pytest.raises(ConnectionError, match="Thoth is not reachable"):
+        client.cards.answer_admin("ses_1", "fake")
