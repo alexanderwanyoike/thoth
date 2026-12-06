@@ -1,6 +1,7 @@
 """The GLib adapter for the report ports. It is the only code that passes the
 use cases' reports to GTK's main loop."""
 
+from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future
 from threading import current_thread, main_thread
@@ -14,6 +15,8 @@ class MainLoopReports[Reported]:
 
     def __init__(self) -> None:
         self._subscribers: list[Callable[[Reported], None]] = []
+        self._pending: deque[Reported] = deque()
+        self._delivering = False
 
     def subscribe(self, *subscribers: Callable[[Reported], None]) -> None:
         self._subscribers.extend(subscribers)
@@ -23,8 +26,17 @@ class MainLoopReports[Reported]:
 
     def deliver(self, change: Reported) -> None:
         """Pass the change on now, from the main loop."""
-        for subscriber in self._subscribers:
-            subscriber(change)
+        self._pending.append(change)
+        if self._delivering:
+            return
+        self._delivering = True
+        try:
+            while self._pending:
+                event = self._pending.popleft()
+                for subscriber in self._subscribers:
+                    subscriber(event)
+        finally:
+            self._delivering = False
 
     def _on_main_loop(self, change: Reported) -> bool:
         self.deliver(change)
