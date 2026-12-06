@@ -1,4 +1,4 @@
-from typing import Literal, cast
+from typing import Literal
 
 from thoth.conversations import AnswerRecorded, Change
 from thoth.engine import (
@@ -67,7 +67,9 @@ def _read_event(form: EventForm) -> Change:
         return decode_decision(form)
     if form["type"] in ("text", "answered", "delivered", "answer_recorded"):
         return decode_answer(form)
-    return decode_ending(cast(EndingEventForm, form))
+    if form["type"] in ("finished", "stopped", "failed"):
+        return decode_ending(form)
+    raise ValueError("Unknown Conversation change")
 
 
 def decode_change(form: ChangeForm) -> tuple[Change, int]:
