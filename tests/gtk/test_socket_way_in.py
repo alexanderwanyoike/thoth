@@ -89,3 +89,67 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
     finally:
         screen.close()
         server.close()
+
+
+def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path):
+    from osiris.platform import FakeFileSystem
+
+    from tests.test_harness import HOME, FakeEngine, asking_the_person
+    from thoth.bootstrap.not_connected import NotConnected
+    from thoth.harness import Harness
+    from thoth.log import HarnessLog
+    from thoth.way_in.rpc_client import RpcClient
+    from thoth.way_in.wire_value import arguments
+
+    subject = Harness(
+        NotConnected().engine,
+        directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / "log.jsonl")),
+        connected=False,
+    )
+    engine = FakeEngine()
+    service = given(harness=subject).client
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, os.getuid(), dispatch.call)
+    reports = []
+    first = RpcClient(path, lambda method, params: reports.append((method, params)))
+    second = RpcClient(path, lambda *_: None)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as worker:
+
+            def remote(work, *args):
+                result = worker.submit(work, *args)
+                assert pump_until(result.done)
+                return result.result()
+
+            remote(first.start)
+            ask = worker.submit(
+                first.call,
+                "conversation.ask",
+                arguments(None, None, "hello", (), "token"),
+            )
+            assert pump_until(
+                lambda: any(peer._pending_calls for peer in server._peers)
+            )
+            try:
+                remote(second.start)
+                assert not ask.done()
+                assert (
+                    remote(second.call, "engine.state", arguments())["type"]
+                    == "engine_state"
+                )
+            finally:
+                subject.reconnect(engine, restarted=True)
+            assert pump_until(ask.done)
+            ask.result()
+            assert [
+                params["event"] for method, params in reports if method == "Asking"
+            ] == ["opened", "sent"]
+            assert engine.sent == [("ses_1", "hello")]
+    finally:
+        first.close()
+        second.close()
+        server.close()
