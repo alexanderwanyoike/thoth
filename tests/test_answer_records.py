@@ -130,3 +130,57 @@ def test_records_are_reported_even_if_the_project_move_fails() -> None:
     work.ended(Finished("ses_1"))
 
     assert reports == [AnswerRecorded("ses_1")]
+
+
+def test_ended_answer_keeps_its_records_when_another_question_starts_during_credit() -> (
+    None
+):
+    from osiris.platform import FakeFileSystem
+
+    from thoth.conversations import AnswerWork, LiveConversations
+    from thoth.engine import Finished
+    from thoth.log import HarnessLog
+
+    home = Path("/home/tester")
+    log = HarnessLog(FakeFileSystem(), home / "log.jsonl")
+    session = "ses_1"
+    log.write("sent", session=session, text="first")
+    log.write(
+        "changed", session=session, summary="Made Timer", program="timer", undo=None
+    )
+    live = LiveConversations()
+    conversation = Conversation()
+    first = conversation.asked("first")
+    live.keep(session, conversation)
+    history = SimpleNamespace(
+        commits_since=lambda *_: [("abc", "Add reset")], label=lambda _: "Timer"
+    )
+    moved = []
+    folders = SimpleNamespace(
+        folder_of=lambda _: home,
+        worked_on=lambda session, folder: moved.append((session, folder)),
+    )
+    records = AnswerRecords(log, lambda: history, folders, home)
+    pending = []
+    work = AnswerWork(
+        live,
+        records,
+        lambda job, done: pending.append((job, done)),
+        SimpleNamespace(report=lambda _: None),
+    )
+    live.apply(Finished(session))
+    work.ended(Finished(session))
+    following = conversation.asked("second")
+    log.write("sent", session=session, text="second")
+
+    while pending:
+        job, done = pending.pop(0)
+        done(job())
+
+    assert [change.summary for change in first.changes] == [
+        "Made Timer",
+        "Timer: Add reset",
+    ]
+    assert following.changes == []
+    assert log.changes_by_question(session) == [first.changes, []]
+    assert moved == [(session, home / "Code" / "timer")]
