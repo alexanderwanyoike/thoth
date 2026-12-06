@@ -45,6 +45,7 @@ def test_records_changes_proposals_and_selects_the_first_program_project() -> No
     proposal = Proposal("review", "Review changes", "Instructions")
     log = SimpleNamespace(
         changes_by_question=lambda _session: [[change]],
+        asked_at=lambda _session: None,
         proposals_by_question=lambda _session: [[proposal]],
     )
     moved = []
@@ -56,7 +57,8 @@ def test_records_changes_proposals_and_selects_the_first_program_project() -> No
     conversation = Conversation()
     turn = conversation.asked("make timer")
 
-    folder = records.read("ses_1", conversation)
+    record = records.capture("ses_1")
+    folder = records.apply(record, record.changes, turn)
     assert folder is not None
     records.move("ses_1", folder)
 
@@ -75,9 +77,11 @@ def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
     live.keep("ses_1", conversation)
     events = []
     records = SimpleNamespace(
-        credit=lambda session: events.append(("credit", session)),
-        read=lambda session, then: (
-            events.append(("read", session, then)) or Path("/home/tester/Code/timer")
+        capture=lambda _session: "record",
+        credit=lambda session, record: events.append(("credit", session, record)) or [],
+        apply=lambda record, changes, turn: (
+            events.append(("apply", record, changes, turn))
+            or Path("/home/tester/Code/timer")
         ),
         move=lambda session, folder: events.append(("move", session, folder)),
     )
@@ -91,8 +95,8 @@ def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
     work.ended(Finished("ses_1"))
 
     assert events == [
-        ("credit", "ses_1"),
-        ("read", "ses_1", conversation),
+        ("credit", "ses_1", "record"),
+        ("apply", "record", [], conversation.turns[-1]),
         AnswerRecorded("ses_1"),
         ("move", "ses_1", Path("/home/tester/Code/timer")),
         AnswerRecorded("ses_1"),
@@ -122,8 +126,9 @@ def test_records_are_reported_even_if_the_project_move_fails() -> None:
         done(result)
 
     records = SimpleNamespace(
-        credit=lambda _session: None,
-        read=lambda *_: Path("/home/tester/Code/timer"),
+        capture=lambda _session: None,
+        credit=lambda *_: [],
+        apply=lambda *_: Path("/home/tester/Code/timer"),
         move=fail,
     )
     work = AnswerWork(live, records, run, SimpleNamespace(report=reports.append))
@@ -132,9 +137,7 @@ def test_records_are_reported_even_if_the_project_move_fails() -> None:
     assert reports == [AnswerRecorded("ses_1")]
 
 
-def test_ended_answer_keeps_its_records_when_another_question_starts_during_credit() -> (
-    None
-):
+def test_ended_answer_keeps_its_records_when_another_question_starts() -> None:
     from osiris.platform import FakeFileSystem
 
     from thoth.conversations import AnswerWork, LiveConversations
