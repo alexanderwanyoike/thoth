@@ -136,3 +136,28 @@ def test_window_entrypoint_starts_service_before_running_and_reloads_after_upgra
     )
     assert main.main() == 0
     assert seen == [["screen.py", "--gapplication-service"], "screen.py"]
+
+
+def test_an_upgrade_waits_for_local_screen_work_to_finish():
+    from threading import Event
+
+    from tests.gtk.conftest import settle
+    from tests.gtk.test_engine_link import FakeConnection, given
+    from thoth.ui.app import Application
+
+    app = Application(given(connection=FakeConnection()))
+    release = Event()
+    quits = []
+    app.quit = lambda: quits.append(True)
+    restart = UpgradeRestart(
+        app, [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
+    )
+    app.background(release.wait, lambda _: None)
+    try:
+        assert restart.check()
+        assert quits == []
+    finally:
+        release.set()
+    assert settle(lambda: not app.local_work_pending)
+    assert not restart.check()
+    assert quits == [True]
