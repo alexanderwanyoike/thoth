@@ -77,12 +77,12 @@ class SocketServer:
         self._unlink()
 
     def _unlink(self) -> None:
-        if self._identity is None:
+        identity, self._identity = self._identity, None
+        if identity is None:
             return
         try:
             info = self._path.lstat()
         except FileNotFoundError:
             return
-        if (info.st_dev, info.st_ino) == self._identity:
+        if (info.st_dev, info.st_ino) == identity:
             self._path.unlink(missing_ok=True)
-        self._identity = None
