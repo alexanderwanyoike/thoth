@@ -355,7 +355,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(
-        stand_in.changes, stand_in.client, stand_in
+        stand_in.client.programs, stand_in.client, stand_in
     )
     stand_in.asking = AskingPresenter(
         stand_in.client,
