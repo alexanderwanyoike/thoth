@@ -1335,3 +1335,52 @@ def test_active_sessions_are_read_from_the_engine():
         }
     )
     assert engine(http).active_sessions() == frozenset({SESSION})
+
+
+def test_recovered_history_does_not_replay_already_projected_text():
+    projected = {
+        "data": [
+            {"type": "user", "id": "q", "text": "question"},
+            {
+                "type": "assistant",
+                "id": STEP,
+                "content": [
+                    {"type": "text", "text": "AB"},
+                    {"type": "tool"},
+                    {"type": "text", "text": ""},
+                ],
+            },
+        ]
+    }
+    data = {"sessionID": SESSION, "assistantMessageID": STEP}
+    http = FakeHttpClient(
+        replies={
+            (
+                "GET",
+                f"{URL}/api/session/{SESSION}/message?limit=200&order=asc",
+            ): projected,
+        },
+        streams={
+            f"{URL}/api/event": stream(
+                {"type": "server.connected"},
+                {
+                    "type": "session.text.delta",
+                    "data": {**data, "ordinal": 0, "delta": "B"},
+                },
+                {
+                    "type": "session.text.ended",
+                    "data": {**data, "ordinal": 0, "text": "AB"},
+                },
+                {
+                    "type": "session.text.delta",
+                    "data": {**data, "ordinal": 1, "delta": "C"},
+                },
+            ),
+        },
+    )
+    adapter = engine(http)
+
+    def recover():
+        assert adapter.history(SESSION)[0].answer == "AB"
+
+    assert list(adapter.events(recover)) == [Text(SESSION, "C")]
