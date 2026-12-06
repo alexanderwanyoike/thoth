@@ -48,3 +48,28 @@ def test_form_answer_reports_success_or_refusal_through_the_client() -> None:
     assert cards.answer_form(form, {"name": "timer"}) is None
     assert cards.answer_form(form, {"name": "clock"}) == "not sent"
     assert reports == [FormResolved(form, None), FormResolved(form, "not sent")]
+
+
+def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
+    from thoth.conversations import AdminClosed
+    from thoth.permissions import AdminOutcome
+
+    reports, answers = [], []
+    outcomes = iter((AdminOutcome.ANSWERED, AdminOutcome.EXPIRED, AdminOutcome.MISSING))
+
+    def answer(session, password):
+        answers.append((session, password))
+        return next(outcomes)
+
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(),
+        SimpleNamespace(answer=answer),
+        lambda _: None,
+        reports.append,
+    )
+    cards.answer_admin("ses_1", "test password")
+    cards.answer_admin("ses_2", None)
+    cards.answer_admin("ses_3", None)
+    assert answers == [("ses_1", "test password"), ("ses_2", None), ("ses_3", None)]
+    assert reports == [AdminClosed("ses_1", False), AdminClosed("ses_2", True)]
