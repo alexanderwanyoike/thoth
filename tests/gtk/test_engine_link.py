@@ -21,10 +21,12 @@ from thoth.conversations import (
     Archive,
     Ask,
     AskingJobs,
+    Conversation,
     Delete,
     Hearing,
     HistoryJobs,
     HistoryRead,
+    LiveConversations,
     LoadHistory,
     OpenPast,
     Queue,
@@ -115,6 +117,7 @@ def given(**fakes: object) -> Given:
         home=HOME,
         runner=FakeRunner(),
         models=Models(default=None, fallback=None),
+        live=LiveConversations(),
         unread=unread,
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
@@ -272,6 +275,7 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
     app = main.Application(FakeConnection(), given(reports=reports))
 
     assert reports.subscribers == [
+        app.live.apply,
         app.reactions.draw,
         app.reactions.open_web_page,
         app.reactions.mark_unread,
@@ -372,7 +376,7 @@ def test_the_window_shows_what_asking_reports() -> None:
 
     app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
 
-    assert asking_reports.subscribers == [app._asking_changed]
+    assert asking_reports.subscribers == [app.live.opened, app._asking_changed]
 
 
 def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
@@ -386,7 +390,7 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
     app = main.Application(FakeConnection(), given(going_back=FakeGoBack()))
     app.background = lambda work, done: done(work())
     app.drawer = Drawer()
-    app.conversation.session = "ses_1"
+    app.conversation = Conversation(session="ses_1")
     turn = app.conversation.asked("make it calm")
     turn.message = "msg_1"
 
@@ -502,7 +506,7 @@ def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
             load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
         )
     )
-    app.conversation.session = "ses_1"
+    app.conversation = Conversation(session="ses_1")
     app.harness = SimpleNamespace(running=frozenset())
     drawn: list[str] = []
     app.drawer.clear = lambda: drawn.append("cleared")

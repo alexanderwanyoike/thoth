@@ -22,6 +22,7 @@ from thoth.conversations import (
     Delete,
     Hearing,
     HistoryJobs,
+    LiveConversations,
     LoadHistory,
     LoggedEngine,
     OpenPast,
@@ -60,6 +61,7 @@ from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.conversation_history import ConversationHistory
+from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
@@ -117,6 +119,9 @@ class FakeDrawer:
 class App(SimpleNamespace):
     """Stands in for the Application: its own methods, on plain state."""
 
+    conversation = main.Application.conversation
+    backgrounded = main.Application.backgrounded
+
     def __getattr__(self, name: str) -> Any:
         return getattr(main.Application, name).__get__(self)
 
@@ -130,12 +135,13 @@ def app() -> tuple[App, FakeEngine]:
         policy=asking_the_person(log),
     )
     harness.use_model(None, GPT)
+    live = LiveConversations()
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
-        conversation=Conversation(),
-        backgrounded={},
+        live=live,
+        screen=ConversationScreen(live),
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -175,7 +181,7 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
     stand_in.reactions = EngineReactions(stand_in, lambda: stand_in.program_history())
-    stand_in.reports.subscribe(*stand_in.reactions.subscribers())
+    stand_in.reports.subscribe(stand_in.live.apply, *stand_in.reactions.subscribers())
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
     stand_in.changes = ShowChanges(
@@ -275,9 +281,9 @@ def app() -> tuple[App, FakeEngine]:
         lambda work, done: stand_in.background(work, done),
         lambda: stand_in.conversation,
         stand_in._failed,
-        stand_in._release_conversation,
+        lambda _conversation: None,
     )
-    asking_reports.subscribe(stand_in._asking_changed)
+    asking_reports.subscribe(stand_in.live.opened, stand_in._asking_changed)
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
         harness, SimpleNamespace(report=stand_in.reports.deliver)
@@ -304,6 +310,7 @@ def asked(stand_in: App, text: str) -> Conversation:
     stand_in.conversation.session, _ = stand_in.harness.ask(
         stand_in.session, text, directory=stand_in.directory
     )
+    stand_in.conversation = stand_in.conversation
     return stand_in.conversation
 
 

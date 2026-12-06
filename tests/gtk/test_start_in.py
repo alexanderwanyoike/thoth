@@ -79,6 +79,7 @@ def test_a_request_given_while_a_question_is_on_its_way_waits_for_its_own(
     assert stand_in.drawer.drafts == []
     turn = sending.turns[-1]
     sending.session, message = stand_in.harness.ask(None, "make it calm")
+    stand_in.conversation = sending
     stand_in._asking_changed(Sent(turn, message))
     settle()
     assert stand_in.conversation is not sending

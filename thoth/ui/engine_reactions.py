@@ -27,7 +27,6 @@ from thoth.log import HarnessLog
 from thoth.notice import notice_of
 from thoth.permissions import Asking
 from thoth.ui.admin_cards import AdminCards
-from thoth.ui.asking_presenter import AskingPresenter
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -41,13 +40,11 @@ class ReactionHost(Protocol):
     def window(self) -> Drawer: ...
 
     conversation: Conversation
-    backgrounded: dict[str, Conversation]
     unread: Unread
     log: HarnessLog
     harness: Harness
     home: Path
     admin_cards: AdminCards
-    asking: AskingPresenter
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
@@ -93,7 +90,6 @@ class EngineReactions:
         conversation = self._host.conversation_of(change.session)
         if conversation is None:
             return
-        conversation.apply(change)
         self._host.window().refresh()
 
     def open_web_page(self, change: Change) -> None:
@@ -157,8 +153,6 @@ class EngineReactions:
         """An answer is over. One that ended off screen is let go, for the
         history to show; the changes and the Canvas are the screen's."""
         self._host.admin_cards.answer(session, None)
-        if not self._host.asking.working(conversation):
-            self._host.backgrounded.pop(session, None)
         log, harness, home = self._host.log, self._host.harness, self._host.home
         history = self._history()
 

@@ -1,0 +1,41 @@
+from collections.abc import Callable
+
+from thoth.conversations import Conversation, LiveConversations, Opened
+
+
+class ConversationScreen:
+    """The Screen's selection and its draft before the first question opens."""
+
+    def __init__(self, live: LiveConversations) -> None:
+        self._live = live
+        self._draft = Conversation()
+        self._session: str | None = None
+
+    @property
+    def current(self) -> Conversation:
+        if self._session is not None:
+            found = self._live.get(self._session)
+            if found is not None:
+                return found
+        return self._draft
+
+    def show(self, conversation: Conversation) -> None:
+        self._session = conversation.session
+        if self._session is None:
+            self._draft = conversation
+        else:
+            self._live.keep(self._session, conversation)
+            self._draft = Conversation()
+
+    def opened(self, change: Opened) -> None:
+        if change.conversation is self._draft:
+            self.show(change.conversation)
+
+    def off_screen(
+        self, working: Callable[[Conversation], bool]
+    ) -> dict[str, Conversation]:
+        return {
+            session: talk
+            for session, talk in self._live.all().items()
+            if session != self._session and (talk.busy or working(talk))
+        }

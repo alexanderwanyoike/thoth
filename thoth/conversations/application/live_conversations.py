@@ -1,4 +1,4 @@
-from thoth.conversations.domain import Change, Conversation
+from thoth.conversations.domain import AskingChange, Change, Conversation, Opened
 
 
 class LiveConversations:
@@ -18,3 +18,13 @@ class LiveConversations:
         conversation = self.get(change.session)
         if conversation is not None:
             conversation.apply(change)
+
+    def opened(self, change: AskingChange) -> None:
+        if isinstance(change, Opened):
+            self.keep(change.session, change.conversation)
+
+    def all(self) -> dict[str, Conversation]:
+        return dict(self._conversations)
+
+    def forget(self, session: str) -> None:
+        self._conversations.pop(session, None)

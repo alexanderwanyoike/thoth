@@ -29,7 +29,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from thoth.accounts import Accounts
 from thoth.changes import ProgramHistory
-from thoth.conversations import AskingChange, Contexts, Conversation
+from thoth.conversations import AskingChange, Contexts, Conversation, Opened
 from thoth.engine import ModelRef, PastTurn
 from thoth.harness import Harness
 from thoth.permissions import (
@@ -48,6 +48,7 @@ from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
 from thoth.ui.background import off_main_loop
 from thoth.ui.conversation_history import ConversationHistory
+from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.drawer import Drawer
 from thoth.ui.engine_events import EngineEvents
@@ -87,10 +88,8 @@ class Application(Adw.Application):
         super().__init__(application_id=APP_ID)
         self.connection = connection
         self.drawer: Drawer | None = None
-        self.conversation = Conversation()
-        #: Conversations still being answered while another is on screen,
-        #: by session.
-        self.backgrounded: dict[str, Conversation] = {}
+        self.live = given.live
+        self.screen = ConversationScreen(self.live)
         self.harness: Harness = given.harness
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
@@ -132,7 +131,7 @@ class Application(Adw.Application):
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: self.program_history())
-        self.reports.subscribe(*self.reactions.subscribers())
+        self.reports.subscribe(self.live.apply, *self.reactions.subscribers())
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
@@ -140,9 +139,9 @@ class Application(Adw.Application):
             self.background,
             lambda: self.conversation,
             self._failed,
-            self._release_conversation,
+            lambda _conversation: None,
         )
-        given.asking_reports.subscribe(self._asking_changed)
+        given.asking_reports.subscribe(self.live.opened, self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
         self.engine_reached = False
         self.problem = "Starting the Engine..."
@@ -262,6 +261,18 @@ class Application(Adw.Application):
         self.window().refresh(restyle=True)
 
     @property
+    def conversation(self) -> Conversation:
+        return self.screen.current
+
+    @conversation.setter
+    def conversation(self, conversation: Conversation) -> None:
+        self.screen.show(conversation)
+
+    @property
+    def backgrounded(self) -> dict[str, Conversation]:
+        return self.screen.off_screen(self.asking.working)
+
+    @property
     def session(self) -> str | None:
         return self.conversation.session
 
@@ -337,20 +348,10 @@ class Application(Adw.Application):
         return True
 
     def leave(self) -> bool:
-        """Keep the Conversation on screen while Osiris still works on it;
-        False while its first question is on the way, as it has no session
-        to be kept by until the Engine opens one."""
-        conversation, session = self.conversation, self.session
-        if session is None:
-            return not (conversation.busy or self.asking.waiting(conversation))
-        if conversation.busy or self.asking.working(conversation):
-            self.backgrounded[session] = conversation
-        return True
-
-    def _release_conversation(self, conversation: Conversation) -> None:
-        session = conversation.session
-        if session is not None and self.backgrounded.get(session) is conversation:
-            del self.backgrounded[session]
+        conversation = self.conversation
+        return self.session is not None or not (
+            conversation.busy or self.asking.waiting(conversation)
+        )
 
     def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
         self.asking.ask(text, references)
@@ -367,6 +368,8 @@ class Application(Adw.Application):
         self.asking.stop()
 
     def _asking_changed(self, change: AskingChange) -> None:
+        if isinstance(change, Opened):
+            self.screen.opened(change)
         if self.asking.shown(change):
             self.load_history()
             self.start_waiting()
@@ -377,11 +380,7 @@ class Application(Adw.Application):
         self.connection.run(self.engine_events)
 
     def conversation_of(self, session: str) -> Conversation | None:
-        """The Conversation an event is for: one kept working off screen, the
-        one on screen, or none."""
-        if session in self.backgrounded:
-            return self.backgrounded[session]
-        return self.conversation if session == self.session else None
+        return self.live.get(session)
 
     def _mark_read(self, session: str) -> None:
         self.unread.read(session)

@@ -5,7 +5,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from thoth.conversations import Conversation, HistoryJobs, HistoryRead
+from thoth.conversations import (
+    Conversation,
+    HistoryJobs,
+    HistoryRead,
+    LiveConversations,
+)
 from thoth.engine import PastTurn
 from thoth.harness import Harness
 from thoth.log import HarnessLog
@@ -25,7 +30,7 @@ class HistoryHost(Protocol):
     time, as the Conversation on screen and the Engine's ports change."""
 
     conversation: Conversation
-    backgrounded: dict[str, Conversation]
+    live: LiveConversations
 
     def window(self) -> Drawer: ...
 
@@ -84,7 +89,7 @@ class ConversationHistory:
         """How each Conversation stands, for the sidebar."""
         host = self._host
         running, unread = host.harness.running, host.unread_sessions
-        open_now = [(host.session, host.conversation), *host.backgrounded.items()]
+        open_now = host.live.all().items()
         waiting = {s for s, c in open_now if s is not None and c.waits_for_person}
         found = {
             session: status_of(session, running=running, waiting=waiting, unread=unread)
@@ -117,7 +122,7 @@ class ConversationHistory:
         dialog.present(self._host.window())
 
     def deleted(self, session: str, *, on_screen: bool) -> None:
-        self._host.backgrounded.pop(session, None)
+        self._host.live.forget(session)
         self._host.withdraw_notification(session)
         if on_screen:
             self._host.conversation = Conversation()
@@ -132,7 +137,7 @@ class ConversationHistory:
         self._host.withdraw_notification(session)
         past_open = self._jobs.open
         # Kept by its session so events reach it while resume is under way.
-        live = self._host.backgrounded.get(session)
+        live = self._host.live.get(session)
         if live is not None:
             self._host.conversation = live
             self._host.window().clear()
@@ -142,8 +147,6 @@ class ConversationHistory:
             if live is None:
                 self._host.conversation = self.restored(session, past)
                 self._host.window().clear()
-            else:
-                self._host.backgrounded.pop(session, None)
             self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()

@@ -24,7 +24,10 @@ class RestartHost(Protocol):
     use, each time it looks."""
 
     conversation: Conversation
-    backgrounded: dict[str, Conversation]
+
+    @property
+    def backgrounded(self) -> dict[str, Conversation]: ...
+
     program_jobs: ProgramWork
 
     @property

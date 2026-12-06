@@ -11,7 +11,14 @@ from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
 from thoth.changes import ProgramHistory
-from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs, Unread
+from thoth.conversations import (
+    AskingChange,
+    AskingJobs,
+    Change,
+    HistoryJobs,
+    LiveConversations,
+    Unread,
+)
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import (
@@ -40,6 +47,7 @@ class Given:
     runner: CommandRunner
     #: The Default and Fallback models as saved when Thoth started.
     models: Models
+    live: LiveConversations
     unread: Unread
     #: Whether the person has turned Auto mode on.
     auto_mode_setting: AutoModeSetting
