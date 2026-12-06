@@ -121,7 +121,7 @@ def test_terminal_reads_the_remote_admin_card_without_password_fields(tmp_path):
 
 def test_terminal_asks_and_stops_an_active_conversation(tmp_path):
     runner = SubprocessRunner(sink=lambda _: None)
-    path = tmp_path / "box.sock"
+    path = tmp_path / "remote.sock"
     with ThreadPoolExecutor(max_workers=1) as worker:
         service = worker.submit(
             runner.capture, sys.executable, "-m", "tests.service_fixture", str(tmp_path)
