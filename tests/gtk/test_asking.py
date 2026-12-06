@@ -188,3 +188,36 @@ def test_model_choice_uses_the_conversation_selected_when_chosen() -> None:
 
     assert engine.switched == [("ses_1", model)]
     assert stand_in.session == "ses_2"
+
+
+def test_a_waiting_question_starts_its_own_answer_if_the_first_ends() -> None:
+    from thoth.conversations import State
+    from thoth.engine import Finished, Text
+
+    from .test_side_by_side import heard
+
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    stand_in.ask("first")
+    original = stand_in.conversation
+    stand_in.ask("second")
+    send = engine.send
+
+    def finish_first(session, text, references=()):
+        message = send(session, text, references)
+        if text == "first":
+            stand_in.new_conversation()
+            heard(stand_in, Finished(session))
+        return message
+
+    engine.send = finish_first
+    while work:
+        work.pop(0)()
+
+    assert stand_in.backgrounded == {"ses_1": original}
+    first, second = original.turns
+    assert (first.question, first.state) == ("first", State.DONE)
+    assert second.question == "second"
+    heard(stand_in, Text("ses_1", "second answer"))
+    assert second.answer == "second answer"
