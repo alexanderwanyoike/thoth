@@ -170,3 +170,35 @@ def test_resync_does_not_claim_success_on_a_timed_out_read_or_presence(failed):
     )
     with pytest.raises(TimeoutError, match="timed out"):
         history.resync()
+
+
+def test_reconnecting_screen_removes_its_deleted_conversation(tmp_path):
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    removed = []
+    client.subscribe_changes(
+        lambda change: (
+            removed.append(change) if getattr(change, "removed", False) else None
+        )
+    )
+    try:
+        assert pump_until(lambda: client.engine.state().connected)
+        call_from_screen(client.screen.show, "ses_1", visible=True)
+        assert call_from_screen(client.conversation, "ses_1") is not None
+        server.close()
+        assert pump_until(lambda: not client.engine.state().service_reached)
+        new, _ = fake_service()
+        new.conversation = lambda _: None
+        new.screen.live = dict
+        server = serve(path, new)
+        assert pump_until(lambda: client.engine.state().connected)
+        assert pump_until(lambda: bool(removed))
+        assert call_from_screen(client.conversation, "ses_1") is None
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)

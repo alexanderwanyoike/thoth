@@ -54,6 +54,8 @@ def test_a_removed_conversation_is_not_cached_on_a_screen():
     events = SocketEvents(view, None, None, None)
     received = []
     events.subscribe(received.append)
-    events.receive("Removed", {"session": "ses_1"})
+    events.receive("Removed", {"session": "ses_1", "sequence": 6})
     assert view.get("ses_1") is None
     assert received[0].removed
+    assert view.snapshot(talk("stale"), 5) == (None, False)
+    assert view.get("ses_1") is None
