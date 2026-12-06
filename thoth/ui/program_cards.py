@@ -5,38 +5,38 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk, Pango
 
-from thoth.programs import NoSuchProgram, Program, ProgramCatalog
+from thoth.programs import NoSuchProgram, PreparedProgram, Program
 from thoth.ui.background import Background
 from thoth.ui.program_card import ProgramCard
+from thoth.ui.program_card_host import ProgramCardHost
 from thoth.ui.program_card_view import card_view
-from thoth.ui.program_work import ProgramWork
+from thoth.way_in import ProgramsClient
 
 
 class ProgramCards:
     def __init__(
         self,
-        jobs: ProgramWork,
+        jobs: ProgramsClient,
         *,
-        programs: Callable[[], ProgramCatalog],
+        host: ProgramCardHost,
         background: Background,
         ask: Callable[[str], None],
-        parent: Callable[[], Gtk.Widget],
     ) -> None:
-        """``parent`` is what the Install dialog is shown over."""
         self._jobs = jobs
-        self._programs = programs
+        self._host = host
         self._background = background
         self._ask = ask
-        self._parent = parent
 
     def _found(self, name: str) -> Program | None:
         """The Program, or None once its folder is gone from ~/Code."""
-        return next((p for p in self._programs().programs() if p.name == name), None)
+        return next(
+            (p for p in self._host.programs().programs() if p.name == name), None
+        )
 
     def _label(self, name: str) -> str | None:
         """Its label, or None once its folder is gone from ~/Code."""
         try:
-            return self._programs().label_of(name)
+            return self._host.programs().label_of(name)
         except NoSuchProgram:
             return None
 
@@ -61,7 +61,19 @@ class ProgramCards:
 
     def try_program(self, name: str) -> None:
         jobs = self._jobs
-        self._background(lambda: jobs.try_program(name), lambda _result: None)
+        self._background(
+            lambda: jobs.try_program(name), lambda plan: self._launch(name, plan)
+        )
+
+    def _launch(self, name: str, plan: PreparedProgram | None) -> None:
+        if plan is None:
+            return
+        problem: str | None = None
+        try:
+            self._host.launcher.launch(list(plan.argv), plan.folder)
+        except Exception as error:
+            problem = str(error)
+        self._background(lambda: self._jobs.launched(name, problem), lambda _: None)
 
     def install_program(self, name: str) -> None:
         label = self._label(name)
@@ -86,7 +98,7 @@ class ProgramCards:
                 self._background(lambda: jobs.install(name), lambda _result: None)
 
         dialog.connect("response", chosen)
-        dialog.present(self._parent())
+        dialog.present(self._host.window())
 
     def fix_program(self, name: str) -> None:
         label = self._label(name)

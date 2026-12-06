@@ -7,7 +7,7 @@ from typing import Protocol
 from gi.repository import GLib
 
 from thoth.conversations import Conversation
-from thoth.ui.program_work import ProgramWork
+from thoth.way_in import Client
 
 #: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
 UPGRADE_POLL = 10
@@ -28,7 +28,7 @@ class RestartHost(Protocol):
     @property
     def backgrounded(self) -> dict[str, Conversation]: ...
 
-    program_jobs: ProgramWork
+    client: Client
 
     @property
     def drawer_open(self) -> bool: ...
@@ -49,7 +49,7 @@ class UpgradeRestart:
             host.drawer_open
             or host.conversation.busy
             or bool(host.backgrounded)
-            or host.program_jobs.any_busy()
+            or host.client.programs.any_busy()
         )
         if not any(each.restart_due(in_use=in_use) for each in self._upgrades):
             return GLib.SOURCE_CONTINUE

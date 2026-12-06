@@ -89,6 +89,7 @@ from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
+from thoth.way_in.in_process_programs import InProcessPrograms
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -256,10 +257,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
             engine_config, FileSkillShelf(files, home), LogDecisions(log), home
         ),
         connector_jobs=ConnectorJobs(engine_config),
-        program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
+        launcher=GioLauncher(),
         programs=catalog,
-        changes=ShowChanges(programs),
-        program_reports=program_reports,
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)
         ),
@@ -290,6 +289,11 @@ def build(files: FileSystem, identity: Identity) -> Application:
                 reports,
                 asking_reports,
                 cards,
+                InProcessPrograms(
+                    ProgramJobs(programs, GioLauncher(), program_reports),
+                    ShowChanges(programs),
+                    program_reports,
+                ),
             )
         ),
     )

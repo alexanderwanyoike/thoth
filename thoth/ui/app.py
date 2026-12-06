@@ -105,6 +105,7 @@ class Application(Adw.Application):
         self.models: Models = given.models
         self.unread = given.unread
         self._programs = given.programs
+        self.launcher = given.launcher
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
@@ -113,13 +114,12 @@ class Application(Adw.Application):
         )
         self.permission_cards = PermissionCards(self.client.cards, self)
         self.program_cards = ProgramCards(
-            given.program_jobs,
-            programs=lambda: self.programs(),
+            self.client.programs,
+            host=self,
             background=lambda work, done: self.background(work, done),
             ask=lambda text: self.ask(text),
-            parent=lambda: self.window(),
         )
-        self.question_changes = QuestionChanges(given.changes, self.client, self)
+        self.question_changes = QuestionChanges(self.client.programs, self.client, self)
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
@@ -138,7 +138,6 @@ class Application(Adw.Application):
         self.client.subscribe_changes(
             *self.reactions.subscribers(), self.admin_cards.changed
         )
-        self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
             self.client,
@@ -147,7 +146,7 @@ class Application(Adw.Application):
             self._failed,
         )
         self.client.subscribe_asking(self._asking_changed)
-        given.program_reports.subscribe(self._program_changed)
+        self.client.programs.subscribe(self._program_changed)
         self.engine_reached = False
         self.problem = "Starting the Engine..."
         self.placement = Placement(

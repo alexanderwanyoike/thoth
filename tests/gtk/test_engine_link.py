@@ -79,6 +79,7 @@ from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
+from thoth.way_in.in_process_programs import InProcessPrograms
 
 from .conftest import look_parts, settle
 
@@ -181,9 +182,8 @@ def given(**fakes: object) -> Given:
             HOME,
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
-        program_jobs=SimpleNamespace(any_busy=lambda: False),
+        launcher=SimpleNamespace(),
         programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
-        program_reports=fakes.get("program_reports") or MainLoopReports(),
         media_settings=MediaSettings(
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
         ),
@@ -210,10 +210,14 @@ def given(**fakes: object) -> Given:
                 reports,
                 asking,
                 cards,
+                InProcessPrograms(
+                    SimpleNamespace(any_busy=lambda: False),
+                    ShowChanges(
+                        SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
+                    ),
+                    fakes.get("program_reports") or MainLoopReports(),
+                ),
             )
-        ),
-        changes=ShowChanges(
-            SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
         ),
     )
 
@@ -223,6 +227,7 @@ def fake_client(**calls: object) -> object:
         "subscribe_changes": lambda *_subscribers: None,
         "subscribe_asking": lambda *_subscribers: None,
         "cards": SimpleNamespace(),
+        "programs": SimpleNamespace(subscribe=lambda *_: None, any_busy=lambda: False),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
     }

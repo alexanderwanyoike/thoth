@@ -34,6 +34,7 @@ from thoth.way_in.history import (
 )
 from thoth.way_in.history_client import HistoryClient as HistoryClient
 from thoth.way_in.local_admin import LocalAdmin as LocalAdmin
+from thoth.way_in.programs_client import ProgramsClient as ProgramsClient
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
     encode_remote_admin as encode_remote_admin,

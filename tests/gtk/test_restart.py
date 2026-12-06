@@ -24,7 +24,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
         drawer_open=False,
         conversation=Conversation(),
         backgrounded={},
-        program_jobs=SimpleNamespace(any_busy=lambda: False),
+        client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: False)),
         upgrades=watched_upgrades(files),
         quits=0,
     )
@@ -69,7 +69,10 @@ def test_an_upgraded_harness_waits_while_a_conversation_off_screen_is_answered()
 
 
 def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
-    app = harness(upgraded=True, program_jobs=SimpleNamespace(any_busy=lambda: True))
+    app = harness(
+        upgraded=True,
+        client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: True)),
+    )
     UpgradeRestart(app, app.upgrades).check()
     assert app.quits == 0
 
@@ -98,10 +101,11 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
 
     ProgramCards(
         app.program_jobs,
-        programs=app.programs,
+        host=SimpleNamespace(
+            programs=app.programs, window=lambda: None, launcher=SimpleNamespace()
+        ),
         background=lambda _work, _done: None,
         ask=app.ask,
-        parent=lambda: None,
     ).fix_program("timer")
 
     assert sent == asked

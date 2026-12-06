@@ -24,13 +24,13 @@ from thoth.permissions import (
     PermissionJobs,
     TurnAutoMode,
 )
-from thoth.programs import ProgramCatalog, ProgramChange
+from thoth.programs import ProgramCatalog
 from thoth.settings import Models
 from thoth.ui.engine_link import Connection, Hears
+from thoth.ui.launches import Launches
 from thoth.ui.look_parts import LookParts
 from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
-from thoth.ui.program_work import ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
@@ -76,14 +76,10 @@ class Given:
     skill_jobs: SkillWork
     #: Reads, saves and removes the person's MCP servers.
     connector_jobs: ConnectorWork
-    #: Tries, installs and fixes Programs, and holds each card's status.
-    program_jobs: ProgramWork
+    #: Starts a prepared Program on this Screen.
+    launcher: Launches
     #: The Programs in ~/Code, as the cards, the Canvas and the picker read them.
     programs: ProgramCatalog
-    #: Where the window hears that a Program's card has a new status.
-    program_reports: Subscriptions[ProgramChange]
-    #: Reads the files a question changed, for the changes view.
-    changes: ChangesWork
     #: The FAL key and the daily picture limit.
     media_settings: MediaWork
     #: The Cinnamon extension, which places the window.

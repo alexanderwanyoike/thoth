@@ -83,6 +83,7 @@ from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
+from thoth.way_in.in_process_programs import InProcessPrograms
 
 from .conftest import now
 
@@ -349,6 +350,7 @@ def app() -> tuple[App, FakeEngine]:
             stand_in.reports,
             asking_reports,
             cards,
+            InProcessPrograms(SimpleNamespace(), stand_in.changes, MainLoopReports()),
         )
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)

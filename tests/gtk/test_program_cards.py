@@ -37,10 +37,11 @@ def cards() -> tuple[ProgramCards, SimpleNamespace]:
     programs = SimpleNamespace(programs=lambda: [program()], label_of=label_of)
     return ProgramCards(
         jobs,
-        programs=lambda: programs,
+        host=SimpleNamespace(
+            programs=lambda: programs, window=Gtk.Box, launcher=SimpleNamespace()
+        ),
         background=at_once,
         ask=lambda _request: None,
-        parent=Gtk.Box,
     ), jobs
 
 
@@ -118,10 +119,11 @@ def test_install_and_fix_read_only_their_own_program(
     catalog = SimpleNamespace(programs=broken, label_of=lambda _name: "Pomodoro")
     program_cards = ProgramCards(
         jobs,
-        programs=lambda: catalog,
+        host=SimpleNamespace(
+            programs=lambda: catalog, window=Gtk.Box, launcher=SimpleNamespace()
+        ),
         background=lambda work, done: done(work()),
         ask=lambda _request: None,
-        parent=Gtk.Box,
     )
     program_cards.install_program("pomodoro")
     program_cards.fix_program("pomodoro")
