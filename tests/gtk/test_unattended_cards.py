@@ -133,3 +133,34 @@ def test_runtime_restores_cards_before_engine_connection_report(tmp_path, monkey
         connected.result()
     assert pump_until(lambda: bool(cards_at_connect))
     assert cards_at_connect == [engine.card]
+
+
+def test_failed_approval_still_waiting_reopens_without_engine_reconnection(tmp_path):
+    runner = SubprocessRunner(sink=lambda _: None)
+    path = tmp_path / "box.sock"
+    reports = []
+    rpc = RpcClient(path, lambda method, data: reports.append((method, data)))
+    (tmp_path / "fail-reply").touch()
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        service = start(worker, runner, tmp_path, "approval", "raise")
+        try:
+            assert wait_for(lambda: (tmp_path / "raised").exists())
+            rpc.start()
+            rpc.call("screen.show", arguments("ses_prior", True))
+            assert wait_for(lambda: any(method == "Snapshot" for method, _ in reports))
+            answer = arguments("ses_prior", "request", Answer.ONCE, "")
+            rpc.call("cards.answer_approval", answer)
+            assert wait_for(
+                lambda: any(
+                    method == "Changed"
+                    and data["change"]["event"]["type"] == "approval"
+                    for method, data in reports
+                )
+            )
+            assert (tmp_path / "pending").exists()
+            assert not (tmp_path / "answered").exists()
+            rpc.call("cards.answer_approval", answer)
+            assert wait_for(lambda: (tmp_path / "answered").exists())
+        finally:
+            rpc.close()
+            stop(tmp_path, service)

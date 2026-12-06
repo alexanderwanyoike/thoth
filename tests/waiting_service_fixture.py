@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Timer
 
 from gi.repository import GLib
-from osiris.platform import FakeIdentity, RealFileSystem
+from osiris.platform import FakeIdentity, HttpError, RealFileSystem
 
 from tests.fake_notices import SilentNotices
 from tests.service_fixture import FixtureEngine
@@ -70,6 +70,10 @@ class WaitingEngine(FixtureEngine):
         return super().history(session)
 
     def reply(self, session, request, answer, message):
+        fail = self.root / "fail-reply"
+        if fail.exists():
+            fail.unlink()
+            raise HttpError(500, "busy")
         super().reply(session, request, answer, message)
         self._continue(session, request)
 
