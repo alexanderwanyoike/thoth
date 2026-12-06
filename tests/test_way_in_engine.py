@@ -25,3 +25,19 @@ def test_connection_and_failure_update_the_engine_client_state() -> None:
         EngineState(True, "", 42),
         EngineState(False, "Cannot reach Engine", None),
     ]
+
+
+def test_the_engine_listener_reports_state_and_forwards_events_without_a_screen() -> (
+    None
+):
+    from thoth.bootstrap.service_events import EngineServiceEvents
+    from thoth.engine import Text
+
+    changes, heard = [], []
+    client = InProcessEngine(SimpleNamespace(), changes.append)
+    listener = EngineServiceEvents(client, heard.append)
+    listener.engine_connected(SimpleNamespace(pid=9))
+    listener.engine_event(Text("ses_1", "answer"))
+    listener.engine_unreachable("lost")
+    assert heard == [Text("ses_1", "answer")]
+    assert changes == [EngineState(True, "", 9), EngineState(False, "lost", None)]
