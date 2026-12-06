@@ -32,6 +32,7 @@ class PermissionCards:
         self._host = host
         self._approvals: dict[tuple[str, str], ApprovalCard] = {}
         self._forms: dict[str, FormCard] = {}
+        self._sending_forms: set[str] = set()
 
     def approval_card(self, turn: Turn) -> Gtk.Widget:
         """The card for a held action."""
@@ -70,9 +71,19 @@ class PermissionCards:
         """The card goes at once and the Engine is answered off the main loop;
         an answer it refuses brings the same card back, as it was left."""
 
+        if form.form in self._sending_forms:
+            return
+        self._sending_forms.add(form.form)
+        card = self._forms.get(form.form)
+        if card is not None:
+            card.set_sensitive(False)
+
         def sent(why: str | None) -> None:
+            self._sending_forms.discard(form.form)
             if why is None:
                 self._forms.pop(form.form, None)
+            elif card is not None:
+                card.set_sensitive(True)
             self._host.load_history()
 
         self._host.background(lambda: self._client.answer_form(form, answers), sent)
