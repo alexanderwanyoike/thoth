@@ -723,3 +723,35 @@ def test_history_and_a_restored_conversation_need_only_the_client() -> None:
     app.open_past("ses_1")
     assert app.conversation.tokens_spent == 35
     assert app.conversation.folder == HOME / "project"
+
+
+def test_composer_reads_an_independent_client_projection_and_hears_reports() -> None:
+    from thoth.conversations import Opened, Sent
+
+    subscribers = []
+    remote = Conversation(session="ses_1")
+    sent = []
+
+    def ask(draft, turn, _references) -> None:
+        sent.append(turn.question)
+        remote_turn = remote.asked(turn.question)
+        remote_turn.message = "msg_1"
+        draft.session = remote.session
+        for subscriber in subscribers:
+            subscriber(Opened(draft, "ses_1"))
+            subscriber(Sent(turn, "msg_1"))
+
+    client = fake_client(
+        ask=ask,
+        subscribe_asking=lambda *jobs: subscribers.extend(jobs),
+        conversation=lambda session: remote if session == "ses_1" else None,
+        load_history=lambda: HistoryRead([], frozenset()),
+    )
+    app = history_window(client)
+    app.start_waiting = lambda: False
+    app.ask("Make a timer")
+
+    assert sent == ["Make a timer"]
+    assert app.session == "ses_1"
+    assert app.conversation is remote
+    assert app.conversation.turns[-1].message == "msg_1"
