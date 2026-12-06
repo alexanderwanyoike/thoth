@@ -154,3 +154,23 @@ def test_terminal_closes_the_connection_on_failure_or_interrupt(
 def test_unknown_terminal_command_is_not_a_service_call():
     with pytest.raises(ValueError, match="Unknown command"):
         terminal.request_for(argparse.Namespace(command="unknown"))
+
+
+def test_terminal_ask_reports_not_sent_as_failure(monkeypatch, capsys):
+    def build(path, notify):
+        client = StubClient(path, notify)
+
+        def failed(_method, _params):
+            notify(
+                "Asking", {"event": "not_sent", "error": "Engine refused the question"}
+            )
+            return None
+
+        client.call = failed
+        return client
+
+    monkeypatch.setattr(terminal, "RpcClient", build)
+    assert terminal.main(["--socket", "/tmp/box.sock", "ask", "hello"]) == 1
+    captured = capsys.readouterr()
+    assert "Engine refused the question" in captured.err
+    assert json.loads(captured.out.splitlines()[0])["params"]["event"] == "not_sent"
