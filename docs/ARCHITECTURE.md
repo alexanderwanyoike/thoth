@@ -191,7 +191,7 @@ to look again.
   Screen ID.
 - The Way in accepts connections through `box.sock` and `remote.sock` under
   `$XDG_RUNTIME_DIR/osiris/harness/` with mode `0600`. The box socket checks
-  the peer's user. The planned `remote.sock` will count every connection as
+  the peer's user. The `remote.sock` counts every connection as
   not on the box. Hello checks the version.
   See [Thoth ADR 0007](adr/0007-the-way-in-is-json-rpc-on-local-sockets.md).
 
