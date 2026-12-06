@@ -68,3 +68,18 @@ def test_client_launched() -> None:
             None,
         )
     ]
+
+
+def test_client_install() -> None:
+    calls = []
+    expected = None
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    jobs = SimpleNamespace(install=call)
+    changes = SimpleNamespace()
+    client = InProcessPrograms(jobs, changes, SimpleNamespace())
+    assert client.install("timer") is None
+    assert calls == [("timer",)]
