@@ -10,12 +10,12 @@ from threading import Timer
 from osiris.platform import FakeIdentity, RealFileSystem
 from osiris.provision.upgrade import Upgrade
 
+from tests.fake_notices import SilentNotices
 from tests.test_harness import FakeEngine
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.service import ServiceOptions, run_service
-from thoth.bootstrap.silent_notices import SilentNotices
 from thoth.engine import Finished, Past, PastTurn, Stopped, Text
 from thoth.permissions import AGENT_SUDO, HELPER
 
