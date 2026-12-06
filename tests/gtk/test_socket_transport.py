@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from gi.repository import GLib
 
 from thoth.way_in.rpc_message import RpcFailure
@@ -141,8 +142,6 @@ def test_a_request_can_arrive_in_more_than_one_read(tmp_path) -> None:
 
 
 def test_socket_server_preserves_an_existing_file(tmp_path) -> None:
-    import pytest
-
     path = tmp_path / "box.sock"
     path.write_text("an existing file")
     with pytest.raises(OSError):
@@ -150,15 +149,16 @@ def test_socket_server_preserves_an_existing_file(tmp_path) -> None:
     assert path.read_text() == "an existing file"
 
 
+@pytest.mark.parametrize("terminator", (b"", b"\n"))
 def test_the_server_closes_a_connection_with_an_excessively_long_line(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, terminator
 ) -> None:
     monkeypatch.setattr("thoth.way_in.socket_peer.MAX_LINE", 128)
     path = tmp_path / "box.sock"
     server = SocketServer(path, os.getuid(), lambda *_: None)
     try:
         with connect(path) as peer:
-            peer.sendall(b"a" * 129)
+            peer.sendall(b"a" * 129 + terminator)
 
             def closed():
                 try:
