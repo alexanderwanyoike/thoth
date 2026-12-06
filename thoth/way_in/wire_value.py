@@ -15,6 +15,7 @@ from thoth.way_in.conversation import (
 from thoth.way_in.form import CardForm, decode_form, encode_form
 from thoth.way_in.rpc_message import Message
 from thoth.way_in.wire_records import ENUM_TAG, ENUMS, RECORD_TAG, RECORDS
+from thoth.way_in.wire_types import checked_record
 
 
 def encode_value(value: object) -> object:
@@ -89,7 +90,9 @@ def _decode_form(tag: str, form: Message) -> object:
     if tag == "map" and isinstance(mapping := form.get("items"), dict):
         return {key: decode_value(each) for key, each in mapping.items()}
     if tag in RECORDS and isinstance(record := form.get("fields"), dict):
-        return RECORDS[tag](**{key: decode_value(each) for key, each in record.items()})
+        return checked_record(
+            RECORDS[tag], {key: decode_value(each) for key, each in record.items()}
+        )
     if tag in ENUMS:
         constructor = cast(type[Enum], ENUMS[tag])
         return constructor(form["value"])
