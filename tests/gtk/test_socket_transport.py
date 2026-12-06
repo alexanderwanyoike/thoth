@@ -239,3 +239,11 @@ def test_closing_does_not_remove_a_replacement_file(tmp_path) -> None:
     server.close()
     server.close()
     assert path.read_text() == "other file"
+
+
+def test_close_forgets_ownership_when_the_path_is_already_missing(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    path.unlink()
+    server.close()
+    assert server._identity is None
