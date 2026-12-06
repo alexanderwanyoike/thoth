@@ -19,3 +19,7 @@ class InProcessAutoMode:
 
     def keep(self, *, on: bool) -> None:
         self._jobs.keep(on=on)
+
+    def free(self) -> None:
+        for decision in self._jobs.free():
+            self._report(decision)
