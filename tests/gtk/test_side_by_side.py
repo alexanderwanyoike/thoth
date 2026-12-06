@@ -880,3 +880,23 @@ def test_opening_a_conversation_keeps_the_changes_it_heard_off_screen() -> None:
 
     assert stand_in.conversation is original
     assert stand_in.conversation.turns[-1].answer == "answer off screen"
+
+
+def test_reopening_a_live_conversation_shows_the_program_changes_it_made_off_screen() -> (
+    None
+):
+    stand_in, _engine = app()
+    stand_in.program_history = lambda: OsirisPrograms(
+        Credits({"pomodoro": [("abc123", "Add a pause")]})
+    )
+    stand_in.conversation.folder = POMODORO
+    original = asked(stand_in, "add a pause button")
+    stand_in.new_conversation()
+    heard(stand_in, Finished("ses_1"))
+
+    stand_in.open_past("ses_1")
+
+    assert stand_in.conversation is original
+    assert [change.summary for change in original.turns[-1].changes] == [
+        "Pomodoro: Add a pause"
+    ]
