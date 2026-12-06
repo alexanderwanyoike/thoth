@@ -11,6 +11,8 @@ from tests.gtk.test_unattended_cards import start, stop
 
 def command(path, *args):
     return (
+        "env",
+        f"HOME={path.parent / 'home'}",
         sys.executable,
         "-m",
         "thoth.bootstrap.terminal",

@@ -81,6 +81,8 @@ def test_terminal_continues_the_service_conversation_after_the_real_window_leave
 
 def assert_headless_terminal(runner, path):
     output = runner.capture(
+        "env",
+        f"HOME={path.parent / 'home'}",
         sys.executable,
         "-m",
         "tests.terminal_import_fixture",
