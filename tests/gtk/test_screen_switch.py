@@ -1,0 +1,90 @@
+import sys
+from dataclasses import replace
+from types import SimpleNamespace
+
+from gi.repository import Gdk, Gtk
+from osiris.platform import FakeFileSystem, FakeIdentity, SubprocessRunner
+
+from tests.gtk.conftest import find, now, texts
+from tests.gtk.test_admin_requests import SUDO_LINE
+from tests.gtk.test_drawer import drawer
+from thoth.bootstrap.main import build
+from thoth.permissions import request_of
+from thoth.ui.admin_cards import AdminCards
+from thoth.ui.entry_points import EntryPoints
+from thoth.way_in.socket_client import SocketClient
+
+
+def test_bootstrap_gives_the_window_only_the_socket_client(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    app = build(FakeFileSystem(), FakeIdentity(home=tmp_path / "home"))
+    assert isinstance(app.client, SocketClient)
+    assert app.client._rpc._path == tmp_path / "osiris" / "harness" / "box.sock"
+    assert app.get_application_id() == "dev.osiris.Harness.Screen"
+    assert not hasattr(app, "_admin_method")
+    assert app.directory == tmp_path / "home"
+
+
+def test_open_action_waits_for_the_service_to_be_reachable():
+    seen = []
+    host = SimpleNamespace(
+        drawer_open=False,
+        summon=lambda: seen.append("summon"),
+        service_reached=False,
+        open_past=seen.append,
+    )
+    points = EntryPoints(host)
+    points.open_conversation("ses_1")
+    assert seen == ["summon"]
+    host.service_reached = True
+    points.start_waiting()
+    assert seen == ["summon", "ses_1"]
+
+
+def test_offline_composer_keeps_the_question_draft():
+    window, _ = drawer()
+    window.app.service_reached = False
+    window.refresh()
+    window.entry.get_buffer().set_text("Keep this draft")
+    assert not window.composer.send.get_sensitive()
+    assert not window.composer.model_menu.get_sensitive()
+    assert not window.composer.allow_everything.get_sensitive()
+    window.composer._composer_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+    assert window.entry.get_buffer().get_char_count() == len("Keep this draft")
+    assert window.app.asked == []
+
+
+def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
+    clock = [100.0]
+    answered = []
+    client = SimpleNamespace(
+        answer_admin=lambda session, password: answered.append((session, password)),
+        expire_admin=lambda _session: False,
+    )
+    host = SimpleNamespace(background=now, refresh=lambda: None, service_reached=True)
+    cards = AdminCards(host, client, clock=lambda: clock[0], service_owned=True)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    try:
+        card = cards.card(request, session="ses_1")
+        assert "Expires in 5 min" in texts(card)
+        assert card is cards.card(replace(request), session="ses_1")
+        find(card, Gtk.PasswordEntry).set_text("synthetic")
+        find(card, Gtk.Button, "Allow").emit("clicked")
+        assert answered == [("ses_1", "synthetic")]
+    finally:
+        cards.clear()
+
+
+def test_window_process_has_no_engine_connector_and_displays_offline_footer(tmp_path):
+    runner = SubprocessRunner(sink=lambda _: None)
+    assert (
+        runner.capture(
+            "dbus-run-session",
+            "--",
+            sys.executable,
+            "-m",
+            "tests.screen_bootstrap_fixture",
+            str(tmp_path),
+        )
+        == "The real Screen remained usable without the service or Engine credentials."
+    )
