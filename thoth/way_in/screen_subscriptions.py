@@ -5,10 +5,14 @@ type Presence = Callable[[str, str | None, bool], bool]
 
 class ScreenSubscriptions:
     def __init__(
-        self, presence: Presence, snapshot: Callable[[str, str], None]
+        self,
+        presence: Presence,
+        snapshot: Callable[[str, str], None],
+        history_changed: Callable[[str], None],
     ) -> None:
         self._presence = presence
         self._snapshot = snapshot
+        self._history_changed = history_changed
         self._active: set[str] = set()
         self._shown: dict[str, str] = {}
 
@@ -30,6 +34,8 @@ class ScreenSubscriptions:
         changed = self._presence(screen, session, visible)
         if session is not None:
             self._snapshot(screen, session)
+            if changed:
+                self._history_changed(session)
         return changed
 
     def following(self, session: str) -> frozenset[str]:

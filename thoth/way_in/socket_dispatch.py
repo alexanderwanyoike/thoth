@@ -51,6 +51,7 @@ class SocketDispatch:
                 )
             ),
             lambda screen, session: reports.show(screen, session),
+            lambda session: reports.history_changed(session),
         )
         reports = ServiceReports(client, emit, self._subscriptions.following)
         self._questions = questions = ServiceQuestions(client, emit, reports.refreshed)
