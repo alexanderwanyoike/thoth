@@ -290,7 +290,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
                 asking_reports,
                 cards,
                 InProcessPrograms(
-                    ProgramJobs(programs, GioLauncher(), program_reports),
+                    ProgramJobs(programs, program_reports),
                     ShowChanges(programs),
                     program_reports,
                 ),

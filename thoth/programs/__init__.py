@@ -20,7 +20,6 @@ from thoth.programs.domain.went_back import WentBack
 from thoth.programs.ports import (
     Builds,
     GoesBack,
-    Launcher,
     Logs,
     ProgramCatalog,
     ProgramHistory,
@@ -35,7 +34,6 @@ __all__ = [
     "GoesBack",
     "Installed",
     "LaunchFailed",
-    "Launcher",
     "Logs",
     "NoSuchProgram",
     "PreparedProgram",
