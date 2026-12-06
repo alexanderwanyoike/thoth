@@ -153,3 +153,34 @@ def test_preparing_a_failed_build_returns_no_launch() -> None:
     subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
     assert subject.prepare_try("timer") is None
     assert reports.reported[-1] == ("timer", ProgramState(problem="cargo: not found"))
+
+
+def test_only_the_matching_prepared_launch_can_finish_its_job() -> None:
+    builds = Builds()
+    subject, _ = jobs(builds)
+
+    def install(name: str) -> str:
+        assert not subject.launched(name, "not-a-launch", None)
+        assert subject.state(name).busy == "Installing…"
+        return "commit"
+
+    builds.install = install
+    subject.install("timer")
+
+    first = subject.prepare_try("timer")
+    assert first is not None
+    assert subject.launched("timer", first.launch_id, None)
+    assert not subject.launched("timer", first.launch_id, "duplicate")
+
+    def prepare(name: str) -> tuple[list[str], Path]:
+        assert not subject.launched(name, first.launch_id, None)
+        return ["./timer"], TIMER
+
+    builds.prepare_try = prepare
+    second = subject.prepare_try("timer")
+    assert second is not None
+    assert second.launch_id != first.launch_id
+    assert not subject.launched("timer", first.launch_id, "stale")
+    assert subject.state("timer").busy == "Building…"
+    assert subject.launched("timer", second.launch_id, "failed")
+    assert subject.state("timer") == ProgramState(problem="failed")
