@@ -2,7 +2,8 @@
 
 import os
 import signal
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Thread
 
@@ -30,13 +31,19 @@ def service_in_use(client: Client) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class ServiceOptions:
+    poll: int = UPGRADE_POLL
+    background_busy: Callable[[], bool] = lambda: False
+
+
 def run_service(
     client: Client,
     path: Path,
     uid: int,
     upgrades: Iterable[Upgraded],
     *,
-    poll: int = UPGRADE_POLL,
+    options: ServiceOptions = ServiceOptions(),
 ) -> int:
     loop = GLib.MainLoop()
     dispatch = SocketDispatch(
@@ -52,7 +59,9 @@ def run_service(
         loop.quit()
 
     restart = RestartWhenIdle(
-        upgrades, lambda: server.pending() or service_in_use(client), restart_now
+        upgrades,
+        lambda: server.pending() or service_in_use(client) or options.background_busy(),
+        restart_now,
     )
 
     def stop() -> bool:
@@ -60,7 +69,7 @@ def run_service(
         return False
 
     sources = [
-        GLib.timeout_add_seconds(poll, restart.check),
+        GLib.timeout_add_seconds(options.poll, restart.check),
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop),
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, stop),
     ]
@@ -79,5 +88,9 @@ def main() -> int:
     files, identity = RealFileSystem(), SystemIdentity()
     runtime = build_runtime(files, identity, SilentNotices(), recover=True)
     return run_service(
-        runtime.client, runtime_socket(), identity.uid, watched_upgrades(files)
+        runtime.client,
+        runtime_socket(),
+        identity.uid,
+        watched_upgrades(files),
+        options=ServiceOptions(background_busy=runtime.work.busy),
     )

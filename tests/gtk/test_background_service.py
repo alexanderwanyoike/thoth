@@ -109,7 +109,7 @@ def test_service_quits_the_glib_loop_to_restart_when_the_marker_changes(tmp_path
     from types import SimpleNamespace
 
     from tests.gtk.test_socket_areas import fake_service
-    from thoth.bootstrap.service import run_service
+    from thoth.bootstrap.service import ServiceOptions, run_service
 
     started = Event()
     client, _calls = fake_service()
@@ -118,7 +118,10 @@ def test_service_quits_the_glib_loop_to_restart_when_the_marker_changes(tmp_path
     client.programs.any_busy = lambda: False
     path = tmp_path / "box.sock"
     upgrades = [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
-    assert run_service(client, path, os.getuid(), upgrades, poll=1) == os.EX_TEMPFAIL
+    assert (
+        run_service(client, path, os.getuid(), upgrades, options=ServiceOptions(poll=1))
+        == os.EX_TEMPFAIL
+    )
     assert started.is_set()
     assert not path.exists()
 
@@ -147,7 +150,9 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     calls = []
-    monkeypatch.setattr(service, "run_service", lambda *args: calls.append(args) or 0)
+    monkeypatch.setattr(
+        service, "run_service", lambda *args, **_kwargs: calls.append(args) or 0
+    )
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
 

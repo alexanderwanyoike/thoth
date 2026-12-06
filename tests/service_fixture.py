@@ -14,7 +14,7 @@ from tests.test_harness import FakeEngine
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime import build_runtime
-from thoth.bootstrap.service import run_service
+from thoth.bootstrap.service import ServiceOptions, run_service
 from thoth.bootstrap.silent_notices import SilentNotices
 from thoth.engine import Finished, Past, PastTurn, Stopped, Text
 from thoth.permissions import AGENT_SUDO, HELPER
@@ -88,7 +88,7 @@ def main():
             root / "box.sock",
             os.getuid(),
             (Upgrade(files, marker),),
-            poll=1,
+            options=ServiceOptions(poll=1, background_busy=runtime.work.busy),
         )
     finally:
         fallback.cancel()

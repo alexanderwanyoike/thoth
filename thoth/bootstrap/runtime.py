@@ -18,7 +18,6 @@ from osiris.programs.programs import Programs
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
 from thoth.accounts import ModelSelection
-from thoth.background import off_main_loop
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
@@ -26,6 +25,7 @@ from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime_parts import Runtime
 from thoth.bootstrap.runtime_reports import RuntimeReports
+from thoth.bootstrap.runtime_work import RuntimeWork
 from thoth.bootstrap.service_events import EngineServiceEvents
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
@@ -146,6 +146,11 @@ def restore_live(
     call_on_main_loop(lambda: details.restore_running(active))
 
 
+def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
+    print(str(error), file=sys.stderr)
+    engine.work_failed(error)
+
+
 def build_runtime(
     files: FileSystem,
     identity: Identity,
@@ -203,17 +208,11 @@ def build_runtime(
     engine_client = InProcessEngine(events.engine, events.engine.report, listen)
     live = LiveConversations()
 
-    def run_answer_work[T](work: Callable[[], T], done: Callable[[T], None]) -> None:
-        def failed(error: Exception) -> None:
-            print(str(error), file=sys.stderr)
-            on_main_loop(lambda: engine_client.work_failed(error))
-
-        off_main_loop(work, done, failed)
-
+    work = RuntimeWork(lambda error: report_work_failure(engine_client, error))
     answer_work = AnswerWork(
         live,
         AnswerRecords(log, lambda: catalog, the_harness, home),
-        run_answer_work,
+        work.run,
         events.changes,
     )
     events.changes.subscribe(live.apply, answer_work.ran, answer_work.ended)
@@ -321,7 +320,7 @@ def build_runtime(
                 auto_mode,
                 TurnAutoMode(auto_mode, the_harness, policies),
                 card_report,
-                lambda work: run_answer_work(work, lambda _: None),
+                lambda job: work.run(job, lambda _: None),
             ),
             workspace,
             engine_client,
@@ -341,4 +340,4 @@ def build_runtime(
         lambda: engine_client.state().pid,
         lambda session: live.get(session) is not None,
     )
-    return Runtime(client, admin, live, notices)
+    return Runtime(client, admin, live, notices, work)
