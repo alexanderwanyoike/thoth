@@ -211,8 +211,6 @@ def fake_client(**calls: object) -> object:
         "subscribe_asking": lambda *_subscribers: None,
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
-        "forget": lambda _session: None,
-        "refresh_records": lambda _session: None,
     }
     return SimpleNamespace(**(defaults | calls))
 

@@ -45,3 +45,29 @@ def test_a_change_delivered_on_the_main_loop_reaches_each_subscriber_at_once() -
     reports.deliver(finished)
 
     assert heard == [("draw", finished), ("log", finished)]
+
+
+def test_a_worker_waits_for_a_history_state_change_on_the_main_loop() -> None:
+    from thoth.ui.main_loop import call_on_main_loop
+
+    results: list[object] = []
+
+    def on_main() -> bool:
+        return threading.current_thread() is threading.main_thread()
+
+    def fail() -> None:
+        raise ValueError("failed")
+
+    def work() -> None:
+        results.append(call_on_main_loop(on_main))
+        try:
+            call_on_main_loop(fail)
+        except ValueError as error:
+            results.append(str(error))
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    assert settle(lambda: len(results) == 2)
+    thread.join(timeout=1)
+    assert results == [True, "failed"]
+    assert call_on_main_loop(on_main)

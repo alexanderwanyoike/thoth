@@ -47,6 +47,18 @@ class HistoryDetails:
         conversation.folder = self._folder(session)
         return conversation
 
+    def opened(self, session: str, past: list[PastTurn]) -> Conversation:
+        live = self._live.get(session)
+        if live is None:
+            return self.replaced(session, past)
+        self.refresh_records(session)
+        return live
+
+    def replaced(self, session: str, past: list[PastTurn]) -> Conversation:
+        conversation = self.restored(session, past)
+        self._live.keep(session, conversation)
+        return conversation
+
     def refresh_records(self, session: str) -> None:
         live = self._live.get(session)
         if live is not None and not live.busy and not live.waiting:

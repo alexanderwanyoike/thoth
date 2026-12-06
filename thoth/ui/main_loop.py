@@ -2,6 +2,7 @@
 use cases' reports to GTK's main loop."""
 
 from collections.abc import Callable
+from concurrent.futures import Future
 from threading import current_thread, main_thread
 
 from gi.repository import GLib
@@ -35,3 +36,19 @@ def on_main_loop(work: Callable[[], None]) -> None:
         work()
     else:
         GLib.idle_add(work)
+
+
+def call_on_main_loop[T](work: Callable[[], T]) -> T:
+    if current_thread() is main_thread():
+        return work()
+    result: Future[T] = Future()
+
+    def complete() -> bool:
+        try:
+            result.set_result(work())
+        except Exception as error:
+            result.set_exception(error)
+        return False
+
+    GLib.idle_add(complete)
+    return result.result()

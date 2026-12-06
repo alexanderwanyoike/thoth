@@ -9,7 +9,6 @@ from thoth.conversations import (
     HistoryRead,
     Turn,
 )
-from thoth.engine import PastTurn
 from thoth.picker import Reference
 from thoth.programs import GoBack, WentBack
 from thoth.status import Status
@@ -62,25 +61,24 @@ class InProcessClient:
         return self._history.details.conversation(session)
 
     def open_past(self, session: str) -> Conversation:
-        return self.restore_past(session, self._history.open.open(session))
-
-    def restore_past(self, session: str, past: list[PastTurn]) -> Conversation:
-        return self._history.details.restored(session, past)
-
-    def refresh_records(self, session: str) -> None:
-        self._history.details.refresh_records(session)
-
-    def forget(self, session: str) -> None:
-        self._history.details.forget(session)
+        past = self._history.open.open(session)
+        return self._history.on_main(
+            lambda: self._history.details.opened(session, past)
+        )
 
     def archive(self, session: str) -> None:
         self._history.archive.archive(session)
 
     def delete(self, session: str) -> None:
         self._history.delete.delete(session)
+        self._history.on_main(lambda: self._history.details.forget(session))
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
-        return self._back.go_back(session, message, questions)
+        result = self._back.go_back(session, message, questions)
+        past = result.past
+        if past is not None:
+            self._history.on_main(lambda: self._history.details.replaced(session, past))
+        return result
 
     def subscribe_changes(self, *subscribers: Callable[[Change], None]) -> None:
         self._changes.subscribe(*subscribers)

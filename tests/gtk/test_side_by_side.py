@@ -466,7 +466,7 @@ def test_a_conversation_deleted_while_working_off_screen_is_let_go() -> None:
     stand_in, _ = app()
     asked(stand_in, "make it calm")
     stand_in.new_conversation()
-    stand_in.harness.delete("ses_1")
+    stand_in.client.delete("ses_1")
     stand_in.history.deleted("ses_1", on_screen=False)
     assert stand_in.backgrounded == {}
 

@@ -29,7 +29,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from thoth.accounts import Accounts
 from thoth.conversations import AskingChange, Contexts, Conversation, Opened
-from thoth.engine import ModelRef, PastTurn
+from thoth.engine import ModelRef
 from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
@@ -330,9 +330,11 @@ class Application(Adw.Application):
             raise RuntimeError("the window is drawn only once Thoth has started")
         return self.drawer
 
-    def back_to(self, session: str, past: list[PastTurn]) -> None:
-        """The Conversation as it was before a question it went back from."""
-        self.conversation = self.client.restore_past(session, past)
+    def back_to(self, session: str) -> None:
+        """Draw the Conversation as it was before a question it went back from."""
+        restored = self.client.conversation(session)
+        if restored is not None:
+            self.conversation = restored
         self.window().clear()
         self.update_canvas()
 
