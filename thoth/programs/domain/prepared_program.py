@@ -6,3 +6,4 @@ from pathlib import Path
 class PreparedProgram:
     argv: tuple[str, ...]
     folder: Path
+    launch_id: str

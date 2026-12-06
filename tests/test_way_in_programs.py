@@ -7,7 +7,7 @@ from thoth.way_in.in_process_programs import InProcessPrograms
 
 def test_client_try_program() -> None:
     calls = []
-    expected = PreparedProgram(("./timer",), Path("/tmp/timer"))
+    expected = PreparedProgram(("./timer",), Path("/tmp/timer"), "launch_1")
 
     def call(*given):
         calls.append(given)
@@ -52,7 +52,7 @@ def test_client_any_busy() -> None:
 
 def test_client_launched() -> None:
     calls = []
-    expected = None
+    expected = True
 
     def call(*given):
         calls.append(given)
@@ -61,13 +61,8 @@ def test_client_launched() -> None:
     jobs = SimpleNamespace(launched=call)
     changes = SimpleNamespace()
     client = InProcessPrograms(jobs, changes, SimpleNamespace())
-    assert client.launched("timer", None) is None
-    assert calls == [
-        (
-            "timer",
-            None,
-        )
-    ]
+    assert client.launched("timer", "launch_1", None) is True
+    assert calls == [("timer", "launch_1", None)]
 
 
 def test_client_install() -> None:

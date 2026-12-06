@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import Callable
+from uuid import uuid4
 
 from thoth.programs.domain.change import ProgramChange
 from thoth.programs.domain.prepared_program import PreparedProgram
@@ -17,6 +18,7 @@ class ProgramJobs:
         self._builds = builds
         self._reports = reports
         self._states: dict[str, ProgramState] = {}
+        self._pending_launches: dict[str, str] = {}
         self._lock = threading.Lock()
 
     def state(self, name: str) -> ProgramState:
@@ -35,13 +37,21 @@ class ProgramJobs:
             problem = str(error)
             self._move(name, lambda state: state.failed(problem))
             return None
-        return PreparedProgram(tuple(argv), folder)
+        plan = PreparedProgram(tuple(argv), folder, uuid4().hex)
+        with self._lock:
+            self._pending_launches[name] = plan.launch_id
+        return plan
 
-    def launched(self, name: str, problem: str | None) -> None:
-        if problem is None:
-            self._move(name, lambda state: state.finished())
-        else:
-            self._move(name, lambda state: state.failed(problem))
+    def launched(self, name: str, launch_id: str, problem: str | None) -> bool:
+        with self._lock:
+            if self._pending_launches.get(name) != launch_id:
+                return False
+            del self._pending_launches[name]
+            state = self._states[name]
+            updated = state.finished() if problem is None else state.failed(problem)
+            self._states[name] = updated
+        self._reports.report(ProgramChange(name, updated))
+        return True
 
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))

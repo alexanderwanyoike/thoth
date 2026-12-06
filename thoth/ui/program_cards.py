@@ -73,7 +73,9 @@ class ProgramCards:
             self._host.launcher.launch(list(plan.argv), plan.folder)
         except Exception as error:
             problem = str(error)
-        self._background(lambda: self._jobs.launched(name, problem), lambda _: None)
+        self._background(
+            lambda: self._jobs.launched(name, plan.launch_id, problem), lambda _: None
+        )
 
     def install_program(self, name: str) -> None:
         label = self._label(name)

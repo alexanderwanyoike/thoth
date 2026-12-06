@@ -31,8 +31,8 @@ class InProcessPrograms:
     def any_busy(self) -> bool:
         return self._programs.any_busy()
 
-    def launched(self, name: str, problem: str | None) -> None:
-        self._programs.launched(name, problem)
+    def launched(self, name: str, launch_id: str, problem: str | None) -> bool:
+        return self._programs.launched(name, launch_id, problem)
 
     def install(self, name: str) -> None:
         self._programs.install(name)

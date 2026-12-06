@@ -128,24 +128,26 @@ def test_fixing_a_busy_program_asks_nothing() -> None:
 
 
 def test_preparing_a_try_returns_the_launch_without_starting_it() -> None:
-    from thoth.programs import PreparedProgram
-
     subject, reports = jobs()
 
     plan = subject.prepare_try("timer")
 
-    assert plan == PreparedProgram(("./timer",), TIMER)
+    assert plan is not None
+    assert (plan.argv, plan.folder) == (("./timer",), TIMER)
+    assert plan.launch_id
     assert reports.reported == [("timer", ProgramState(busy="Building…"))]
 
 
 def test_the_screen_reports_the_result_of_launching_a_prepared_program() -> None:
     subject, reports = jobs()
-    subject.prepare_try("timer")
-    subject.launched("timer", "not found")
+    plan = subject.prepare_try("timer")
+    assert plan is not None
+    assert subject.launched("timer", plan.launch_id, "not found")
     assert subject.state("timer") == ProgramState(problem="not found")
     assert reports.reported[-1] == ("timer", ProgramState(problem="not found"))
-    subject.prepare_try("timer")
-    subject.launched("timer", None)
+    plan = subject.prepare_try("timer")
+    assert plan is not None
+    assert subject.launched("timer", plan.launch_id, None)
     assert subject.state("timer") == ProgramState()
 
 
@@ -166,6 +168,7 @@ def test_only_the_matching_prepared_launch_can_finish_its_job() -> None:
 
     builds.install = install
     subject.install("timer")
+    assert subject.state("timer") == ProgramState()
 
     first = subject.prepare_try("timer")
     assert first is not None

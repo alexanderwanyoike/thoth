@@ -146,7 +146,7 @@ def test_try_launches_in_the_window_and_reports_its_result(problem: str | None) 
     from thoth.programs import LaunchFailed, PreparedProgram
 
     folder = Path("/tmp/timer")
-    plan = PreparedProgram(("./timer",), folder)
+    plan = PreparedProgram(("./timer",), folder, "launch_1")
     launched, results = [], []
 
     def launch(argv, directory) -> None:
@@ -156,7 +156,7 @@ def test_try_launches_in_the_window_and_reports_its_result(problem: str | None) 
 
     client = SimpleNamespace(
         try_program=lambda _: plan,
-        launched=lambda name, why: results.append((name, why)),
+        launched=lambda name, launch_id, why: results.append((name, launch_id, why)),
     )
     cards = ProgramCards(
         client,
@@ -166,4 +166,4 @@ def test_try_launches_in_the_window_and_reports_its_result(problem: str | None) 
     )
     cards.try_program("timer")
     assert launched == [(["./timer"], folder)]
-    assert results == [("timer", problem)]
+    assert results == [("timer", "launch_1", problem)]
