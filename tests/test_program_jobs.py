@@ -189,3 +189,9 @@ def test_the_screen_reports_the_result_of_launching_a_prepared_program() -> None
     subject.prepare_try("timer")
     subject.launched("timer", None)
     assert subject.state("timer") == ProgramState()
+
+
+def test_preparing_a_failed_build_returns_no_launch() -> None:
+    subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
+    assert subject.prepare_try("timer") is None
+    assert reports.reported[-1] == ("timer", ProgramState(problem="cargo: not found"))
