@@ -13,3 +13,6 @@ class InProcessConnectors:
 
     def read(self) -> list[Connector]:
         return self._jobs.read()
+
+    def save(self, connector: Connector) -> bool:
+        return self._jobs.save(connector)
