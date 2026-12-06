@@ -6,6 +6,7 @@ Lays down:
     /usr/share/thoth/lib/thoth/             the thoth package
     /usr/share/osiris/harness/              the drawer (Super+A) and its Skins
     /usr/bin/osiris-harness                 launcher
+    /usr/bin/thoth-service                  headless service command
     /usr/share/dbus-1/services/             D-Bus activation
     /etc/xdg/autostart/osiris-harness.desktop
     /usr/share/cinnamon/extensions/harness-drawer@osiris   placement and slide
@@ -45,6 +46,7 @@ HARNESS_DIR = "/usr/share/osiris/harness"
 # The thoth package; Osiris's own library is in /usr/share/osiris/lib.
 LIB_DIR = "/usr/share/thoth/lib"
 LAUNCHER_PATH = "/usr/bin/osiris-harness"
+THOTH_SERVICE = "/usr/bin/thoth-service"
 # Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
 PANEL_BUTTON = "harness@osiris"
@@ -56,6 +58,14 @@ import sys
 
 sys.argv[0] = "osiris-harness"
 runpy.run_path("/usr/share/osiris/harness/main.py", run_name="__main__")
+"""
+
+THOTH_SERVICE_LAUNCHER = """#!/usr/bin/env python3
+import runpy
+import sys
+
+sys.argv[0] = "thoth-service"
+runpy.run_path("/usr/share/osiris/harness/service.py", run_name="__main__")
 """
 
 # Resident, like the theme switcher, so Super+A only has to signal it and the
@@ -143,6 +153,7 @@ def install(repo: Path, root: Path) -> None:
     copy_files(source, ".py", harness)
     copy_tree(source / "skins", harness / "skins")
     write(under(root, LAUNCHER_PATH), LAUNCHER, 0o755)
+    write(under(root, THOTH_SERVICE), THOTH_SERVICE_LAUNCHER, 0o755)
     write(under(root, "/usr/share/dbus-1/services/dev.osiris.Harness.service"), SERVICE)
     write(under(root, "/etc/xdg/autostart/osiris-harness.desktop"), AUTOSTART)
     for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):
