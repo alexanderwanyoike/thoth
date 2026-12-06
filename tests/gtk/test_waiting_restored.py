@@ -57,3 +57,26 @@ def test_what_the_engine_still_waits_on_is_heard_through_the_use_case() -> None:
     stand_in.restore_waiting(session)
 
     assert heard == [request]
+
+
+def test_opening_a_past_conversation_does_not_restore_its_cards_from_the_screen():
+    from thoth.conversations import Conversation
+    from thoth.ui.conversation_history import ConversationHistory
+
+    talk = Conversation(session="ses_1")
+
+    def unexpected(_session):
+        raise AssertionError("The service restores cards before the Screen opens")
+
+    host = SimpleNamespace(
+        session=None,
+        leave=lambda: True,
+        window=lambda: SimpleNamespace(clear=lambda: None, refresh=lambda: None),
+        background=lambda work, done: done(work()),
+        load_history=lambda: None,
+        update_canvas=lambda: None,
+        restore_waiting=unexpected,
+    )
+    client = SimpleNamespace(conversation=lambda _: talk, open_past=lambda _: talk)
+    ConversationHistory(host, client).open_past("ses_1")
+    assert host.conversation is talk
