@@ -148,3 +148,20 @@ def changed(inbox, event):
         for method, data in inbox
         if method == "Changed" and data["change"]["event"]["type"] == event
     ]
+
+
+def test_a_live_remote_socket_is_not_replaced_and_box_listener_is_cleaned(tmp_path):
+    import socket
+
+    from tests.gtk.test_socket_areas import fake_service
+    from thoth.bootstrap.socket_listeners import SocketListeners
+
+    service, _calls = fake_service()
+    box, remote = [tmp_path / name for name in ("box.sock", "remote.sock")]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as existing:
+        existing.bind(str(remote))
+        existing.listen()
+        with pytest.raises(OSError):
+            SocketListeners(service, box, os.getuid(), lambda *_: False)
+        assert remote.exists()
+        assert not box.exists()
