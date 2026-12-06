@@ -66,6 +66,7 @@ def test_two_screens_cannot_append_two_active_turns_to_one_conversation():
 
     import pytest
 
+    pytest.importorskip("gi")
     from thoth.way_in.service_questions import ServiceQuestions
 
     conversation = Conversation(session="ses_1")
