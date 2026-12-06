@@ -16,6 +16,7 @@ from thoth.way_in.in_process_connectors import InProcessConnectors
             (Connector("wiki", url="https://example.test/mcp"),),
             True,
         ),
+        ("remove", ("wiki",), ("wiki",), True),
     ],
 )
 def test_connectors_client_routes_each_call(method, args, delegated, expected) -> None:
