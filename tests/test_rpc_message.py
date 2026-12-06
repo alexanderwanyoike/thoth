@@ -66,3 +66,14 @@ def test_recursion_failure_is_a_parse_error(monkeypatch) -> None:
 
     monkeypatch.setattr("thoth.way_in.rpc_message.json.loads", too_deep)
     assert request_from(b"[]") == RpcFailure(-32700, "Parse error")
+
+
+def test_old_engine_state_schema_is_refused_during_hello():
+    session = RpcSession(lambda *_: None)
+    response = session.receive(
+        line_of(
+            {"jsonrpc": "2.0", "method": "Hello", "id": 1, "params": {"version": 1}}
+        )
+    )
+    assert response["error"]["code"] == -32001
+    assert not session.ready

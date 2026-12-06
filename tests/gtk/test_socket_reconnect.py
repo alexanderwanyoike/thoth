@@ -110,3 +110,53 @@ def test_absent_service_has_safe_screen_reads_but_does_not_accept_actions(tmp_pa
     assert client.skills.decided("missing") is None
     with pytest.raises(ConnectionError, match="Thoth is not reachable"):
         client.cards.answer_admin("ses_1", "fake")
+
+
+def test_screen_refreshes_after_the_service_finishes_engine_recovery(tmp_path):
+    from thoth.way_in.engine_state import EngineState
+
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    live = {}
+    service.screen.live = lambda: live
+    state = EngineState(False, "Starting the Engine...", None, starting=True)
+    service.engine.state = lambda: state
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True)
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    try:
+        assert pump_until(lambda: client.engine.state().service_reached)
+        assert not client.engine.state().connected
+        talk = service.conversation("ses_1")
+        talk.turns[-1].answer = "recovered"
+        live["ses_1"] = talk
+        state = EngineState(True, "", 42)
+        for notify in service.engine.subscribers:
+            notify(state)
+        assert pump_until(lambda: client.engine.state().connected)
+        assert client._history._view.get("ses_1").turns[-1].answer == "recovered"
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)
+
+
+@pytest.mark.parametrize("failed", ("screen.live", "screen.show"))
+def test_resync_does_not_claim_success_on_a_timed_out_read_or_presence(failed):
+    from types import SimpleNamespace
+
+    from thoth.way_in.conversations_view import ConversationsView
+    from thoth.way_in.socket_history import SocketHistory
+    from thoth.way_in.wire_value import encode_value
+
+    def call(method, _params, *, timeout):
+        if method == failed:
+            raise TimeoutError("timed out")
+        return encode_value({})
+
+    history = SocketHistory(
+        SimpleNamespace(call=call), ConversationsView(lambda work: work())
+    )
+    with pytest.raises(TimeoutError, match="timed out"):
+        history.resync()
