@@ -169,3 +169,30 @@ def test_the_server_closes_a_connection_with_an_excessively_long_line(
             assert pump_until(closed)
     finally:
         server.close()
+
+
+def test_peer_closing_releases_the_server_connection(tmp_path) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": 1})
+            assert len(server._peers) == 1
+        assert pump_until(lambda: not server._peers)
+    finally:
+        server.close()
+
+
+def test_the_server_closes_a_peer_when_its_output_buffer_is_full(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": 1})
+            monkeypatch.setattr("thoth.way_in.socket_peer.MAX_OUTPUT", 128)
+            server.notify("Changed", {"text": "a" * 129})
+            assert not server._peers
+    finally:
+        server.close()
