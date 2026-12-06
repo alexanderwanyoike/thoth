@@ -3,6 +3,7 @@ from thoth.conversations.domain import (
     AskingChange,
     Change,
     Conversation,
+    FormResolved,
     Opened,
 )
 
@@ -22,7 +23,14 @@ class LiveConversations:
 
     def apply(self, change: Change) -> None:
         conversation = self.get(change.session)
-        if conversation is not None and not isinstance(change, AnswerRecorded):
+        if conversation is None or isinstance(change, AnswerRecorded):
+            return
+        if isinstance(change, FormResolved):
+            if change.why is None:
+                conversation.form_answered()
+            else:
+                conversation.form_refused(change.form, change.why)
+        else:
             conversation.apply(change)
 
     def opened(self, change: AskingChange) -> None:

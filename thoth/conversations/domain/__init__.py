@@ -4,6 +4,7 @@ from thoth.conversations.domain.answer_recorded import AnswerRecorded
 from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.change import Change
 from thoth.conversations.domain.conversation import Conversation
+from thoth.conversations.domain.form_resolved import FormResolved
 from thoth.conversations.domain.history_read import HistoryRead
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
@@ -23,6 +24,7 @@ __all__ = [
     "AskingChange",
     "Change",
     "Conversation",
+    "FormResolved",
     "HistoryRead",
     "MoveNotAllowed",
     "NotSent",

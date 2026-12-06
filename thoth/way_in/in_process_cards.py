@@ -1,6 +1,7 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
-from thoth.conversations import Change
+from thoth.conversations import Change, FormResolved
+from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import AdminRequests, Answer, AnswerApproval, AnswerForm, Asking
 
 
@@ -23,3 +24,10 @@ class InProcessCards:
         decision = self._approval.answer(asking, answer, reply)
         if decision is not None:
             self._report(decision)
+
+    def answer_form(
+        self, form: FormAsked, answers: Mapping[str, FormAnswer]
+    ) -> str | None:
+        why = self._form.answer(form, answers)
+        self._report(FormResolved(form, why))
+        return why
