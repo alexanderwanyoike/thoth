@@ -2,6 +2,8 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
+import pytest
+
 from tests.gtk.test_socket_transport import pump_until
 from tests.test_wire_values import (
     ENTRY,
@@ -32,9 +34,11 @@ from thoth.skill_rules import SkillInfo
 from thoth.status import Status
 from thoth.ui.main_loop import on_main_loop
 from thoth.way_in.engine_state import EngineState
+from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
+from thoth.way_in.wire_value import arguments
 
 SIGN_IN = SignIn("provider", "attempt", "https://example.test", "", True)
 PROPOSAL = Proposal("review", "Review", "body")
@@ -133,10 +137,13 @@ def fake_service():
     areas["accounts"].media = areas.pop("media")
     talk = Conversation(session="ses_1", folder=HOME)
     talk.asked("hello")
+    engine_reports = []
     service = SimpleNamespace(
         **areas,
         engine=SimpleNamespace(
-            state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+            state=lambda: EngineState(True, "", 7),
+            subscribe=lambda *jobs: engine_reports.extend(jobs),
+            subscribers=engine_reports,
         ),
         subscribe_changes=lambda *_: None,
         subscribe_asking=lambda *_: None,
@@ -152,6 +159,15 @@ def fake_service():
     )
     service.screen.live = lambda: {"ses_1": talk}
     return service, calls
+
+
+def assert_request_errors(call, client):
+    with pytest.raises(RemoteError) as unknown:
+        call(client._rpc.call, "not a method", arguments())
+    assert unknown.value.code == -32601
+    with pytest.raises(RemoteError) as invalid:
+        call(client._rpc.call, "accounts.connect_key", arguments(123, "test-key"))
+    assert invalid.value.code == -32602
 
 
 def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
@@ -171,6 +187,7 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
                 return result.result()
 
             call(client.engine.start)
+            assert pump_until(lambda: client.engine.state().connected)
             for area, method, args, expected in CASES:
                 group = (
                     client.accounts.media if area == "media" else getattr(client, area)
@@ -185,6 +202,8 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
                 assert actual == expected, (area, method)
                 assert calls[-1] == (area, method, args)
             assert call(client.load_history).pasts == [PAST]
+            raw = call(client._rpc.call, "history.load_history", arguments())
+            assert raw["items"][0]["status"] == Status.WORKING.value
             assert call(client.history_statuses) == {"ses_1": Status.WORKING}
             talk = call(client.open_past, "ses_1")
             assert call(client.screen.live)["ses_1"] is talk
@@ -201,6 +220,12 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
             )
             assert pump_until(lambda: bool(changed))
             assert changed == [ProgramChange("timer", ProgramState(busy="build"))]
+            engine_changes = []
+            client.engine.subscribe(engine_changes.append)
+            service.engine.subscribers[0](EngineState(False, "lost", None))
+            assert pump_until(lambda: bool(engine_changes))
+            assert client.engine.state() == EngineState(False, "lost", None)
+            assert_request_errors(call, client)
     finally:
         client.close()
         server.close()
