@@ -22,7 +22,7 @@ class ConversationNotices:
         self._screens = screens
         self._unread = unread
         self._notices = notices
-        self._announced: set[str] = set()
+        self._announced: dict[str, bool] = {}
         self._dispatch = dispatch
 
     def show(self, screen: str, session: str | None, *, visible: bool) -> bool:
@@ -52,12 +52,12 @@ class ConversationNotices:
         self._dispatch(lambda: self._read(session))
 
     def _read(self, session: str) -> None:
-        announced = session in self._announced or session in self._unread.sessions()
+        announced = self._announced.get(session, True)
         self._unread.read(session)
         if announced:
-            self._announced.discard(session)
+            self._announced[session] = False
             self._notices.withdraw(session)
 
     def _send(self, session: str, notice: Notice) -> None:
-        self._announced.add(session)
+        self._announced[session] = True
         self._notices.send(session, notice)
