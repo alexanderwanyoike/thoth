@@ -171,8 +171,8 @@ to look again.
   unit runs `/usr/bin/thoth-service` with restart on failure. The Cinnamon
   autostart starts the unit with systemctl before starting the Screen. The
   unit stops only Thoth, not the independent Engine. On an upgrade, the
-  service restarts when its work ends; an idle Screen replaces its own
-  interpreter. The public D-Bus name is unchanged. The Cinnamon placement
+  service restarts when its work ends; a Screen waits for its own pending
+  calls and then replaces its interpreter without waiting for service work. The public D-Bus name is unchanged. The Cinnamon placement
   extension recognises both the previous application ID and the private
   Screen ID.
 - The Way in accepts connections through `box.sock` under
