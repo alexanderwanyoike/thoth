@@ -1,8 +1,15 @@
 from collections.abc import Callable, Mapping
 
-from thoth.conversations import Change, FormResolved
+from thoth.conversations import AdminClosed, Change, FormResolved
 from thoth.engine import FormAnswer, FormAsked
-from thoth.permissions import AdminRequests, Answer, AnswerApproval, AnswerForm, Asking
+from thoth.permissions import (
+    AdminOutcome,
+    AdminRequests,
+    Answer,
+    AnswerApproval,
+    AnswerForm,
+    Asking,
+)
 
 
 class InProcessCards:
@@ -31,3 +38,8 @@ class InProcessCards:
         why = self._form.answer(form, answers)
         self._report(FormResolved(form, why))
         return why
+
+    def answer_admin(self, session: str, password: str | None) -> None:
+        outcome = self._admin.answer(session, password)
+        if outcome is not AdminOutcome.MISSING:
+            self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))

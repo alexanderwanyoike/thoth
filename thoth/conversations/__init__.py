@@ -30,6 +30,7 @@ from thoth.conversations.application import (
     credit_shell_commits,
 )
 from thoth.conversations.domain import (
+    AdminClosed,
     AnswerRecorded,
     AskingChange,
     Change,
@@ -64,6 +65,7 @@ from thoth.conversations.ports import (
 )
 
 __all__ = [
+    "AdminClosed",
     "AnswerRecorded",
     "AnswerRecords",
     "AnswerWork",

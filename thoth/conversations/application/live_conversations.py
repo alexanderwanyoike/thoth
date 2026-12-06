@@ -1,4 +1,5 @@
 from thoth.conversations.domain import (
+    AdminClosed,
     AnswerRecorded,
     AskingChange,
     Change,
@@ -25,7 +26,12 @@ class LiveConversations:
         conversation = self.get(change.session)
         if conversation is None or isinstance(change, AnswerRecorded):
             return
-        if isinstance(change, FormResolved):
+        if isinstance(change, AdminClosed):
+            if change.expired:
+                conversation.password_expired()
+            else:
+                conversation.password_answered()
+        elif isinstance(change, FormResolved):
             if change.why is None:
                 conversation.form_answered()
             else:

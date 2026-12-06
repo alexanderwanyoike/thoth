@@ -1,5 +1,6 @@
 """The conversations module's data."""
 
+from thoth.conversations.domain.admin_closed import AdminClosed
 from thoth.conversations.domain.answer_recorded import AnswerRecorded
 from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.change import Change
@@ -20,6 +21,7 @@ from thoth.conversations.domain.waiting import Waiting
 AskingChange = Opened | Sent | NotSent | Queued
 
 __all__ = [
+    "AdminClosed",
     "AnswerRecorded",
     "AskingChange",
     "Change",
