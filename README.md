@@ -89,7 +89,8 @@ python -m thoth.bootstrap.terminal form SESSION FORM '{"name":"Timer"}'
 ```
 
 The client prints JSON. Watch prints the snapshot and subsequent changes;
-press Ctrl+C to leave. Use `--socket PATH` to select a different local socket.
+press Ctrl+C to leave. If the service disconnects, run Watch again to get
+a fresh snapshot. Use `--socket PATH` to select a different local socket.
 Only the box Screen can answer an admin password card. The remote socket
 reports "Approve on the box" and the minutes left.
 
