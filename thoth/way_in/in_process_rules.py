@@ -11,3 +11,6 @@ class InProcessRules:
 
     def rules(self) -> list[SavedRule]:
         return self._jobs.rules(self._saved())
+
+    def remove(self, rule: SavedRule) -> None:
+        self._jobs.remove(self._saved(), rule)
