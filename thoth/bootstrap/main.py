@@ -5,6 +5,7 @@ import sys
 from osiris.platform import FileSystem, Identity, RealFileSystem, SystemIdentity
 from osiris.themes.terminal import palette
 
+from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.upgrade_watch import watched_upgrades as watched_upgrades
 from thoth.ui.app import Application
@@ -12,7 +13,6 @@ from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
-from thoth.ui.window_notices import WindowNotices
 
 
 def osiris_look_parts() -> LookParts:
@@ -36,7 +36,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     runtime = build_runtime(
         files,
         identity,
-        WindowNotices(
+        DesktopNotices(
             lambda session, notification: application.send_notification(
                 session, notification
             ),

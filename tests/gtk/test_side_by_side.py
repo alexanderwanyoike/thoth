@@ -14,6 +14,7 @@ from osiris.programs.programs import Programs
 
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
+from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     AnswerRecords,
@@ -83,7 +84,6 @@ from thoth.ui.placement import Placement
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
-from thoth.ui.window_notices import WindowNotices
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
@@ -247,7 +247,7 @@ def app() -> tuple[App, FakeEngine]:
         live,
         screens,
         stand_in.unread,
-        WindowNotices(stand_in.send_notification, stand_in.withdraw_notification),
+        DesktopNotices(stand_in.send_notification, stand_in.withdraw_notification),
     )
     screen_client = setup_screen(stand_in)
     stand_in.reports = MainLoopReports()
