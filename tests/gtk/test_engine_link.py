@@ -137,7 +137,6 @@ def given(**fakes: object) -> Given:
         runner=FakeRunner(),
         models=Models(default=None, fallback=None),
         live=live,
-        screens=screens,
         notices=notices,
         unread=unread,
         auto_mode_setting=setting,

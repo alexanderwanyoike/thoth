@@ -88,13 +88,8 @@ class Application(Adw.Application):
         self.connection = connection
         self.drawer: Drawer | None = None
         self.live = given.live
-        self.screen = ConversationScreen(
-            self.live,
-            lambda session, visible: given.screens.show(
-                "window", session, visible=visible
-            ),
-        )
         self.notices = given.notices
+        self.screen = ConversationScreen(self.live, self._show_presence)
         self.harness: Harness = given.harness
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
@@ -224,7 +219,9 @@ class Application(Adw.Application):
 
     def summon(self) -> None:
         self.placement.summon()
-        if self.notices.read_if_unread(self.session):
+
+    def _show_presence(self, session: str | None, visible: bool) -> None:
+        if self.notices.show("window", session, visible=visible):
             self.load_history()
 
     def close_drawer(self) -> None:

@@ -210,7 +210,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
         runner=runner,
         models=models,
         live=live,
-        screens=screens,
         notices=notices,
         unread=unread,
         auto_mode_setting=auto_mode,

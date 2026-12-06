@@ -17,7 +17,6 @@ from thoth.conversations import (
     ConversationNotices,
     HistoryJobs,
     LiveConversations,
-    ScreenPresence,
     Unread,
 )
 from thoth.harness import Harness
@@ -49,7 +48,6 @@ class Given:
     #: The Default and Fallback models as saved when Thoth started.
     models: Models
     live: LiveConversations
-    screens: ScreenPresence
     notices: ConversationNotices
     unread: Unread
     #: Whether the person has turned Auto mode on.

@@ -149,7 +149,7 @@ def app() -> tuple[App, FakeEngine]:
         live=live,
         screen=ConversationScreen(
             live,
-            lambda session, visible: screens.show("window", session, visible=visible),
+            lambda session, visible: stand_in.notices.show("window", session, visible=visible),
         ),
         drawer=FakeDrawer(),
         background=now,
