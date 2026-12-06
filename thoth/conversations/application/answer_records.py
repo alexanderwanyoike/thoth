@@ -6,7 +6,7 @@ from osiris.platform import HttpError
 from thoth.changes import ProgramHistory, credit_shell_commits
 from thoth.conversations.domain import Conversation
 from thoth.conversations.ports import AnswerFolders, AnswerLog
-from thoth.history import project_program
+from thoth.history import CODE_DIR, project_program
 
 
 class AnswerRecords:
@@ -33,3 +33,15 @@ class AnswerRecords:
             folder = None
         project = project_program(folder, self._home) if folder is not None else None
         credit_shell_commits(self._log, self._history(), session, project)
+
+    def read(self, session: str, conversation: Conversation) -> Path | None:
+        asked = self._log.changes_by_question(session)
+        changes = asked[-1] if asked else []
+        conversation.changed(changes)
+        proposed = self._log.proposals_by_question(session)
+        conversation.proposed(proposed[-1] if proposed else [])
+        program = next((c.program for c in changes if c.program), None)
+        return self._home / CODE_DIR / program if program is not None else None
+
+    def move(self, session: str, folder: Path) -> None:
+        self._folders.worked_on(session, folder)

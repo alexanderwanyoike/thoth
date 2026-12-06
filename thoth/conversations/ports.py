@@ -11,6 +11,7 @@ from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change
 from thoth.engine import Event, Past, PastTurn
 from thoth.picker import Reference
+from thoth.proposals import Proposal
 
 
 class Contexts(Protocol):
@@ -103,6 +104,8 @@ class Logs(Protocol):
 
 class AnswerLog(CreditLog, Protocol):
     def ran_by_question(self, session: str) -> list[list[str]]: ...
+
+    def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
 
 
 class AnswerFolders(Protocol):
