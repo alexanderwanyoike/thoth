@@ -10,6 +10,7 @@ from thoth.way_in.wire_value import decode_arguments, encode_value
 class Route:
     work: Callable[..., object]
     types: tuple[object, ...] = ()
+    encode: Callable[[object], object] = encode_value
 
     def invoke(self, params: Message) -> object:
         args = decode_arguments(params)
@@ -18,4 +19,4 @@ class Route:
         ):
             return RpcFailure(-32602, "Invalid params")
         result = self.work(*args)
-        return result if isinstance(result, RpcFailure) else encode_value(result)
+        return result if isinstance(result, RpcFailure) else self.encode(result)

@@ -1,8 +1,11 @@
 from pathlib import Path
+from typing import cast
 
+from thoth.conversations import HistoryRead
 from thoth.permissions import Answer
 from thoth.picker import Reference
 from thoth.way_in.client import Client
+from thoth.way_in.history_read import encode_history_read
 from thoth.way_in.route import Route
 from thoth.way_in.service_cards import ServiceCards
 from thoth.way_in.service_questions import ServiceQuestions
@@ -24,7 +27,12 @@ def core_routes(
         "conversation.take_back": Route(client.take_back, (str, str)),
         "conversation.stop": Route(client.stop, (str | None,)),
         "conversation.go_back": Route(client.go_back, (str, str, int)),
-        "history.load_history": Route(client.load_history),
+        "history.load_history": Route(
+            client.load_history,
+            encode=lambda read: encode_history_read(
+                cast(HistoryRead, read), client.history_statuses()
+            ),
+        ),
         "history.statuses": Route(client.history_statuses),
         "history.conversation": Route(client.conversation, (str,)),
         "history.open_past": Route(client.open_past, (str,)),

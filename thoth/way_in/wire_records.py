@@ -1,8 +1,8 @@
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInPage, SignInState
 from thoth.connectors import Connector, State
 from thoth.context import ContextUse
-from thoth.conversations import HistoryRead, PanelRead, WorkspaceLocation
-from thoth.engine import FileChange, ModelRef, Past, PastTurn
+from thoth.conversations import PanelRead, WorkspaceLocation
+from thoth.engine import FileChange, ModelRef, PastTurn
 from thoth.permissions import Answer
 from thoth.picker import Entry, Reference
 from thoth.programs import (
@@ -32,12 +32,10 @@ RECORDS: dict[str, type[object]] = {
     "connector": Connector,
     "connector_state": State,
     "context_use": ContextUse,
-    "history_read": HistoryRead,
     "panel_read": PanelRead,
     "workspace_location": WorkspaceLocation,
     "file_change": FileChange,
     "model_ref": ModelRef,
-    "past": Past,
     "past_turn": PastTurn,
     "entry": Entry,
     "reference": Reference,
