@@ -77,6 +77,7 @@ def test_a_version_mismatch_reports_restart_and_tries_again(tmp_path, monkeypatc
     service, _ = fake_service()
     server = serve(path, service)
     client = SocketClient(path, on_main_loop, reconnect=True)
+    current = rpc_client.VERSION
     monkeypatch.setattr(rpc_client, "VERSION", 999)
     listener = Thread(target=client.engine.start, daemon=True)
     listener.start()
@@ -85,7 +86,7 @@ def test_a_version_mismatch_reports_restart_and_tries_again(tmp_path, monkeypatc
             lambda: client.engine.state().problem == "Osiris is restarting"
         )
         assert not client.engine.state().service_reached
-        monkeypatch.setattr(rpc_client, "VERSION", 1)
+        monkeypatch.setattr(rpc_client, "VERSION", current)
         assert pump_until(lambda: client.engine.state().connected)
     finally:
         client.close()

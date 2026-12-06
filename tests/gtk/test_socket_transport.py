@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from gi.repository import GLib
 
-from thoth.way_in.rpc_message import RpcFailure
+from thoth.way_in.rpc_message import VERSION, RpcFailure
 from thoth.way_in.socket_server import SocketServer
 
 
@@ -72,10 +72,10 @@ def test_authenticated_hello_calls_and_notifications_on_the_glib_loop(tmp_path) 
             response = call(peer, "List", {})
             assert response["error"]["code"] == -32002
             assert methods == []
-            assert call(peer, "Hello", {"version": 1, "on_box": True}) == {
+            assert call(peer, "Hello", {"version": VERSION, "on_box": True}) == {
                 "jsonrpc": "2.0",
                 "id": 1,
-                "result": {"type": "hello", "version": 1, "on_box": True},
+                "result": {"type": "hello", "version": VERSION, "on_box": True},
             }
             assert call(peer, "List", {}, 2) == {
                 "jsonrpc": "2.0",
@@ -136,10 +136,14 @@ def test_a_request_can_arrive_in_more_than_one_read(tmp_path) -> None:
                     and next(iter(server._peers))._input == b'{"jsonrpc":"2.0","id":1,'
                 )
             )
-            peer.sendall(b'"method":"Hello","params":{"version":1}}\n')
+            peer.sendall(
+                (
+                    '"method":"Hello","params":{"version":' + str(VERSION) + "}}\n"
+                ).encode()
+            )
             assert receive(peer)["result"] == {
                 "type": "hello",
-                "version": 1,
+                "version": VERSION,
                 "on_box": True,
             }
     finally:
@@ -181,7 +185,7 @@ def test_peer_closing_releases_the_server_connection(tmp_path) -> None:
     server = SocketServer(path, os.getuid(), lambda *_: None)
     try:
         with connect(path) as peer:
-            call(peer, "Hello", {"version": 1})
+            call(peer, "Hello", {"version": VERSION})
             assert len(server._peers) == 1
         assert pump_until(lambda: not server._peers)
     finally:
@@ -195,7 +199,7 @@ def test_the_server_closes_a_peer_when_its_output_buffer_is_full(
     server = SocketServer(path, os.getuid(), lambda *_: None)
     try:
         with connect(path) as peer:
-            call(peer, "Hello", {"version": 1})
+            call(peer, "Hello", {"version": VERSION})
             monkeypatch.setattr("thoth.way_in.socket_peer.MAX_OUTPUT", 128)
             server.notify("Changed", {"text": "a" * 129})
             assert not server._peers
@@ -208,11 +212,14 @@ def test_a_reply_that_cannot_be_serialized_closes_only_its_peer(tmp_path) -> Non
     server = SocketServer(path, os.getuid(), lambda *_: object())
     try:
         with connect(path) as peer:
-            call(peer, "Hello", {"version": 1})
+            call(peer, "Hello", {"version": VERSION})
             peer.sendall(b'{"jsonrpc":"2.0","id":2,"method":"List"}\n')
             assert pump_until(lambda: not server._peers)
         with connect(path) as other:
-            assert call(other, "Hello", {"version": 1})["result"]["version"] == 1
+            assert (
+                call(other, "Hello", {"version": VERSION})["result"]["version"]
+                == VERSION
+            )
     finally:
         server.close()
 
@@ -264,11 +271,14 @@ def test_a_slow_call_does_not_block_another_socket_hello(tmp_path) -> None:
     server = SocketServer(path, os.getuid(), slow)
     try:
         with connect(path) as first:
-            call(first, "Hello", {"version": 1})
+            call(first, "Hello", {"version": VERSION})
             first.sendall(b'{"jsonrpc":"2.0","id":2,"method":"Slow"}\n')
             assert pump_until(entered.is_set)
             with connect(path) as second:
-                assert call(second, "Hello", {"version": 1})["result"]["version"] == 1
+                assert (
+                    call(second, "Hello", {"version": VERSION})["result"]["version"]
+                    == VERSION
+                )
                 assert not completed.is_set()
             release.set()
             assert receive(first)["result"] is None
@@ -291,7 +301,7 @@ def test_pending_work_survives_disconnection(tmp_path):
     server = SocketServer(path, os.getuid(), dispatch)
     try:
         with connect(path) as peer:
-            call(peer, "Hello", {"version": 1})
+            call(peer, "Hello", {"version": VERSION})
             peer.sendall(b'{"jsonrpc":"2.0","id":2,"method":"Work","params":{}}\n')
             assert pump_until(started.is_set)
             assert server.pending()

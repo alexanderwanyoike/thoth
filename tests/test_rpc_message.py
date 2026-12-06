@@ -1,6 +1,6 @@
 import pytest
 
-from thoth.way_in.rpc_message import Request, RpcFailure, request_from
+from thoth.way_in.rpc_message import VERSION, Request, RpcFailure, line_of, request_from
 from thoth.way_in.rpc_session import RpcSession
 
 
@@ -44,7 +44,16 @@ def test_dispatch_failure_produces_an_error_without_echoing_details(failure, cod
         raise failure
 
     session = RpcSession(dispatch)
-    session.receive(b'{"jsonrpc":"2.0","id":1,"method":"Hello","params":{"version":1}}')
+    session.receive(
+        line_of(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "Hello",
+                "params": {"version": VERSION},
+            }
+        )
+    )
     response = session.receive(b'{"jsonrpc":"2.0","id":2,"method":"read"}')
     assert response["id"] == 2
     assert response["error"]["code"] == code
