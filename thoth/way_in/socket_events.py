@@ -53,8 +53,8 @@ class SocketEvents:
 
     def _changed(self, params: Message) -> None:
         change, _sequence = decode_change(cast(ChangeForm, params["change"]))
-        if params["snapshot"] is None or self._snapshot(params) is not None:
-            self._publish(change)
+        self._snapshot(params)
+        self._publish(change)
 
     def _snapshot(self, params: Message) -> str | None:
         if params["snapshot"] is None:
