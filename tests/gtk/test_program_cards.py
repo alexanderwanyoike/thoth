@@ -135,3 +135,33 @@ def test_a_long_name_no_longer_in_code_fits_the_narrow_drawer() -> None:
         "countdownforfocussessionswithbreaksbetweenlongstretchesofworkandrest"
     )
     assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH
+
+
+@pytest.mark.parametrize("problem", [None, "not found"])
+def test_try_launches_in_the_window_and_reports_its_result(problem: str | None) -> None:
+    from pathlib import Path
+
+    from thoth.programs import LaunchFailed, PreparedProgram
+
+    folder = Path("/tmp/timer")
+    plan = PreparedProgram(("./timer",), folder)
+    launched, results = [], []
+
+    def launch(argv, directory) -> None:
+        launched.append((argv, directory))
+        if problem is not None:
+            raise LaunchFailed(problem)
+
+    client = SimpleNamespace(
+        try_program=lambda _: plan,
+        launched=lambda name, why: results.append((name, why)),
+    )
+    cards = ProgramCards(
+        client,
+        host=SimpleNamespace(launcher=SimpleNamespace(launch=launch)),
+        background=lambda work, done: done(work()),
+        ask=lambda _: None,
+    )
+    cards.try_program("timer")
+    assert launched == [(["./timer"], folder)]
+    assert results == [("timer", problem)]
