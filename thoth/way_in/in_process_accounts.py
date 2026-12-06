@@ -29,3 +29,6 @@ class InProcessAccounts:
 
     def connect_key(self, provider: str, key: str) -> None:
         self._current().connect_key(provider, key)
+
+    def start_sign_in(self, provider: str, method: str) -> SignIn:
+        return self._current().start_sign_in(provider, method)
