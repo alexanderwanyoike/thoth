@@ -10,6 +10,7 @@ from thoth.way_in.approval import (
 )
 from thoth.way_in.asking_client import AskingClient as AskingClient
 from thoth.way_in.back_client import BackClient as BackClient
+from thoth.way_in.cards_client import CardsClient as CardsClient
 from thoth.way_in.change import (
     ChangeForm as ChangeForm,
     decode_change as decode_change,
@@ -32,6 +33,7 @@ from thoth.way_in.history import (
     encode_history as encode_history,
 )
 from thoth.way_in.history_client import HistoryClient as HistoryClient
+from thoth.way_in.local_admin import LocalAdmin as LocalAdmin
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
     encode_remote_admin as encode_remote_admin,

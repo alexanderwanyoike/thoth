@@ -108,8 +108,10 @@ class Application(Adw.Application):
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
-        self.admin_cards = AdminCards(given.admin_requests, given.admin_call_of, self)
-        self.permission_cards = PermissionCards(given.permission_jobs, self)
+        self.admin_cards = AdminCards(
+            given.local_admin, given.admin_call_of, self, self.client.cards
+        )
+        self.permission_cards = PermissionCards(self.client.cards, self)
         self.program_cards = ProgramCards(
             given.program_jobs,
             programs=lambda: self.programs(),
@@ -134,7 +136,7 @@ class Application(Adw.Application):
         self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self)
         self.client.subscribe_changes(
-            *self.reactions.subscribers(), self.admin_cards.ended
+            *self.reactions.subscribers(), self.admin_cards.changed
         )
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings

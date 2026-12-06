@@ -31,6 +31,7 @@ from thoth.conversations import (
     LoggedEngine,
     OpenPast,
     Queue,
+    RestoreWaiting,
     ScreenPresence,
     Stop,
     TakeBack,
@@ -78,7 +79,9 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.window_notices import WindowNotices
+from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
 
 from .conftest import now
@@ -280,13 +283,29 @@ def app() -> tuple[App, FakeEngine]:
             lambda session: stand_in.harness.known_folder(session),
         ),
     )
-    stand_in.admin_cards = AdminCards(
-        AdminRequests(
-            FakeProcesses({}),
-            SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
-            log,
-            uid=1000,
+    admin_requests = AdminRequests(
+        FakeProcesses({}),
+        SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
+        log,
+        uid=1000,
+    )
+    stand_in.permission_jobs = PermissionJobs(
+        approval=AnswerApproval(harness_then, log),
+        form=AnswerForm(harness_then),
+        saved_rules=SavedRuleJobs(log),
+    )
+    cards = InProcessCards(
+        stand_in.permission_jobs.approval,
+        stand_in.permission_jobs.form,
+        admin_requests,
+        RestoreWaiting(
+            lambda: stand_in.requests, lambda event: stand_in.hearing.heard(event)
         ),
+        stand_in.reports.deliver,
+    )
+    stand_in.reports.subscribe(cards.ended)
+    stand_in.admin_cards = AdminCards(
+        AdminIngress(admin_requests, stand_in.reports.deliver),
         lambda _invocation: None,
         SimpleNamespace(
             engine_pid=None,
@@ -294,13 +313,9 @@ def app() -> tuple[App, FakeEngine]:
             bring_up=lambda _session: None,
             refresh=lambda: stand_in.drawer.refresh(),
         ),
+        cards,
     )
-    stand_in.permission_jobs = PermissionJobs(
-        approval=AnswerApproval(harness_then, log),
-        form=AnswerForm(harness_then),
-        saved_rules=SavedRuleJobs(log),
-    )
-    stand_in.permission_cards = PermissionCards(stand_in.permission_jobs, stand_in)
+    stand_in.permission_cards = PermissionCards(cards, stand_in)
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
         setting,
@@ -333,6 +348,7 @@ def app() -> tuple[App, FakeEngine]:
             stand_in.going_back,
             stand_in.reports,
             asking_reports,
+            cards,
         )
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
@@ -348,7 +364,7 @@ def app() -> tuple[App, FakeEngine]:
     asking_reports.subscribe(stand_in.live.opened)
     stand_in.client.subscribe_asking(stand_in._asking_changed)
     stand_in.client.subscribe_changes(
-        *stand_in.reactions.subscribers(), stand_in.admin_cards.ended
+        *stand_in.reactions.subscribers(), stand_in.admin_cards.changed
     )
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(

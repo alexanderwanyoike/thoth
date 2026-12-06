@@ -25,11 +25,10 @@ HELD = Step(
 def cards() -> tuple[PermissionCards, SimpleNamespace]:
     """The cards over an approval job that records each answer; work runs at
     once, as if the main loop had it back."""
-    seen = SimpleNamespace(answered=[], delivered=[], reloaded=0)
+    seen = SimpleNamespace(answered=[], reloaded=0)
 
-    def answer(asking: Asking, given: Answer, reply: str) -> str:
+    def answer(asking: Asking, given: Answer, reply: str) -> None:
         seen.answered.append((asking, given, reply))
-        return "decision"
 
     def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
         done(work())
@@ -37,15 +36,14 @@ def cards() -> tuple[PermissionCards, SimpleNamespace]:
     def reload() -> None:
         seen.reloaded += 1
 
-    jobs = SimpleNamespace(approval=SimpleNamespace(answer=answer))
+    client = SimpleNamespace(answer_approval=answer)
     host = SimpleNamespace(
         background=at_once,
-        reports=SimpleNamespace(deliver=seen.delivered.append),
         load_history=reload,
         conversation_of=lambda _session: None,
         refresh=lambda: None,
     )
-    return PermissionCards(jobs, host), seen
+    return PermissionCards(client, host), seen
 
 
 def held() -> Turn:
@@ -63,7 +61,7 @@ def test_answering_the_card_reaches_the_engine_and_the_decision_comes_back() -> 
     card = permission_cards.approval_card(held())
     button(card, "Allow once").emit("clicked")
     assert seen.answered == [(ASKING, Answer.ONCE, "")]
-    assert (seen.delivered, seen.reloaded) == (["decision"], 1)
+    assert seen.reloaded == 1
 
 
 def test_an_answered_card_is_made_again_when_the_action_is_held_again() -> None:

@@ -41,6 +41,7 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
+    RestoreWaiting,
     ScreenPresence,
     Stop,
     TakeBack,
@@ -83,7 +84,9 @@ from thoth.ui.look_parts import LookParts
 from thoth.ui.main_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
+from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
 
 RECONNECT_SECONDS = 3
@@ -208,6 +211,23 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     reports.subscribe(notices.changed)
     processes = ProcFs()
+    admin_requests = AdminRequests(processes, the_harness, log, uid=identity.uid)
+    permission_jobs = PermissionJobs(
+        AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
+    )
+    hearing = Hearing(the_harness, reports)
+
+    def card_report(change: Change) -> None:
+        on_main_loop(lambda: reports.deliver(change))
+
+    cards = InProcessCards(
+        permission_jobs.approval,
+        permission_jobs.form,
+        admin_requests,
+        RestoreWaiting(lambda: application.requests, hearing.heard),
+        card_report,
+    )
+    reports.subscribe(cards.ended)
     given = Given(
         files=files,
         home=home,
@@ -218,13 +238,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
-        admin_requests=AdminRequests(processes, the_harness, log, uid=identity.uid),
+        local_admin=AdminIngress(admin_requests, card_report),
         admin_call_of=DBusAdminCall,
-        permission_jobs=PermissionJobs(
-            approval=AnswerApproval(the_harness, log),
-            form=AnswerForm(the_harness),
-            saved_rules=SavedRuleJobs(log),
-        ),
+        permission_jobs=permission_jobs,
         upgrades=watched_upgrades(files),
         log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
@@ -232,7 +248,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         harness=the_harness,
         not_connected=not_connected,
         reports=reports,
-        hearing=Hearing(the_harness, reports),
+        hearing=hearing,
         skill_jobs=SkillJobs(
             engine_config, FileSkillShelf(files, home), LogDecisions(log), home
         ),
@@ -270,6 +286,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
                 GoBack(the_harness, log),
                 reports,
                 asking_reports,
+                cards,
             )
         ),
     )

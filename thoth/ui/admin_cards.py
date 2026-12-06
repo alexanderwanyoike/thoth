@@ -8,19 +8,16 @@ from typing import Protocol
 
 from gi.repository import Gio, GLib, Gtk
 
-from thoth.conversations import Change, Conversation
-from thoth.engine import Failed, Finished, Stopped
+from thoth.conversations import AdminClosed, AdminOpened, Change, Conversation
 from thoth.permissions import (
     REFUSED,
     AdminCall,
-    AdminOutcome,
     AdminRequest,
-    AdminRequests,
-    Show,
 )
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view, expiry_text
 from thoth.ui.admin_shown import AdminShown
+from thoth.way_in import CardsClient, LocalAdmin
 
 
 class AdminHost(Protocol):
@@ -43,13 +40,15 @@ class AdminCards:
 
     def __init__(
         self,
-        requests: AdminRequests,
+        ingress: LocalAdmin,
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
         host: AdminHost,
+        client: CardsClient,
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._requests = requests
+        self._ingress = ingress
+        self._client = client
         self._call_of = call_of
         self._host = host
         self._clock = clock
@@ -93,21 +92,22 @@ class AdminCards:
         )
 
     def asked(self, caller: int, command: list[str], call: AdminCall) -> None:
-        shown = self._requests.ask(
+        self._ingress.ask(
             caller,
             command,
             call,
             engine=self._host.engine_pid,
             known=lambda session: self._host.conversation_of(session) is not None,
         )
-        conversation = (
-            None if shown is None else self._host.conversation_of(shown.session)
-        )
-        if shown is not None and conversation is not None:
-            self._show(shown, conversation)
 
-    def _show(self, shown: Show, conversation: Conversation) -> None:
-        session, request = shown.session, shown.request
+    def changed(self, change: Change) -> None:
+        if isinstance(change, AdminOpened):
+            self._show(change)
+        elif isinstance(change, AdminClosed):
+            self._close(change.session)
+
+    def _show(self, opened: AdminOpened) -> None:
+        session, request = opened.session, opened.request
         card = AdminCard(
             admin_view(request, clock=self._clock),
             on_allow=lambda password: self.answer(session, password),
@@ -127,7 +127,6 @@ class AdminCards:
 
         lapse = GLib.timeout_add_seconds(1, tick)
         self.shown[session] = AdminShown(request, card, lapse)
-        conversation.needs_password(request)
         self._host.bring_up(session)
         self._host.refresh()
         card.entry.grab_focus()
@@ -140,29 +139,14 @@ class AdminCards:
                 return shown.card
         return Gtk.Box()
 
-    def ended(self, change: Change) -> None:
-        if isinstance(change, Finished | Stopped | Failed):
-            self.answer(change.session, None)
-
     def answer(self, session: str, password: str | None) -> None:
-        outcome = self._requests.answer(session, password)
-        if outcome is not AdminOutcome.MISSING:
-            self._close(session, expired=outcome is AdminOutcome.EXPIRED)
+        self._client.answer_admin(session, password)
 
     def _expire(self, session: str) -> bool:
-        if not self._requests.expire(session):
-            return False
-        self._close(session, expired=True)
-        return True
+        return self._client.expire_admin(session)
 
-    def _close(self, session: str, *, expired: bool) -> None:
+    def _close(self, session: str) -> None:
         shown = self.shown.pop(session, None)
         if shown is not None:
             GLib.source_remove(shown.lapse)
-        conversation = self._host.conversation_of(session)
-        if conversation is not None:
-            if expired:
-                conversation.password_expired()
-            else:
-                conversation.password_answered()
         self._host.refresh()

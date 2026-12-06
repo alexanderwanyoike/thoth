@@ -9,12 +9,10 @@ from thoth.conversations import (
     Conversation,
     HistoryRead,
 )
-from thoth.permissions import Requests
 from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
-from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
-from thoth.way_in import HistoryClient
+from thoth.way_in import Client
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -30,8 +28,6 @@ class HistoryHost(Protocol):
     def window(self) -> Drawer: ...
 
     home: Path
-    requests: Requests
-    hearing: Hears
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
@@ -52,7 +48,7 @@ class HistoryHost(Protocol):
 
 
 class ConversationHistory:
-    def __init__(self, host: HistoryHost, client: HistoryClient) -> None:
+    def __init__(self, host: HistoryHost, client: Client) -> None:
         self._host = host
         self._client = client
 
@@ -127,10 +123,6 @@ class ConversationHistory:
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits
         on, which a restart of the drawer lost while the Engine kept them."""
-        requests, hearing = self._host.requests, self._host.hearing
-
-        def heard() -> None:
-            for event in requests.waiting(session):
-                hearing.heard(event)
-
-        self._host.background(heard, lambda _result: None)
+        self._host.background(
+            lambda: self._client.cards.restore_waiting(session), lambda _: None
+        )

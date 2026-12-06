@@ -36,7 +36,8 @@ class LiveConversations:
                 conversation.password_answered()
         elif isinstance(change, FormResolved):
             if change.why is None:
-                conversation.form_answered()
+                if conversation.turns and conversation.turns[-1].form == change.form:
+                    conversation.form_answered()
             else:
                 conversation.form_refused(change.form, change.why)
         else:

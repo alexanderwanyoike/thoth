@@ -51,6 +51,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
             SimpleNamespace(),
             changes,
             asking,
+            SimpleNamespace(),
         )
     )
     client.subscribe_asking(received.append)
@@ -110,6 +111,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
             ),
             Reports(),
             Reports(),
+            SimpleNamespace(),
         )
     )
 

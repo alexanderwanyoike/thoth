@@ -20,6 +20,7 @@ class InProcessClient:
         self._back = parts.back
         self._changes = parts.changes
         self._asking_reports = parts.asking_reports
+        self.cards = parts.cards
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]

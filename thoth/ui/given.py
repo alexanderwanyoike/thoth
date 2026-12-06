@@ -20,7 +20,6 @@ from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import (
     AdminCall,
-    AdminRequests,
     AutoModeSetting,
     PermissionJobs,
     TurnAutoMode,
@@ -35,7 +34,7 @@ from thoth.ui.program_work import ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
-from thoth.way_in import Client
+from thoth.way_in import Client, LocalAdmin
 
 
 @dataclass(frozen=True)
@@ -54,8 +53,8 @@ class Given:
     turn_auto_mode: TurnAutoMode
     #: Answers approval and form cards, and reads and takes back saved rules.
     permission_jobs: PermissionJobs
-    #: Asks for and answers admin passwords, each once.
-    admin_requests: AdminRequests
+    #: The local helper's ingress; not part of the Screen client.
+    local_admin: LocalAdmin
     #: The helper's D-Bus call, as the use case answers it.
     admin_call_of: Callable[[Gio.DBusMethodInvocation], AdminCall]
     #: What the window restarts after (see thoth/upgrade.py).

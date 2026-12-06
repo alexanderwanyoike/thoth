@@ -20,6 +20,7 @@ from thoth.conversations.application.question_sequence import (
     QuestionSequence,
 )
 from thoth.conversations.application.queue import Queue
+from thoth.conversations.application.restore_waiting import RestoreWaiting
 from thoth.conversations.application.screen_presence import ScreenPresence
 from thoth.conversations.application.stop import Stop
 from thoth.conversations.application.take_back import TakeBack
@@ -43,6 +44,7 @@ __all__ = [
     "QuestionRun",
     "QuestionSequence",
     "Queue",
+    "RestoreWaiting",
     "ScreenPresence",
     "Stop",
     "TakeBack",

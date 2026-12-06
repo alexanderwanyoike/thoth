@@ -75,7 +75,9 @@ from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
+from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_parts import InProcessParts
 
 from .conftest import look_parts, settle
@@ -133,6 +135,18 @@ def given(**fakes: object) -> Given:
     )
     reports.subscribe(notices.changed)
     setting = AutoModeFile(files, HOME)
+    admin = AdminRequests(FakeProcesses({}), harness, log, uid=1000)
+    permissions = PermissionJobs(
+        AnswerApproval(harness, log), AnswerForm(harness), SavedRuleJobs(log)
+    )
+    cards = InProcessCards(
+        permissions.approval,
+        permissions.form,
+        admin,
+        lambda _: None,
+        lambda change: reports.deliver(change),
+    )
+    reports.subscribe(cards.ended)
     return Given(
         files=files,
         home=HOME,
@@ -142,14 +156,9 @@ def given(**fakes: object) -> Given:
         notices=notices,
         unread=unread,
         auto_mode_setting=setting,
-        admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
+        local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
         admin_call_of=DBusAdminCall,
-        permission_jobs=fakes.get("permission_jobs")
-        or PermissionJobs(
-            approval=AnswerApproval(harness, log),
-            form=AnswerForm(harness),
-            saved_rules=SavedRuleJobs(log),
-        ),
+        permission_jobs=fakes.get("permission_jobs") or permissions,
         turn_auto_mode=fakes.get("turn_auto_mode")
         or TurnAutoMode(
             setting,
@@ -200,6 +209,7 @@ def given(**fakes: object) -> Given:
                 GoBack(harness, log),
                 reports,
                 asking,
+                cards,
             )
         ),
         changes=ShowChanges(
@@ -212,6 +222,7 @@ def fake_client(**calls: object) -> object:
     defaults = {
         "subscribe_changes": lambda *_subscribers: None,
         "subscribe_asking": lambda *_subscribers: None,
+        "cards": SimpleNamespace(),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
     }
@@ -320,9 +331,10 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
         "changed",
     ]
     assert reports.subscribers[4:] == [
+        app.client.cards.ended,
         app.reactions.draw,
         app.reactions.open_web_page,
-        app.admin_cards.ended,
+        app.admin_cards.changed,
     ]
 
 
@@ -336,7 +348,7 @@ def test_admin_requests_are_checked_against_the_user_the_identity_names() -> Non
     """The uid comes through the Identity port like the home folder."""
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
-    assert vars(vars(app.admin_cards)["_requests"])["_uid"] == 4321
+    assert vars(vars(vars(app.admin_cards)["_ingress"])["_requests"])["_uid"] == 4321
 
 
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
@@ -613,48 +625,40 @@ def test_the_admin_cards_read_the_application_itself() -> None:
     assert vars(app.admin_cards)["_host"] is app
 
 
-def answering_window(jobs: object) -> tuple[main.Application, list[object]]:
-    delivered: list[object] = []
-    reports = SimpleNamespace(
-        deliver=delivered.append, subscribe=lambda *_subscribers: None
-    )
+def answering_window(*, jobs: object = None, cards: object = None) -> main.Application:
     app = main.Application(
-        FakeConnection(), given(permission_jobs=jobs, reports=reports)
+        FakeConnection(),
+        given(
+            permission_jobs=jobs, client=fake_client(cards=cards or SimpleNamespace())
+        ),
     )
     app.background = lambda work, then: then(work())
     app.drawer = Drawer()
     app.load_history = lambda: None
-    return app, delivered
+    return app
 
 
-def test_answering_an_approval_card_goes_through_the_use_case_it_is_given() -> None:
+def test_answering_an_approval_card_goes_through_the_client() -> None:
     asking = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
-    allowed = Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     answered: list[tuple[Asking, Answer, str]] = []
 
-    def answer(asked: Asking, how: Answer, reply: str) -> Allowed:
+    def answer(asked: Asking, how: Answer, reply: str) -> None:
         answered.append((asked, how, reply))
-        return allowed
 
-    app, delivered = answering_window(
-        SimpleNamespace(approval=SimpleNamespace(answer=answer))
-    )
-
+    app = answering_window(cards=SimpleNamespace(answer_approval=answer))
     app.permission_cards.answer_card(asking, Answer.ONCE, "")
 
     assert answered == [(asking, Answer.ONCE, "")]
-    assert delivered == [allowed]
 
 
-def test_answering_a_form_goes_through_the_use_case_it_is_given() -> None:
+def test_answering_a_form_goes_through_the_client() -> None:
     form = FormAsked("ses_1", "que_1", ())
     answered: list[tuple[FormAsked, dict[str, str]]] = []
 
     def answer(asked: FormAsked, answers: dict[str, str]) -> None:
         answered.append((asked, answers))
 
-    app, _ = answering_window(SimpleNamespace(form=SimpleNamespace(answer=answer)))
-
+    app = answering_window(cards=SimpleNamespace(answer_form=answer))
     app.permission_cards.answer_form(form, {"color": "blue"})
 
     assert answered == [(form, {"color": "blue"})]
@@ -669,7 +673,7 @@ def test_saved_rules_are_read_and_taken_back_through_the_use_case() -> None:
             remove=lambda saved, taken: done.append(("removed", saved, taken)),
         )
     )
-    app, _ = answering_window(jobs)
+    app = answering_window(jobs=jobs)
 
     assert app.settings_data.read_saved_rules() == [rule]
     app.settings_data.remove_saved_rule(rule)

@@ -12,7 +12,7 @@ import pytest
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, LiveConversations
 from thoth.engine import Finished
 from thoth.permissions import (
     EXPIRED,
@@ -23,6 +23,9 @@ from thoth.permissions import (
 )
 from thoth.permissions.domain import HELPER_ARGV, NOT_THE_AGENTS, REFUSED
 from thoth.ui.admin_cards import AdminCards
+from thoth.ui.main_loop import MainLoopReports
+from thoth.way_in.admin_ingress import AdminIngress
+from thoth.way_in.in_process_cards import InProcessCards
 
 from .conftest import find, texts
 
@@ -109,8 +112,16 @@ def app(
         conversation=talk, admin_requests=requests, admin_log=log,
         brought_up=[], redrawn=[],
     )  # fmt: skip
+    live = LiveConversations()
+    live.keep("ses_1", talk)
+    reports = MainLoopReports()
+    reports.subscribe(live.apply)
+    state.card_calls = InProcessCards(
+        SimpleNamespace(), SimpleNamespace(), requests, lambda _: None, reports.deliver
+    )
+    reports.subscribe(state.card_calls.ended)
     state.cards = AdminCards(
-        requests,
+        AdminIngress(requests, reports.deliver),
         lambda _invocation: Call(),
         SimpleNamespace(
             engine_pid=engine,
@@ -118,8 +129,10 @@ def app(
             bring_up=state.brought_up.append,
             refresh=lambda: state.redrawn.append(True),
         ),
+        state.card_calls,
         clock=clock,
     )
+    reports.subscribe(state.cards.changed)
     return state
 
 
@@ -191,7 +204,7 @@ def test_a_second_request_while_one_waits_is_refused() -> None:
 def test_an_answer_that_ends_lets_its_card_lapse() -> None:
     state, call = app(), Call()
     state.cards.asked(300, COMMAND, call)
-    state.cards.ended(Finished("ses_1"))
+    state.card_calls.ended(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 1)
 
@@ -243,7 +256,7 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
 
     state = app()
     cards = AdminCards(
-        state.admin_requests,
+        AdminIngress(state.admin_requests, lambda _: None),
         wrapped,
         SimpleNamespace(
             engine_pid=50,
@@ -251,6 +264,7 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
             bring_up=lambda _session: None,
             refresh=lambda: None,
         ),
+        state.card_calls,
     )
     cards.asked = lambda caller, command, given: asked.append((caller, command, given))
     parameters = GLib.Variant("(ass)", (COMMAND, "[sudo] password: "))
