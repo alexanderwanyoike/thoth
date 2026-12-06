@@ -56,3 +56,6 @@ class InProcessWorkspace:
 
     def files(self, name: str) -> list[Path]:
         return self._parts.catalog().files(name)
+
+    def label_of(self, name: str) -> str:
+        return self._parts.catalog().label_of(name)
