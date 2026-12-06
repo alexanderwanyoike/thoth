@@ -64,11 +64,10 @@ class EngineReactions:
             self._host.window().refresh()
 
     def open_web_page(self, change: Change) -> None:
-        conversation = self._host.conversation_of(change.session)
         if (
             isinstance(change, ToolCalled)
             and change.name == Action.FETCH
-            and conversation is self._host.conversation
+            and self._host.conversation_of(change.session) is self._host.conversation
             and isinstance(url := change.input.get("url"), str)
         ):
             self._host.window().open_page(url)
