@@ -63,3 +63,36 @@ def test_records_changes_proposals_and_selects_the_first_program_project() -> No
     assert turn.changes == [change]
     assert turn.proposals == [proposal]
     assert moved == [("ses_1", home / "Code" / "timer")]
+
+
+def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
+    from thoth.conversations import AnswerRecorded, AnswerWork, LiveConversations
+    from thoth.engine import Finished
+
+    live = LiveConversations()
+    conversation = Conversation()
+    conversation.asked("make timer")
+    live.keep("ses_1", conversation)
+    events = []
+    records = SimpleNamespace(
+        credit=lambda session: events.append(("credit", session)),
+        read=lambda session, then: (
+            events.append(("read", session, then)) or Path("/home/tester/Code/timer")
+        ),
+        move=lambda session, folder: events.append(("move", session, folder)),
+    )
+    work = AnswerWork(
+        live,
+        records,
+        lambda job, done: done(job()),
+        SimpleNamespace(report=events.append),
+    )
+
+    work.ended(Finished("ses_1"))
+
+    assert events == [
+        ("credit", "ses_1"),
+        ("read", "ses_1", conversation),
+        ("move", "ses_1", Path("/home/tester/Code/timer")),
+        AnswerRecorded("ses_1"),
+    ]
