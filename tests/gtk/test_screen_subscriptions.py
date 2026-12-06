@@ -27,7 +27,7 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
     def show(screen, session, visible):
         presence.show(screen, session, visible=visible)
         seen.append((screen, session, visible))
-        return False
+        return visible and session is not None
 
     dispatch = SocketDispatch(
         service,
@@ -70,6 +70,7 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
             )
             assert seen[0][0] != seen[1][0]
             assert presence.looking("ses_1")
+            assert pump_until(lambda: bool(events(2, "HistoryChanged")))
             assert events(0, "Snapshot")[0]["snapshot"]["sequence"] == 0
             for word in ("one", " two", " three"):
                 reports.deliver(Text("ses_1", word))
