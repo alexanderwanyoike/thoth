@@ -111,3 +111,25 @@ def test_a_visible_screen_reads_the_conversation_it_shows() -> None:
     assert job.show("second", "ses_1", visible=True)
     assert unread.sessions() == frozenset()
     assert withdrawn == ["ses_1"]
+
+
+def test_a_history_read_dispatches_state_and_withdrawal_together() -> None:
+    from collections.abc import Callable
+
+    unread, withdrawn = Unread(Kept()), []
+    unread.ended(Finished("ses_1"), looking=False)
+    pending: list[Callable[[], None]] = []
+    job = ConversationNotices(
+        LiveConversations(),
+        ScreenPresence(),
+        unread,
+        SimpleNamespace(withdraw=withdrawn.append),
+        pending.append,
+    )
+
+    job.read("ses_1")
+    assert unread.sessions() == {"ses_1"}
+    assert withdrawn == []
+    pending.pop()()
+    assert unread.sessions() == frozenset()
+    assert withdrawn == ["ses_1"]
