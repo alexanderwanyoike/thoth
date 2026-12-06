@@ -898,3 +898,33 @@ def test_reopening_a_live_conversation_shows_its_off_screen_changes() -> None:
     assert [change.summary for change in original.turns[-1].changes] == [
         "Pomodoro: Add a pause"
     ]
+
+
+def test_reopening_restores_records_after_a_new_question_started_during_credit() -> (
+    None
+):
+    stand_in, _engine = app()
+    later = []
+    stand_in.background = lambda work, done: later.append((work, done))
+    original = asked(stand_in, "first")
+    stand_in.log.write(
+        "changed", session="ses_1", summary="Made Timer", program="timer", undo=None
+    )
+    heard(stand_in, Finished("ses_1"))
+    asked(stand_in, "second")
+    while later:
+        work, done = later.pop(0)
+        done(work())
+    heard(stand_in, Finished("ses_1"))
+    while later:
+        work, done = later.pop(0)
+        done(work())
+    stand_in.new_conversation()
+    stand_in.open_past("ses_1")
+    while later:
+        work, done = later.pop(0)
+        done(work())
+
+    assert stand_in.conversation is original
+    assert [c.summary for c in original.turns[0].changes] == ["Made Timer"]
+    assert original.turns[1].changes == []
