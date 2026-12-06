@@ -174,7 +174,9 @@ to look again.
   The active list checks the Engine's ownership marker, independent of the
   bounded history list, so an archived active Conversation also recovers.
   Repeated request identities from the stream do not reopen the cards. If
-  an Engine reply fails, a later authoritative waiting read can reopen it.
+  an approval reply fails, the service reads the Engine's pending requests
+  again and reopens the card if it still waits. Reconnect can recover one
+  if that read also fails.
   The Screen starts prepared Programs and opens local pages.
   If the service is unavailable, the Screen retains its draft and last
   display data, and the Client reconnects. The Engine connection stays in
