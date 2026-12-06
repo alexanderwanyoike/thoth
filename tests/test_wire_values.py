@@ -110,3 +110,10 @@ def test_wire_records_reject_incorrect_field_types() -> None:
     form["fields"]["name"] = 42
     with pytest.raises(ValueError, match="Invalid"):
         decode_value(form)
+
+
+def test_history_and_lists_use_named_json_forms() -> None:
+    assert encode_value([MODEL])["type"] == "list"
+    history = encode_value(HistoryRead([PAST], frozenset()))
+    assert history["type"] == "history_read"
+    assert history["items"][0]["type"] == "history_entry"
