@@ -5,6 +5,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 from thoth.bootstrap.socket_location import runtime_socket
@@ -88,9 +89,16 @@ def write(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False), flush=True)
 
 
-def report(method: str, params: Message) -> None:
+def report(method: str, params: Message, failed: Event) -> None:
     if method in ("Snapshot", "Changed", "Asking", "Removed"):
         write({"method": method, "params": params})
+    if method == "Asking" and params.get("event") == "not_sent":
+        failed.set()
+        error = params.get("error")
+        print(
+            error if isinstance(error, str) else "Question was not sent",
+            file=sys.stderr,
+        )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -107,8 +115,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(str(error), file=sys.stderr)
         return 2
 
+    failed = Event()
     client = RpcClient(
-        path, report if args.command in ("watch", "ask") else lambda *_: None
+        path,
+        (lambda method, params: report(method, params, failed))
+        if args.command in ("watch", "ask")
+        else lambda *_: None,
     )
     try:
         client.start()
@@ -118,7 +130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("Thoth is not reachable", file=sys.stderr)
             return 1
         write(result)
-        return 0
+        return int(failed.is_set())
     except (RemoteError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1

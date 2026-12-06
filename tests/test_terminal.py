@@ -164,7 +164,6 @@ def test_terminal_ask_reports_not_sent_as_failure(monkeypatch, capsys):
             notify(
                 "Asking", {"event": "not_sent", "error": "Engine refused the question"}
             )
-            return None
 
         client.call = failed
         return client
@@ -174,3 +173,13 @@ def test_terminal_ask_reports_not_sent_as_failure(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert "Engine refused the question" in captured.err
     assert json.loads(captured.out.splitlines()[0])["params"]["event"] == "not_sent"
+
+
+def test_interrupting_watch_is_a_normal_exit(clients, monkeypatch, capsys):
+    def interrupt(_client):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(StubClient, "wait_lost", interrupt)
+    assert terminal.main(["--socket", "/tmp/box.sock", "watch", "ses"]) == 0
+    assert clients[0].closed
+    assert not capsys.readouterr().err
