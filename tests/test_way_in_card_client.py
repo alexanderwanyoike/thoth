@@ -118,3 +118,28 @@ def test_the_local_admin_ingress_reports_an_open_card() -> None:
     )
     ingress.ask(1, ["test"], SimpleNamespace(), engine=2, known=lambda _: True)
     assert reports == [AdminOpened("ses_1", request)]
+
+
+def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> None:
+    from thoth.conversations import AdminClosed
+    from thoth.engine import Finished, Text
+    from thoth.permissions import AdminOutcome
+
+    answers, reports = [], []
+
+    def answer(session, password):
+        answers.append((session, password))
+        return AdminOutcome.ANSWERED
+
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(),
+        SimpleNamespace(answer=answer),
+        lambda _: None,
+        reports.append,
+    )
+    cards.ended(Text("ses_1", "answer"))
+    assert answers == []
+    cards.ended(Finished("ses_1"))
+    assert answers == [("ses_1", None)]
+    assert reports == [AdminClosed("ses_1", False)]
