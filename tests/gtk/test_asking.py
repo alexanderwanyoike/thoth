@@ -256,3 +256,34 @@ def test_stop_pressed_before_the_first_id_uses_it_when_the_job_runs() -> None:
         work.pop(0)()
 
     assert engine.stopped == ["ses_1"]
+
+
+def test_a_question_submitted_while_idle_is_queued_if_an_earlier_one_starts() -> None:
+    from thoth.engine import Finished
+
+    from .test_side_by_side import heard
+
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    stand_in.ask("first")
+    stand_in.ask("second")
+    send = engine.send
+
+    def finish_first(session, text, references=()):
+        message = send(session, text, references)
+        if text == "first":
+            heard(stand_in, Finished(session))
+            stand_in.ask("third")
+        return message
+
+    engine.send = finish_first
+    while work:
+        work.pop(0)()
+
+    assert engine.sent == [("ses_1", text) for text in ("first", "second", "third")]
+    assert [turn.question for turn in stand_in.conversation.turns] == [
+        "first",
+        "second",
+    ]
+    assert [waiting.text for waiting in stand_in.conversation.waiting] == ["third"]
