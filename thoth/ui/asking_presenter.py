@@ -7,12 +7,11 @@ from thoth.conversations import (
     AskingChange,
     Conversation,
     NotSent,
-    QuestionRun,
-    QuestionSequence,
     Queued,
     Sent,
 )
 from thoth.picker import Reference
+from thoth.ui.question_sequence import QuestionRun, QuestionSequence
 from thoth.way_in import AskingClient
 
 
