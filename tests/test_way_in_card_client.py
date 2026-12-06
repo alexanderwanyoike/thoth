@@ -27,7 +27,7 @@ def test_approval_answer_through_the_client_reports_the_closed_card() -> None:
 
 
 def test_form_answer_reports_success_or_refusal_through_the_client() -> None:
-    from thoth.conversations import FormResolved
+    from thoth.conversations import FormResolved, FormSubmitting
     from thoth.engine import FormAsked, FormField
 
     form = FormAsked("ses_1", "form", (FormField("name", "Name", "Which?"),))
@@ -47,7 +47,12 @@ def test_form_answer_reports_success_or_refusal_through_the_client() -> None:
     )
     assert cards.answer_form(form, {"name": "timer"}) is None
     assert cards.answer_form(form, {"name": "clock"}) == "not sent"
-    assert reports == [FormResolved(form, None), FormResolved(form, "not sent")]
+    assert reports == [
+        FormSubmitting("ses_1", "form"),
+        FormResolved(form, None),
+        FormSubmitting("ses_1", "form"),
+        FormResolved(form, "not sent"),
+    ]
 
 
 def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:

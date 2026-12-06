@@ -8,6 +8,7 @@ from thoth.conversations import (
     AnswerRecorded,
     Change,
     FormResolved,
+    FormSubmitting,
 )
 from thoth.engine import (
     Answered,
@@ -53,6 +54,7 @@ from thoth.way_in import decode_change, encode_change
         AdminOpened("ses_1", AdminRequest(("test",), expires_at=150.0)),
         AdminClosed("ses_1", True),
         AdminClosed("ses_2", False),
+        FormSubmitting("ses_1", "req"),
         FormResolved(FormAsked("ses_1", "req", ()), None),
         FormResolved(FormAsked("ses_1", "req", ()), "not sent"),
     ],
