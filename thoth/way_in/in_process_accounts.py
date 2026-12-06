@@ -41,3 +41,6 @@ class InProcessAccounts:
 
     def connector_sign_in(self, integration: str) -> SignIn:
         return self._current().connector_sign_in(integration)
+
+    def models(self) -> list[ModelInfo]:
+        return self._current().models()
