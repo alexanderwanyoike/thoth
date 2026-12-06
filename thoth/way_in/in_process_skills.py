@@ -20,3 +20,6 @@ class InProcessSkills:
 
     def skills(self, directory: Path) -> list[SkillInfo]:
         return self._jobs.skills(self._details(), directory)
+
+    def choice(self, skill: str) -> str:
+        return self._jobs.choice(skill)
