@@ -11,11 +11,8 @@ from gi.repository import Gio
 from osiris.platform import CommandRunner, FileSystem
 
 from thoth.conversations import (
-    AskingChange,
-    AskingJobs,
     Change,
     ConversationNotices,
-    HistoryJobs,
     LiveConversations,
     Unread,
 )
@@ -34,10 +31,11 @@ from thoth.ui.engine_link import Connection, Hears
 from thoth.ui.look_parts import LookParts
 from thoth.ui.media_work import MediaWork
 from thoth.ui.placement import Extension
-from thoth.ui.program_work import BackWork, ChangesWork, ProgramWork
+from thoth.ui.program_work import ChangesWork, ProgramWork
 from thoth.ui.subscriptions import Subscriptions
 from thoth.ui.tool_work import ConnectorWork, SkillWork
 from thoth.ui.upgrade_restart import Upgraded
+from thoth.way_in import Client
 
 
 @dataclass(frozen=True)
@@ -74,12 +72,7 @@ class Given:
     reports: Subscriptions[Change]
     #: Hears each Engine event and reports what it changes.
     hearing: Hears
-    #: Ask, queue, send now, take back and stop.
-    asking_jobs: AskingJobs
-    #: Load the history, open a past Conversation, archive and delete.
-    history_jobs: HistoryJobs
-    #: Where the window hears what asking did.
-    asking_reports: Subscriptions[AskingChange]
+    client: Client
     #: Reads, chooses, keeps and declines skills.
     skill_jobs: SkillWork
     #: Reads, saves and removes the person's MCP servers.
@@ -92,8 +85,6 @@ class Given:
     program_reports: Subscriptions[ProgramChange]
     #: Reads the files a question changed, for the changes view.
     changes: ChangesWork
-    #: Going back to before a question.
-    going_back: BackWork
     #: The FAL key and the daily picture limit.
     media_settings: MediaWork
     #: The Cinnamon extension, which places the window.

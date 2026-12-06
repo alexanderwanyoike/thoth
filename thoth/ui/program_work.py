@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from thoth.programs import ChangesRead, ProgramState, WentBack
+from thoth.programs import ChangesRead, ProgramState
 
 
 class ProgramWork(Protocol):
@@ -22,7 +22,3 @@ class ProgramWork(Protocol):
 
 class ChangesWork(Protocol):
     def read(self, commits: Sequence[tuple[str, str]]) -> ChangesRead: ...
-
-
-class BackWork(Protocol):
-    def go_back(self, session: str, message: str, questions: int) -> WentBack: ...

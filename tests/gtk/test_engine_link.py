@@ -74,6 +74,7 @@ from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
+from thoth.way_in.in_process import InProcessClient
 
 from .conftest import look_parts, settle
 
@@ -90,8 +91,7 @@ FAKEABLE = frozenset(
         "program_reports",
         "extension",
         "asking_reports",
-        "going_back",
-        "history_jobs",
+        "client",
         "turn_auto_mode",
         "permission_jobs",
     }
@@ -177,24 +177,35 @@ def given(**fakes: object) -> Given:
             FileFalKey(files, HOME), FileLimitSetting(files, HOME)
         ),
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
-        asking_jobs=AskingJobs(
-            ask=Ask(harness, asking),
-            queue=Queue(harness, asking),
-            take_back=TakeBack(harness),
-            stop=Stop(harness),
+        client=fakes.get("client")
+        or InProcessClient(
+            AskingJobs(
+                ask=Ask(harness, asking),
+                queue=Queue(harness, asking),
+                take_back=TakeBack(harness),
+                stop=Stop(harness),
+            ),
+            HistoryJobs(
+                load=LoadHistory(harness, log, files.exists, HOME),
+                open=OpenPast(harness, notices),
+                archive=Archive(harness, notices),
+                delete=Delete(harness, notices),
+            ),
+            GoBack(harness, log),
+            reports,
+            asking,
         ),
-        history_jobs=fakes.get("history_jobs")
-        or HistoryJobs(
-            load=LoadHistory(harness, log, files.exists, HOME),
-            open=OpenPast(harness, notices),
-            archive=Archive(harness, notices),
-            delete=Delete(harness, notices),
-        ),
-        asking_reports=asking,
         changes=ShowChanges(
             SimpleNamespace(held=lambda _n, _c: [], patch=lambda _n, _c: "")
         ),
-        going_back=fakes.get("going_back") or GoBack(harness, log),
+    )
+
+
+def fake_client(**calls: object) -> object:
+    return SimpleNamespace(
+        subscribe_changes=lambda *_subscribers: None,
+        subscribe_asking=lambda *_subscribers: None,
+        **calls,
     )
 
 
@@ -400,7 +411,7 @@ def test_the_window_shows_what_asking_reports() -> None:
     assert asking_reports.subscribers == [app.live.opened, app._asking_changed]
 
 
-def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
+def test_going_back_asks_the_client_the_composition_root_gives() -> None:
     gone_back: list[tuple[str, str, int]] = []
 
     class FakeGoBack:
@@ -408,7 +419,9 @@ def test_going_back_asks_the_use_case_the_composition_root_gives() -> None:
             gone_back.append((session, message, questions))
             return WentBack(BackOutcome.STILL_ANSWERING)
 
-    app = main.Application(FakeConnection(), given(going_back=FakeGoBack()))
+    app = main.Application(
+        FakeConnection(), given(client=fake_client(go_back=FakeGoBack().go_back))
+    )
     app.background = lambda work, done: done(work())
     app.drawer = Drawer()
     app.conversation = Conversation(session="ses_1")
@@ -432,11 +445,11 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
         done.append(("loaded", ""))
         return HistoryRead([], frozenset())
 
-    jobs = SimpleNamespace(
-        load=SimpleNamespace(load=load),
-        archive=SimpleNamespace(archive=lambda s: done.append(("archived", s))),
+    client = fake_client(
+        load_history=load,
+        archive=lambda s: done.append(("archived", s)),
     )
-    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+    app = main.Application(FakeConnection(), given(client=client))
     app.background = lambda work, then: then(work())
     app.drawer = History()
 
@@ -453,8 +466,8 @@ class QuietDrawer(Drawer):
         pass
 
 
-def history_window(jobs: object) -> main.Application:
-    app = main.Application(FakeConnection(), given(history_jobs=jobs))
+def history_window(client: object) -> main.Application:
+    app = main.Application(FakeConnection(), given(client=client))
     app.background = lambda work, then: then(work())
     app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
@@ -471,9 +484,9 @@ def test_opening_a_past_conversation_goes_through_the_use_case_it_is_given() -> 
         return [PastTurn("Make a timer", "Made it.", None)]
 
     app = history_window(
-        SimpleNamespace(
-            open=SimpleNamespace(open=open_past),
-            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        fake_client(
+            open_past=open_past,
+            load_history=lambda: HistoryRead([], frozenset()),
         )
     )
 
@@ -505,9 +518,9 @@ def test_the_delete_dialog_deletes_through_the_use_case_only_on_delete(
     chosen = answering_the_delete_dialog(monkeypatch)
     deleted: list[str] = []
     app = history_window(
-        SimpleNamespace(
-            delete=SimpleNamespace(delete=deleted.append),
-            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        fake_client(
+            delete=deleted.append,
+            load_history=lambda: HistoryRead([], frozenset()),
         )
     )
 
@@ -522,9 +535,9 @@ def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
 ) -> None:
     chosen = answering_the_delete_dialog(monkeypatch)
     app = history_window(
-        SimpleNamespace(
-            delete=SimpleNamespace(delete=lambda _session: None),
-            load=SimpleNamespace(load=lambda: HistoryRead([], frozenset())),
+        fake_client(
+            delete=lambda _session: None,
+            load_history=lambda: HistoryRead([], frozenset()),
         )
     )
     app.conversation = Conversation(session="ses_1")

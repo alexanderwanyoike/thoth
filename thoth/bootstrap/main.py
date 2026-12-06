@@ -82,6 +82,7 @@ from thoth.ui.look_parts import LookParts
 from thoth.ui.main_loop import MainLoopReports, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
+from thoth.way_in.in_process import InProcessClient
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -237,25 +238,28 @@ def build(files: FileSystem, identity: Identity) -> Application:
         program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
         programs=catalog,
         changes=ShowChanges(programs),
-        going_back=GoBack(the_harness, log),
         program_reports=program_reports,
         media_settings=MediaSettings(
             FileFalKey(files, home), FileLimitSetting(files, home)
         ),
         extension=CinnamonExtension(session_bus),
-        asking_jobs=AskingJobs(
-            ask=Ask(the_harness, asking_reports),
-            queue=Queue(the_harness, asking_reports),
-            take_back=TakeBack(the_harness),
-            stop=Stop(the_harness),
+        client=InProcessClient(
+            AskingJobs(
+                ask=Ask(the_harness, asking_reports),
+                queue=Queue(the_harness, asking_reports),
+                take_back=TakeBack(the_harness),
+                stop=Stop(the_harness),
+            ),
+            HistoryJobs(
+                load=LoadHistory(the_harness, log, files.exists, home),
+                open=OpenPast(the_harness, notices),
+                archive=Archive(the_harness, notices),
+                delete=Delete(the_harness, notices),
+            ),
+            GoBack(the_harness, log),
+            reports,
+            asking_reports,
         ),
-        history_jobs=HistoryJobs(
-            load=LoadHistory(the_harness, log, files.exists, home),
-            open=OpenPast(the_harness, notices),
-            archive=Archive(the_harness, notices),
-            delete=Delete(the_harness, notices),
-        ),
-        asking_reports=asking_reports,
     )
     application = Application(connection, given)
     return application

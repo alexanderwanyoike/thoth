@@ -95,6 +95,7 @@ class Application(Adw.Application):
         self.connector_jobs = given.connector_jobs
         self.hearing = given.hearing
         self.reports = given.reports
+        self.client = given.client
         self.log = given.log
         self.files = given.files
         self.home = given.home
@@ -114,7 +115,7 @@ class Application(Adw.Application):
             ask=lambda text: self.ask(text),
             parent=lambda: self.window(),
         )
-        self.question_changes = QuestionChanges(given.changes, given.going_back, self)
+        self.question_changes = QuestionChanges(given.changes, self.client, self)
         self.side = ConversationSide(self)
         self.picker_offers = PickerOffers(self)
         self.settings_data = SettingsData(self)
@@ -124,22 +125,24 @@ class Application(Adw.Application):
         self.auto_mode_setting = given.auto_mode_setting
         self.turn_auto_mode = given.turn_auto_mode
         self.permission_jobs = given.permission_jobs
-        self.history = ConversationHistory(self, given.history_jobs)
+        self.history = ConversationHistory(self, self.client)
         self.user_css = given.user_css
         self.look_parts = given.look_parts
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self)
-        self.reports.subscribe(*self.reactions.subscribers(), self.admin_cards.ended)
+        self.client.subscribe_changes(
+            *self.reactions.subscribers(), self.admin_cards.ended
+        )
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
-            given.asking_jobs,
+            self.client,
             self.background,
             lambda: self.conversation,
             self._failed,
         )
-        given.asking_reports.subscribe(self._asking_changed)
+        self.client.subscribe_asking(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
         self.engine_reached = False
         self.problem = "Starting the Engine..."

@@ -5,7 +5,6 @@ from functools import partial
 
 from thoth.conversations import (
     AskingChange,
-    AskingJobs,
     Conversation,
     NotSent,
     QuestionRun,
@@ -14,6 +13,7 @@ from thoth.conversations import (
     Sent,
 )
 from thoth.picker import Reference
+from thoth.way_in import AskingClient
 
 
 class AskingPresenter:
@@ -22,12 +22,12 @@ class AskingPresenter:
 
     def __init__(
         self,
-        jobs: AskingJobs,
+        client: AskingClient,
         run: QuestionRun,
         on_screen: Callable[[], Conversation],
         failed: Callable[[Exception], None],
     ) -> None:
-        self._jobs = jobs
+        self._client = client
         self._run = run
         self._on_screen = on_screen
         self._sequence = QuestionSequence(run, failed)
@@ -42,7 +42,7 @@ class AskingPresenter:
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> Callable[[], None]:
         turn = conversation.asked(text)
-        return partial(self._jobs.ask.ask, conversation, turn, references)
+        return partial(self._client.ask, conversation, turn, references)
 
     def _queued_work(
         self,
@@ -54,8 +54,7 @@ class AskingPresenter:
     ) -> Callable[[], None]:
         if conversation.session is None or not conversation.busy:
             return self._ask_work(conversation, text, references)
-        queue = self._jobs.queue
-        send = queue.send_now if now else queue.queue
+        send = self._client.send_now if now else self._client.queue
         return partial(send, conversation, text, references)
 
     def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
@@ -77,17 +76,14 @@ class AskingPresenter:
         session = conversation.session
         text = conversation.unqueued(message)
         if text and session is not None:
-            take_back = self._jobs.take_back
             self._run(
-                lambda: take_back.take_back(session, message), lambda _result: None
+                lambda: self._client.take_back(session, message), lambda _result: None
             )
         return text
 
     def stop(self) -> None:
         conversation = self._on_screen()
-        self._run(
-            lambda: self._jobs.stop.stop(conversation.session), lambda _result: None
-        )
+        self._run(lambda: self._client.stop(conversation.session), lambda _result: None)
 
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""

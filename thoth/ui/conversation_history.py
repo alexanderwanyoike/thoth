@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import (
     Conversation,
-    HistoryJobs,
     HistoryRead,
     LiveConversations,
 )
@@ -19,6 +18,7 @@ from thoth.status import Status, status_of
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
+from thoth.way_in import HistoryClient
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -62,13 +62,11 @@ class HistoryHost(Protocol):
 
 
 class ConversationHistory:
-    def __init__(self, host: HistoryHost, jobs: HistoryJobs) -> None:
+    def __init__(self, host: HistoryHost, client: HistoryClient) -> None:
         self._host = host
-        self._jobs = jobs
+        self._client = client
 
     def load(self) -> None:
-        load = self._jobs.load
-
         def show(read: HistoryRead) -> None:
             self._host.window().show_history(
                 sidebar_view(
@@ -81,7 +79,7 @@ class ConversationHistory:
             if self._host.session in read.moved:
                 self._host.update_panel()
 
-        self._host.background(load.load, show)
+        self._host.background(self._client.load_history, show)
 
     def statuses(self) -> dict[str, Status]:
         """How each Conversation stands, for the sidebar."""
@@ -96,12 +94,10 @@ class ConversationHistory:
         return {session: status for session, status in found.items() if status}
 
     def archive(self, session: str) -> None:
-        archive = self._jobs.archive
-
         def archived(_result: None) -> None:
             self._host.load_history()
 
-        self._host.background(lambda: archive.archive(session), archived)
+        self._host.background(lambda: self._client.archive(session), archived)
 
     def ask_to_delete(self, session: str, title: str) -> None:
         dialog = deleting_dialog(deleting_view(title))
@@ -109,9 +105,9 @@ class ConversationHistory:
         def chosen(_dialog: object, response: str) -> None:
             if response != "delete":
                 return
-            delete, on_screen = self._jobs.delete, session == self._host.session
+            on_screen = session == self._host.session
             self._host.background(
-                lambda: delete.delete(session),
+                lambda: self._client.delete(session),
                 lambda _r: self.deleted(session, on_screen=on_screen),
             )
 
@@ -130,7 +126,6 @@ class ConversationHistory:
     def open_past(self, session: str) -> None:
         if session == self._host.session or not self._host.leave():
             return
-        past_open = self._jobs.open
         # Kept by its session so events reach it while resume is under way.
         live = self._host.live.get(session)
         if live is not None:
@@ -152,7 +147,7 @@ class ConversationHistory:
             self._host.update_canvas()
             self._host.restore_waiting(session)
 
-        self._host.background(lambda: past_open.open(session), opened)
+        self._host.background(lambda: self._client.open_past(session), opened)
 
     def restore_waiting(self, session: str) -> None:
         """Bring back the cards of requests and forms the Engine still waits

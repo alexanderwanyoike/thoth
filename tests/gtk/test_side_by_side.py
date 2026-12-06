@@ -77,6 +77,7 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.window_notices import WindowNotices
+from thoth.way_in.in_process import InProcessClient
 
 from .conftest import now
 
@@ -224,7 +225,6 @@ def app() -> tuple[App, FakeEngine]:
         answer_work.ran,
         answer_work.ended,
         stand_in.notices.changed,
-        *stand_in.reactions.subscribers(),
     )
     # Through the Programs and Harness in place when each job runs, as some
     # tests put others in first.
@@ -240,9 +240,6 @@ def app() -> tuple[App, FakeEngine]:
             resume=lambda session: stand_in.harness.resume(session),
         ),
         stand_in.log,
-    )
-    stand_in.question_changes = QuestionChanges(
-        stand_in.changes, stand_in.going_back, stand_in
     )
     stand_in.side = ConversationSide(stand_in)
     stand_in.entry_points = EntryPoints(stand_in)
@@ -273,7 +270,6 @@ def app() -> tuple[App, FakeEngine]:
         archive=Archive(harness_then, stand_in.notices),
         delete=Delete(harness_then, stand_in.notices),
     )
-    stand_in.history = ConversationHistory(stand_in, stand_in.history_jobs)
     stand_in.admin_cards = AdminCards(
         AdminRequests(
             FakeProcesses({}),
@@ -315,19 +311,33 @@ def app() -> tuple[App, FakeEngine]:
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
-    stand_in.asking = AskingPresenter(
+    stand_in.client = InProcessClient(
         AskingJobs(
             ask=Ask(harness_now, at_once),
             queue=Queue(harness_now, at_once),
             take_back=TakeBack(harness_now),
             stop=Stop(harness_now),
         ),
+        stand_in.history_jobs,
+        stand_in.going_back,
+        stand_in.reports,
+        asking_reports,
+    )
+    stand_in.history = ConversationHistory(stand_in, stand_in.client)
+    stand_in.question_changes = QuestionChanges(
+        stand_in.changes, stand_in.client, stand_in
+    )
+    stand_in.asking = AskingPresenter(
+        stand_in.client,
         lambda work, done: stand_in.background(work, done),
         lambda: stand_in.conversation,
         stand_in._failed,
     )
-    asking_reports.subscribe(stand_in.live.opened, stand_in._asking_changed)
-    stand_in.reports.subscribe(stand_in.admin_cards.ended)
+    asking_reports.subscribe(stand_in.live.opened)
+    stand_in.client.subscribe_asking(stand_in._asking_changed)
+    stand_in.client.subscribe_changes(
+        *stand_in.reactions.subscribers(), stand_in.admin_cards.ended
+    )
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
         harness, SimpleNamespace(report=stand_in.reports.deliver)

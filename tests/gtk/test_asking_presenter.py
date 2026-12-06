@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
+from thoth.conversations import Conversation, NotSent, Queued, Sent, State
 from thoth.engine import FormAsked, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
@@ -34,13 +34,12 @@ class Jobs:
 
 def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
     jobs = Jobs()
-    each = AskingJobs(ask=jobs, queue=jobs, take_back=jobs, stop=jobs)
 
     def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
         done(work())
 
     return AskingPresenter(
-        each,
+        jobs,
         at_once,
         lambda: conversation,
         lambda _error: None,
