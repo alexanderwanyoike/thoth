@@ -7,6 +7,7 @@ from thoth.conversations import (
     Ask,
     Conversation,
     NotSent,
+    Opened,
     Queue,
     Queued,
     Sent,
@@ -23,14 +24,21 @@ class Harness:
         self.withdrawn: list[str] = []
         self.stopped = 0
 
-    def start(self, text: str, directory=None) -> str:
-        return "ses_1"
-
     def ask(
-        self, session: str, text: str, references: tuple[object, ...] = ()
+        self,
+        session: str | None,
+        text: str,
+        references: tuple[object, ...] = (),
+        *,
+        directory=None,
+        opened=None,
     ) -> tuple[str, str]:
         if self.fails is not None:
             raise self.fails
+        if session is None:
+            session = "ses_1"
+            if opened is not None:
+                opened(session)
         self.asked.append(text)
         return session, f"msg_{len(self.asked)}"
 
@@ -63,7 +71,7 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     Ask(harness, reports).ask(conversation, turn, ())
 
     assert harness.asked == ["make it calm"]
-    assert reports.reported == [Sent(turn, "msg_1")]
+    assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
 
 
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:

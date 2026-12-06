@@ -8,6 +8,7 @@ from thoth.conversations import (
     AskingJobs,
     Conversation,
     NotSent,
+    Opened,
     Queued,
     Sent,
     Turn,
@@ -85,6 +86,8 @@ class AskingPresenter:
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""
         match change:
+            case Opened(conversation, session):
+                conversation.session = session
             case Sent(turn, message):
                 turn.message = message
                 self._opened(turn)

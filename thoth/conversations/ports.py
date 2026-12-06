@@ -2,6 +2,7 @@
 and report what changed, the history, and the record of unread
 Conversations."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
@@ -31,8 +32,6 @@ class Reports(Protocol):
 class Asks(Protocol):
     """The Harness, as asking uses it."""
 
-    def start(self, text: str, directory: Path | None = None) -> str: ...
-
     def ask(
         self,
         session: str | None,
@@ -40,6 +39,7 @@ class Asks(Protocol):
         references: tuple[Reference, ...] = (),
         *,
         directory: Path | None = None,
+        opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]: ...
 
     def send_now(

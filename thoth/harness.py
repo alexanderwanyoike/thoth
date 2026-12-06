@@ -96,16 +96,6 @@ class Harness:
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
 
-    def start(self, text: str, directory: Path | None = None) -> str:
-        """Open and follow a Conversation before its first question is sent."""
-        self._connected.wait()
-        directory = directory or self._home
-        self._ready(directory)
-        session = self._engine.start(self._model, directory)
-        self._folders[session] = directory
-        self._engine.rename(session, title_of(text))
-        return session
-
     def ask(
         self,
         session: str | None,
@@ -113,6 +103,7 @@ class Harness:
         references: tuple[Reference, ...] = (),
         *,
         directory: Path | None = None,
+        opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]:
         """Send a question, opening a Conversation if none is named.
         Return the Conversation and message IDs."""
@@ -122,13 +113,24 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                session = self.start(text, directory or self._home)
+                session = self._start(text, directory or self._home, opened)
             else:
                 folder = self.folder_of(session)
                 self._ready(folder)
                 self._folders[session] = folder
             self._running.add(session)
             return session, self._engine.send(session, text, references)
+
+    def _start(
+        self, text: str, directory: Path, opened: Callable[[str], None] | None
+    ) -> str:
+        self._ready(directory)
+        session = self._engine.start(self._model, directory)
+        self._folders[session] = directory
+        if opened is not None:
+            opened(session)
+        self._engine.rename(session, title_of(text))
+        return session
 
     @contextmanager
     def _in_turn(self, turn: int) -> Iterator[None]:

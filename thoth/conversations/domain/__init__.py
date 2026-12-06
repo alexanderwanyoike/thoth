@@ -6,6 +6,7 @@ from thoth.conversations.domain.conversation import Conversation
 from thoth.conversations.domain.history_read import HistoryRead
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
+from thoth.conversations.domain.opened import Opened
 from thoth.conversations.domain.queued import Queued
 from thoth.conversations.domain.sent import Sent
 from thoth.conversations.domain.turn import Turn
@@ -13,7 +14,7 @@ from thoth.conversations.domain.unread import becomes_unread
 from thoth.conversations.domain.waiting import Waiting
 
 #: What asking reports, for the window to show.
-AskingChange = Sent | NotSent | Queued
+AskingChange = Opened | Sent | NotSent | Queued
 
 __all__ = [
     "AskingChange",
@@ -22,6 +23,7 @@ __all__ = [
     "HistoryRead",
     "MoveNotAllowed",
     "NotSent",
+    "Opened",
     "Queued",
     "Sent",
     "State",

@@ -253,7 +253,6 @@ def app() -> tuple[App, FakeEngine]:
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
-        start=lambda text, directory=None: stand_in.harness.start(text, directory),
         ask=lambda session, text, refs=(), **kwargs: stand_in.harness.ask(
             session, text, refs, **kwargs
         ),
