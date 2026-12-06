@@ -47,3 +47,6 @@ class InProcessAccounts:
 
     def settings(self) -> Models:
         return self._models.settings()
+
+    def keep_model(self, model: ModelRef) -> Models:
+        return self._models.keep_model(model)
