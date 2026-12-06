@@ -43,3 +43,9 @@ class InProcessCards:
         outcome = self._admin.answer(session, password)
         if outcome is not AdminOutcome.MISSING:
             self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
+
+    def expire_admin(self, session: str) -> bool:
+        expired = self._admin.expire(session)
+        if expired:
+            self._report(AdminClosed(session, True))
+        return expired
