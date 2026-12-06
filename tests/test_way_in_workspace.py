@@ -89,3 +89,17 @@ def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> N
         (prior, [Path("prior.txt")]),
         (newer, [Path("newer.txt")]),
     ]
+
+
+def test_workspace_programs_delegates_to_its_catalog() -> None:
+    calls = []
+    expected = []
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    catalog = SimpleNamespace(programs=call)
+    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    assert client.programs() == expected
+    assert calls == [()]
