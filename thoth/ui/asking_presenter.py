@@ -97,8 +97,10 @@ class AskingPresenter:
         return text
 
     def stop(self) -> None:
-        session = self._on_screen().session
-        self._run(lambda: self._jobs.stop.stop(session), lambda _result: None)
+        conversation = self._on_screen()
+        self._run(
+            lambda: self._jobs.stop.stop(conversation.session), lambda _result: None
+        )
 
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""
