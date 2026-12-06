@@ -32,3 +32,6 @@ class InProcessSkills:
 
     def origin(self, path: str, directory: Path) -> str:
         return self._jobs.origin(path, directory)
+
+    def keep(self, proposal: Proposal) -> None:
+        self._jobs.keep(proposal)
