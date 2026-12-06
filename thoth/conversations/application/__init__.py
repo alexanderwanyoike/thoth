@@ -6,6 +6,7 @@ from thoth.conversations.application.asking_jobs import AskingJobs
 from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.history_jobs import HistoryJobs
+from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
 from thoth.conversations.application.open_past import OpenPast
@@ -25,6 +26,7 @@ __all__ = [
     "Delete",
     "Hearing",
     "HistoryJobs",
+    "LiveConversations",
     "LoadHistory",
     "LoggedEngine",
     "OpenPast",
