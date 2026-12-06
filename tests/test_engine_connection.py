@@ -77,6 +77,7 @@ def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
         ("problem", "The Engine is not reachable: refused"),
         ("connected", 42),
         ("event", Stopped("ses_9")),
+        ("problem", "The Engine is not reachable: event stream ended"),
     ]
 
 
@@ -161,7 +162,10 @@ def test_the_events_of_a_session_sent_on_before_a_reconnect_are_logged() -> None
     connection.run_once(Listener())
     connection.run_once(listener := Listener())
 
-    assert listener.seen[1:] == [("event", Stopped("ses_1"))]
+    assert listener.seen[1:] == [
+        ("event", Stopped("ses_1")),
+        ("problem", "The Engine is not reachable: event stream ended"),
+    ]
     kinds = [
         json.loads(line)["kind"] for line in files.read(HOME / LOG_FILE).splitlines()
     ]
