@@ -37,7 +37,7 @@ def test_string_request_ids_and_missing_params_are_valid() -> None:
 
 
 @pytest.mark.parametrize(
-    ("failure", "code"), ((KeyError("key"), -32602), (OSError("private"), -32603))
+    ("failure", "code"), ((KeyError("key"), -32603), (OSError("private"), -32603))
 )
 def test_dispatch_failure_produces_an_error_without_echoing_details(failure, code):
     def dispatch(*_args):

@@ -8,7 +8,9 @@ from thoth.conversations import (
     Opened,
     Queued,
     Sent,
+    Turn,
 )
+from thoth.glib_loop import call_on_main_loop
 from thoth.picker import Reference
 from thoth.way_in.client import Client
 from thoth.way_in.pending_question import PendingQuestion
@@ -30,12 +32,11 @@ class ServiceQuestions:
         token: str,
     ) -> None:
         talk = self._conversation(session, folder)
-        turn = talk.asked(text)
-        self._remember(token, PendingQuestion(talk, turn))
+        turn = call_on_main_loop(lambda: self._prepare(talk, text, token))
         try:
             self._client.ask(talk, turn, references)
         except Exception:
-            self._pending.pop(token, None)
+            call_on_main_loop(lambda: self._pending.pop(token, None))
             raise
 
     def queue(
@@ -64,6 +65,13 @@ class ServiceQuestions:
             talk = self._client.open_past(session)
         return talk
 
+    def _prepare(self, talk: Conversation, text: str, token: str) -> Turn:
+        if token in self._pending:
+            raise ValueError("Duplicate request token")
+        turn = talk.asked(text)
+        self._remember(token, PendingQuestion(talk, turn))
+        return turn
+
     def _remember(self, token: str, pending: PendingQuestion) -> None:
         if token in self._pending:
             raise ValueError("Duplicate request token")
@@ -78,11 +86,11 @@ class ServiceQuestions:
         token: str,
     ) -> None:
         talk = self._conversation(session, None)
-        self._remember(token, PendingQuestion(talk, None))
+        call_on_main_loop(lambda: self._remember(token, PendingQuestion(talk, None)))
         try:
             send(talk, text, references)
         except Exception:
-            self._pending.pop(token, None)
+            call_on_main_loop(lambda: self._pending.pop(token, None))
             raise
 
     def changed(self, change: AskingChange) -> None:

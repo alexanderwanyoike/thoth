@@ -3,11 +3,14 @@ from socket import socket
 
 from gi.repository import GLib, GLibUnix
 
-from thoth.way_in.rpc_message import Message, line_of
+from thoth.background import off_main_loop
+from thoth.glib_loop import on_main_loop
+from thoth.way_in.rpc_message import Message, Request, RpcFailure, line_of, reply
 from thoth.way_in.rpc_session import RpcSession
 
 MAX_LINE = 4 * 1024 * 1024
 MAX_OUTPUT = 8 * 1024 * 1024
+MAX_PENDING_CALLS = 16
 READ_CONDITIONS = GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR
 
 
@@ -24,6 +27,7 @@ class SocketPeer:
         self._input = bytearray()
         self._output = bytearray()
         self._write_source = 0
+        self._pending_calls = 0
         self._read_source = GLibUnix.fd_add_full(
             GLib.PRIORITY_DEFAULT, connection.fileno(), READ_CONDITIONS, self._read
         )
@@ -46,7 +50,7 @@ class SocketPeer:
                 return False
             line = bytes(self._input[:end])
             del self._input[: end + 1]
-            self.send(self.session.receive(line))
+            self._request(line)
             if self._connection.fileno() == -1:
                 return False
         if len(self._input) > MAX_LINE:
@@ -54,7 +58,32 @@ class SocketPeer:
             return False
         return True
 
+    def _request(self, line: bytes) -> None:
+        step = self.session.prepare(line)
+        if not isinstance(step, Request):
+            self.send(step)
+            return
+        if self._pending_calls >= MAX_PENDING_CALLS:
+            self.send(reply(step.id, RpcFailure(-32000, "Too many pending calls")))
+            return
+        self._pending_calls += 1
+        off_main_loop(
+            lambda: self.session.execute(step),
+            self._completed,
+            lambda _: on_main_loop(
+                lambda: self._completed(
+                    reply(step.id, RpcFailure(-32603, "Internal error"))
+                )
+            ),
+        )
+
+    def _completed(self, message: Message) -> None:
+        self._pending_calls -= 1
+        self.send(message)
+
     def send(self, message: Message) -> None:
+        if self._connection.fileno() == -1:
+            return
         try:
             line = line_of(message)
         except ValueError, TypeError, RecursionError:
