@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 from thoth.history import project_program
 from thoth.picker import Entry, project_files
 from thoth.programs import NoSuchProgram, ProgramCatalog
-from thoth.way_in import ConnectorsClient, SkillsClient
+from thoth.way_in import Client
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -28,11 +28,7 @@ class OffersHost(Protocol):
 
     home: Path
 
-    @property
-    def skill_jobs(self) -> SkillsClient: ...
-
-    @property
-    def connector_jobs(self) -> ConnectorsClient: ...
+    client: Client
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
@@ -58,7 +54,7 @@ class PickerOffers:
         directory = host.directory
         here = project_program(directory, host.home)
         programs = host.programs()
-        skill_jobs, connector_jobs = host.skill_jobs, host.connector_jobs
+        skill_jobs, connector_jobs = host.client.skills, host.client.connectors
 
         def gather() -> dict[str, list[Entry]]:
             try:
