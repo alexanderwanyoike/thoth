@@ -27,7 +27,12 @@ class ConversationNotices:
 
     def show(self, screen: str, session: str | None, *, visible: bool) -> bool:
         self._screens.show(screen, session, visible=visible)
-        return visible and self.read_if_unread(session)
+        if not visible or session is None:
+            return False
+        unread = self.read_if_unread(session)
+        if self._announced.get(session, False):
+            self._read(session)
+        return unread
 
     def changed(self, change: Change) -> None:
         conversation = self._live.get(change.session)
