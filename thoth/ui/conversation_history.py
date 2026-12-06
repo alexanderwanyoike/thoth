@@ -173,4 +173,5 @@ class ConversationHistory:
             proposals=log.proposals_by_question(session),
         )
         conversation.session = session
+        conversation.folder = self._host.harness.known_folder(session)
         return conversation

@@ -115,7 +115,7 @@ class Harness:
             if session is None:
                 session = self._start(text, directory or self._home, opened)
             else:
-                folder = self.folder_of(session)
+                folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
                 self._folders[session] = folder
             self._running.add(session)
@@ -162,10 +162,12 @@ class Harness:
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
 
+    def known_folder(self, session: str) -> Path | None:
+        """The last known folder of a followed Conversation, without Engine I/O."""
+        return self._folders.get(session)
+
     def folder_of(self, session: str) -> Path:
-        """Where a Conversation runs."""
-        if session in self._folders:
-            return self._folders[session]
+        """Where a Conversation runs, as the Engine has it."""
         return self._engine.where(session)
 
     def conversations(self) -> list[Past]:

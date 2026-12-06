@@ -267,9 +267,8 @@ class Application(Adw.Application):
     @property
     def directory(self) -> Path:
         session = self.session
-        if session is not None:
-            return self.harness.folder_of(session)
-        return self.conversation.folder or self.home
+        folder = self.harness.known_folder(session) if session is not None else None
+        return folder or self.conversation.folder or self.home
 
     @property
     def unread_sessions(self) -> frozenset[str]:
