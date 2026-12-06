@@ -1,0 +1,23 @@
+from types import SimpleNamespace
+
+import pytest
+
+from thoth.way_in.in_process_media import InProcessMedia
+
+
+@pytest.mark.parametrize(
+    ("method", "target", "args", "expected"),
+    [
+        ("connected", "media", (), True),
+    ],
+)
+def test_media_client_routes_each_call(method, target, args, expected) -> None:
+    calls = []
+
+    def action(*given):
+        calls.append(given)
+        return expected
+
+    client = InProcessMedia(SimpleNamespace(**{method: action}))
+    assert getattr(client, method)(*args) == expected
+    assert calls == [args]
