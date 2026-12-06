@@ -90,6 +90,7 @@ from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import look_parts, settle
@@ -195,9 +196,6 @@ def given(**fakes: object) -> Given:
     )
     return Given(
         home=HOME,
-        live=live,
-        notices=notices,
-        unread=unread,
         local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
         admin_call_of=DBusAdminCall,
         upgrades=(),
@@ -264,6 +262,13 @@ def given(**fakes: object) -> Given:
                 ),
                 workspace,
                 engine_client,
+                InProcessScreen(
+                    lambda session, visible: notices.show(
+                        "window", session, visible=visible
+                    ),
+                    live.all,
+                    unread.sessions,
+                ),
             )
         ),
     )
@@ -293,6 +298,9 @@ def fake_client(**calls: object) -> object:
             ),
             subscribe=lambda *_: None,
             start=lambda: None,
+        ),
+        "screen": SimpleNamespace(
+            show=lambda *args, **kwargs: False, live=lambda: {}, unread=frozenset
         ),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
@@ -400,7 +408,7 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
 
     app = main.Application(given(connection=FakeConnection(), reports=reports))
 
-    assert reports.subscribers[0] == app.live.apply
+    assert reports.subscribers[0].__name__ == "apply"
     assert [job.__name__ for job in reports.subscribers[1:4]] == [
         "ran",
         "ended",
@@ -511,7 +519,8 @@ def test_the_window_shows_what_asking_reports() -> None:
         given(connection=FakeConnection(), asking_reports=asking_reports)
     )
 
-    assert asking_reports.subscribers == [app.live.opened, app._asking_changed]
+    assert asking_reports.subscribers[0].__name__ == "opened"
+    assert asking_reports.subscribers[1:] == [app._asking_changed]
 
 
 def test_going_back_asks_the_client_the_composition_root_gives() -> None:

@@ -77,8 +77,6 @@ class Application(Adw.Application):
     def __init__(self, given: Given):
         super().__init__(application_id=APP_ID)
         self.drawer: Drawer | None = None
-        self.live = given.live
-        self.notices = given.notices
         self.client = given.client
         self.model_choices = ModelChoices(
             self.client.accounts,
@@ -87,10 +85,9 @@ class Application(Adw.Application):
             lambda error: self._failed(error),
         )
         self.screen = ConversationScreen(
-            self.live, self._show_presence, self.client.conversation
+            self.client.screen, self._show_presence, self.client.conversation
         )
         self.home = given.home
-        self.unread = given.unread
         self.launcher = given.launcher
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
@@ -204,7 +201,7 @@ class Application(Adw.Application):
         self.placement.summon()
 
     def _show_presence(self, session: str | None, visible: bool) -> None:
-        if self.notices.show("window", session, visible=visible):
+        if self.client.screen.show(session, visible=visible):
             self.load_history()
 
     def close_drawer(self) -> None:
@@ -296,7 +293,7 @@ class Application(Adw.Application):
 
     @property
     def unread_sessions(self) -> frozenset[str]:
-        return self.unread.sessions()
+        return self.client.screen.unread()
 
     def load_history(self) -> None:
         self.history.load()
@@ -396,7 +393,9 @@ class Application(Adw.Application):
         self.client.engine.start()
 
     def conversation_of(self, session: str) -> Conversation | None:
-        return self.client.conversation(session) or self.live.get(session)
+        return self.client.conversation(session) or (
+            self.conversation if self.session == session else None
+        )
 
     def refresh(self) -> bool:
         self.window().refresh()

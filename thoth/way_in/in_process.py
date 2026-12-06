@@ -25,6 +25,7 @@ class InProcessClient:
         self.accounts = parts.accounts
         self.workspace = parts.workspace
         self.engine = parts.engine
+        self.screen = parts.screen
         self.skills = parts.skills
         self.connectors = parts.connectors
         self.rules = parts.rules

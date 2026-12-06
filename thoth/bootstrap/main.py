@@ -103,6 +103,7 @@ from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 RECONNECT_SECONDS = 3
@@ -283,9 +284,6 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     given = Given(
         home=home,
-        live=live,
-        notices=notices,
-        unread=unread,
         local_admin=AdminIngress(admin_requests, card_report),
         admin_call_of=DBusAdminCall,
         upgrades=watched_upgrades(files),
@@ -347,6 +345,13 @@ def build(files: FileSystem, identity: Identity) -> Application:
                 ),
                 workspace,
                 engine_client,
+                InProcessScreen(
+                    lambda session, visible: notices.show(
+                        "window", session, visible=visible
+                    ),
+                    live.all,
+                    unread.sessions,
+                ),
             )
         ),
     )

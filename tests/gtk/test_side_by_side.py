@@ -95,6 +95,7 @@ from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import now
@@ -143,7 +144,16 @@ class FakeDrawer:
 class App(SimpleNamespace):
     """Stands in for the Application: its own methods, on plain state."""
 
-    conversation = main.Application.conversation
+    @property
+    def conversation(self):
+        return self.screen.current
+
+    @conversation.setter
+    def conversation(self, conversation):
+        if conversation.session is not None:
+            self.live.keep(conversation.session, conversation)
+        self.screen.show(conversation)
+
     backgrounded = main.Application.backgrounded
 
     def __getattr__(self, name: str) -> Any:
@@ -162,6 +172,28 @@ def tool_clients(stand_in: App) -> None:
     )
 
 
+def setup_screen(stand_in: App) -> InProcessScreen:
+    screen_client = InProcessScreen(
+        lambda session, visible: stand_in.notices.show(
+            "window", session, visible=visible
+        ),
+        stand_in.live.all,
+        stand_in.unread.sessions,
+    )
+    stand_in.screen = ConversationScreen(
+        screen_client,
+        stand_in._show_presence,
+        lambda session: stand_in.client.conversation(session),
+    )
+    # No session bus, so placement falls back on the window.
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer,
+        CinnamonExtension(lambda: None),
+        stand_in.screen.visible,
+    )
+    return screen_client
+
+
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
@@ -174,19 +206,11 @@ def app() -> tuple[App, FakeEngine]:
     live = LiveConversations()
     screens = ScreenPresence()
 
-    def show_presence(session: str | None, visible: bool) -> None:
-        stand_in._show_presence(session, visible)
-
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
         live=live,
-        screen=ConversationScreen(
-            live,
-            show_presence,
-            lambda session: stand_in.client.conversation(session),
-        ),
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -226,13 +250,7 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.unread,
         WindowNotices(stand_in.send_notification, stand_in.withdraw_notification),
     )
-    # No session bus, so placement falls back on the window.
-    stand_in.placement = Placement(
-        lambda: stand_in.drawer,
-        CinnamonExtension(lambda: None),
-        stand_in.screen.visible,
-    )
-    stand_in.placement.open = True
+    screen_client = setup_screen(stand_in)
     stand_in.reports = MainLoopReports()
     stand_in.reactions = EngineReactions(stand_in)
     recorder = AnswerRecords(
@@ -413,8 +431,10 @@ def app() -> tuple[App, FakeEngine]:
                 )
             ),
             InProcessEngine(MainLoopReports(), lambda _: None),
+            screen_client,
         )
     )
+    stand_in.placement.open = True
     stand_in.model_choices = ModelChoices(
         stand_in.client.accounts,
         lambda work, done: stand_in.background(work, done),

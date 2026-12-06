@@ -50,6 +50,7 @@ from thoth.way_in.remote_admin import (
     encode_remote_admin as encode_remote_admin,
 )
 from thoth.way_in.rules_client import RulesClient as RulesClient
+from thoth.way_in.screen_client import ScreenClient as ScreenClient
 from thoth.way_in.skills_client import SkillsClient as SkillsClient
 from thoth.way_in.step import (
     StepForm as StepForm,

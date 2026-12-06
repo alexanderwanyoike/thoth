@@ -2,7 +2,9 @@ from thoth.conversations import Conversation
 from thoth.way_in.in_process_screen import InProcessScreen
 
 
-def test_screen_client_reports_presence_and_reads_live_and_unread_conversations() -> None:
+def test_screen_client_reports_presence_and_reads_live_and_unread_conversations() -> (
+    None
+):
     shown = []
     talk = Conversation(session="ses_1")
     client = InProcessScreen(

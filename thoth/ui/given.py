@@ -9,11 +9,6 @@ from pathlib import Path
 
 from gi.repository import Gio
 
-from thoth.conversations import (
-    ConversationNotices,
-    LiveConversations,
-    Unread,
-)
 from thoth.permissions import (
     AdminCall,
 )
@@ -27,9 +22,6 @@ from thoth.way_in import Client, LocalAdmin
 @dataclass(frozen=True)
 class Given:
     home: Path
-    live: LiveConversations
-    notices: ConversationNotices
-    unread: Unread
     #: The local helper's ingress; not part of the Screen client.
     local_admin: LocalAdmin
     #: The helper's D-Bus call, as the use case answers it.
