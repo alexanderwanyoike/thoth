@@ -170,19 +170,21 @@ class EngineReactions:
             # A question asked meanwhile is the latest now; the ended one's
             # changes come back when the Conversation is opened again.
             latest = conversation.turns[-1] if conversation.turns else None
-            if conversation is self._host.conversation and latest is ended:
+            if latest is ended:
                 self._changed(session, conversation)
             self._host.load_history()
 
         self._host.background(credit, credited)
 
     def _changed(self, session: str, conversation: Conversation) -> None:
-        """Put what the answer on screen changed and proposed under it."""
+        """Keep what the answer changed and proposed under it."""
         asked = self._host.log.changes_by_question(session)
         changes = asked[-1] if asked else []
         conversation.changed(changes)
         proposed = self._host.log.proposals_by_question(session)
         conversation.proposed(proposed[-1] if proposed else [])
+        if conversation is not self._host.conversation:
+            return
         worked_on = [c.program for c in changes if c.program]
         if worked_on:
             harness = self._host.harness
