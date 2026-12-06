@@ -44,3 +44,16 @@ def test_a_newer_projection_does_not_drop_an_ordered_report():
     )
     assert received == [earlier]
     assert view.get("ses_1").turns[-1].answer == "new"
+
+
+def test_a_removed_conversation_is_not_cached_on_a_screen():
+    from thoth.way_in.socket_events import SocketEvents
+
+    view = ConversationsView(lambda work: work())
+    view.snapshot(talk("old"), 5)
+    events = SocketEvents(view, None, None, None)
+    received = []
+    events.subscribe(received.append)
+    events.receive("Removed", {"session": "ses_1"})
+    assert view.get("ses_1") is None
+    assert received[0].removed

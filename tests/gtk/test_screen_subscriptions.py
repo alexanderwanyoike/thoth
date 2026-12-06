@@ -134,6 +134,7 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
         return WentBack(BackOutcome.WENT_BACK, [])
 
     service.take_back, service.go_back = take_back, go_back
+    service.delete = lambda _: None
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
         service,
@@ -166,13 +167,21 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
                 rpc(client.start)
                 rpc(client.call, "screen.show", arguments("ses_1", True))
             rpc(clients[0].call, "conversation.take_back", arguments("ses_1", "msg"))
-            assert pump_until(lambda: len(inboxes[0]) >= 2 and len(inboxes[1]) >= 2)
+            assert pump_until(
+                lambda: all(len(snapshots(inbox)) == 2 for inbox in inboxes)
+            )
             assert snapshots(inboxes[1])[-1]["waiting"] == []
             assert snapshots(inboxes[1])[-1]["sequence"] == 1
             rpc(clients[0].call, "conversation.go_back", arguments("ses_1", "msg", 1))
             assert pump_until(lambda: len(snapshots(inboxes[1])) == 3)
             assert snapshots(inboxes[1])[-1]["turns"] == []
             assert snapshots(inboxes[1])[-1]["sequence"] == 2
+            rpc(clients[0].call, "history.delete", arguments("ses_1"))
+            assert pump_until(
+                lambda: all(
+                    any(name == "Removed" for name, _data in inbox) for inbox in inboxes
+                )
+            )
     finally:
         for client in clients:
             client.close()
