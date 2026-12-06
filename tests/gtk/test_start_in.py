@@ -97,3 +97,32 @@ def test_a_request_waiting_on_a_question_that_fails_to_send_starts(
     )
     assert stand_in.directory == tmp_path
     assert stand_in.drawer.drafts == ["Convert this theme"]
+
+
+def test_an_entry_point_waits_for_the_next_question_after_creation_fails(
+    tmp_path: Path,
+) -> None:
+    from osiris.platform import HttpError
+
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    start = engine.start
+
+    def fail_once(*args, **kwargs):
+        engine.start = start
+        raise HttpError(500, "busy")
+
+    engine.start = fail_once
+    stand_in.ask("first")
+    original = stand_in.conversation
+    stand_in.ask("second")
+    stand_in.start_in(tmp_path, "a new request")
+    work.pop(0)()
+
+    assert stand_in.conversation is original
+    while work:
+        work.pop(0)()
+    assert stand_in.backgrounded == {"ses_1": original}
+    assert stand_in.directory == tmp_path
+    assert stand_in.drawer.drafts == ["a new request"]
