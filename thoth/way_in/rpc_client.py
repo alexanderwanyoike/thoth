@@ -1,5 +1,6 @@
 import json
 import socket
+import time
 from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import suppress
@@ -8,6 +9,7 @@ from threading import Lock, Thread
 
 from thoth.way_in.remote_error import RemoteError as RemoteError
 from thoth.way_in.rpc_message import VERSION, Message, line_of
+from thoth.way_in.socket_write import write_before
 
 MAX_REPLY = 8 * 1024 * 1024
 CALL_TIMEOUT = 30
@@ -22,6 +24,7 @@ class RpcClient:
         self._path = path
         self._notify = notify
         self._lock = Lock()
+        self._write_lock = Lock()
         self._socket: socket.socket | None = None
         self._pending: dict[int, Future[object]] = {}
         self._next = 0
@@ -43,6 +46,7 @@ class RpcClient:
             raise
 
     def call(self, method: str, params: Message) -> object:
+        deadline = time.monotonic() + CALL_TIMEOUT
         with self._lock:
             connection = self._socket
             if connection is None:
@@ -51,25 +55,29 @@ class RpcClient:
             request_id = self._next
             response: Future[object] = Future()
             self._pending[request_id] = response
-            try:
-                connection.sendall(
-                    line_of(
-                        {
-                            "jsonrpc": "2.0",
-                            "id": request_id,
-                            "method": method,
-                            "params": params,
-                        }
-                    )
-                )
-            except OSError, ValueError, TypeError:
-                self._pending.pop(request_id)
-                raise
         try:
-            return response.result(timeout=CALL_TIMEOUT)
+            line = line_of(
+                {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+            )
+            self._write(connection, line, deadline)
+            return response.result(timeout=max(0, deadline - time.monotonic()))
         finally:
             with self._lock:
                 self._pending.pop(request_id, None)
+
+    def _write(self, connection: socket.socket, line: bytes, deadline: float) -> None:
+        try:
+            if not self._write_lock.acquire(
+                timeout=max(0, deadline - time.monotonic())
+            ):
+                raise TimeoutError("Thoth did not accept the request in time")
+            try:
+                write_before(connection, line, deadline)
+            finally:
+                self._write_lock.release()
+        except OSError, ValueError:
+            self._disconnect(connection)
+            raise
 
     def _read(self, connection: socket.socket) -> None:
         try:
@@ -123,6 +131,9 @@ class RpcClient:
         with self._lock:
             connection = self._socket
         if connection is not None:
-            with suppress(OSError):
-                connection.shutdown(socket.SHUT_RDWR)
-            self._lost(connection)
+            self._disconnect(connection)
+
+    def _disconnect(self, connection: socket.socket) -> None:
+        with suppress(OSError):
+            connection.shutdown(socket.SHUT_RDWR)
+        self._lost(connection)
