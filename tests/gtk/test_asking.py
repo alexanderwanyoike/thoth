@@ -145,3 +145,46 @@ def test_a_first_creation_failure_does_not_discard_a_waiting_question() -> None:
     first, second = stand_in.conversation.turns
     assert (first.question, first.state) == ("first", State.FAILED)
     assert second.question == "second"
+
+
+def test_a_queue_failure_does_not_hold_up_a_later_question() -> None:
+    from osiris.platform import HttpError
+
+    stand_in, engine = app()
+    asked(stand_in, "first")
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    send = engine.send
+
+    def fail_once(*args, **kwargs):
+        engine.send = send
+        raise HttpError(500, "busy")
+
+    engine.send = fail_once
+    stand_in.ask("second")
+    stand_in.ask("third")
+    while work:
+        work.pop(0)()
+
+    assert stand_in.problem == "HTTP 500: busy"
+    assert engine.sent == [("ses_1", "first"), ("ses_1", "third")]
+
+
+def test_model_choice_uses_the_conversation_selected_when_chosen() -> None:
+    from thoth.engine import ModelRef
+    from thoth.settings import Models
+
+    stand_in, engine = app()
+    stand_in.models = Models(None, None)
+    asked(stand_in, "first")
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+    model = ModelRef("openai", "test-model")
+
+    stand_in.choose_model(model)
+    stand_in.new_conversation()
+    asked(stand_in, "second")
+    work.pop(0)()
+
+    assert engine.switched == [("ses_1", model)]
+    assert stand_in.session == "ses_2"
