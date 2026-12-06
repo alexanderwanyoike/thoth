@@ -11,6 +11,7 @@ from thoth.way_in.in_process_media import InProcessMedia
         ("connected", "media", (), True),
         ("save_key", "media", ("test-key",), None),
         ("remove_key", "media", (), None),
+        ("limit", "media", (), 30),
     ],
 )
 def test_media_client_routes_each_call(method, target, args, expected) -> None:
