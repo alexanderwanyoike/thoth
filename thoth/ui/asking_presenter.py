@@ -68,10 +68,9 @@ class AskingPresenter:
 
     def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
         conversation = self._on_screen()
-        now = conversation.session is not None
         self._sequence.submit(
             conversation,
-            lambda: self._queued_work(conversation, text, references, now=now),
+            lambda: self._queued_work(conversation, text, references, now=True),
         )
 
     def waiting(self, conversation: Conversation) -> bool:
