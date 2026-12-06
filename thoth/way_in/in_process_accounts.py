@@ -32,3 +32,6 @@ class InProcessAccounts:
 
     def start_sign_in(self, provider: str, method: str) -> SignIn:
         return self._current().start_sign_in(provider, method)
+
+    def sign_in_state(self, provider: str, attempt: str) -> SignInState:
+        return self._current().sign_in_state(provider, attempt)
