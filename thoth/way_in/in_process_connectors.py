@@ -19,3 +19,6 @@ class InProcessConnectors:
 
     def remove(self, name: str) -> bool:
         return self._jobs.remove(name)
+
+    def states(self, directory: Path) -> dict[str, State]:
+        return self._jobs.states(self._servers(), directory)
