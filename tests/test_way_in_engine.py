@@ -54,3 +54,11 @@ def test_background_service_failure_reports_the_preconnect_problem() -> None:
     client.connected(1)
     client.work_failed(OSError("another problem"))
     assert client.state() == EngineState(True, "", 1)
+
+
+def test_work_failure_does_not_replace_engine_disconnection_reason() -> None:
+    client = InProcessEngine(SimpleNamespace(), lambda _: None)
+    client.connected(1)
+    client.unreachable("Connection lost")
+    client.work_failed(OSError("disk full"))
+    assert client.state().problem == "Connection lost"
