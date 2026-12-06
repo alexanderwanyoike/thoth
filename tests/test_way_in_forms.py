@@ -5,15 +5,18 @@ import pytest
 
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import ModelRef
+from thoth.engine import ModelRef, Past
 from thoth.log import Change
 from thoth.proposals import Proposal
+from thoth.status import Status
 from thoth.tasks import Progress, Task
 from thoth.way_in import (
     decode_conversation,
+    decode_history,
     decode_step,
     decode_turn,
     encode_conversation,
+    encode_history,
     encode_step,
     encode_turn,
 )
@@ -100,3 +103,11 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
         encode_conversation(*decode_conversation(json.loads(json.dumps(draft))))
         == draft
     )
+
+
+@pytest.mark.parametrize("status", [Status.WORKING, Status.WAITING, Status.DONE, None])
+def test_history_entry_survives_a_json_round_trip(status: Status | None) -> None:
+    past = Past("ses_1", "First Conversation", Path("/home/test/project"), 100.5)
+    form = encode_history(past, status)
+    assert form["type"] == "history_entry"
+    assert decode_history(json.loads(json.dumps(form))) == (past, status)
