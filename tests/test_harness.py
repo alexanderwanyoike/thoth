@@ -1318,3 +1318,13 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     assert not overtook
     assert engine.sent == [("ses_1", "first"), ("ses_2", "second")]
+
+
+def test_recovery_follows_only_our_active_sessions():
+    engine = FakeEngine()
+    engine.active_sessions = lambda: frozenset({"ses_prior", "ses_other"})
+    log = HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON)
+    harness = Harness(engine, directory=HOME, policy=asking_the_person(log))
+    harness.resume("ses_prior")
+    assert harness.restore_running() == frozenset({"ses_prior"})
+    assert harness.running == frozenset({"ses_prior"})

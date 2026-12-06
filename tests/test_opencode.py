@@ -1324,3 +1324,14 @@ class TestWaiting:
                 ),
             )
         ]
+
+
+def test_active_sessions_are_read_from_the_engine():
+    http = FakeHttpClient(
+        replies={
+            ("GET", f"{URL}/api/session/active"): {
+                "data": {SESSION: {"type": "running"}}
+            }
+        }
+    )
+    assert engine(http).active_sessions() == frozenset({SESSION})

@@ -38,6 +38,8 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
                 rpc.call("history.conversation", arguments("ses_prior"))
             )
             assert restored.turns[0].answer == "Earlier answer"
+            assert restored.busy
+            rpc.call("conversation.stop", arguments("ses_prior"))
             rpc.call("conversation.ask", arguments(None, None, "hello", (), "request"))
             assert wait_for(
                 lambda: any(
@@ -91,6 +93,8 @@ def test_service_restarts_on_an_owned_stale_socket(tmp_path) -> None:
                 rpc.call("history.conversation", arguments("ses_prior"))
             )
             assert restored.turns[0].question == "Earlier question"
+            assert restored.busy
+            rpc.call("conversation.stop", arguments("ses_prior"))
         finally:
             rpc.close()
             (tmp_path / "upgrade").write_text("new")

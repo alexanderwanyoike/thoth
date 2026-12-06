@@ -16,7 +16,7 @@ from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.service import run_service
 from thoth.bootstrap.silent_notices import SilentNotices
-from thoth.engine import Finished, Past, PastTurn, Text
+from thoth.engine import Finished, Past, PastTurn, Stopped, Text
 from thoth.permissions import AGENT_SUDO, HELPER
 
 
@@ -38,6 +38,12 @@ class FixtureEngine(FakeEngine):
             if session == "ses_prior"
             else []
         )
+
+    def active_sessions(self):
+        return frozenset({"ses_prior"})
+
+    def stop(self, session):
+        self.pending.put(Stopped(session))
 
     def events(self, on_ready=None):
         if on_ready is not None:
