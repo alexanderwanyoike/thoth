@@ -1,0 +1,18 @@
+from collections.abc import Callable
+
+from thoth.permissions import AutoModeSetting, Decision, TurnAutoMode
+
+
+class InProcessAutoMode:
+    def __init__(
+        self,
+        setting: AutoModeSetting,
+        jobs: TurnAutoMode,
+        report: Callable[[Decision], None],
+    ) -> None:
+        self._setting = setting
+        self._jobs = jobs
+        self._report = report
+
+    def enabled(self) -> bool:
+        return self._setting.auto_mode()
