@@ -96,3 +96,36 @@ def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
         ("move", "ses_1", Path("/home/tester/Code/timer")),
         AnswerRecorded("ses_1"),
     ]
+
+
+def test_records_are_reported_even_if_the_project_move_fails() -> None:
+    from osiris.platform import HttpError
+
+    from thoth.conversations import AnswerRecorded, AnswerWork, LiveConversations
+    from thoth.engine import Finished
+
+    live = LiveConversations()
+    conversation = Conversation()
+    conversation.asked("make timer")
+    live.keep("ses_1", conversation)
+    reports = []
+
+    def fail(*_args):
+        raise HttpError(404, "folder gone")
+
+    def run(job, done):
+        try:
+            result = job()
+        except HttpError:
+            return
+        done(result)
+
+    records = SimpleNamespace(
+        credit=lambda _session: None,
+        read=lambda *_: Path("/home/tester/Code/timer"),
+        move=fail,
+    )
+    work = AnswerWork(live, records, run, SimpleNamespace(report=reports.append))
+    work.ended(Finished("ses_1"))
+
+    assert reports == [AnswerRecorded("ses_1")]
