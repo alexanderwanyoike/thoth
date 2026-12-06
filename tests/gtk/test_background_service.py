@@ -97,3 +97,52 @@ def test_service_restarts_on_an_owned_stale_socket(tmp_path) -> None:
         assert wait_for(service.done, 8)
         assert service.result() == "Headless service exited without importing GTK."
         assert not path.exists()
+
+
+def test_service_quits_the_glib_loop_to_restart_when_the_marker_changes(tmp_path):
+    import os
+    from threading import Event
+    from types import SimpleNamespace
+
+    from tests.gtk.test_socket_areas import fake_service
+    from thoth.bootstrap.service import run_service
+
+    started = Event()
+    client, _calls = fake_service()
+    client.engine.start = started.set
+    client.screen.live = dict
+    client.programs.any_busy = lambda: False
+    path = tmp_path / "box.sock"
+    upgrades = [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
+    assert run_service(client, path, os.getuid(), upgrades, poll=1) == os.EX_TEMPFAIL
+    assert started.is_set()
+    assert not path.exists()
+
+
+def test_service_watches_busy_conversations_and_programs() -> None:
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+
+    talk = Conversation()
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert not service_in_use(client)
+    talk.asked("hello")
+    assert service_in_use(client)
+    client.screen.live = dict
+    client.programs.any_busy = lambda: True
+    assert service_in_use(client)
+
+
+def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypatch):
+    from thoth.bootstrap import service
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    calls = []
+    monkeypatch.setattr(service, "run_service", lambda *args: calls.append(args) or 0)
+    assert service.main() == 0
+    assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
