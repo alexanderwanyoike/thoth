@@ -44,7 +44,6 @@ def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
         at_once,
         lambda: conversation,
         lambda _error: None,
-        lambda _conversation: None,
     ), jobs
 
 

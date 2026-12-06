@@ -139,7 +139,6 @@ class Application(Adw.Application):
             self.background,
             lambda: self.conversation,
             self._failed,
-            lambda _conversation: None,
         )
         given.asking_reports.subscribe(self.live.opened, self._asking_changed)
         given.program_reports.subscribe(self._program_changed)

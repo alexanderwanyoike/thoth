@@ -17,11 +17,9 @@ class QuestionSequence:
         self,
         run: QuestionRun,
         failed: Callable[[Exception], None],
-        settled: Callable[[Conversation], None],
     ) -> None:
         self._run = run
         self._failed = failed
-        self._settled = settled
         self._pending: dict[Conversation, deque[QuestionWork]] = {}
 
     def submit(self, conversation: Conversation, work: QuestionWork) -> None:
@@ -41,7 +39,6 @@ class QuestionSequence:
         pending = self._pending[conversation]
         if not pending:
             del self._pending[conversation]
-            self._settled(conversation)
             return
         work = pending.popleft()()
 

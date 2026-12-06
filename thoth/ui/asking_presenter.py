@@ -27,13 +27,11 @@ class AskingPresenter:
         run: QuestionRun,
         on_screen: Callable[[], Conversation],
         failed: Callable[[Exception], None],
-        release: Callable[[Conversation], None],
     ) -> None:
         self._jobs = jobs
         self._run = run
         self._on_screen = on_screen
-        self._release = release
-        self._sequence = QuestionSequence(run, failed, self._settled)
+        self._sequence = QuestionSequence(run, failed)
 
     def ask(self, text: str, references: tuple[Reference, ...]) -> None:
         conversation = self._on_screen()
@@ -73,10 +71,6 @@ class AskingPresenter:
 
     def working(self, conversation: Conversation) -> bool:
         return self._sequence.working(conversation) or bool(conversation.waiting)
-
-    def _settled(self, conversation: Conversation) -> None:
-        if not (conversation.busy or self.working(conversation)):
-            self._release(conversation)
 
     def take_back(self, message: str) -> str:
         """Take a waiting message back; its text, or nothing if it has gone."""
