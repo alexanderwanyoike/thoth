@@ -35,3 +35,6 @@ class InProcessSkills:
 
     def keep(self, proposal: Proposal) -> None:
         self._jobs.keep(proposal)
+
+    def decline(self, proposal: Proposal) -> None:
+        self._jobs.decline(proposal)
