@@ -27,3 +27,6 @@ class InProcessPrograms:
 
     def state(self, name: str) -> ProgramState:
         return self._programs.state(name)
+
+    def any_busy(self) -> bool:
+        return self._programs.any_busy()
