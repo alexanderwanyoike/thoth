@@ -98,3 +98,7 @@ class Logs(Protocol):
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation."""
         ...
+
+
+class AnswerLog(Protocol):
+    def ran_by_question(self, session: str) -> list[list[str]]: ...

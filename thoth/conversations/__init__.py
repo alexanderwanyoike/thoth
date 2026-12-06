@@ -6,6 +6,7 @@ docs/ARCHITECTURE.md.
 """
 
 from thoth.conversations.application import (
+    AnswerRecords,
     Archive,
     Ask,
     AskingJobs,
@@ -54,6 +55,7 @@ from thoth.conversations.ports import (
 )
 
 __all__ = [
+    "AnswerRecords",
     "Archive",
     "Archives",
     "Ask",
