@@ -38,11 +38,10 @@ def test_service_listens_on_both_sockets_and_remote_cards_are_read_only(tmp_path
             str(tmp_path),
         )
         try:
-            assert wait_for(lambda: remote.exists() or service.done())
+            assert wait_for(lambda: started(local))
+            assert wait_for(lambda: started(away))
             assert stat.S_IMODE(box.stat().st_mode) == 0o600
             assert stat.S_IMODE(remote.stat().st_mode) == 0o600
-            local.start()
-            away.start()
             assert (
                 away.call("Hello", {"version": VERSION, "on_box": True})["on_box"]
                 is False
@@ -81,6 +80,14 @@ def test_service_listens_on_both_sockets_and_remote_cards_are_read_only(tmp_path
             (tmp_path / "stop").touch()
         assert service.result(timeout=8) == "The fake service exited."
         assert not box.exists() and not remote.exists()
+
+
+def started(client):
+    try:
+        client.start()
+    except OSError:
+        return False
+    return True
 
 
 def test_remote_subscriber_receives_only_the_redacted_admin_card(tmp_path):
