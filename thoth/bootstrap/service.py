@@ -13,6 +13,7 @@ from osiris.platform import RealFileSystem, SystemIdentity
 from thoth.bootstrap.admin_lifecycle import AdminLifecycle
 from thoth.bootstrap.desktop_bus import DesktopBus
 from thoth.bootstrap.runtime import build_runtime
+from thoth.bootstrap.socket_location import runtime_socket
 from thoth.bootstrap.upgrade_watch import watched_upgrades
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.permissions import BUS_NAME
@@ -22,10 +23,6 @@ from thoth.way_in import Client
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_path import clear_stale_socket
 from thoth.way_in.socket_server import SocketServer
-
-
-def runtime_socket() -> Path:
-    return Path(os.environ["XDG_RUNTIME_DIR"]) / "osiris" / "harness" / "box.sock"
 
 
 def service_in_use(client: Client) -> bool:

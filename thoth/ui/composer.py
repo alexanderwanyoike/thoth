@@ -70,6 +70,7 @@ class Composer(Gtk.Box):
         self._app = app
         self._on_refresh = on_refresh
         self._on_providers = on_providers
+        self._available = True
         self.entry = Gtk.TextView(
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
             accepts_tab=False,
@@ -152,12 +153,22 @@ class Composer(Gtk.Box):
             on_open=lambda _sign: self._app.refresh_offers(),
         )
 
-    def show_state(self, *, busy: bool, model: str, auto_mode: bool) -> None:
+    def show_state(
+        self, *, busy: bool, model: str, auto_mode: bool, available: bool = True
+    ) -> None:
         """Send is Stop while Osiris works, when Send now shows too; the model
         in use and Allow everything as they are now."""
         # Settings may have turned it; following is not turning it again.
         with self.allow_everything.handler_block(self._allowing):
             self.allow_everything.set_active(auto_mode)
+        self._available = available
+        for control in (
+            self.send,
+            self.send_now,
+            self.model_menu,
+            self.allow_everything,
+        ):
+            control.set_sensitive(available)
         self.send.set_icon_name(
             "media-playback-stop-symbolic" if busy else "go-up-symbolic"
         )
@@ -174,6 +185,8 @@ class Composer(Gtk.Box):
         self.entry.grab_focus()
 
     def _ask(self) -> None:
+        if not self._available:
+            return
         buffer = self.entry.get_buffer()
         text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         if text.strip():
@@ -196,6 +209,8 @@ class Composer(Gtk.Box):
         return False
 
     def _send_or_stop(self, _button: Gtk.Button) -> None:
+        if not self._available:
+            return
         if self._app.conversation.busy:
             self._hold_back()
             self._app.stop()
@@ -203,6 +218,8 @@ class Composer(Gtk.Box):
             self._ask()
 
     def _cut_in(self, _button: Gtk.Button) -> None:
+        if not self._available:
+            return
         buffer = self.entry.get_buffer()
         text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         if text.strip():

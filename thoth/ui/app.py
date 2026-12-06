@@ -24,15 +24,12 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, GLib, Gtk
 
 from thoth.background import off_main_loop
 from thoth.conversations import AskingChange, Conversation, Opened
+from thoth.desktop import SCREEN_BUS
 from thoth.engine import ModelRef
-from thoth.permissions import (
-    INTERFACE_XML,
-    OBJECT_PATH,
-)
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models
@@ -59,12 +56,13 @@ from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
 from thoth.way_in import (
     AccountsClient,
     ConnectorsClient,
+    EngineState,
     MediaClient,
     SkillsClient,
     WorkspaceClient,
 )
 
-APP_ID = "dev.osiris.Harness"
+APP_ID = SCREEN_BUS
 
 
 class Application(Adw.Application):
@@ -92,8 +90,7 @@ class Application(Adw.Application):
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
-        self._admin_method = given.admin_method
-        self.admin_cards = AdminCards(self, self.client.cards)
+        self.admin_cards = AdminCards(self, self.client.cards, service_owned=True)
         self.permission_cards = PermissionCards(self.client.cards, self)
         self.program_cards = ProgramCards(
             self.client.programs,
@@ -112,7 +109,9 @@ class Application(Adw.Application):
         self.user_css = given.user_css
         self.look_parts = given.look_parts
         self.engine_events = EngineEvents(self)
-        self.client.engine.subscribe(self.engine_events.changed)
+        self.client.engine.subscribe(
+            self._transport_changed, self.engine_events.changed
+        )
         self.reactions = EngineReactions(self)
         self.client.subscribe_changes(
             *self.reactions.subscribers(), self.admin_cards.changed
@@ -130,8 +129,6 @@ class Application(Adw.Application):
             lambda: self.drawer, given.extension, self.screen.visible
         )
         self.upgrade_restart = UpgradeRestart(self, given.upgrades)
-        #: The admin object registered on the bus, or 0 while there is none.
-        self._admin_object = 0
         self.entry_points = EntryPoints(self)
         for action in self.entry_points.actions():
             self.add_action(action)
@@ -148,25 +145,6 @@ class Application(Adw.Application):
 
     def do_activate(self) -> None:
         self.toggle()
-
-    def do_dbus_register(
-        self, connection: Gio.DBusConnection, object_path: str
-    ) -> bool:
-        if not Adw.Application.do_dbus_register(self, connection, object_path):
-            return False
-        interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML).interfaces[0]
-        self._admin_object = connection.register_object(
-            OBJECT_PATH, interface, self._admin_method, None, None
-        )
-        return True
-
-    def do_dbus_unregister(
-        self, connection: Gio.DBusConnection, object_path: str
-    ) -> None:
-        if self._admin_object:
-            connection.unregister_object(self._admin_object)
-            self._admin_object = 0
-        Adw.Application.do_dbus_unregister(self, connection, object_path)
 
     def bring_up(self, session: str) -> None:
         """A session's Conversation on screen, with the window open."""
@@ -208,6 +186,14 @@ class Application(Adw.Application):
 
     def expand(self, expanded: bool) -> None:
         self.placement.expand(expanded)
+
+    def _transport_changed(self, state: EngineState) -> None:
+        if not state.service_reached:
+            self.admin_cards.clear()
+
+    @property
+    def service_reached(self) -> bool:
+        return self.client.engine.state().service_reached
 
     @property
     def engine_reached(self) -> bool:
@@ -328,8 +314,12 @@ class Application(Adw.Application):
         return self.client.auto_mode.enabled()
 
     def set_auto_mode(self, on: bool) -> None:
-        self.client.auto_mode.set(on=on)
-        self.window().refresh()
+        if self.service_reached:
+            try:
+                self.client.auto_mode.set(on=on)
+            except OSError as error:
+                self._failed(error)
+            self.window().refresh()
 
     def window(self) -> Drawer:
         """The window, which exists once the application has started."""

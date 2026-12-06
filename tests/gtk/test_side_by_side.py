@@ -209,6 +209,7 @@ def app() -> tuple[App, FakeEngine]:
         harness=harness,
         log=log,
         home=HOME,
+        service_reached=True,
         live=live,
         drawer=FakeDrawer(),
         background=now,

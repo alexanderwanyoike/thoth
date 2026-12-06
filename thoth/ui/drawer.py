@@ -371,6 +371,7 @@ class Drawer(Gtk.ApplicationWindow):
             busy=conversation.busy,
             model=conversation.model_label(self.app.models.default),
             auto_mode=self.app.in_auto_mode,
+            available=self.app.service_reached,
         )
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)
@@ -382,7 +383,9 @@ class Drawer(Gtk.ApplicationWindow):
             turn,
             TurnCards(
                 program=self.app.program_cards.card,
-                admin=self.app.admin_cards.card,
+                admin=lambda request: self.app.admin_cards.card(
+                    request, session=self.app.conversation.session
+                ),
                 approval=self.app.permission_cards.approval_card,
                 form=self.app.permission_cards.form_card,
                 proposal=self.app.proposal_cards.card,

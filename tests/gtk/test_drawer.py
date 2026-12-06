@@ -51,6 +51,7 @@ class FakeApp(Adw.Application):
             choice=lambda _skill: "on", choose=lambda _skill, _choice: True
         )
         self.in_auto_mode = False
+        self.service_reached = True
 
         class Look:
             style = None
@@ -173,7 +174,7 @@ class FakeApp(Adw.Application):
     def admin_cards(self) -> object:
         from gi.repository import Gtk
 
-        return SimpleNamespace(card=lambda _request: Gtk.Box())
+        return SimpleNamespace(card=lambda _request, **_: Gtk.Box())
 
     @property
     def permission_cards(self) -> object:

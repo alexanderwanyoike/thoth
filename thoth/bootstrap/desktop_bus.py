@@ -3,10 +3,9 @@ from collections.abc import Callable
 from gi.repository import Gio, GLib
 
 from thoth.bootstrap.admin_object import AdminObject
-from thoth.permissions import BUS_NAME, INTERFACE_XML, OBJECT_PATH
+from thoth.desktop import SCREEN_BUS, SCREEN_PATH
+from thoth.permissions import INTERFACE_XML, OBJECT_PATH
 
-SCREEN_BUS = f"{BUS_NAME}.Screen"
-SCREEN_PATH = "/" + SCREEN_BUS.replace(".", "/")
 ACTIONS = (
     ("show", None),
     ("open-conversation", "s"),
