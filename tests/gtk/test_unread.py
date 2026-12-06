@@ -45,8 +45,7 @@ def test_an_answer_ending_unread_is_told_on_the_desktop_by_its_conversation() ->
 
 
 def test_an_answer_ending_off_screen_is_told_on_the_desktop() -> None:
-    """The Conversation left working off screen is let go once its answer
-    ends, and the notice is still sent for it."""
+    """The Conversation remains in the module and the notice is sent for it."""
     stand_in, _ = app()
     asked(stand_in, "make it calm")
     stand_in.new_conversation()
@@ -77,6 +76,7 @@ def answered_off_screen() -> App:
     asked(stand_in, "make it calm")
     stand_in.new_conversation()
     asked(stand_in, "something else")
+    heard(stand_in, Text("ses_1", "Calmer now."))
     heard(stand_in, Finished("ses_1"))
     return stand_in
 
