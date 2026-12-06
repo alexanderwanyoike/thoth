@@ -17,7 +17,7 @@ from thoth.way_in import CardAnswerConflict, CardsClient
 class AdminHost(Protocol):
     def refresh(self) -> object: ...
 
-    def show_card_problem(self, message: str) -> None: ...
+    def show_card_problem(self, session: str | None, message: str) -> None: ...
 
     @property
     def service_reached(self) -> bool: ...
@@ -114,7 +114,7 @@ class AdminCards:
 
         def done(error: CardAnswerConflict | Exception | None) -> None:
             if isinstance(error, CardAnswerConflict):
-                self._host.show_card_problem(error.message)
+                self._host.show_card_problem(session, error.message)
             elif error is not None and self.shown.get(session) is shown:
                 shown.submitting = False
                 shown.card.set_sensitive(self._can_answer(shown))

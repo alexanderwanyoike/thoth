@@ -233,9 +233,9 @@ class Application(Adw.Application):
             self.refresh()
         return False
 
-    def show_card_problem(self, message: str) -> None:
+    def show_card_problem(self, session: str | None, message: str) -> None:
         self._dismiss_card_problem()
-        self._card_problem = (self.session, message)
+        self._card_problem = (session, message)
         self.refresh()
         self._card_problem_timer = GLib.timeout_add_seconds(
             5, self._expire_card_problem

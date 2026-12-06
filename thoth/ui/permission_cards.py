@@ -25,7 +25,7 @@ class PermissionHost(Protocol):
 
     def load_history(self) -> None: ...
 
-    def show_card_problem(self, message: str) -> None: ...
+    def show_card_problem(self, session: str | None, message: str) -> None: ...
 
 
 class PermissionCards:
@@ -56,7 +56,7 @@ class PermissionCards:
 
         def answered(result: CardAnswerConflict | None) -> None:
             if result is not None:
-                self._host.show_card_problem(result.message)
+                self._host.show_card_problem(asking.session, result.message)
             self._host.load_history()
 
         self._host.background(
@@ -97,7 +97,7 @@ class PermissionCards:
             self._sending_forms.discard(form.form)
             if isinstance(why, CardAnswerConflict):
                 self._forms.pop(form.form, None)
-                self._host.show_card_problem(why.message)
+                self._host.show_card_problem(form.session, why.message)
             elif why is None:
                 self._forms.pop(form.form, None)
             elif card is not None:
