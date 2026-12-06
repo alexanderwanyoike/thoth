@@ -1,0 +1,25 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from thoth.way_in.in_process_skills import InProcessSkills
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "delegated", "expected"),
+    [
+        ("skills", (Path("/home/tester"),), ("details", Path("/home/tester")), []),
+    ],
+)
+def test_skills_client_routes_each_call(method, args, delegated, expected) -> None:
+    calls = []
+
+    def action(*given):
+        calls.append(given)
+        return expected
+
+    jobs = SimpleNamespace(**{method: action})
+    client = InProcessSkills(jobs, lambda: "skills", lambda: "details")
+    assert getattr(client, method)(*args) == expected
+    assert calls == [delegated]
