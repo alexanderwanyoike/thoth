@@ -150,3 +150,46 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
     monkeypatch.setattr(service, "run_service", lambda *args: calls.append(args) or 0)
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
+
+
+def test_upgrade_waits_for_answer_finalization(tmp_path):
+    import os
+    from threading import Event, Timer
+    from types import SimpleNamespace
+
+    from tests.gtk.test_socket_areas import fake_service
+    from thoth.bootstrap.runtime_work import RuntimeWork
+    from thoth.bootstrap.service import ServiceOptions, run_service
+
+    client, _ = fake_service()
+    client.engine.start = lambda: None
+    client.screen.live = dict
+    client.programs.any_busy = lambda: False
+    work = RuntimeWork(lambda _: None)
+    release = Event()
+    ended = []
+    busy_checks = []
+    work.run(release.wait, ended.append)
+
+    def due(*, in_use):
+        busy_checks.append(in_use)
+        if in_use:
+            release.set()
+        return not in_use
+
+    fallback = Timer(5, release.set)
+    fallback.daemon = True
+    fallback.start()
+    try:
+        result = run_service(
+            client,
+            tmp_path / "box.sock",
+            os.getuid(),
+            [SimpleNamespace(restart_due=due)],
+            options=ServiceOptions(poll=1, background_busy=work.busy),
+        )
+    finally:
+        fallback.cancel()
+    assert result == os.EX_TEMPFAIL
+    assert busy_checks[0]
+    assert ended == [True]
