@@ -21,6 +21,8 @@ from thoth.way_in.service_reports import ServiceReports
 
 OWNER_CALLS = frozenset(
     {
+        "cards.answer_admin",
+        "cards.expire_admin",
         "history.conversation",
         "history.statuses",
         "screen.show",

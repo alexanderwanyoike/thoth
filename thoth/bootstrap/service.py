@@ -7,12 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Thread
 
-from gi.repository import GLib, GLibUnix
+from gi.repository import Gio, GLib, GLibUnix
 from osiris.platform import RealFileSystem, SystemIdentity
 
+from thoth.bootstrap.admin_lifecycle import AdminLifecycle
+from thoth.bootstrap.desktop_bus import DesktopBus
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.silent_notices import SilentNotices
 from thoth.bootstrap.upgrade_watch import watched_upgrades
+from thoth.permissions import BUS_NAME
 from thoth.restart import UPGRADE_POLL, RestartWhenIdle
 from thoth.upgraded import Upgraded
 from thoth.way_in import Client
@@ -87,10 +90,16 @@ def run_service(
 def main() -> int:
     files, identity = RealFileSystem(), SystemIdentity()
     runtime = build_runtime(files, identity, SilentNotices(), recover=True)
-    return run_service(
-        runtime.client,
-        runtime_socket(),
-        identity.uid,
-        watched_upgrades(files),
-        options=ServiceOptions(background_busy=runtime.work.busy),
-    )
+    desktop = DesktopBus(Gio.Application(application_id=BUS_NAME), runtime.admin)
+    lifecycle = AdminLifecycle(runtime.client, desktop.open)
+    try:
+        return run_service(
+            runtime.client,
+            runtime_socket(),
+            identity.uid,
+            watched_upgrades(files),
+            options=ServiceOptions(background_busy=runtime.work.busy),
+        )
+    finally:
+        lifecycle.close()
+        desktop.close()
