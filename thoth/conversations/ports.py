@@ -3,13 +3,14 @@ and report what changed, the history, and the record of unread
 Conversations."""
 
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from thoth.changes import CreditLog
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change
 from thoth.engine import Event, Past, PastTurn
+from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
 from thoth.proposals import Proposal
 
@@ -100,6 +101,20 @@ class Logs(Protocol):
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation."""
         ...
+
+
+class ProgramHistory(Protocol):
+    def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]: ...
+
+    def label(self, name: str) -> str: ...
+
+
+class CreditLog(Protocol):
+    def asked_at(self, session: str) -> datetime | None: ...
+
+    def changes_by_question(self, session: str) -> list[list[ProgramChange]]: ...
+
+    def write(self, kind: str, **fields: object) -> None: ...
 
 
 class AnswerLog(CreditLog, Protocol):

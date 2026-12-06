@@ -72,6 +72,7 @@ from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
 from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui.app import Application
+from thoth.ui.background import off_main_loop
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
@@ -175,7 +176,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     live = LiveConversations()
 
     def run_answer_work[T](work: Callable[[], T], done: Callable[[T], None]) -> None:
-        application.background(work, done)
+        off_main_loop(work, done, lambda error: print(str(error), file=sys.stderr))
 
     answer_work = AnswerWork(
         live,

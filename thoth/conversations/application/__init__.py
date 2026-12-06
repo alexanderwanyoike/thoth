@@ -5,6 +5,7 @@ from thoth.conversations.application.answer_work import AnswerWork
 from thoth.conversations.application.archive import Archive
 from thoth.conversations.application.ask import Ask
 from thoth.conversations.application.asking_jobs import AskingJobs
+from thoth.conversations.application.credit_shell_commits import credit_shell_commits
 from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.history_jobs import HistoryJobs
@@ -40,4 +41,5 @@ __all__ = [
     "Stop",
     "TakeBack",
     "Unread",
+    "credit_shell_commits",
 ]

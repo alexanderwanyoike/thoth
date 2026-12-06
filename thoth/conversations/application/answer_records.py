@@ -3,9 +3,9 @@ from pathlib import Path
 
 from osiris.platform import HttpError
 
-from thoth.changes import ProgramHistory, credit_shell_commits
+from thoth.conversations.application.credit_shell_commits import credit_shell_commits
 from thoth.conversations.domain import Conversation
-from thoth.conversations.ports import AnswerFolders, AnswerLog
+from thoth.conversations.ports import AnswerFolders, AnswerLog, ProgramHistory
 from thoth.history import CODE_DIR, project_program
 
 

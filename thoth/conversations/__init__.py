@@ -24,6 +24,7 @@ from thoth.conversations.application import (
     Stop,
     TakeBack,
     Unread,
+    credit_shell_commits,
 )
 from thoth.conversations.domain import (
     AnswerRecorded,
@@ -101,4 +102,5 @@ __all__ = [
     "Waiting",
     "WorkedOn",
     "becomes_unread",
+    "credit_shell_commits",
 ]
