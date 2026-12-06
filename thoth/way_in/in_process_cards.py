@@ -49,3 +49,6 @@ class InProcessCards:
         if expired:
             self._report(AdminClosed(session, True))
         return expired
+
+    def restore_waiting(self, session: str) -> None:
+        self._restore(session)
