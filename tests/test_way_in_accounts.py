@@ -2,7 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from thoth.accounts import Provider, SignIn, SignInState
+from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
+from thoth.engine import ModelRef
 from thoth.way_in.in_process_accounts import InProcessAccounts
 
 
@@ -25,6 +26,7 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
             ("integration",),
             SignIn("p", "attempt", "https://example.test", "", False),
         ),
+        ("models", "accounts", (), [ModelInfo(ModelRef("p", "m"), "Model")]),
     ],
 )
 def test_account_client_routes_each_call(method, target, args, expected) -> None:
