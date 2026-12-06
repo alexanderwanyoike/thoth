@@ -189,3 +189,31 @@ def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> N
     asking.join(timeout=5)
 
     assert engine.sent == [("ses_1", "hello")]
+
+
+def test_waiting_cards_read_the_connected_engine_without_a_window() -> None:
+    from thoth.bootstrap.engine_access import EngineAccess
+    from thoth.bootstrap.not_connected import NotConnected
+    from thoth.conversations import RestoreWaiting
+    from thoth.engine import FormAsked
+
+    access = EngineAccess(NotConnected())
+    engine = FakeEngine()
+    waiting = FormAsked("ses_1", "question", ())
+    engine.waiting = lambda session: [waiting] if session == "ses_1" else []
+    seen = []
+    restore = RestoreWaiting(lambda: access.current.engine, seen.append)
+
+    class Reader(Listener):
+        def engine_connected(self, _connected: Connected) -> None:
+            restore("ses_1")
+
+    connection = EngineConnection(
+        lambda: Connected(engine, object(), 42),
+        wait=lambda: None,
+        harness=Idle(),
+        log=FakeLog(),
+        on_connected=access.use,
+    )
+    connection.run_once(Reader())
+    assert seen == [waiting]
