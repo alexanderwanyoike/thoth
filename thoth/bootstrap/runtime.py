@@ -55,7 +55,7 @@ from thoth.conversations import (
     WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Engine, ModelRef
+from thoth.engine import Engine, ModelRef, Stopped
 from thoth.glib_loop import call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -139,11 +139,19 @@ def harness(
 
 
 def restore_live(
-    recovery: RecoverConversations, harness: Harness, details: HistoryDetails
+    recovery: RecoverConversations,
+    harness: Harness,
+    details: HistoryDetails,
+    connected: Connected,
+    report: Callable[[Change], None],
 ) -> None:
     recovery.restore()
     active = harness.restore_running()
-    call_on_main_loop(lambda: details.restore_running(active))
+    lost = call_on_main_loop(
+        lambda: details.restore_running(active, restarted=connected.restarted)
+    )
+    for session in lost:
+        report(Stopped(session))
 
 
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
@@ -178,7 +186,9 @@ def build_runtime(
     def on_connected(connected: Connected) -> None:
         access.use(connected)
         if recover:
-            restore_live(recovery, the_harness, history_details)
+            restore_live(
+                recovery, the_harness, history_details, connected, events.changes.report
+            )
 
     connection = EngineConnection(
         connector,

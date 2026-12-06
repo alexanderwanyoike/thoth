@@ -165,7 +165,7 @@ class Harness:
     def restore_running(self) -> frozenset[str]:
         active = self._engine.active_sessions().intersection(self._folders)
         self._running.update(active)
-        return active
+        return self.running
 
     def known_folder(self, session: str) -> Path | None:
         """The last known folder of a followed Conversation, without Engine I/O."""
