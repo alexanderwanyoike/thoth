@@ -38,3 +38,6 @@ class InProcessSkills:
 
     def decline(self, proposal: Proposal) -> None:
         self._jobs.decline(proposal)
+
+    def decided(self, name: str) -> bool | None:
+        return self._jobs.decided(name)
