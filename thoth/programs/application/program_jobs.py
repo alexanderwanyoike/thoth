@@ -40,8 +40,9 @@ class ProgramJobs:
         self._move(name, lambda state: state.started("Building…"))
         try:
             argv, folder = self._builds.prepare_try(name)
-        except Exception:
-            self._move(name, lambda state: state.failed(str(error)))
+        except Exception as error:
+            problem = str(error)
+            self._move(name, lambda state: state.failed(problem))
             return None
         return PreparedProgram(tuple(argv), folder)
 
