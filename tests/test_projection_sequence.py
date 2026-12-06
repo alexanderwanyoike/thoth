@@ -59,3 +59,18 @@ def test_a_removed_conversation_is_not_cached_on_a_screen():
     assert received[0].removed
     assert view.snapshot(talk("stale"), 5) == (None, False)
     assert view.get("ses_1") is None
+
+
+def test_two_screens_cannot_append_two_active_turns_to_one_conversation():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from thoth.way_in.service_questions import ServiceQuestions
+
+    conversation = Conversation(session="ses_1")
+    questions = ServiceQuestions(SimpleNamespace(), lambda *_: None, lambda _: None)
+    questions._prepare(conversation, "first", ("screen1", "token"))
+    with pytest.raises(ValueError, match="Conversation is already working"):
+        questions._prepare(conversation, "second", ("screen2", "token"))
+    assert [turn.question for turn in conversation.turns] == ["first"]
