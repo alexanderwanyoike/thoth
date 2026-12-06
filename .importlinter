@@ -86,6 +86,7 @@ allowed_importers =
     thoth.bootstrap.admin_object
     thoth.background
     thoth.glib_loop
+    thoth.bootstrap.service
     # GLib file descriptor sources for the local sockets. No GTK.
     thoth.way_in.socket_server
     thoth.way_in.socket_peer

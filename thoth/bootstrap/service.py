@@ -1,0 +1,72 @@
+"""Run the Thoth service with no GTK or window."""
+
+import os
+import signal
+from collections.abc import Iterable
+from pathlib import Path
+from threading import Thread
+
+from gi.repository import GLib, GLibUnix
+from osiris.platform import RealFileSystem, SystemIdentity
+
+from thoth.bootstrap.runtime import build_runtime
+from thoth.bootstrap.silent_notices import SilentNotices
+from thoth.bootstrap.upgrade_watch import watched_upgrades
+from thoth.restart import UPGRADE_POLL, RestartWhenIdle
+from thoth.upgraded import Upgraded
+from thoth.way_in import Client
+from thoth.way_in.socket_dispatch import SocketDispatch
+from thoth.way_in.socket_server import SocketServer
+
+
+def runtime_socket() -> Path:
+    return Path(os.environ["XDG_RUNTIME_DIR"]) / "osiris" / "harness" / "box.sock"
+
+
+def service_in_use(client: Client) -> bool:
+    return client.programs.any_busy() or any(
+        talk.busy or talk.waits_for_person for talk in client.screen.live().values()
+    )
+
+
+def run_service(
+    client: Client,
+    path: Path,
+    uid: int,
+    upgrades: Iterable[Upgraded],
+    *,
+    poll: int = UPGRADE_POLL,
+) -> int:
+    loop = GLib.MainLoop()
+    dispatch = SocketDispatch(
+        client, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, uid, dispatch.call)
+    restart = RestartWhenIdle(upgrades, lambda: service_in_use(client), loop.quit)
+
+    def stop() -> bool:
+        loop.quit()
+        return False
+
+    sources = [
+        GLib.timeout_add_seconds(poll, restart.check),
+        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop),
+        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, stop),
+    ]
+    Thread(target=client.engine.start, daemon=True).start()
+    try:
+        loop.run()
+    finally:
+        for source in sources:
+            if loop.get_context().find_source_by_id(source) is not None:
+                GLib.source_remove(source)
+        server.close()
+    return 0
+
+
+def main() -> int:
+    files, identity = RealFileSystem(), SystemIdentity()
+    runtime = build_runtime(files, identity, SilentNotices(), recover=True)
+    return run_service(
+        runtime.client, runtime_socket(), identity.uid, watched_upgrades(files)
+    )

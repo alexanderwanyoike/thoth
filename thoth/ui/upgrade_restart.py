@@ -4,19 +4,10 @@ the new code on the next Super+A."""
 from collections.abc import Iterable
 from typing import Protocol
 
-from gi.repository import GLib
-
 from thoth.conversations import Conversation
+from thoth.restart import UPGRADE_POLL as UPGRADE_POLL, RestartWhenIdle
+from thoth.upgraded import Upgraded as Upgraded
 from thoth.way_in import Client
-
-#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
-UPGRADE_POLL = 10
-
-
-class Upgraded(Protocol):
-    """An upgrade of Osiris or Thoth that may have landed under the window."""
-
-    def restart_due(self, *, in_use: bool) -> bool: ...
 
 
 class RestartHost(Protocol):
@@ -39,19 +30,16 @@ class RestartHost(Protocol):
 class UpgradeRestart:
     def __init__(self, host: RestartHost, upgrades: Iterable[Upgraded]) -> None:
         self._host = host
-        self._upgrades = tuple(upgrades)
+        self._restart = RestartWhenIdle(upgrades, self._in_use, lambda: host.quit())
 
     def check(self) -> bool:
-        """Quit once Osiris or Thoth is upgraded under the window and nothing
-        is under way."""
+        return self._restart.check()
+
+    def _in_use(self) -> bool:
         host = self._host
-        in_use = (
+        return (
             host.drawer_open
             or host.conversation.busy
             or bool(host.backgrounded)
             or host.client.programs.any_busy()
         )
-        if not any(each.restart_due(in_use=in_use) for each in self._upgrades):
-            return GLib.SOURCE_CONTINUE
-        host.quit()
-        return GLib.SOURCE_REMOVE
