@@ -45,7 +45,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
-from thoth.glib_loop import MainLoopReports
+from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -156,7 +156,7 @@ def given(**fakes: object) -> Given:
         permissions.form,
         admin,
         lambda _: None,
-        lambda change: reports.deliver(change),
+        lambda change: on_main_loop(lambda: reports.deliver(change)),
     )
     reports.subscribe(cards.ended)
     accounts = InProcessAccounts(
@@ -253,7 +253,7 @@ def given(**fakes: object) -> Given:
                         harness,
                         Policies(setting, AutoMode(harness, log), AskThePerson(log)),
                     ),
-                    lambda change: reports.deliver(change),
+                    lambda change: on_main_loop(lambda: reports.deliver(change)),
                     lambda work: work(),
                 ),
                 workspace,
