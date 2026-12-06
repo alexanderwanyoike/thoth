@@ -6,16 +6,18 @@ from thoth.way_in.client import Client
 from thoth.way_in.history_read import encode_history_read
 from thoth.way_in.route import Route
 from thoth.way_in.service_cards import ServiceCards
+from thoth.way_in.service_history import ServiceHistory
 from thoth.way_in.service_reports import ServiceReports
 
 
 def core_routes(
     client: Client, cards: ServiceCards, reports: ServiceReports
 ) -> dict[str, Route]:
+    history = ServiceHistory(client, reports)
     return {
-        "conversation.take_back": Route(client.take_back, (str, str)),
+        "conversation.take_back": Route(history.take_back, (str, str)),
         "conversation.stop": Route(client.stop, (str | None,)),
-        "conversation.go_back": Route(client.go_back, (str, str, int)),
+        "conversation.go_back": Route(history.go_back, (str, str, int)),
         "history.load_history": Route(
             client.load_history,
             encode=lambda read: encode_history_read(
@@ -29,8 +31,8 @@ def core_routes(
         "history.open_past": Route(
             client.open_past, (str,), encode=reports.encode_talk
         ),
-        "history.archive": Route(client.archive, (str,)),
-        "history.delete": Route(client.delete, (str,)),
+        "history.archive": Route(history.archive, (str,)),
+        "history.delete": Route(history.delete, (str,)),
         "cards.answer_approval": Route(cards.approval, (str, str, Answer, str)),
         "cards.answer_form": Route(
             cards.form, (str, str, dict[str, str | tuple[str, ...]])
