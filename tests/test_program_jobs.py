@@ -165,3 +165,16 @@ def test_fixing_a_busy_program_asks_nothing() -> None:
     subject.try_program("timer")
 
     assert answers == [None]
+
+
+def test_preparing_a_try_returns_the_launch_without_starting_it() -> None:
+    from thoth.programs import PreparedProgram
+
+    launcher = Launcher()
+    subject, reports = jobs(launcher=launcher)
+
+    plan = subject.prepare_try("timer")
+
+    assert plan == PreparedProgram(("./timer",), TIMER)
+    assert launcher.launched == []
+    assert reports.reported == [("timer", ProgramState(busy="Building…"))]
