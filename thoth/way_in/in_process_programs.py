@@ -1,0 +1,26 @@
+from collections.abc import Callable, Sequence
+
+from thoth.programs import (
+    ChangesRead,
+    PreparedProgram,
+    ProgramChange,
+    ProgramJobs,
+    ProgramState,
+    ShowChanges,
+)
+from thoth.way_in.report_source import ReportSource
+
+
+class InProcessPrograms:
+    def __init__(
+        self,
+        programs: ProgramJobs,
+        changes: ShowChanges,
+        reports: ReportSource[ProgramChange],
+    ) -> None:
+        self._programs = programs
+        self._changes = changes
+        self._reports = reports
+
+    def try_program(self, name: str) -> PreparedProgram | None:
+        return self._programs.prepare_try(name)
