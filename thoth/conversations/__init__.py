@@ -7,6 +7,7 @@ docs/ARCHITECTURE.md.
 
 from thoth.conversations.application import (
     AnswerRecords,
+    AnswerWork,
     Archive,
     Ask,
     AskingJobs,
@@ -25,6 +26,7 @@ from thoth.conversations.application import (
     Unread,
 )
 from thoth.conversations.domain import (
+    AnswerRecorded,
     AskingChange,
     Change,
     Conversation,
@@ -55,7 +57,9 @@ from thoth.conversations.ports import (
 )
 
 __all__ = [
+    "AnswerRecorded",
     "AnswerRecords",
+    "AnswerWork",
     "Archive",
     "Archives",
     "Ask",

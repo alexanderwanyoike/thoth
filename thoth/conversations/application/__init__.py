@@ -1,6 +1,7 @@
 """The conversations module's use cases."""
 
 from thoth.conversations.application.answer_records import AnswerRecords
+from thoth.conversations.application.answer_work import AnswerWork
 from thoth.conversations.application.archive import Archive
 from thoth.conversations.application.ask import Ask
 from thoth.conversations.application.asking_jobs import AskingJobs
@@ -22,6 +23,7 @@ from thoth.conversations.application.unread import Unread
 
 __all__ = [
     "AnswerRecords",
+    "AnswerWork",
     "Archive",
     "Ask",
     "AskingJobs",
