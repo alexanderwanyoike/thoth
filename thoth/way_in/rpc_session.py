@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from time import monotonic
 
-from thoth.way_in.remote_report import remote_report
+from thoth.way_in.remote_report import remote_notification, remote_result
 from thoth.way_in.rpc_message import (
     VERSION,
     VERSION_MISMATCH,
@@ -43,13 +43,15 @@ class RpcSession:
         return {"type": "hello", "version": VERSION, "on_box": self._on_box}
 
     def outgoing(self, message: Message) -> Message:
-        return message if self._on_box else remote_report(message, monotonic())
+        return message if self._on_box else remote_notification(message, monotonic())
 
     def execute(self, request: Request) -> Message:
         if not self._on_box and request.method == "cards.answer_admin":
             return reply(request.id, RpcFailure(-32006, "Approve on the box"))
         try:
             result = self._dispatch(request.method, request.params)
+            if not self._on_box and not isinstance(result, RpcFailure):
+                result = remote_result(request.method, result, monotonic())
         except Exception:
             result = RpcFailure(-32603, "Internal error")
         return reply(request.id, result)

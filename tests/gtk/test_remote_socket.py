@@ -152,8 +152,9 @@ ORDINARY_INPUT = {"type": "admin", "expires_at": 120.0, "value": "ordinary tool 
 
 def assert_other_data_is_unchanged(rpc, peer, snapshot, redacted):
     direct = rpc(peer.call, "history.conversation", arguments("ses_1"))
+    opened = rpc(peer.call, "history.open_past", arguments("ses_1"))
     live = rpc(peer.call, "screen.live", arguments())["items"]["ses_1"]
-    for form in (snapshot, direct, live):
+    for form in (snapshot, direct, opened, live):
         assert form["turns"][-1]["steps"][0]["input"] == ORDINARY_INPUT
         assert admin_of(form) == redacted
 
