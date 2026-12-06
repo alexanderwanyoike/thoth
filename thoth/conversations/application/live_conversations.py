@@ -7,7 +7,10 @@ from thoth.conversations.domain import (
     Conversation,
     FormResolved,
     FormSubmitting,
+    NotSent,
     Opened,
+    Queued,
+    Sent,
 )
 
 
@@ -56,8 +59,15 @@ class LiveConversations:
             conversation.form_resolved(change.form, change.why)
 
     def opened(self, change: AskingChange) -> None:
-        if isinstance(change, Opened):
-            self.keep(change.session, change.conversation)
+        match change:
+            case Opened(conversation, session):
+                self.keep(session, conversation)
+            case Sent(turn, message):
+                turn.message = message
+            case NotSent(turn, error):
+                turn.not_sent(error)
+            case Queued(conversation, message, text):
+                conversation.queued(message, text)
 
     def all(self) -> dict[str, Conversation]:
         return dict(self._conversations)

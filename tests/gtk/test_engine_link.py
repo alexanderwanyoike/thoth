@@ -820,6 +820,7 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
         remote_turn.message = "msg_1"
         for subscriber in subscribers:
             subscriber(Opened(draft, "ses_1"))
+            turn.message = "msg_1"
             subscriber(Sent(turn, "msg_1"))
 
     client = fake_client(
