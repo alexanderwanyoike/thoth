@@ -12,6 +12,7 @@ import pytest
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
+from thoth.bootstrap.admin_object import AdminObject
 from thoth.conversations import Conversation, LiveConversations
 from thoth.engine import Finished
 from thoth.permissions import (
@@ -120,12 +121,14 @@ def app(
         SimpleNamespace(), SimpleNamespace(), requests, lambda _: None, reports.deliver
     )
     reports.subscribe(state.card_calls.ended)
-    state.cards = AdminCards(
+    state.admin_object = AdminObject(
         AdminIngress(requests, reports.deliver),
         lambda _invocation: Call(),
+        lambda: engine,
+        lambda session: live.get(session) is not None,
+    )
+    state.cards = AdminCards(
         SimpleNamespace(
-            engine_pid=engine,
-            conversation_of=lambda session: talk if session == "ses_1" else None,
             bring_up=state.brought_up.append,
             refresh=lambda: state.redrawn.append(True),
         ),
@@ -138,7 +141,7 @@ def app(
 
 def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     state, call = app(), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     request = state.conversation.turns[-1].admin
     assert request is not None and request.expires_at is not None
     assert replace(request, expires_at=None) == request_of(SUDO_LINE)
@@ -148,7 +151,7 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
 
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
     state, call = app(), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     card = state.cards.card(state.conversation.turns[-1].admin)
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
@@ -164,7 +167,7 @@ def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> No
 
 def test_deny_refuses_the_helper() -> None:
     state, call = app(), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     card = state.cards.card(state.conversation.turns[-1].admin)
     find(card, Gtk.Button, "Deny").emit("clicked")
     assert (call.allowed, call.denied) == ([], 1)
@@ -173,7 +176,7 @@ def test_deny_refuses_the_helper() -> None:
 
 def test_a_card_that_lapses_refuses_and_goes_away() -> None:
     state, call = app(), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     state.cards.answer("ses_1", None)
     assert (call.allowed, call.denied) == ([], 1)
     assert state.conversation.turns[-1].admin is None
@@ -181,29 +184,29 @@ def test_a_card_that_lapses_refuses_and_goes_away() -> None:
 
 def test_attack_a_caller_that_is_not_the_helper_is_refused_with_no_card() -> None:
     state, call = app(), Call()
-    state.cards.asked(400, COMMAND, call)
+    state.admin_object.asked(400, COMMAND, call)
     assert call.refused == [REFUSED]
     assert state.conversation.turns[-1].admin is None
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
     state, call = app(engine=999), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     assert call.refused == [NOT_THE_AGENTS]
     assert state.conversation.turns[-1].admin is None
 
 
 def test_a_second_request_while_one_waits_is_refused() -> None:
     state, first, second = app(), Call(), Call()
-    state.cards.asked(300, COMMAND, first)
-    state.cards.asked(300, COMMAND, second)
+    state.admin_object.asked(300, COMMAND, first)
+    state.admin_object.asked(300, COMMAND, second)
     assert (second.allowed, second.denied) == ([], 1)
     assert (first.allowed, first.denied) == ([], 0)
 
 
 def test_an_answer_that_ends_lets_its_card_lapse() -> None:
     state, call = app(), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     state.card_calls.ended(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 1)
@@ -214,7 +217,7 @@ def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> N
     the agent's shell, its ancestor, may attach to it meanwhile."""
     processes = FakeProcesses(dict(PROCESSES.table))
     state, call = app(processes=processes), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     helper = processes.table[300]
     processes.table[300] = Process(
         helper.pid, helper.parent, helper.name, helper.uid, helper.euid,
@@ -255,16 +258,11 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
         return made[-1]
 
     state = app()
-    cards = AdminCards(
+    cards = AdminObject(
         AdminIngress(state.admin_requests, lambda _: None),
         wrapped,
-        SimpleNamespace(
-            engine_pid=50,
-            conversation_of=lambda _session: None,
-            bring_up=lambda _session: None,
-            refresh=lambda: None,
-        ),
-        state.card_calls,
+        lambda: 50,
+        lambda _session: False,
     )
     cards.asked = lambda caller, command, given: asked.append((caller, command, given))
     parameters = GLib.Variant("(ass)", (COMMAND, "[sudo] password: "))
@@ -304,7 +302,7 @@ def test_a_card_left_unanswered_lapses_by_itself(
     )
     now = [100.0]
     state, call = app(clock=lambda: now[0]), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     card = state.cards.card(state.conversation.turns[-1].admin)
     (lapsed,) = timers
     assert callable(lapsed)
@@ -328,7 +326,7 @@ def test_a_request_no_card_shows_draws_an_empty_card() -> None:
 def test_answering_at_the_deadline_shows_the_expiry_reason() -> None:
     now = [100.0]
     state, call = app(clock=lambda: now[0]), Call()
-    state.cards.asked(300, COMMAND, call)
+    state.admin_object.asked(300, COMMAND, call)
     now[0] = 390.0
 
     state.cards.answer("ses_1", "late")

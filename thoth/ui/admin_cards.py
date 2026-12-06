@@ -1,34 +1,20 @@
-"""The window's side of an admin password request: the helper's D-Bus call,
-a card in the Conversation whose command asks, answered once, by the person
-or by lapsing (Osiris ADR 0018)."""
+"""Draw admin password cards reported by the client."""
 
 import time
 from collections.abc import Callable
 from typing import Protocol
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import GLib, Gtk
 
-from thoth.conversations import AdminClosed, AdminOpened, Change, Conversation
-from thoth.permissions import (
-    REFUSED,
-    AdminCall,
-    AdminRequest,
-)
+from thoth.conversations import AdminClosed, AdminOpened, Change
+from thoth.permissions import AdminRequest
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view, expiry_text
 from thoth.ui.admin_shown import AdminShown
-from thoth.way_in import CardsClient, LocalAdmin
+from thoth.way_in import CardsClient
 
 
 class AdminHost(Protocol):
-    """What the admin cards read of the application, each time, as the
-    Engine's process changes on each connect."""
-
-    @property
-    def engine_pid(self) -> int | None: ...
-
-    def conversation_of(self, session: str) -> Conversation | None: ...
-
     def bring_up(self, session: str) -> None:
         """Show a session's Conversation, with the window open."""
 
@@ -41,65 +27,15 @@ class AdminCards:
 
     def __init__(
         self,
-        ingress: LocalAdmin,
-        call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
         host: AdminHost,
         client: CardsClient,
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._ingress = ingress
         self._client = client
-        self._call_of = call_of
         self._host = host
         self._clock = clock
         self.shown: dict[str, AdminShown] = {}
-
-    def method_call(
-        self,
-        connection: Gio.DBusConnection,
-        sender: str,
-        _path: str,
-        _interface: str,
-        _method: str,
-        parameters: GLib.Variant,
-        invocation: Gio.DBusMethodInvocation,
-    ) -> None:
-        """The helper asks; who it is comes from the bus, never from what it
-        says about itself."""
-        command, _prompt = parameters.unpack()
-
-        call = self._call_of(invocation)
-
-        def identified(bus: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
-            try:
-                (pid,) = bus.call_finish(result).unpack()
-            except GLib.Error:
-                call.refuse(REFUSED, "the caller is unknown")
-                return
-            self.asked(pid, command, call)
-
-        connection.call(
-            "org.freedesktop.DBus",
-            "/org/freedesktop/DBus",
-            "org.freedesktop.DBus",
-            "GetConnectionUnixProcessID",
-            GLib.Variant("(s)", (sender,)),
-            GLib.VariantType("(u)"),
-            Gio.DBusCallFlags.NONE,
-            -1,
-            None,
-            identified,
-        )
-
-    def asked(self, caller: int, command: list[str], call: AdminCall) -> None:
-        self._ingress.ask(
-            caller,
-            command,
-            call,
-            engine=self._host.engine_pid,
-            known=lambda session: self._host.conversation_of(session) is not None,
-        )
 
     def changed(self, change: Change) -> None:
         if isinstance(change, AdminOpened):

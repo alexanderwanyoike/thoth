@@ -22,6 +22,7 @@ from osiris.records.tools import RECORD_FILE, ToolRecord
 from osiris.themes.terminal import palette
 
 from thoth.accounts import ModelSelection
+from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
 from thoth.bootstrap.engines import ENGINES
@@ -284,8 +285,12 @@ def build(files: FileSystem, identity: Identity) -> Application:
     )
     given = Given(
         home=home,
-        local_admin=AdminIngress(admin_requests, card_report),
-        admin_call_of=DBusAdminCall,
+        admin_method=AdminObject(
+            AdminIngress(admin_requests, card_report),
+            DBusAdminCall,
+            lambda: engine_client.state().pid,
+            lambda session: live.get(session) is not None,
+        ).method_call,
         upgrades=watched_upgrades(files),
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),

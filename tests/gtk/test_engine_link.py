@@ -15,6 +15,7 @@ from osiris.programs.programs import Programs
 
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
+from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
@@ -196,8 +197,12 @@ def given(**fakes: object) -> Given:
     )
     return Given(
         home=HOME,
-        local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
-        admin_call_of=DBusAdminCall,
+        admin_method=AdminObject(
+            AdminIngress(admin, lambda change: reports.deliver(change)),
+            DBusAdminCall,
+            lambda: engine_client.state().pid,
+            lambda session: live.get(session) is not None,
+        ).method_call,
         upgrades=(),
         user_css=UserCss(HOME / "gtk.css"),
         look_parts=look_parts(),
@@ -433,7 +438,10 @@ def test_admin_requests_are_checked_against_the_user_the_identity_names() -> Non
     """The uid comes through the Identity port like the home folder."""
     app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
 
-    assert vars(vars(vars(app.admin_cards)["_ingress"])["_requests"])["_uid"] == 4321
+    assert (
+        vars(vars(vars(app._admin_method.__self__)["_ingress"])["_requests"])["_uid"]
+        == 4321
+    )
 
 
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:

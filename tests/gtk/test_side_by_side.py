@@ -84,7 +84,6 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.window_notices import WindowNotices
-from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
@@ -346,11 +345,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.reports.subscribe(cards.ended)
     stand_in.admin_cards = AdminCards(
-        AdminIngress(admin_requests, stand_in.reports.deliver),
-        lambda _invocation: None,
         SimpleNamespace(
-            engine_pid=None,
-            conversation_of=lambda session: stand_in.conversation_of(session),
             bring_up=lambda _session: None,
             refresh=lambda: stand_in.drawer.refresh(),
         ),

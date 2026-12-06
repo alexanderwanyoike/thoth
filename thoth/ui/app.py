@@ -92,9 +92,8 @@ class Application(Adw.Application):
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
-        self.admin_cards = AdminCards(
-            given.local_admin, given.admin_call_of, self, self.client.cards
-        )
+        self._admin_method = given.admin_method
+        self.admin_cards = AdminCards(self, self.client.cards)
         self.permission_cards = PermissionCards(self.client.cards, self)
         self.program_cards = ProgramCards(
             self.client.programs,
@@ -157,7 +156,7 @@ class Application(Adw.Application):
             return False
         interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML).interfaces[0]
         self._admin_object = connection.register_object(
-            OBJECT_PATH, interface, self.admin_cards.method_call, None, None
+            OBJECT_PATH, interface, self._admin_method, None, None
         )
         return True
 
