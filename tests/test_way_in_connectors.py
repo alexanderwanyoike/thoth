@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from thoth.connectors import Connector
 from thoth.way_in.in_process_connectors import InProcessConnectors
 
 
@@ -9,6 +10,12 @@ from thoth.way_in.in_process_connectors import InProcessConnectors
     ("method", "args", "delegated", "expected"),
     [
         ("read", (), (), []),
+        (
+            "save",
+            (Connector("wiki", url="https://example.test/mcp"),),
+            (Connector("wiki", url="https://example.test/mcp"),),
+            True,
+        ),
     ],
 )
 def test_connectors_client_routes_each_call(method, args, delegated, expected) -> None:
