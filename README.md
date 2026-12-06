@@ -73,6 +73,30 @@ packaging/          builds and releases the thoth pacman package
 tests/              tests; tests/gtk drive the window headless under Xvfb
 ```
 
+## Terminal test Screen
+
+The Thoth service runs independently of the window. With the service started
+and the package installed, use a terminal to reach the same Way in:
+
+```
+python -m thoth.bootstrap.terminal list
+python -m thoth.bootstrap.terminal read SESSION
+python -m thoth.bootstrap.terminal --remote watch SESSION
+python -m thoth.bootstrap.terminal ask "Describe this Project" --session SESSION
+python -m thoth.bootstrap.terminal stop SESSION
+python -m thoth.bootstrap.terminal approve SESSION REQUEST once
+python -m thoth.bootstrap.terminal form SESSION FORM '{"name":"Timer"}'
+```
+
+The client prints JSON. Watch prints the snapshot and subsequent changes;
+press Ctrl+C to leave. Use `--socket PATH` to select a different local socket.
+Only the box Screen can answer an admin password card. The remote socket
+reports "Approve on the box" and the minutes left.
+
+The tests in `tests/gtk/test_terminal_end_to_end.py` and
+`tests/gtk/test_terminal_window_survival.py` exercise the actual terminal,
+service and GTK Screen with a fake Engine. CI runs both under Xvfb.
+
 ## Checks
 
 ```
