@@ -14,6 +14,7 @@ DATA = {
         "AdminClosed",
         "AdminOpened",
         "AnswerRecorded",
+        "ConversationRefreshed",
         "AskingChange",
         "Change",
         "Conversation",

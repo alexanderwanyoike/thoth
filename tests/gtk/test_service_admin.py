@@ -84,9 +84,16 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
     state = admin_service(lambda: 100.0)
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
-        state.service, lambda method, params: server.notify(method, params)
+        state.service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
     )
-    server = SocketServer(path, os.getuid(), dispatch.call)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     changes = []
     client.subscribe_changes(changes.append)
@@ -95,6 +102,9 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
             start = worker.submit(client.engine.start)
             assert pump_until(start.done)
             start.result()
+            shown = worker.submit(client.screen.show, "ses_1", visible=True)
+            assert pump_until(shown.done)
+            shown.result()
             request(state)
             assert pump_until(
                 lambda: any(isinstance(change, AdminOpened) for change in changes)

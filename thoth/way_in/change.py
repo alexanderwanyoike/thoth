@@ -5,6 +5,7 @@ from thoth.conversations import (
     AdminOpened,
     AnswerRecorded,
     Change,
+    ConversationRefreshed,
     FormResolved,
     FormSubmitting,
 )
@@ -29,8 +30,15 @@ from thoth.way_in.ending_event import EndingEventForm, decode_ending, encode_end
 from thoth.way_in.tool_event import ToolEventForm, decode_tool, encode_tool
 from thoth.way_in.typed_form import TypedForm
 
+
+class RefreshedForm(TypedForm[Literal["conversation_refreshed"]]):
+    session: str
+    history: bool
+
+
 type EventForm = (
-    ToolEventForm
+    RefreshedForm
+    | ToolEventForm
     | DecisionEventForm
     | AnswerEventForm
     | EndingEventForm
@@ -44,6 +52,12 @@ class ChangeForm(TypedForm[Literal["change"]]):
 
 
 def _event(change: Change) -> EventForm:
+    if isinstance(change, ConversationRefreshed):
+        return {
+            "type": "conversation_refreshed",
+            "session": change.session,
+            "history": change.history,
+        }
     if isinstance(
         change,
         Asking | FormAsked | AdminOpened | AdminClosed | FormResolved | FormSubmitting,
@@ -63,6 +77,8 @@ def encode_change(change: Change, sequence: int) -> ChangeForm:
 
 
 def _read_event(form: EventForm) -> Change:
+    if form["type"] == "conversation_refreshed":
+        return ConversationRefreshed(form["session"], form["history"])
     if form["type"] in (
         "approval",
         "form",

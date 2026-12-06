@@ -61,7 +61,7 @@ def test_authenticated_hello_calls_and_notifications_on_the_glib_loop(tmp_path) 
     path = tmp_path / "harness" / "box.sock"
     methods = []
 
-    def dispatch(method, params):
+    def dispatch(_screen, method, params):
         methods.append((method, params))
         return {"type": "conversations", "items": []}
 
@@ -133,7 +133,8 @@ def test_a_request_can_arrive_in_more_than_one_read(tmp_path) -> None:
             assert pump_until(
                 lambda: (
                     bool(server._peers)
-                    and next(iter(server._peers))._input == b'{"jsonrpc":"2.0","id":1,'
+                    and next(iter(server._peers.values()))._input
+                    == b'{"jsonrpc":"2.0","id":1,'
                 )
             )
             peer.sendall(

@@ -174,9 +174,16 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
     service, calls = fake_service()
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
-        service, lambda method, params: server.notify(method, params)
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
     )
-    server = SocketServer(path, os.getuid(), dispatch.call)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:
@@ -252,9 +259,16 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
     service.conversation = read
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
-        service, lambda method, params: server.notify(method, params)
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
     )
-    server = SocketServer(path, os.getuid(), dispatch.call)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:
@@ -284,9 +298,16 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
     service.workspace.files = missing
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
-        service, lambda method, params: server.notify(method, params)
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
     )
-    server = SocketServer(path, os.getuid(), dispatch.call)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:

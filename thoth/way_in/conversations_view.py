@@ -8,6 +8,7 @@ from thoth.loop_call import call_on_loop
 class ConversationsView:
     def __init__(self, deliver: Callable[[Callable[[], None]], None]) -> None:
         self._talks: dict[str, Conversation] = {}
+        self._sequences: dict[str, int] = {}
         self._deliver = deliver
         self._owner = get_ident()
 
@@ -38,8 +39,27 @@ class ConversationsView:
         current.waiting = talk.waiting
         return current
 
+    def snapshot(self, talk: Conversation, sequence: int) -> tuple[Conversation, bool]:
+        def apply() -> tuple[Conversation, bool]:
+            session = talk.session
+            if session is None:
+                return talk, True
+            if sequence < self._sequences.get(session, -1) and session in self._talks:
+                return self._talks[session], False
+            self._sequences[session] = sequence
+            return self._keep(talk), True
+
+        return self.on_owner(apply)
+
+    def reset_sequences(self) -> None:
+        self.on_owner(self._sequences.clear)
+
     def forget(self, session: str) -> None:
-        self.on_owner(lambda: self._talks.pop(session, None))
+        def remove() -> None:
+            self._talks.pop(session, None)
+            self._sequences.pop(session, None)
+
+        self.on_owner(remove)
 
     def unqueue(self, session: str, message: str) -> None:
         def remove() -> None:

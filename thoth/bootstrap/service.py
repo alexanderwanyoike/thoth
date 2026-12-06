@@ -20,6 +20,7 @@ from thoth.permissions import BUS_NAME
 from thoth.restart import UPGRADE_POLL, RestartWhenIdle
 from thoth.upgraded import Upgraded
 from thoth.way_in import Client
+from thoth.way_in.screen_subscriptions import Presence
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_path import clear_stale_socket
 from thoth.way_in.socket_server import SocketServer
@@ -35,6 +36,7 @@ def service_in_use(client: Client) -> bool:
 class ServiceOptions:
     poll: int = UPGRADE_POLL
     background_busy: Callable[[], bool] = lambda: False
+    presence: Presence | None = None
 
 
 def run_service(
@@ -47,10 +49,18 @@ def run_service(
 ) -> int:
     loop = GLib.MainLoop()
     dispatch = SocketDispatch(
-        client, lambda method, params: server.notify(method, params)
+        client,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=options.presence,
     )
     clear_stale_socket(path, uid)
-    server = SocketServer(path, uid, dispatch.call)
+    server = SocketServer(
+        path,
+        uid,
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     restarting = False
 
     def restart_now() -> None:
@@ -99,7 +109,12 @@ def main() -> int:
             runtime_socket(),
             identity.uid,
             watched_upgrades(files),
-            options=ServiceOptions(background_busy=runtime.work.busy),
+            options=ServiceOptions(
+                background_busy=runtime.work.busy,
+                presence=lambda screen, session, visible: runtime.notices.show(
+                    screen, session, visible=visible
+                ),
+            ),
         )
     finally:
         lifecycle.close()

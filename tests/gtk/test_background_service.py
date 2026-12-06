@@ -39,8 +39,18 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
             )
             assert restored.turns[0].answer == "Earlier answer"
             assert restored.busy
+            rpc.call("screen.show", arguments("ses_prior", True))
             rpc.call("conversation.stop", arguments("ses_prior"))
-            rpc.call("conversation.ask", arguments(None, None, "hello", (), "request"))
+            assert wait_for(
+                lambda: (
+                    not decode_value(
+                        rpc.call("history.conversation", arguments("ses_prior"))
+                    ).busy
+                )
+            )
+            rpc.call(
+                "conversation.ask", arguments("ses_prior", None, "hello", (), "request")
+            )
             assert wait_for(
                 lambda: any(
                     method == "Changed"

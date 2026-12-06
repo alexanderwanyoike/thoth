@@ -1,11 +1,13 @@
 import socket
 import struct
+from collections.abc import Callable
 from pathlib import Path
+from uuid import uuid4
 
 from gi.repository import GLib, GLibUnix
 
 from thoth.way_in.rpc_message import Message, notification
-from thoth.way_in.rpc_session import Dispatch, RpcSession
+from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
 
 
@@ -18,11 +20,21 @@ def peer_uid(connection: socket.socket) -> int:
 
 
 class SocketServer:
-    def __init__(self, path: Path, uid: int, dispatch: Dispatch) -> None:
+    def __init__(
+        self,
+        path: Path,
+        uid: int,
+        dispatch: Callable[[str, str, Message], object],
+        *,
+        connected: Callable[[str], None] = lambda _: None,
+        disconnected: Callable[[str], None] = lambda _: None,
+    ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
-        self._peers: set[SocketPeer] = set()
+        self._connected = connected
+        self._disconnected = disconnected
+        self._peers: dict[str, SocketPeer] = {}
         self._pending = 0
         self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -53,19 +65,27 @@ class SocketServer:
         try:
             if peer_uid(connection) == self._uid:
                 connection.setblocking(False)
+                screen = uuid4().hex
                 peer = SocketPeer(
                     connection,
-                    RpcSession(self._dispatch),
-                    self._peers.discard,
+                    RpcSession(
+                        lambda method, params: self._dispatch(screen, method, params)
+                    ),
+                    lambda _: self._closed(screen),
                     self._started,
                     self._finished,
                 )
-                self._peers.add(peer)
+                self._peers[screen] = peer
+                self._connected(screen)
                 return True
         except OSError:
             pass
         connection.close()
         return True
+
+    def _closed(self, screen: str) -> None:
+        self._peers.pop(screen, None)
+        self._disconnected(screen)
 
     def _started(self) -> None:
         self._pending += 1
@@ -76,13 +96,15 @@ class SocketServer:
     def pending(self) -> bool:
         return self._pending > 0
 
-    def notify(self, method: str, params: Message) -> None:
-        for peer in tuple(self._peers):
-            if peer.session.ready:
+    def notify(
+        self, method: str, params: Message, *, scope: frozenset[str] | None = None
+    ) -> None:
+        for screen, peer in tuple(self._peers.items()):
+            if peer.session.ready and (scope is None or screen in scope):
                 peer.send(notification(method, params))
 
     def close(self) -> None:
-        for peer in tuple(self._peers):
+        for peer in tuple(self._peers.values()):
             peer.close()
         if self._source:
             GLib.source_remove(self._source)

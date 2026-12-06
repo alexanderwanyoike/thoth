@@ -62,7 +62,7 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
 
             for peer in peers:
                 rpc(peer.start)
-            first, second, unused = peers
+            first, second, _unused = peers
             rpc(first.call, "screen.show", arguments("ses_1", True))
             rpc(second.call, "screen.show", arguments("ses_1", False))
             assert pump_until(
@@ -73,7 +73,9 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
             assert events(0, "Snapshot")[0]["snapshot"]["sequence"] == 0
             for word in ("one", " two", " three"):
                 reports.deliver(Text("ses_1", word))
-            assert pump_until(lambda: len(events(1, "Changed")) == 3)
+            assert pump_until(
+                lambda: all(len(events(index, "Changed")) == 3 for index in (0, 1))
+            )
             assert [
                 record["change"]["sequence"] for record in events(0, "Changed")
             ] == [1, 2, 3]
@@ -89,22 +91,27 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
             assert pump_until(lambda: len(events(1, "Changed")) == 4)
             assert len(events(0, "Changed")) == 3
 
-            second.close()
-            assert pump_until(lambda: len(server._peers) == 2)
-            rpc(second.start)
-            rpc(second.call, "screen.show", arguments("ses_1", True))
-            assert pump_until(lambda: len(events(1, "Snapshot")) == 2)
-            snapshot = events(1, "Snapshot")[-1]["snapshot"]
-            assert snapshot["sequence"] == 4
-            assert snapshot["turns"][-1]["answer"] == "one two three four"
-            reports.deliver(Text("ses_1", " five"))
-            assert pump_until(lambda: len(events(1, "Changed")) == 5)
-            assert events(1, "Changed")[-1]["change"]["sequence"] == 5
-            assert presence.looking("ses_1")
-            second.close()
-            assert pump_until(lambda: not presence.looking("ses_1"))
-            assert events(2, "Changed") == []
+            reconnect_and_leave(rpc, second, server, reports, (events, presence))
     finally:
         for peer in peers:
             peer.close()
         server.close()
+
+
+def reconnect_and_leave(rpc, second, server, reports, observations):
+    events, presence = observations
+    second.close()
+    assert pump_until(lambda: len(server._peers) == 2)
+    rpc(second.start)
+    rpc(second.call, "screen.show", arguments("ses_1", True))
+    assert pump_until(lambda: len(events(1, "Snapshot")) == 2)
+    snapshot = events(1, "Snapshot")[-1]["snapshot"]
+    assert snapshot["sequence"] == 4
+    assert snapshot["turns"][-1]["answer"] == "one two three four"
+    reports.deliver(Text("ses_1", " five"))
+    assert pump_until(lambda: len(events(1, "Changed")) == 5)
+    assert events(1, "Changed")[-1]["change"]["sequence"] == 5
+    assert presence.looking("ses_1")
+    second.close()
+    assert pump_until(lambda: not presence.looking("ses_1"))
+    assert events(2, "Changed") == []

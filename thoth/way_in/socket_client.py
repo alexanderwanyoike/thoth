@@ -48,7 +48,11 @@ class SocketClient:
         self.rules = SocketRules(rpc)
         self.auto_mode = SocketAutoMode(rpc)
         self.engine = SocketEngine(
-            rpc, deliver, reconnect=reconnect, on_ready=self._history.resync
+            rpc,
+            deliver,
+            reconnect=reconnect,
+            on_ready=self._history.resync,
+            before_connect=view.reset_sequences,
         )
         self.screen = self._history
         self._events = SocketEvents(view, self._asking, self.engine, self.programs)

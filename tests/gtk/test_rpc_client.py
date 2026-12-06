@@ -11,7 +11,7 @@ def test_the_rpc_client_matches_replies_and_receives_notifications(tmp_path) -> 
     path = tmp_path / "box.sock"
     calls, notifications = [], []
 
-    def dispatch(method, params):
+    def dispatch(_screen, method, params):
         calls.append((method, params))
         return {"type": "echo", "text": params["text"]}
 

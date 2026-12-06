@@ -17,9 +17,16 @@ from thoth.way_in.socket_server import SocketServer
 
 def serve(path, service):
     dispatch = SocketDispatch(
-        service, lambda method, params: server.notify(method, params)
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
     )
-    server = SocketServer(path, os.getuid(), dispatch.call)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        connected=dispatch.connected,
+        disconnected=dispatch.disconnected,
+    )
     return server
 
 

@@ -5,7 +5,10 @@ class ScreenPresence:
         self._screens: dict[str, tuple[str | None, bool]] = {}
 
     def show(self, screen: str, session: str | None, *, visible: bool) -> None:
-        self._screens[screen] = (session, visible)
+        if session is None:
+            self._screens.pop(screen, None)
+        else:
+            self._screens[screen] = (session, visible)
 
     def looking(self, session: str) -> bool:
         return any(

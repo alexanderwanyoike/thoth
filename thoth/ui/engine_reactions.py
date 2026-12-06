@@ -9,6 +9,7 @@ from thoth.conversations import (
     AnswerRecorded,
     Change,
     Conversation,
+    ConversationRefreshed,
 )
 from thoth.engine import (
     Action,
@@ -49,6 +50,9 @@ class EngineReactions:
         )
 
     def draw(self, change: Change) -> None:
+        if isinstance(change, ConversationRefreshed) and change.history:
+            self._host.load_history()
+            return
         conversation = self._host.conversation_of(change.session)
         if isinstance(change, AnswerRecorded):
             if conversation is self._host.conversation:

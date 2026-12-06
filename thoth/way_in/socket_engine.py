@@ -19,11 +19,13 @@ class SocketEngine(SocketArea):
         *,
         reconnect: bool = False,
         on_ready: Callable[[], None] = lambda: None,
+        before_connect: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__(rpc)
         self._deliver = deliver
         self._reconnect = reconnect
         self._on_ready = on_ready
+        self._before_connect = before_connect
         self._stop = Event()
         self._reported_change = Event()
         self._state = EngineState(
@@ -58,6 +60,7 @@ class SocketEngine(SocketArea):
         return "Thoth is not reachable"
 
     def _connect(self) -> None:
+        self._before_connect()
         self._rpc.start()
         self._sync()
 

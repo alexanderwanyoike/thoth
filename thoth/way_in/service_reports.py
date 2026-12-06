@@ -1,43 +1,123 @@
 from collections.abc import Callable
+from typing import cast
 
-from thoth.conversations import Change
+from thoth.conversations import (
+    AdminClosed,
+    AdminOpened,
+    AnswerRecorded,
+    Change,
+    Conversation,
+    FormResolved,
+)
+from thoth.engine import Failed, Finished, FormAsked, Stopped
+from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
 from thoth.way_in.change import encode_change
 from thoth.way_in.client import Client
-from thoth.way_in.conversation import encode_conversation
+from thoth.way_in.conversation import ConversationForm, encode_conversation
 from thoth.way_in.engine_state import EngineState
 from thoth.way_in.rpc_message import Message
 from thoth.way_in.wire_value import encode_value
 
+type ScopedEmit = Callable[[str, Message, frozenset[str] | None], None]
+
 
 class ServiceReports:
-    def __init__(self, client: Client, emit: Callable[[str, Message], None]) -> None:
+    def __init__(
+        self,
+        client: Client,
+        emit: ScopedEmit,
+        following: Callable[[str], frozenset[str]],
+    ) -> None:
         self._client = client
         self._emit = emit
+        self._following = following
         self._sequence: dict[str, int] = {}
+
+    def _advance(self, session: str) -> int:
+        sequence = self._sequence.get(session, 0) + 1
+        self._sequence[session] = sequence
+        return sequence
+
+    def encode_talk(self, value: object) -> ConversationForm | None:
+        if value is None:
+            return None
+        talk = cast(Conversation, value)
+        return encode_conversation(talk, self._sequence.get(talk.session or "", 0))
+
+    def encode_live(self, value: object) -> Message:
+        talks = cast(dict[str, Conversation], value)
+        return {
+            "type": "map",
+            "items": {
+                session: self.encode_talk(talk) for session, talk in talks.items()
+            },
+        }
+
+    def _snapshot(self, session: str) -> ConversationForm | None:
+        return self.encode_talk(self._client.conversation(session))
+
+    def show(self, screen: str, session: str) -> None:
+        self._emit(
+            "Snapshot",
+            {"type": "conversation_snapshot", "snapshot": self._snapshot(session)},
+            frozenset({screen}),
+        )
+
+    def refreshed(self, session: str) -> None:
+        self._advance(session)
+        if scope := self._following(session):
+            self._emit(
+                "Snapshot",
+                {"type": "conversation_snapshot", "snapshot": self._snapshot(session)},
+                scope,
+            )
+        self.history_changed(session)
 
     def changed(self, change: Change) -> None:
         session = change.session
-        sequence = self._sequence.get(session, 0) + 1
-        self._sequence[session] = sequence
-        talk = self._client.conversation(session)
+        sequence = self._advance(session)
+        if scope := self._following(session):
+            self._emit(
+                "Changed",
+                {
+                    "type": "conversation_change",
+                    "change": encode_change(change, sequence),
+                    "snapshot": self._snapshot(session),
+                },
+                scope,
+            )
+        if isinstance(
+            change,
+            Asking
+            | Allowed
+            | Refused
+            | FormAsked
+            | FormResolved
+            | AdminOpened
+            | AdminClosed
+            | AnswerRecorded
+            | Finished
+            | Stopped
+            | Failed,
+        ):
+            self.history_changed(session)
+
+    def history_changed(self, session: str) -> None:
         self._emit(
-            "Changed",
-            {
-                "type": "conversation_change",
-                "change": encode_change(change, sequence),
-                "snapshot": encode_conversation(talk, sequence)
-                if talk is not None
-                else None,
-            },
+            "HistoryChanged", {"type": "history_changed", "session": session}, None
         )
 
     def program(self, change: ProgramChange) -> None:
         self._emit(
-            "ProgramChanged", {"type": "program_changed", "value": encode_value(change)}
+            "ProgramChanged",
+            {"type": "program_changed", "value": encode_value(change)},
+            None,
         )
 
     def engine(self, state: EngineState) -> None:
         self._emit(
-            "EngineChanged", {"type": "engine_changed", "value": encode_value(state)}
+            "EngineChanged",
+            {"type": "engine_changed", "value": encode_value(state)},
+            None,
         )
