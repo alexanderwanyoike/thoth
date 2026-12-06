@@ -102,3 +102,19 @@ def test_stop_uses_the_conversation_selected_when_pressed() -> None:
 
     assert engine.stopped == ["ses_1"]
     assert stand_in.session == "ses_2"
+
+
+def test_a_later_question_cannot_overtake_one_waiting_for_the_first_id() -> None:
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+
+    stand_in.ask("first")
+    stand_in.ask("second")
+    work.pop(0)()
+    stand_in.ask("third")
+
+    assert len(work) == 1
+    while work:
+        work.pop(0)()
+    assert engine.sent == [("ses_1", text) for text in ("first", "second", "third")]
