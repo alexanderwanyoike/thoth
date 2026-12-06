@@ -115,7 +115,7 @@ def test_a_form_submission_that_loses_its_socket_keeps_its_answers():
 
 def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
     from thoth.engine import FormAsked, FormField
-    from thoth.way_in.remote_error import RemoteError
+    from thoth.way_in import CardAnswerConflict
 
     messages = []
     waiting = []
@@ -126,7 +126,7 @@ def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
     )
 
     def answer(*_):
-        raise RemoteError(-32004, "answered on another screen")
+        raise CardAnswerConflict("answered on another screen")
 
     cards = PermissionCards(SimpleNamespace(answer_form=answer), host)
     form = FormAsked("ses_1", "form", (FormField("name", "Name", "Name?"),))

@@ -69,6 +69,7 @@ DATA = {
         "AskingClient",
         "AutoModeClient",
         "BackClient",
+        "CardAnswerConflict",
         "CardsClient",
         "Client",
         "ConnectorsClient",

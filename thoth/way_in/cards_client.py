@@ -5,6 +5,10 @@ from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking
 
 
+class CardAnswerConflict(Exception):
+    pass
+
+
 class CardsClient(Protocol):
     def answer_approval(self, asking: Asking, answer: Answer, reply: str) -> None: ...
 

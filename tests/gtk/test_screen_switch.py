@@ -210,9 +210,8 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
         cards.clear()
 
 
-
 def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
-    from thoth.way_in.remote_error import RemoteError
+    from thoth.way_in import CardAnswerConflict
 
     waiting = []
     messages = []
@@ -224,7 +223,7 @@ def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
     )
 
     def refused(*_):
-        raise RemoteError(-32004, "answered on another screen")
+        raise CardAnswerConflict("answered on another screen")
 
     cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
     request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="id")

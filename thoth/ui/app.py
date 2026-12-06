@@ -217,8 +217,12 @@ class Application(Adw.Application):
     def clear_problem(self) -> None:
         self._problem = None
 
+    def show_card_problem(self, message: str) -> None:
+        self.problem = message
+        self.refresh()
+
     def footer_line(self) -> str:
-        if not self.engine_reached:
+        if not self.engine_reached or self._problem is not None:
             return self.problem
         spent = self.conversation.tokens_spent
         return f"{spent:,} tokens  ·  allowance not reported"

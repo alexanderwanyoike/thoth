@@ -3,12 +3,22 @@ from typing import cast
 
 from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking
+from thoth.way_in.cards_client import CardAnswerConflict
+from thoth.way_in.remote_error import CARD_ALREADY_ANSWERED, RemoteError
 from thoth.way_in.socket_area import SocketArea
 
 
 class SocketCards(SocketArea):
+    def _answer(self, method: str, *args: object) -> object:
+        try:
+            return self._call(method, *args)
+        except RemoteError as error:
+            if error.code == CARD_ALREADY_ANSWERED:
+                raise CardAnswerConflict(str(error)) from error
+            raise
+
     def answer_approval(self, asking: Asking, answer: Answer, reply: str) -> None:
-        self._call(
+        self._answer(
             "cards.answer_approval", asking.session, asking.request, answer, reply
         )
 
@@ -17,13 +27,13 @@ class SocketCards(SocketArea):
     ) -> str | None:
         return cast(
             str | None,
-            self._call("cards.answer_form", form.session, form.form, dict(answers)),
+            self._answer("cards.answer_form", form.session, form.form, dict(answers)),
         )
 
     def answer_admin(
         self, session: str, password: str | None, request_id: str | None = None
     ) -> None:
-        self._call("cards.answer_admin", session, password, request_id)
+        self._answer("cards.answer_admin", session, password, request_id)
 
     def expire_admin(self, session: str) -> bool:
         return cast(bool, self._call("cards.expire_admin", session))

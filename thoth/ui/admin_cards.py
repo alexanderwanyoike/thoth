@@ -11,11 +11,13 @@ from thoth.permissions import AdminRequest
 from thoth.ui.admin_card import AdminCard
 from thoth.ui.admin_presenter import admin_view, expiry_text
 from thoth.ui.admin_shown import AdminShown
-from thoth.way_in import CardsClient
+from thoth.way_in import CardAnswerConflict, CardsClient
 
 
 class AdminHost(Protocol):
     def refresh(self) -> object: ...
+
+    def show_card_problem(self, message: str) -> None: ...
 
     @property
     def service_reached(self) -> bool: ...
@@ -109,7 +111,9 @@ class AdminCards:
             return None
 
         def done(error: Exception | None) -> None:
-            if error is not None and self.shown.get(session) is shown:
+            if isinstance(error, CardAnswerConflict):
+                self._host.show_card_problem(str(error))
+            elif error is not None and self.shown.get(session) is shown:
                 shown.submitting = False
                 shown.card.set_sensitive(self._can_answer(shown))
                 shown.card.problem.show_message(str(error))

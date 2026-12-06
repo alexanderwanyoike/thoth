@@ -13,7 +13,7 @@ from thoth.permissions import Answer, Asking
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
 from thoth.ui.form_card import FormCard
-from thoth.way_in import CardsClient
+from thoth.way_in import CardAnswerConflict, CardsClient
 
 
 class PermissionHost(Protocol):
@@ -24,6 +24,8 @@ class PermissionHost(Protocol):
     ) -> None: ...
 
     def load_history(self) -> None: ...
+
+    def show_card_problem(self, message: str) -> None: ...
 
 
 class PermissionCards:
@@ -87,7 +89,10 @@ class PermissionCards:
 
         def sent(why: str | Exception | None) -> None:
             self._sending_forms.discard(form.form)
-            if why is None:
+            if isinstance(why, CardAnswerConflict):
+                self._forms.pop(form.form, None)
+                self._host.show_card_problem(str(why))
+            elif why is None:
                 self._forms.pop(form.form, None)
             elif card is not None:
                 card.set_sensitive(True)
