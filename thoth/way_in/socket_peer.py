@@ -1,0 +1,92 @@
+from collections.abc import Callable
+from socket import socket
+
+from gi.repository import GLib, GLibUnix
+
+from thoth.way_in.rpc_message import Message, line_of
+from thoth.way_in.rpc_session import RpcSession
+
+MAX_LINE = 4 * 1024 * 1024
+MAX_OUTPUT = 8 * 1024 * 1024
+READ_CONDITIONS = GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR
+
+
+class SocketPeer:
+    def __init__(
+        self,
+        connection: socket,
+        session: RpcSession,
+        closed: Callable[[SocketPeer], None],
+    ) -> None:
+        self._connection = connection
+        self.session = session
+        self._closed = closed
+        self._input = bytearray()
+        self._output = bytearray()
+        self._write_source = 0
+        self._read_source = GLibUnix.fd_add_full(
+            GLib.PRIORITY_DEFAULT, connection.fileno(), READ_CONDITIONS, self._read
+        )
+
+    def _read(self, _fd: int, _condition: object) -> bool:
+        try:
+            chunk = self._connection.recv(65536)
+        except BlockingIOError:
+            return True
+        except OSError:
+            chunk = b""
+        if not chunk:
+            self._read_source = 0
+            self.close()
+            return False
+        self._input.extend(chunk)
+        while (end := self._input.find(b"\n")) >= 0:
+            if end > MAX_LINE:
+                self.close()
+                return False
+            line = bytes(self._input[:end])
+            del self._input[: end + 1]
+            self.send(self.session.receive(line))
+            if self._connection.fileno() == -1:
+                return False
+        if len(self._input) > MAX_LINE:
+            self.close()
+            return False
+        return True
+
+    def send(self, message: Message) -> None:
+        self._output.extend(line_of(message))
+        if len(self._output) > MAX_OUTPUT:
+            self.close()
+        elif not self._write_source:
+            self._write_source = GLibUnix.fd_add_full(
+                GLib.PRIORITY_DEFAULT,
+                self._connection.fileno(),
+                GLib.IOCondition.OUT | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
+                self._write,
+            )
+
+    def _write(self, _fd: int, _condition: object) -> bool:
+        try:
+            sent = self._connection.send(self._output)
+        except BlockingIOError:
+            return True
+        except OSError:
+            self._write_source = 0
+            self.close()
+            return False
+        del self._output[:sent]
+        if self._output:
+            return True
+        self._write_source = 0
+        return False
+
+    def close(self) -> None:
+        if self._connection.fileno() == -1:
+            return
+        for source in (self._read_source, self._write_source):
+            if source:
+                GLib.source_remove(source)
+        self._read_source = self._write_source = 0
+        self._connection.close()
+        self._closed(self)

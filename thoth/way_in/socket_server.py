@@ -1,0 +1,71 @@
+import socket
+import struct
+from pathlib import Path
+
+from gi.repository import GLib, GLibUnix
+
+from thoth.way_in.rpc_message import Message, notification
+from thoth.way_in.rpc_session import Dispatch, RpcSession
+from thoth.way_in.socket_peer import SocketPeer
+
+
+def peer_uid(connection: socket.socket) -> int:
+    credentials = connection.getsockopt(
+        socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("iII")
+    )
+    _pid, uid, _gid = struct.unpack("iII", credentials)
+    return int(uid)
+
+
+class SocketServer:
+    def __init__(self, path: Path, uid: int, dispatch: Dispatch) -> None:
+        self._path = path
+        self._uid = uid
+        self._dispatch = dispatch
+        self._peers: set[SocketPeer] = set()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            self._listener.bind(str(path))
+            path.chmod(0o600)
+            self._listener.listen()
+            self._listener.setblocking(False)
+        except OSError:
+            self._listener.close()
+            raise
+        self._source = GLibUnix.fd_add_full(
+            GLib.PRIORITY_DEFAULT,
+            self._listener.fileno(),
+            GLib.IOCondition.IN,
+            self._incoming,
+        )
+
+    def _incoming(self, _fd: int, _condition: object) -> bool:
+        try:
+            connection, _ = self._listener.accept()
+        except BlockingIOError:
+            return True
+        try:
+            if peer_uid(connection) == self._uid:
+                connection.setblocking(False)
+                peer = SocketPeer(
+                    connection, RpcSession(self._dispatch), self._peers.discard
+                )
+                self._peers.add(peer)
+                return True
+        except OSError:
+            pass
+        connection.close()
+        return True
+
+    def notify(self, method: str, params: Message) -> None:
+        for peer in tuple(self._peers):
+            if peer.session.ready:
+                peer.send(notification(method, params))
+
+    def close(self) -> None:
+        for peer in tuple(self._peers):
+            peer.close()
+        GLib.source_remove(self._source)
+        self._listener.close()
+        self._path.unlink(missing_ok=True)
