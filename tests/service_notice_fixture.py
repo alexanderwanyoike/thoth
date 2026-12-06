@@ -105,10 +105,21 @@ def main():
         assert wait_for(lambda: opened == ["ses_reply"])
         notices.send("ses_pending", Notice("Osiris is waiting for you", "Question"))
         assert wait_for(lambda: len(calls) == 2)
-        # Let GIO process the Notify reply before withdrawing a displayed notice.
-        settled = []
-        GLib.timeout_add(50, lambda: settled.append(True) and False)
-        assert wait_for(lambda: settled)
+        # The broker processes the Notify reply before this round trip returns.
+        bus.call_sync(
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetId",
+            None,
+            GLib.VariantType.new("(s)"),
+            Gio.DBusCallFlags.NONE,
+            3000,
+            None,
+        )
+        context = GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
         notices.withdraw("ses_pending")
         assert wait_for(lambda: len(calls) == 3)
         assert calls[-1] == ("CloseNotification", (2,))
