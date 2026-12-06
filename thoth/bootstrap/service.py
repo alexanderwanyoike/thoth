@@ -12,8 +12,8 @@ from osiris.platform import RealFileSystem, SystemIdentity
 
 from thoth.bootstrap.admin_lifecycle import AdminLifecycle
 from thoth.bootstrap.desktop_bus import DesktopBus
+from thoth.bootstrap.desktop_notices import DesktopNotices
 from thoth.bootstrap.runtime import build_runtime
-from thoth.bootstrap.silent_notices import SilentNotices
 from thoth.bootstrap.upgrade_watch import watched_upgrades
 from thoth.permissions import BUS_NAME
 from thoth.restart import UPGRADE_POLL, RestartWhenIdle
@@ -89,8 +89,12 @@ def run_service(
 
 def main() -> int:
     files, identity = RealFileSystem(), SystemIdentity()
-    runtime = build_runtime(files, identity, SilentNotices(), recover=True)
-    desktop = DesktopBus(Gio.Application(application_id=BUS_NAME), runtime.admin)
+    application = Gio.Application(application_id=BUS_NAME)
+    notices = DesktopNotices(
+        application.send_notification, application.withdraw_notification
+    )
+    runtime = build_runtime(files, identity, notices, recover=True)
+    desktop = DesktopBus(application, runtime.admin)
     lifecycle = AdminLifecycle(runtime.client, desktop.open)
     try:
         return run_service(
