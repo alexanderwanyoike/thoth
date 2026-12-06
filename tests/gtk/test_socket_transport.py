@@ -247,3 +247,31 @@ def test_close_forgets_ownership_when_the_path_is_already_missing(tmp_path) -> N
     path.unlink()
     server.close()
     assert server._identity is None
+
+
+def test_a_slow_call_does_not_block_another_socket_hello(tmp_path) -> None:
+    from threading import Event
+
+    entered, completed, release = Event(), Event(), Event()
+
+    def slow(*_args):
+        entered.set()
+        release.wait(timeout=1)
+        completed.set()
+        return None
+
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), slow)
+    try:
+        with connect(path) as first:
+            call(first, "Hello", {"version": 1})
+            first.sendall(b'{"jsonrpc":"2.0","id":2,"method":"Slow"}\n')
+            assert pump_until(entered.is_set)
+            with connect(path) as second:
+                assert call(second, "Hello", {"version": 1})["result"]["version"] == 1
+                assert not completed.is_set()
+            release.set()
+            assert receive(first)["result"] is None
+    finally:
+        release.set()
+        server.close()
