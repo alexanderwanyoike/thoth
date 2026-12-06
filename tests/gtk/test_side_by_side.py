@@ -842,3 +842,20 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
     assert len(engine.attached) == attached
     heard(stand_in, Finished("ses_1"))
     assert len(engine.attached) == attached + 1
+
+
+def test_the_folder_still_shows_while_a_deleted_conversation_leaves_the_window() -> (
+    None
+):
+    from osiris.platform import HttpError
+
+    stand_in, engine = app()
+    stand_in.conversation.folder = POMODORO
+    asked(stand_in, "add a pause button")
+    stand_in.harness.delete("ses_1")
+
+    def deleted(_session: str) -> Path:
+        raise HttpError(404, "deleted")
+
+    engine.where = deleted
+    assert stand_in.directory == POMODORO
