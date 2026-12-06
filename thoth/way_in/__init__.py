@@ -1,3 +1,8 @@
+from thoth.way_in.admin import (
+    AdminForm as AdminForm,
+    decode_admin as decode_admin,
+    encode_admin as encode_admin,
+)
 from thoth.way_in.approval import (
     ApprovalForm as ApprovalForm,
     decode_approval as decode_approval,
