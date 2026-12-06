@@ -7,3 +7,6 @@ class InProcessMedia:
 
     def connected(self) -> bool:
         return self._settings.connected()
+
+    def save_key(self, key: str) -> None:
+        self._settings.save_key(key)
