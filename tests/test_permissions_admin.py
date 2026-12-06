@@ -4,6 +4,7 @@ file (ADR 0018)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -130,7 +131,11 @@ def asked(
 def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
     _, call, _, shown = asked()
 
-    assert shown == Show(request_of(SUDO_LINE), "ses_1")
+    assert shown is not None
+    assert shown.request.expires_at is not None
+    assert shown == Show(
+        replace(request_of(SUDO_LINE), expires_at=shown.request.expires_at), "ses_1"
+    )
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
 
 

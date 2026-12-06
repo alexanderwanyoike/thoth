@@ -54,6 +54,10 @@ INTERFACE_XML = f"""<node>
 """
 #: The Harness's refusal: the caller failed its checks, so nothing is shown.
 REFUSED = f"{INTERFACE}.Refused"
+EXPIRED = f"{INTERFACE}.Expired"
+EXPIRED_REASON = (
+    "The password card expired after 5 minutes, so the command did not run."
+)
 #: Not a command of the agent's: the helper asks in a dialog of its own.
 NOT_THE_AGENTS = f"{INTERFACE}.NotTheAgents"
 #: D-Bus errors after which the helper asks in a dialog of its own: the

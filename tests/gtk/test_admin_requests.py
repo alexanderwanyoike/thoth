@@ -3,6 +3,7 @@ whose command asks, answered once, by the person or by lapsing (ADR 0018)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -116,7 +117,9 @@ def app(
 def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     state, call = app(), Call()
     state.cards.asked(300, COMMAND, call)
-    assert state.conversation.turns[-1].admin == request_of(SUDO_LINE)
+    request = state.conversation.turns[-1].admin
+    assert request is not None and request.expires_at is not None
+    assert replace(request, expires_at=None) == request_of(SUDO_LINE)
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
     assert (state.brought_up, state.redrawn) == (["ses_1"], [True])
 
