@@ -3,6 +3,11 @@ from thoth.way_in.conversation import (
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.history import (
+    HistoryForm as HistoryForm,
+    decode_history as decode_history,
+    encode_history as encode_history,
+)
 from thoth.way_in.step import (
     StepForm as StepForm,
     decode_step as decode_step,
