@@ -1279,3 +1279,40 @@ def test_asking_sending_now_withdrawing_and_model_choice_name_their_conversation
     assert subject.running == {first, second}
     assert subject.folder_of(first) == HOME
     assert subject.folder_of(second) == POMODORO
+
+
+def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
+    from thoth.conversations import Ask, Conversation
+
+    subject, engine, _ = harness()
+    start = engine.start
+    first_started, release, second_started = (threading.Event() for _ in range(3))
+
+    def slow_start(model=None, directory=None):
+        if directory == HOME:
+            first_started.set()
+            release.wait(timeout=5)
+        else:
+            second_started.set()
+        return start(model, directory)
+
+    engine.start = slow_start
+    reports = SimpleNamespace(report=lambda _change: None)
+    ask = Ask(subject, reports)
+    first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
+    threads = [
+        threading.Thread(
+            target=ask.ask, args=(conversation, conversation.asked(text), ())
+        )
+        for conversation, text in ((first, "first"), (second, "second"))
+    ]
+    threads[0].start()
+    assert first_started.wait(timeout=5)
+    threads[1].start()
+    overtook = second_started.wait(timeout=0.2)
+    release.set()
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert not overtook
+    assert engine.sent == [("ses_1", "first"), ("ses_2", "second")]
