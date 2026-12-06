@@ -860,7 +860,7 @@ def test_the_canvas_is_told_which_conversation_it_shows() -> None:
     )
     stand_in.drawer.conversation_panel = SimpleNamespace(get_mapped=lambda: False)
     stand_in.refresh_offers = lambda: None
-    stand_in.programs = lambda: SimpleNamespace(programs=lambda: [])
+    stand_in.client.workspace = SimpleNamespace(canvas=lambda *_: [])
     asked(stand_in, "build me a timer")
     stand_in.update_canvas()
     assert shown == [([], "ses_1")]
