@@ -16,3 +16,28 @@ def test_a_change_reaches_its_conversation_without_a_screen() -> None:
     assert first.turns[-1].answer == ""
     assert live.get("ses_2") is second
     assert second.turns[-1].answer == "answer"
+
+
+def test_form_results_do_not_replace_a_newer_waiting_card() -> None:
+    from thoth.conversations import FormResolved, FormSubmitting
+    from thoth.engine import FormAsked
+
+    live = LiveConversations()
+    talk = Conversation()
+    turn = talk.asked("question")
+    live.keep("ses_1", talk)
+    old = FormAsked("ses_1", "old", ())
+    new = FormAsked("ses_1", "new", ())
+
+    live.apply(old)
+    live.apply(FormSubmitting("ses_1", "other"))
+    assert turn.form == old
+    live.apply(FormSubmitting("ses_1", "old"))
+    assert turn.form is None
+    live.apply(new)
+    live.apply(FormResolved(old, None))
+    assert turn.form == new
+    live.apply(FormResolved(old, "refused"))
+    assert turn.form == new
+    live.apply(FormResolved(new, None))
+    assert turn.form is None
