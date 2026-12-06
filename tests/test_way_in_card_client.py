@@ -166,3 +166,16 @@ def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connec
 
     RestoreWaiting(lambda: SimpleNamespace(waiting=gone), heard.append)("ses")
     assert heard == []
+
+
+def test_a_failed_waiting_read_other_than_deletion_is_retried_by_connection():
+    import pytest
+    from osiris.platform import HttpError
+
+    from thoth.conversations import RestoreWaiting
+
+    def broken(_session):
+        raise HttpError(500, "unavailable")
+
+    with pytest.raises(HttpError, match="HTTP 500"):
+        RestoreWaiting(lambda: SimpleNamespace(waiting=broken), lambda _: None)("ses")

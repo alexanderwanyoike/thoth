@@ -1398,3 +1398,16 @@ def test_recovered_history_does_not_replay_already_projected_text():
         assert adapter.history(SESSION)[0].answer == "AB"
 
     assert list(adapter.events(recover)) == [Text(SESSION, "C")]
+
+
+def test_active_ownership_read_retries_an_engine_error_other_than_deletion():
+    http = FakeHttpClient(
+        replies={
+            ("GET", f"{URL}/api/session/active"): {
+                "data": {SESSION: {"type": "running"}}
+            },
+            ("GET", f"{URL}/api/session/{SESSION}"): HttpError(500, "unavailable"),
+        }
+    )
+    with pytest.raises(HttpError, match="HTTP 500"):
+        engine(http).active_sessions()

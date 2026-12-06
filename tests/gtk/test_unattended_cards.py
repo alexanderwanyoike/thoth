@@ -131,4 +131,5 @@ def test_runtime_restores_cards_before_engine_connection_report(tmp_path, monkey
         connected = worker.submit(runtime.client.engine.start)
         assert pump_until(connected.done)
         connected.result()
+    assert pump_until(lambda: bool(cards_at_connect))
     assert cards_at_connect == [engine.card]

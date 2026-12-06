@@ -73,3 +73,18 @@ def test_recovery_does_not_overwrite_a_new_turn_with_old_history() -> None:
     turn.answer = "new answer"
     recovery.reconcile_ending(Finished("ses_1"))
     assert turn.answer == "new answer"
+
+
+def test_a_session_deleted_during_recovery_is_skipped_but_other_errors_are_not():
+    import pytest
+    from osiris.platform import HttpError
+
+    def resume(session):
+        raise HttpError(404 if session == "gone" else 500, "failed")
+
+    recovery = RecoverConversations(
+        list, resume, lambda _: None, lambda *_: None, direct
+    )
+    recovery.restore_sessions(["gone"])
+    with pytest.raises(HttpError, match="HTTP 500"):
+        recovery.restore_sessions(["broken"])
