@@ -38,3 +38,6 @@ class InProcessAccounts:
 
     def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
         self._current().finish_sign_in(provider, attempt, code)
+
+    def connector_sign_in(self, integration: str) -> SignIn:
+        return self._current().connector_sign_in(integration)
