@@ -171,7 +171,10 @@ to look again.
   "answered on another screen"; successful replies close the card on all
   subscribed Screens. After recovering live history, the service asks the
   Engine for the approvals and forms still waiting in its running Conversations.
-  Repeated request identities from the stream do not reopen the cards.
+  The active list checks the Engine's ownership marker, independent of the
+  bounded history list, so an archived active Conversation also recovers.
+  Repeated request identities from the stream do not reopen the cards. If
+  an Engine reply fails, a later authoritative waiting read can reopen it.
   The Screen starts prepared Programs and opens local pages.
   If the service is unavailable, the Screen retains its draft and last
   display data, and the Client reconnects. The Engine connection stays in
