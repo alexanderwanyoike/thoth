@@ -1,8 +1,15 @@
 import json
 
 from thoth.engine import Choice, FormAsked, FormField
-from thoth.permissions import Asking
-from thoth.way_in import decode_approval, decode_form, encode_approval, encode_form
+from thoth.permissions import AdminRequest, Asking
+from thoth.way_in import (
+    decode_admin,
+    decode_approval,
+    decode_form,
+    encode_admin,
+    encode_approval,
+    encode_form,
+)
 
 
 def test_approval_card_round_trip() -> None:
@@ -32,3 +39,11 @@ def test_form_card_round_trip() -> None:
     form = encode_form(card)
     assert form["type"] == "form"
     assert decode_form(json.loads(json.dumps(form))) == card
+
+
+def test_admin_card_round_trip() -> None:
+    card = AdminRequest(("test", "one"), "user", True, expires_at=398.0)
+    form = encode_admin(card)
+    assert form["type"] == "admin"
+    assert form["expires_at"] == 398.0
+    assert decode_admin(json.loads(json.dumps(form))) == card
