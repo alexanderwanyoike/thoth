@@ -8,7 +8,7 @@ from thoth.conversations import (
     ScreenPresence,
     Unread,
 )
-from thoth.engine import Finished, Text
+from thoth.engine import Finished
 
 
 def test_an_answer_seen_on_either_screen_does_not_become_unread() -> None:

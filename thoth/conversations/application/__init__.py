@@ -5,6 +5,7 @@ from thoth.conversations.application.answer_work import AnswerWork
 from thoth.conversations.application.archive import Archive
 from thoth.conversations.application.ask import Ask
 from thoth.conversations.application.asking_jobs import AskingJobs
+from thoth.conversations.application.conversation_notices import ConversationNotices
 from thoth.conversations.application.credit_shell_commits import credit_shell_commits
 from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
@@ -18,6 +19,7 @@ from thoth.conversations.application.question_sequence import (
     QuestionSequence,
 )
 from thoth.conversations.application.queue import Queue
+from thoth.conversations.application.screen_presence import ScreenPresence
 from thoth.conversations.application.stop import Stop
 from thoth.conversations.application.take_back import TakeBack
 from thoth.conversations.application.unread import Unread
@@ -28,6 +30,7 @@ __all__ = [
     "Archive",
     "Ask",
     "AskingJobs",
+    "ConversationNotices",
     "Delete",
     "Hearing",
     "HistoryJobs",
@@ -38,6 +41,7 @@ __all__ = [
     "QuestionRun",
     "QuestionSequence",
     "Queue",
+    "ScreenPresence",
     "Stop",
     "TakeBack",
     "Unread",

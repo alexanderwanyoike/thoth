@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change
+from thoth.conversations.domain import AskingChange, Change, Notice
 from thoth.engine import Event, Past, PastTurn
 from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
@@ -131,3 +131,7 @@ class AnswerFolders(Protocol):
 
 class Work(Protocol):
     def __call__[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None: ...
+
+
+class Notices(Protocol):
+    def send(self, session: str, notice: Notice) -> None: ...
