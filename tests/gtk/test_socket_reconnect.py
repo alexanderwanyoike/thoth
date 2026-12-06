@@ -119,7 +119,7 @@ def test_absent_service_has_safe_screen_reads_but_does_not_accept_actions(tmp_pa
     assert not client.auto_mode.enabled()
     assert client.skills.decided("missing") is None
     with pytest.raises(ConnectionError, match="Thoth is not reachable"):
-        client.cards.answer_admin("ses_1", "fake")
+        client.cards.answer_admin("ses_1", "fake", "request")
 
 
 def test_screen_refreshes_after_the_service_finishes_engine_recovery(tmp_path):

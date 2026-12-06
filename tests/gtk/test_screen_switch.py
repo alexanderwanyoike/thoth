@@ -67,7 +67,7 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
     )
     host = SimpleNamespace(background=now, refresh=lambda: None, service_reached=True)
     cards = AdminCards(host, client, clock=lambda: clock[0])
-    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="fixture")
     try:
         card = cards.card(request, session="ses_1")
         assert "Expires in 5 min" in texts(card)
@@ -193,7 +193,7 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
         raise ConnectionError("Service unavailable")
 
     cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
-    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="fixture")
     try:
         card = cards.card(request, session="ses_1")
         find(card, Gtk.PasswordEntry).set_text("synthetic")
@@ -223,7 +223,7 @@ def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
     )
 
     def refused(*_):
-        raise CardAnswerConflict("answered on another screen")
+        return CardAnswerConflict("answered on another screen")
 
     cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
     request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="id")

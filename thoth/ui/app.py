@@ -132,6 +132,8 @@ class Application(Adw.Application):
         self.client.subscribe_asking(self._asking_changed)
         self.client.programs.subscribe(self._program_changed)
         self._problem: str | None = None
+        self._card_problem: tuple[str | None, str] | None = None
+        self._card_problem_timer = 0
         self.placement = Placement(
             lambda: self.drawer, given.extension, self.screen.visible
         )
@@ -216,16 +218,37 @@ class Application(Adw.Application):
 
     def clear_problem(self) -> None:
         self._problem = None
+        self._dismiss_card_problem()
+
+    def _dismiss_card_problem(self) -> None:
+        self._card_problem = None
+        if self._card_problem_timer:
+            GLib.source_remove(self._card_problem_timer)
+            self._card_problem_timer = 0
+
+    def _expire_card_problem(self) -> bool:
+        self._card_problem_timer = 0
+        self._card_problem = None
+        if self.drawer is not None:
+            self.refresh()
+        return False
 
     def show_card_problem(self, message: str) -> None:
-        self.problem = message
+        self._dismiss_card_problem()
+        self._card_problem = (self.session, message)
         self.refresh()
+        self._card_problem_timer = GLib.timeout_add_seconds(
+            5, self._expire_card_problem
+        )
 
     def footer_line(self) -> str:
-        if not self.engine_reached or self._problem is not None:
+        if not self.engine_reached:
             return self.problem
         spent = self.conversation.tokens_spent
-        return f"{spent:,} tokens  ·  allowance not reported"
+        usage = f"{spent:,} tokens  ·  allowance not reported"
+        if self._card_problem is not None and self._card_problem[0] == self.session:
+            return f"{self._card_problem[1]}  ·  {usage}"
+        return usage
 
     @property
     def local_work_pending(self) -> bool:

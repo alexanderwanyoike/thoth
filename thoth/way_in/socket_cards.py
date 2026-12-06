@@ -14,26 +14,34 @@ class SocketCards(SocketArea):
             return self._call(method, *args)
         except RemoteError as error:
             if error.code == CARD_ALREADY_ANSWERED:
-                raise CardAnswerConflict(str(error)) from error
+                return CardAnswerConflict(str(error))
             raise
 
-    def answer_approval(self, asking: Asking, answer: Answer, reply: str) -> None:
-        self._answer(
-            "cards.answer_approval", asking.session, asking.request, answer, reply
+    def answer_approval(
+        self, asking: Asking, answer: Answer, reply: str
+    ) -> CardAnswerConflict | None:
+        return cast(
+            CardAnswerConflict | None,
+            self._answer(
+                "cards.answer_approval", asking.session, asking.request, answer, reply
+            ),
         )
 
     def answer_form(
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
-    ) -> str | None:
+    ) -> str | CardAnswerConflict | None:
         return cast(
-            str | None,
+            str | CardAnswerConflict | None,
             self._answer("cards.answer_form", form.session, form.form, dict(answers)),
         )
 
     def answer_admin(
-        self, session: str, password: str | None, request_id: str | None = None
-    ) -> None:
-        self._answer("cards.answer_admin", session, password, request_id)
+        self, session: str, password: str | None, request_id: str
+    ) -> CardAnswerConflict | None:
+        return cast(
+            CardAnswerConflict | None,
+            self._answer("cards.answer_admin", session, password, request_id),
+        )
 
     def expire_admin(self, session: str) -> bool:
         return cast(bool, self._call("cards.expire_admin", session))

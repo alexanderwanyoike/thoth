@@ -126,7 +126,7 @@ def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
     )
 
     def answer(*_):
-        raise CardAnswerConflict("answered on another screen")
+        return CardAnswerConflict("answered on another screen")
 
     cards = PermissionCards(SimpleNamespace(answer_form=answer), host)
     form = FormAsked("ses_1", "form", (FormField("name", "Name", "Name?"),))

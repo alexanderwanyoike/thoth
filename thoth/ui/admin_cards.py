@@ -85,6 +85,7 @@ class AdminCards:
         return (
             self._host.service_reached
             and not shown.submitting
+            and shown.request.request_id is not None
             and deadline is not None
             and expiry_text(deadline, self._clock) is not None
         )
@@ -99,20 +100,21 @@ class AdminCards:
             or (request is not None and shown.request != request)
         ):
             return
+        request_id = shown.request.request_id
+        assert request_id is not None
         shown.submitting = True
         shown.card.problem.show_message(None)
         shown.card.set_sensitive(False)
 
-        def submit() -> Exception | None:
+        def submit() -> CardAnswerConflict | Exception | None:
             try:
-                self._client.answer_admin(session, password, shown.request.request_id)
+                return self._client.answer_admin(session, password, request_id)
             except Exception as error:
                 return error
-            return None
 
-        def done(error: Exception | None) -> None:
+        def done(error: CardAnswerConflict | Exception | None) -> None:
             if isinstance(error, CardAnswerConflict):
-                self._host.show_card_problem(str(error))
+                self._host.show_card_problem(error.message)
             elif error is not None and self.shown.get(session) is shown:
                 shown.submitting = False
                 shown.card.set_sensitive(self._can_answer(shown))

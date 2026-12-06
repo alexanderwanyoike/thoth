@@ -4,6 +4,7 @@ from thoth.conversations import Turn
 from thoth.engine import FormAnswer
 from thoth.glib_loop import call_on_main_loop
 from thoth.permissions import Answer
+from thoth.way_in.cards_client import CardAnswerConflict
 from thoth.way_in.client import Client
 from thoth.way_in.remote_error import CARD_ALREADY_ANSWERED
 from thoth.way_in.rpc_message import RpcFailure
@@ -43,13 +44,16 @@ class ServiceCards:
         key: CardKey,
         find: Callable[[Turn], T | None],
         identity: Callable[[T], str],
-        work: Callable[[T], R],
+        work: Callable[[T], R | CardAnswerConflict],
     ) -> R | RpcFailure:
         card = call_on_main_loop(lambda: self._claim(key, find, identity))
         if card is None:
             return already_answered()
         try:
-            return work(card)
+            result = work(card)
+            return (
+                already_answered() if isinstance(result, CardAnswerConflict) else result
+            )
         finally:
             call_on_main_loop(lambda: self._claimed.discard(key))
 
@@ -79,5 +83,5 @@ class ServiceCards:
         turn = self._current(session)
         if turn is None or turn.admin is None or turn.admin.request_id != request:
             return already_answered()
-        self._client.cards.answer_admin(session, password, request_id=request)
-        return None
+        result = self._client.cards.answer_admin(session, password, request_id=request)
+        return already_answered() if isinstance(result, CardAnswerConflict) else None

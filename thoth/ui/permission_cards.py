@@ -53,9 +53,15 @@ class PermissionCards:
         """The Engine is answered off the main loop; the decision comes back
         to the Conversation like any other."""
         self._approvals.pop((asking.session, asking.request), None)
+
+        def answered(result: CardAnswerConflict | None) -> None:
+            if result is not None:
+                self._host.show_card_problem(result.message)
+            self._host.load_history()
+
         self._host.background(
             lambda: self._client.answer_approval(asking, answer, reply),
-            lambda _: self._host.load_history(),
+            answered,
         )
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
@@ -81,17 +87,17 @@ class PermissionCards:
             card.problem.show_message(None)
             card.set_sensitive(False)
 
-        def submit() -> str | Exception | None:
+        def submit() -> str | CardAnswerConflict | Exception | None:
             try:
                 return self._client.answer_form(form, answers)
             except Exception as error:
                 return error
 
-        def sent(why: str | Exception | None) -> None:
+        def sent(why: str | CardAnswerConflict | Exception | None) -> None:
             self._sending_forms.discard(form.form)
             if isinstance(why, CardAnswerConflict):
                 self._forms.pop(form.form, None)
-                self._host.show_card_problem(str(why))
+                self._host.show_card_problem(why.message)
             elif why is None:
                 self._forms.pop(form.form, None)
             elif card is not None:

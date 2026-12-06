@@ -10,6 +10,7 @@ from thoth.permissions import (
     AnswerForm,
     Asking,
 )
+from thoth.way_in.cards_client import CardAnswerConflict
 
 
 class InProcessCards:
@@ -27,10 +28,14 @@ class InProcessCards:
         self._restore = restore
         self._report = report
 
-    def answer_approval(self, asking: Asking, answer: Answer, reply: str) -> None:
+    def answer_approval(
+        self, asking: Asking, answer: Answer, reply: str
+    ) -> CardAnswerConflict | None:
         decision = self._approval.answer(asking, answer, reply)
-        if decision is not None:
-            self._report(decision)
+        if decision is None:
+            return CardAnswerConflict()
+        self._report(decision)
+        return None
 
     def answer_form(
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
@@ -41,15 +46,22 @@ class InProcessCards:
         return why
 
     def answer_admin(
-        self, session: str, password: str | None, request_id: str | None = None
-    ) -> None:
-        outcome = (
-            self._admin.answer(session, password, request_id)
-            if request_id is not None
-            else self._admin.answer(session, password)
+        self, session: str, password: str | None, request_id: str
+    ) -> CardAnswerConflict | None:
+        return (
+            None
+            if self._complete_admin(session, password, request_id)
+            else CardAnswerConflict()
         )
-        if outcome is not AdminOutcome.MISSING:
-            self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
+
+    def _complete_admin(
+        self, session: str, password: str | None, request_id: str | None
+    ) -> bool:
+        outcome = self._admin.answer(session, password, request_id)
+        if outcome is AdminOutcome.MISSING:
+            return False
+        self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
+        return True
 
     def expire_admin(self, session: str) -> bool:
         expired = self._admin.expire(session)
@@ -62,4 +74,4 @@ class InProcessCards:
 
     def ended(self, change: Change) -> None:
         if isinstance(change, Finished | Stopped | Failed):
-            self.answer_admin(change.session, None)
+            self._complete_admin(change.session, None, None)

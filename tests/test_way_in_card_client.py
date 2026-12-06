@@ -62,8 +62,8 @@ def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
     reports, answers = [], []
     outcomes = iter((AdminOutcome.ANSWERED, AdminOutcome.EXPIRED, AdminOutcome.MISSING))
 
-    def answer(session, password):
-        answers.append((session, password))
+    def answer(session, password, request_id):
+        answers.append((session, password, request_id))
         return next(outcomes)
 
     cards = InProcessCards(
@@ -73,10 +73,14 @@ def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
         lambda _: None,
         reports.append,
     )
-    cards.answer_admin("ses_1", "test password")
-    cards.answer_admin("ses_2", None)
-    cards.answer_admin("ses_3", None)
-    assert answers == [("ses_1", "test password"), ("ses_2", None), ("ses_3", None)]
+    cards.answer_admin("ses_1", "test password", "request1")
+    cards.answer_admin("ses_2", None, "request2")
+    cards.answer_admin("ses_3", None, "request3")
+    assert answers == [
+        ("ses_1", "test password", "request1"),
+        ("ses_2", None, "request2"),
+        ("ses_3", None, "request3"),
+    ]
     assert reports == [AdminClosed("ses_1", False), AdminClosed("ses_2", True)]
 
 
@@ -132,8 +136,8 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
 
     answers, reports = [], []
 
-    def answer(session, password):
-        answers.append((session, password))
+    def answer(session, password, request_id):
+        answers.append((session, password, request_id))
         return AdminOutcome.ANSWERED
 
     cards = InProcessCards(
@@ -146,5 +150,5 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
     cards.ended(Text("ses_1", "answer"))
     assert answers == []
     cards.ended(Finished("ses_1"))
-    assert answers == [("ses_1", None)]
+    assert answers == [("ses_1", None, None)]
     assert reports == [AdminClosed("ses_1", False)]
