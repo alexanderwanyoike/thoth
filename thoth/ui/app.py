@@ -55,6 +55,7 @@ from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
 from thoth.ui.look import Look
+from thoth.ui.model_choices import ModelChoices
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
@@ -89,6 +90,12 @@ class Application(Adw.Application):
         self.live = given.live
         self.notices = given.notices
         self.client = given.client
+        self.model_choices = ModelChoices(
+            self.client.accounts,
+            lambda work, done: self.background(work, done),
+            lambda: self.refresh(),
+            lambda error: self._failed(error),
+        )
         self.screen = ConversationScreen(
             self.live, self._show_presence, self.client.conversation
         )
@@ -262,11 +269,7 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
-        session = self.session
-        self.background(
-            lambda: self.client.accounts.choose_model(session, model),
-            lambda _: self.refresh(),
-        )
+        self.model_choices.choose(self.session, model)
 
     def programs(self) -> ProgramCatalog:
         return self._programs

@@ -74,6 +74,7 @@ from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.model_choices import ModelChoices
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
@@ -367,6 +368,12 @@ def app() -> tuple[App, FakeEngine]:
                 ),
             ),
         )
+    )
+    stand_in.model_choices = ModelChoices(
+        stand_in.client.accounts,
+        lambda work, done: stand_in.background(work, done),
+        stand_in.refresh,
+        stand_in._failed,
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(
