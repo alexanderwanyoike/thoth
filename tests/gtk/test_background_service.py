@@ -58,3 +58,42 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
         assert wait_for(service.done, 8)
         assert service.result() == "Headless service exited without importing GTK."
         assert not path.exists()
+
+
+def test_service_restarts_on_an_owned_stale_socket(tmp_path) -> None:
+    import socket
+
+    path = tmp_path / "box.sock"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as old:
+        old.bind(str(path))
+    runner = SubprocessRunner(sink=lambda _line: None)
+    rpc = RpcClient(path, lambda *_: None)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        service = worker.submit(
+            runner.capture, sys.executable, "-m", "tests.service_fixture", str(tmp_path)
+        )
+
+        def connected():
+            if service.done():
+                service.result()
+            try:
+                rpc.start()
+                return True
+            except OSError:
+                return False
+
+        try:
+            assert wait_for(connected)
+            assert wait_for(
+                lambda: decode_value(rpc.call("engine.state", arguments())).connected
+            )
+            restored = decode_value(
+                rpc.call("history.conversation", arguments("ses_prior"))
+            )
+            assert restored.turns[0].question == "Earlier question"
+        finally:
+            rpc.close()
+            (tmp_path / "upgrade").write_text("new")
+        assert wait_for(service.done, 8)
+        assert service.result() == "Headless service exited without importing GTK."
+        assert not path.exists()
