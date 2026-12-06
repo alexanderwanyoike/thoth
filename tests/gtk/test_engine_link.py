@@ -796,3 +796,27 @@ def test_model_choice_and_media_settings_use_the_fake_client() -> None:
     assert calls == [("ses_1", chosen)]
     assert app.models == Models(chosen, None)
     assert app.media_settings is media
+
+
+def test_model_choices_reach_the_client_in_click_order() -> None:
+    from thoth.engine import ModelRef
+
+    first, second = ModelRef("p", "first"), ModelRef("p", "second")
+    chosen = []
+    account_client = SimpleNamespace(
+        settings=lambda: Models(None, None),
+        choose_model=lambda session, model: chosen.append((session, model)),
+        media=SimpleNamespace(),
+    )
+    app = history_window(fake_client(accounts=account_client))
+    pending = []
+    app.background = lambda work, done: pending.append((work, done))
+    app.conversation = Conversation(session="ses_1")
+    app.choose_model(first)
+    app.choose_model(second)
+
+    assert len(pending) == 1
+    while pending:
+        work, done = pending.pop(0)
+        done(work())
+    assert chosen == [("ses_1", first), ("ses_1", second)]
