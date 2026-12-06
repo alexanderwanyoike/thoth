@@ -9,6 +9,7 @@ from thoth.way_in.in_process_media import InProcessMedia
     ("method", "target", "args", "expected"),
     [
         ("connected", "media", (), True),
+        ("save_key", "media", ("test-key",), None),
     ],
 )
 def test_media_client_routes_each_call(method, target, args, expected) -> None:
