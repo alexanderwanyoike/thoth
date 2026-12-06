@@ -22,7 +22,12 @@ def main():
         SimpleNamespace(method_call=lambda *_: None),
     )
     try:
-        desktop.open("ses_demo")
+        public = Gio.DBusActionGroup.get(
+            Gio.bus_get_sync(Gio.BusType.SESSION),
+            BUS_NAME,
+            "/" + BUS_NAME.replace(".", "/"),
+        )
+        public.activate_action("open-conversation", GLib.Variant("s", "ses_demo"))
         context = GLib.MainContext.default()
         deadline = time.monotonic() + 3
         while not seen and time.monotonic() < deadline:
