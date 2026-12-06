@@ -18,6 +18,7 @@ from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
+from thoth.bootstrap.service_events import EngineServiceEvents
 from thoth.conversations import (
     AnswerRecords,
     AnswerWork,
@@ -75,17 +76,21 @@ from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.ui.main_loop import MainLoopReports
+from thoth.way_in import EngineState, WorkspaceLocation
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_connectors import InProcessConnectors
+from thoth.way_in.in_process_engine import InProcessEngine
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
+from thoth.way_in.in_process_workspace import InProcessWorkspace
+from thoth.way_in.workspace_parts import WorkspaceParts
 
 from .conftest import look_parts, settle
 
@@ -154,24 +159,46 @@ def given(**fakes: object) -> Given:
         lambda change: reports.deliver(change),
     )
     reports.subscribe(cards.ended)
+    accounts = InProcessAccounts(
+        lambda: not_connected.accounts,
+        ModelSelection(files, HOME, Models(None, None), harness.use_model),
+        InProcessMedia(
+            MediaSettings(FileFalKey(files, HOME), FileLimitSetting(files, HOME))
+        ),
+    )
+    connectors = InProcessConnectors(
+        ConnectorJobs(EngineConfigFile(files, HOME)),
+        lambda: not_connected.engine,
+    )
+    engine_reports = MainLoopReports()
+    engine_client = InProcessEngine(engine_reports, engine_reports.report)
+    hearing = fakes.get("hearing") or Hearing(harness, reports)
+    workspace = InProcessWorkspace(
+        WorkspaceParts(
+            HOME,
+            harness.known_folder,
+            live,
+            FakeRunner,
+            lambda: OsirisPrograms(Programs(files, FakeRunner(), HOME)),
+            log.programs_of,
+            connectors,
+            lambda: not_connected.engine,
+            accounts.models,
+            lambda: accounts.settings().default,
+        )
+    )
     return Given(
-        files=files,
         home=HOME,
-        runner=FakeRunner(),
         live=live,
         notices=notices,
         unread=unread,
         local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
         admin_call_of=DBusAdminCall,
         upgrades=(),
-        log=log,
         user_css=UserCss(HOME / "gtk.css"),
         look_parts=look_parts(),
-        harness=harness,
-        not_connected=not_connected,
-        hearing=fakes.get("hearing") or Hearing(harness, reports),
+        engine_listener=EngineServiceEvents(engine_client, hearing.heard),
         launcher=SimpleNamespace(),
-        programs=OsirisPrograms(Programs(files, FakeRunner(), HOME)),
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
         client=fakes.get("client")
         or InProcessClient(
@@ -202,15 +229,7 @@ def given(**fakes: object) -> Given:
                     ),
                     fakes.get("program_reports") or MainLoopReports(),
                 ),
-                InProcessAccounts(
-                    lambda: not_connected.accounts,
-                    ModelSelection(files, HOME, Models(None, None), harness.use_model),
-                    InProcessMedia(
-                        MediaSettings(
-                            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
-                        )
-                    ),
-                ),
+                accounts,
                 fakes.get("skills_client")
                 or InProcessSkills(
                     SkillJobs(
@@ -222,10 +241,7 @@ def given(**fakes: object) -> Given:
                     lambda: not_connected.engine,
                     lambda: not_connected.engine,
                 ),
-                InProcessConnectors(
-                    ConnectorJobs(EngineConfigFile(files, HOME)),
-                    lambda: not_connected.engine,
-                ),
+                connectors,
                 fakes.get("rules_client")
                 or InProcessRules(
                     permissions.saved_rules, lambda: not_connected.engine
@@ -241,6 +257,8 @@ def given(**fakes: object) -> Given:
                     lambda change: reports.deliver(change),
                     lambda work: work(),
                 ),
+                workspace,
+                engine_client,
             )
         ),
     )
@@ -258,6 +276,15 @@ def fake_client(**calls: object) -> object:
         "programs": SimpleNamespace(subscribe=lambda *_: None, any_busy=lambda: False),
         "accounts": SimpleNamespace(
             settings=lambda: Models(None, None), providers=lambda: [], models=lambda: []
+        ),
+        "workspace": SimpleNamespace(
+            location=lambda *_: WorkspaceLocation(HOME, "Home"),
+            canvas=lambda *_: [],
+            programs=lambda: [],
+        ),
+        "engine": SimpleNamespace(
+            state=lambda: EngineState(False, "Starting the Engine...", None),
+            subscribe=lambda *_: None,
         ),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
@@ -318,7 +345,6 @@ def test_a_connection_updates_the_window_state_without_replacing_its_client() ->
     assert app.engine_pid == 7
     assert app.accounts is app.client.accounts
     assert app.accounts is not accounts
-    assert app.harness is not None
     assert settle(lambda: len(called) == 4)
     assert sorted(called) == [
         "load_history",
@@ -391,7 +417,6 @@ def test_admin_requests_are_checked_against_the_user_the_identity_names() -> Non
 def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
     app = build(FakeFileSystem(), FakeIdentity(home=HOME))
 
-    assert isinstance(app.harness, Harness)
     assert app.directory == HOME
 
 
@@ -815,3 +840,24 @@ def test_model_choices_reach_the_client_in_click_order() -> None:
         work, done = pending.pop(0)
         done(work())
     assert chosen == [("ses_1", first), ("ses_1", second)]
+
+
+def test_the_window_draws_engine_state_from_its_client() -> None:
+    state = EngineState(False, "Service unavailable", None)
+    subscribers = []
+    engine = SimpleNamespace(
+        state=lambda: state, subscribe=lambda *others: subscribers.extend(others)
+    )
+    app = main.Application(FakeConnection(), given(client=fake_client(engine=engine)))
+    called = recording(
+        app, "refresh", "refresh_offers", "start_waiting", "load_history"
+    )
+
+    assert app.footer_line() == "Service unavailable"
+    state = EngineState(True, "", 7)
+    for subscriber in subscribers:
+        subscriber(state)
+
+    assert app.engine_reached
+    assert app.engine_pid == 7
+    assert len(called) == 4

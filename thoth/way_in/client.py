@@ -8,10 +8,12 @@ from thoth.way_in.auto_mode_client import AutoModeClient
 from thoth.way_in.back_client import BackClient
 from thoth.way_in.cards_client import CardsClient
 from thoth.way_in.connectors_client import ConnectorsClient
+from thoth.way_in.engine_client import EngineClient
 from thoth.way_in.history_client import HistoryClient
 from thoth.way_in.programs_client import ProgramsClient
 from thoth.way_in.rules_client import RulesClient
 from thoth.way_in.skills_client import SkillsClient
+from thoth.way_in.workspace_client import WorkspaceClient
 
 
 class Client(AskingClient, HistoryClient, BackClient, Protocol):
@@ -23,6 +25,12 @@ class Client(AskingClient, HistoryClient, BackClient, Protocol):
 
     @property
     def accounts(self) -> AccountsClient: ...
+
+    @property
+    def workspace(self) -> WorkspaceClient: ...
+
+    @property
+    def engine(self) -> EngineClient: ...
 
     @property
     def skills(self) -> SkillsClient: ...

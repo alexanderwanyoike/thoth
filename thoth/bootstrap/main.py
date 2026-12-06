@@ -25,6 +25,7 @@ from thoth.bootstrap.connection import EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
 from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
+from thoth.bootstrap.service_events import EngineServiceEvents
 from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
 from thoth.conversations import (
     AnswerRecords,
@@ -87,16 +88,20 @@ from thoth.ui.main_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 from thoth.way_in.admin_ingress import AdminIngress
+from thoth.way_in.engine_state import EngineState
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_connectors import InProcessConnectors
+from thoth.way_in.in_process_engine import InProcessEngine
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
+from thoth.way_in.in_process_workspace import InProcessWorkspace
+from thoth.way_in.workspace_parts import WorkspaceParts
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -191,12 +196,18 @@ def build(files: FileSystem, identity: Identity) -> Application:
     programs = Programs(files, runner, home)
     catalog = OsirisPrograms(programs)
     reports = MainLoopReports[Change]()
+    engine_reports = MainLoopReports[EngineState]()
+    engine_client = InProcessEngine(engine_reports, engine_reports.report)
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
     live = LiveConversations()
 
     def run_answer_work[T](work: Callable[[], T], done: Callable[[T], None]) -> None:
-        off_main_loop(work, done, lambda error: print(str(error), file=sys.stderr))
+        def failed(error: Exception) -> None:
+            print(str(error), file=sys.stderr)
+            engine_client.work_failed(error)
+
+        off_main_loop(work, done, failed)
 
     answer_work = AnswerWork(
         live,
@@ -239,24 +250,42 @@ def build(files: FileSystem, identity: Identity) -> Application:
         card_report,
     )
     reports.subscribe(cards.ended)
+    account_client = InProcessAccounts(
+        lambda: access.current.accounts,
+        ModelSelection(files, home, models, the_harness.use_model),
+        InProcessMedia(
+            MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
+        ),
+    )
+    connector_client = InProcessConnectors(
+        ConnectorJobs(engine_config), lambda: access.current.engine
+    )
+    workspace = InProcessWorkspace(
+        WorkspaceParts(
+            home,
+            the_harness.known_folder,
+            live,
+            lambda: runner,
+            lambda: catalog,
+            log.programs_of,
+            connector_client,
+            lambda: access.current.engine,
+            account_client.models,
+            lambda: account_client.settings().default,
+        )
+    )
     given = Given(
-        files=files,
         home=home,
-        runner=runner,
         live=live,
         notices=notices,
         unread=unread,
         local_admin=AdminIngress(admin_requests, card_report),
         admin_call_of=DBusAdminCall,
         upgrades=watched_upgrades(files),
-        log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),
-        harness=the_harness,
-        not_connected=not_connected,
-        hearing=hearing,
+        engine_listener=EngineServiceEvents(engine_client, hearing.heard),
         launcher=GioLauncher(),
-        programs=catalog,
         extension=CinnamonExtension(session_bus),
         client=InProcessClient(
             InProcessParts(
@@ -289,15 +318,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
                     ShowChanges(programs),
                     program_reports,
                 ),
-                InProcessAccounts(
-                    lambda: access.current.accounts,
-                    ModelSelection(files, home, models, the_harness.use_model),
-                    InProcessMedia(
-                        MediaSettings(
-                            FileFalKey(files, home), FileLimitSetting(files, home)
-                        )
-                    ),
-                ),
+                account_client,
                 InProcessSkills(
                     SkillJobs(
                         engine_config,
@@ -308,9 +329,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
                     lambda: access.current.engine,
                     lambda: access.current.engine,
                 ),
-                InProcessConnectors(
-                    ConnectorJobs(engine_config), lambda: access.current.engine
-                ),
+                connector_client,
                 InProcessRules(
                     permission_jobs.saved_rules, lambda: access.current.engine
                 ),
@@ -320,6 +339,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
                     card_report,
                     lambda work: run_answer_work(work, lambda _: None),
                 ),
+                workspace,
+                engine_client,
             )
         ),
     )

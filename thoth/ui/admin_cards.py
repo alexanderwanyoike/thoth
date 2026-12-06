@@ -24,7 +24,8 @@ class AdminHost(Protocol):
     """What the admin cards read of the application, each time, as the
     Engine's process changes on each connect."""
 
-    engine_pid: int | None
+    @property
+    def engine_pid(self) -> int | None: ...
 
     def conversation_of(self, session: str) -> Conversation | None: ...
 

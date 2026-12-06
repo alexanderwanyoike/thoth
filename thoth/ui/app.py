@@ -27,16 +27,15 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from thoth.conversations import AskingChange, Contexts, Conversation, Opened
+from thoth.conversations import AskingChange, Conversation, Opened
 from thoth.engine import ModelRef
-from thoth.harness import Harness
 from thoth.permissions import (
     INTERFACE_XML,
     OBJECT_PATH,
     agent_environment,
 )
 from thoth.picker import Entry, Reference
-from thoth.programs import ProgramCatalog, ProgramChange
+from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.admin_cards import AdminCards
 from thoth.ui.asking_presenter import AskingPresenter
@@ -60,7 +59,13 @@ from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
 from thoth.ui.upgrade_restart import UPGRADE_POLL, UpgradeRestart
-from thoth.way_in import AccountsClient, ConnectorsClient, MediaClient, SkillsClient
+from thoth.way_in import (
+    AccountsClient,
+    ConnectorsClient,
+    MediaClient,
+    SkillsClient,
+    WorkspaceClient,
+)
 
 APP_ID = "dev.osiris.Harness"
 
@@ -68,8 +73,6 @@ APP_ID = "dev.osiris.Harness"
 class Application(Adw.Application):
     #: Made once GTK has started, before the window.
     look: Look
-    # The Engine's ports, which EngineEvents sets on each connect.
-    contexts: Contexts
     # Declared here as the window reads it across an import cycle, where
     # mypy cannot infer it from the constructor.
     history: ConversationHistory
@@ -90,14 +93,9 @@ class Application(Adw.Application):
         self.screen = ConversationScreen(
             self.live, self._show_presence, self.client.conversation
         )
-        self.harness: Harness = given.harness
-        self.hearing = given.hearing
-        self.log = given.log
-        self.files = given.files
+        self.engine_listener = given.engine_listener
         self.home = given.home
-        self.runner = given.runner
         self.unread = given.unread
-        self._programs = given.programs
         self.launcher = given.launcher
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
@@ -123,7 +121,7 @@ class Application(Adw.Application):
         self.user_css = given.user_css
         self.look_parts = given.look_parts
         self.engine_events = EngineEvents(self)
-        self.engine_events.use(given.not_connected)
+        self.client.engine.subscribe(self.engine_events.changed)
         self.reactions = EngineReactions(self)
         self.client.subscribe_changes(
             *self.reactions.subscribers(), self.admin_cards.changed
@@ -136,13 +134,11 @@ class Application(Adw.Application):
         )
         self.client.subscribe_asking(self._asking_changed)
         self.client.programs.subscribe(self._program_changed)
-        self.engine_reached = False
-        self.problem = "Starting the Engine..."
+        self._problem: str | None = None
         self.placement = Placement(
             lambda: self.drawer, given.extension, self.screen.visible
         )
         self.upgrade_restart = UpgradeRestart(self, given.upgrades)
-        self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
         self._admin_object = 0
         self.entry_points = EntryPoints(self)
@@ -225,6 +221,25 @@ class Application(Adw.Application):
     def expand(self, expanded: bool) -> None:
         self.placement.expand(expanded)
 
+    @property
+    def engine_reached(self) -> bool:
+        return self.client.engine.state().connected
+
+    @property
+    def engine_pid(self) -> int | None:
+        return self.client.engine.state().pid
+
+    @property
+    def problem(self) -> str:
+        return self._problem or self.client.engine.state().problem
+
+    @problem.setter
+    def problem(self, message: str) -> None:
+        self._problem = message
+
+    def clear_problem(self) -> None:
+        self._problem = None
+
     def footer_line(self) -> str:
         if not self.engine_reached:
             return self.problem
@@ -256,8 +271,8 @@ class Application(Adw.Application):
     def choose_model(self, model: ModelRef) -> None:
         self.model_choices.choose(self.session, model)
 
-    def programs(self) -> ProgramCatalog:
-        return self._programs
+    def programs(self) -> WorkspaceClient:
+        return self.client.workspace
 
     def _program_changed(self, _change: ProgramChange) -> None:
         self.window().refresh(restyle=True)
@@ -280,9 +295,9 @@ class Application(Adw.Application):
 
     @property
     def directory(self) -> Path:
-        session = self.session
-        folder = self.harness.known_folder(session) if session is not None else None
-        return folder or self.conversation.folder or self.home
+        return self.client.workspace.location(
+            self.session, self.conversation.folder
+        ).folder
 
     @property
     def unread_sessions(self) -> frozenset[str]:
@@ -383,7 +398,7 @@ class Application(Adw.Application):
 
     def _listen(self) -> None:
         """Pass the Engine's events to the main loop, for good."""
-        self.connection.run(self.engine_events)
+        self.connection.run(self.engine_listener)
 
     def conversation_of(self, session: str) -> Conversation | None:
         return self.client.conversation(session) or self.live.get(session)

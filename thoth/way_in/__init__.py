@@ -25,6 +25,8 @@ from thoth.way_in.conversation import (
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.engine_client import EngineClient as EngineClient
+from thoth.way_in.engine_state import EngineState as EngineState
 from thoth.way_in.form import (
     CardForm as CardForm,
     decode_form as decode_form,
@@ -38,6 +40,7 @@ from thoth.way_in.history import (
 from thoth.way_in.history_client import HistoryClient as HistoryClient
 from thoth.way_in.local_admin import LocalAdmin as LocalAdmin
 from thoth.way_in.media_client import MediaClient as MediaClient
+from thoth.way_in.panel_read import PanelRead as PanelRead
 from thoth.way_in.programs_client import ProgramsClient as ProgramsClient
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
@@ -55,3 +58,5 @@ from thoth.way_in.turn import (
     decode_turn as decode_turn,
     encode_turn as encode_turn,
 )
+from thoth.way_in.workspace_client import WorkspaceClient as WorkspaceClient
+from thoth.way_in.workspace_location import WorkspaceLocation as WorkspaceLocation

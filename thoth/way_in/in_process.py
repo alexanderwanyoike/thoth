@@ -23,6 +23,8 @@ class InProcessClient:
         self.cards = parts.cards
         self.programs = parts.programs
         self.accounts = parts.accounts
+        self.workspace = parts.workspace
+        self.engine = parts.engine
         self.skills = parts.skills
         self.connectors = parts.connectors
         self.rules = parts.rules

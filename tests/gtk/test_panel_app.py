@@ -177,3 +177,21 @@ def test_the_changes_card_counts_what_the_changes_tab_shows() -> None:
     ]
     stand_in.update_panel()
     assert panel.changes == [[(0, "make it calm", 1)]]
+
+
+def test_the_panel_draws_a_read_from_its_client() -> None:
+    from thoth.way_in import PanelRead, WorkspaceLocation
+
+    stand_in, _engine = app()
+    stand_in.drawer.conversation_panel = panel = Panel()
+    location = WorkspaceLocation(HOME / "Code" / "timer", "timer")
+    read = PanelRead(location, "dev", {"wiki": State("connected")}, None, 0)
+    stand_in.client = SimpleNamespace(
+        workspace=SimpleNamespace(location=lambda *_: location, panel=lambda *_: read)
+    )
+
+    stand_in.update_panel()
+
+    assert panel.where[-1] == ("timer", "dev")
+    assert panel.connectors == [{"wiki": State("connected")}]
+    assert panel.context == ["nothing"]

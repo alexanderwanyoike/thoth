@@ -88,11 +88,14 @@ from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
 from thoth.way_in.in_process_cards import InProcessCards
 from thoth.way_in.in_process_connectors import InProcessConnectors
+from thoth.way_in.in_process_engine import InProcessEngine
 from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
+from thoth.way_in.in_process_workspace import InProcessWorkspace
+from thoth.way_in.workspace_parts import WorkspaceParts
 
 from .conftest import now
 
@@ -193,6 +196,7 @@ def app() -> tuple[App, FakeEngine]:
         sent=[],
         withdrawn=[],
         problem=None,
+        contexts=NotConnected().engine,
         servers=NotConnected().engine,
         skills=NotConnected().engine,
         skill_details=NotConnected().engine,
@@ -394,6 +398,21 @@ def app() -> tuple[App, FakeEngine]:
                 stand_in.reports.deliver,
                 lambda work: stand_in.background(work, lambda _: None),
             ),
+            InProcessWorkspace(
+                WorkspaceParts(
+                    HOME,
+                    lambda session: stand_in.harness.known_folder(session),
+                    live,
+                    lambda: stand_in.runner,
+                    lambda: stand_in._programs,
+                    stand_in.log.programs_of,
+                    stand_in.connector_jobs,
+                    lambda: stand_in.contexts,
+                    lambda: stand_in.accounts.models(),
+                    lambda: stand_in.models.default,
+                )
+            ),
+            InProcessEngine(MainLoopReports(), lambda _: None),
         )
     )
     stand_in.model_choices = ModelChoices(
