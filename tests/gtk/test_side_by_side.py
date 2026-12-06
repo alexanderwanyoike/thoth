@@ -882,9 +882,7 @@ def test_opening_a_conversation_keeps_the_changes_it_heard_off_screen() -> None:
     assert stand_in.conversation.turns[-1].answer == "answer off screen"
 
 
-def test_reopening_a_live_conversation_shows_the_program_changes_it_made_off_screen() -> (
-    None
-):
+def test_reopening_a_live_conversation_shows_its_off_screen_changes() -> None:
     stand_in, _engine = app()
     stand_in.program_history = lambda: OsirisPrograms(
         Credits({"pomodoro": [("abc123", "Add a pause")]})
