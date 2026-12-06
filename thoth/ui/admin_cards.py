@@ -140,10 +140,9 @@ class AdminCards:
         return Gtk.Box()
 
     def answer(self, session: str, password: str | None) -> None:
-        if self._expire(session):
-            return
-        if self._requests.answer(session, password) is AdminOutcome.ANSWERED:
-            self._close(session, expired=False)
+        outcome = self._requests.answer(session, password)
+        if outcome is not AdminOutcome.MISSING:
+            self._close(session, expired=outcome is AdminOutcome.EXPIRED)
 
     def _expire(self, session: str) -> bool:
         if not self._requests.expire(session):

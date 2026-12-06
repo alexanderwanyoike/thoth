@@ -84,7 +84,7 @@ class AdminRequests:
         """Answer a waiting request once: with the password, or refused when
         it is None. The password goes to the helper and is not kept."""
         if self.expire(session):
-            return AdminOutcome.ANSWERED
+            return AdminOutcome.EXPIRED
         waiting = self._waiting.pop(session, None)
         if waiting is None:
             return AdminOutcome.MISSING
