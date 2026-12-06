@@ -32,3 +32,13 @@ class ConversationNotices:
             change, looking=looking
         ):
             self._notices.send(change.session, notice_of(conversation))
+
+    def read_if_unread(self, session: str | None) -> bool:
+        if session is None or session not in self._unread.sessions():
+            return False
+        self._unread.read(session)
+        self.dismiss(session)
+        return True
+
+    def dismiss(self, session: str) -> None:
+        self._notices.withdraw(session)
