@@ -1,0 +1,55 @@
+from collections.abc import Callable
+from typing import cast
+
+from thoth.conversations import Change
+from thoth.programs import ProgramChange
+from thoth.way_in.change import ChangeForm, decode_change
+from thoth.way_in.conversation import ConversationForm, decode_conversation
+from thoth.way_in.conversations_view import ConversationsView
+from thoth.way_in.engine_state import EngineState
+from thoth.way_in.rpc_message import Message
+from thoth.way_in.socket_asking import SocketAsking
+from thoth.way_in.socket_engine import SocketEngine
+from thoth.way_in.socket_programs import SocketPrograms
+from thoth.way_in.wire_value import decode_value
+
+
+class SocketEvents:
+    def __init__(
+        self,
+        view: ConversationsView,
+        asking: SocketAsking,
+        engine: SocketEngine,
+        programs: SocketPrograms,
+    ) -> None:
+        self._view = view
+        self._asking = asking
+        self._engine = engine
+        self._programs = programs
+        self._subscribers: list[Callable[[Change], None]] = []
+
+    def subscribe(self, *subscribers: Callable[[Change], None]) -> None:
+        self._subscribers.extend(subscribers)
+
+    def receive(self, method: str, params: Message) -> None:
+        match method:
+            case "Asking":
+                self._asking.changed(params)
+            case "Changed":
+                self._changed(params)
+            case "ProgramChanged":
+                self._programs.changed(
+                    cast(ProgramChange, decode_value(params["value"]))
+                )
+            case "EngineChanged":
+                self._engine.changed(cast(EngineState, decode_value(params["value"])))
+
+    def _changed(self, params: Message) -> None:
+        change, _sequence = decode_change(cast(ChangeForm, params["change"]))
+        if params["snapshot"] is not None:
+            snapshot, _ = decode_conversation(
+                cast(ConversationForm, params["snapshot"])
+            )
+            self._view.keep(snapshot)
+        for subscriber in self._subscribers:
+            subscriber(change)

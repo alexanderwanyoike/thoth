@@ -5,7 +5,7 @@ from tests.gtk.test_engine_link import given
 from tests.gtk.test_socket_transport import pump_until
 from tests.test_harness import harness
 from thoth.conversations import Conversation, Hearing, Opened, Sent
-from thoth.engine import Action, FormAsked, Reply, Text, ToolRequested
+from thoth.engine import Action, FormAsked, FormField, Reply, Text, ToolRequested
 from thoth.permissions import Answer, Asking
 from thoth.ui.main_loop import MainLoopReports, on_main_loop
 from thoth.way_in.socket_client import SocketClient
@@ -57,11 +57,15 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             assert pump_until(lambda: isinstance(changes[-1], Asking))
             call(screen.cards.answer_approval, changes[-1], Answer.ONCE, "")
             assert engine.replies == [("ses_1", "req_1", Reply.ONCE, "")]
-            form = FormAsked("ses_1", "form_1", ())
+            form = FormAsked(
+                "ses_1",
+                "form_1",
+                (FormField("name", "Name", "What name?", custom=True),),
+            )
             hearing.heard(form)
             assert pump_until(lambda: changes[-1] == form)
-            call(screen.cards.answer_form, form, {})
-            assert engine.forms_answered == [("ses_1", "form_1", {})]
+            call(screen.cards.answer_form, form, {"name": "Timer"})
+            assert engine.forms_answered == [("ses_1", "form_1", {"name": "Timer"})]
             call(screen.stop, "ses_1")
             assert engine.stopped == ["ses_1"]
     finally:

@@ -1,0 +1,112 @@
+from collections.abc import Callable
+from threading import Lock
+from uuid import uuid4
+
+from thoth.conversations import (
+    AskingChange,
+    Conversation,
+    NotSent,
+    Opened,
+    Queued,
+    Sent,
+    Turn,
+)
+from thoth.picker import Reference
+from thoth.way_in.conversations_view import ConversationsView
+from thoth.way_in.pending_question import PendingQuestion
+from thoth.way_in.rpc_client import RpcClient
+from thoth.way_in.rpc_message import Message
+from thoth.way_in.socket_area import SocketArea
+
+
+class SocketAsking(SocketArea):
+    def __init__(self, rpc: RpcClient, view: ConversationsView) -> None:
+        super().__init__(rpc)
+        self._view = view
+        self._pending: dict[str, PendingQuestion] = {}
+        self._lock = Lock()
+        self._subscribers: list[Callable[[AskingChange], None]] = []
+
+    def subscribe(self, *subscribers: Callable[[AskingChange], None]) -> None:
+        self._subscribers.extend(subscribers)
+
+    def ask(
+        self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
+    ) -> None:
+        self._send(
+            "conversation.ask",
+            PendingQuestion(conversation, turn),
+            conversation.session,
+            conversation.folder,
+            turn.question,
+            references,
+        )
+
+    def queue(
+        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
+    ) -> None:
+        self._send(
+            "conversation.queue",
+            PendingQuestion(conversation, None),
+            conversation.session,
+            text,
+            references,
+        )
+
+    def send_now(
+        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
+    ) -> None:
+        self._send(
+            "conversation.send_now",
+            PendingQuestion(conversation, None),
+            conversation.session,
+            text,
+            references,
+        )
+
+    def _send(self, method: str, pending: PendingQuestion, *args: object) -> None:
+        token = str(uuid4())
+        with self._lock:
+            self._pending[token] = pending
+        try:
+            self._call(method, *args, token)
+        except Exception:
+            with self._lock:
+                self._pending.pop(token, None)
+            raise
+
+    def changed(self, report: Message) -> None:
+        token = report.get("token")
+        if not isinstance(token, str):
+            return
+        with self._lock:
+            pending = self._pending.get(token)
+            if report.get("event") != "opened":
+                self._pending.pop(token, None)
+        if pending is not None and (change := self._apply(pending, report)) is not None:
+            for subscriber in self._subscribers:
+                subscriber(change)
+
+    def _apply(self, pending: PendingQuestion, report: Message) -> AskingChange | None:
+        talk, turn = pending.conversation, pending.turn
+        match report.get("event"):
+            case "opened" if isinstance(session := report.get("session"), str):
+                talk.session = session
+                self._view.keep(talk)
+                return Opened(talk, session)
+            case "sent" if turn is not None and isinstance(
+                message := report.get("message"), str
+            ):
+                turn.message = message
+                return Sent(turn, message)
+            case "not_sent" if turn is not None and isinstance(
+                error := report.get("error"), str
+            ):
+                turn.not_sent(error)
+                return NotSent(turn, error)
+            case "queued" if isinstance(
+                message := report.get("message"), str
+            ) and isinstance(text := report.get("text"), str):
+                talk.queued(message, text)
+                return Queued(talk, message, text)
+        return None

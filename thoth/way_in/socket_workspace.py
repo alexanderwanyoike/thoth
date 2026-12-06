@@ -1,0 +1,35 @@
+from pathlib import Path
+from typing import cast
+
+from thoth.conversations import PanelRead, WorkspaceLocation
+from thoth.programs import Program
+from thoth.way_in.socket_area import SocketArea
+
+
+class SocketWorkspace(SocketArea):
+    def location(
+        self, session: str | None, draft_folder: Path | None
+    ) -> WorkspaceLocation:
+        return cast(
+            WorkspaceLocation, self._call("workspace.location", session, draft_folder)
+        )
+
+    def panel(self, session: str | None, draft_folder: Path | None) -> PanelRead:
+        return cast(PanelRead, self._call("workspace.panel", session, draft_folder))
+
+    def canvas(
+        self, session: str | None, draft_folder: Path | None
+    ) -> list[tuple[Program, list[Path]]]:
+        return cast(
+            list[tuple[Program, list[Path]]],
+            self._call("workspace.canvas", session, draft_folder),
+        )
+
+    def programs(self) -> list[Program]:
+        return cast(list[Program], self._call("workspace.programs"))
+
+    def files(self, name: str) -> list[Path]:
+        return cast(list[Path], self._call("workspace.files", name))
+
+    def label_of(self, name: str) -> str:
+        return cast(str, self._call("workspace.label_of", name))
