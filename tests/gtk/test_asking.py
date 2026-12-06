@@ -52,3 +52,53 @@ def test_stop_stops_the_answer_under_way() -> None:
     stand_in.stop()
 
     assert settle(lambda: engine.stopped == ["ses_1"])
+
+
+def test_questions_waiting_for_the_first_id_go_to_that_conversation_in_order() -> None:
+    stand_in, engine = app()
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+
+    stand_in.ask("first")
+    stand_in.ask("second")
+    stand_in.send_now("third")
+    assert len(work) == 1
+    work.pop(0)()
+    work.pop(0)()
+
+    assert engine.sent == [("ses_1", text) for text in ("first", "second", "third")]
+    assert engine.cut == []
+    assert stand_in.session == "ses_1"
+
+
+def test_the_first_answer_reaches_its_conversation_before_send_returns() -> None:
+    from thoth.engine import Text
+
+    from .test_side_by_side import heard
+
+    stand_in, engine = app()
+    send = engine.send
+
+    def heard_before_return(session, text, references=()):
+        heard(stand_in, Text(session, "answer"))
+        return send(session, text, references)
+
+    engine.send = heard_before_return
+    stand_in.ask("question")
+
+    assert stand_in.conversation.turns[-1].answer == "answer"
+
+
+def test_stop_uses_the_conversation_selected_when_pressed() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "first")
+    work = []
+    stand_in.background = lambda job, done: work.append(lambda: done(job()))
+
+    stand_in.stop()
+    stand_in.new_conversation()
+    asked(stand_in, "second")
+    work.pop(0)()
+
+    assert engine.stopped == ["ses_1"]
+    assert stand_in.session == "ses_2"

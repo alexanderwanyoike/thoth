@@ -1258,3 +1258,24 @@ def test_asking_without_a_conversation_returns_the_id_in_the_given_folder() -> N
     assert (session, message) == ("ses_1", "msg_1")
     assert engine.directories == [POMODORO]
     assert engine.sent == [(session, "hello")]
+
+
+def test_asking_sending_now_withdrawing_and_model_choice_name_their_conversation() -> (
+    None
+):
+    subject, engine, _ = harness()
+    first, _ = subject.ask(None, "first", directory=HOME)
+    second, _ = subject.ask(None, "second", directory=POMODORO)
+
+    _, queued = subject.ask(first, "follow up")
+    subject.withdraw(first, queued)
+    subject.send_now(first, "change of plan")
+    subject.use_model(first, GPT)
+
+    assert engine.sent[-2:] == [(first, "follow up"), (first, "change of plan")]
+    assert engine.withdrawn == [(first, queued)]
+    assert engine.cut == [first]
+    assert engine.switched == [(first, GPT)]
+    assert subject.running == {first, second}
+    assert subject.folder_of(first) == HOME
+    assert subject.folder_of(second) == POMODORO
