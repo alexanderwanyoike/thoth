@@ -23,6 +23,10 @@ from thoth.way_in.history import (
     decode_history as decode_history,
     encode_history as encode_history,
 )
+from thoth.way_in.remote_admin import (
+    RemoteAdminForm as RemoteAdminForm,
+    encode_remote_admin as encode_remote_admin,
+)
 from thoth.way_in.step import (
     StepForm as StepForm,
     decode_step as decode_step,
