@@ -26,3 +26,6 @@ class InProcessAccounts:
 
     def providers(self) -> list[Provider]:
         return self._current().providers()
+
+    def connect_key(self, provider: str, key: str) -> None:
+        self._current().connect_key(provider, key)
