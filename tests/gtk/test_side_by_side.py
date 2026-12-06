@@ -389,7 +389,10 @@ def app() -> tuple[App, FakeEngine]:
                 stand_in.permission_jobs.saved_rules, lambda: stand_in.saved
             ),
             InProcessAutoMode(
-                setting, stand_in.turn_auto_mode, stand_in.reports.deliver
+                setting,
+                stand_in.turn_auto_mode,
+                stand_in.reports.deliver,
+                lambda work: stand_in.background(work, lambda _: None),
             ),
         )
     )

@@ -239,6 +239,7 @@ def given(**fakes: object) -> Given:
                         Policies(setting, AutoMode(harness, log), AskThePerson(log)),
                     ),
                     lambda change: reports.deliver(change),
+                    lambda work: work(),
                 ),
             )
         ),
@@ -613,42 +614,20 @@ def test_deleting_the_conversation_on_screen_leaves_a_new_one_drawn(
     assert drawn == ["cleared", "canvas"]
 
 
-def test_the_window_keeps_the_auto_mode_choice_at_once_and_applies_it_later() -> None:
-    """Kept on the main loop, so two quick clicks land in the order made;
-    freeing and restarting are jobs of their own, so one failing cannot
-    stop the other."""
+def test_the_window_sets_auto_mode_with_one_client_command() -> None:
     done: list[str] = []
-
-    def keep(*, on: bool) -> None:
-        done.append(f"kept {on}")
-
-    def free() -> None:
-        done.append("freed")
 
     class Redrawn(Drawer):
         def refresh(self) -> None:
             done.append("redrawn")
 
-    reports = SimpleNamespace(delivered=[])
-    reports.deliver = reports.delivered.append
-    reports.subscribe = lambda *_subscribers: None
-    use_case = SimpleNamespace(
-        keep=keep, free=free, restart=lambda: done.append("restarted")
-    )
-    app = main.Application(
-        FakeConnection(), given(auto_mode_client=use_case, reports=reports)
-    )
-    later: list[tuple[object, object]] = []
-    app.background = lambda work, then: later.append((work, then))
+    client = SimpleNamespace(set=lambda *, on: done.append(f"set {on}"))
+    app = main.Application(FakeConnection(), given(auto_mode_client=client))
+    app.background = lambda *_: pytest.fail("The service schedules Auto mode work")
     app.drawer = Redrawn()
 
     app.set_auto_mode(True)
-    assert (done, len(later)) == (["kept True", "redrawn"], 2)
-
-    for work, then in later:
-        then(work())
-    assert sorted(done[2:]) == ["freed", "restarted"]
-    assert reports.delivered == []
+    assert done == ["set True", "redrawn"]
 
 
 def test_the_admin_cards_read_the_application_itself() -> None:

@@ -322,11 +322,8 @@ class Application(Adw.Application):
         return self.client.auto_mode.enabled()
 
     def set_auto_mode(self, on: bool) -> None:
-        mode = self.client.auto_mode
-        mode.keep(on=on)
+        self.client.auto_mode.set(on=on)
         self.window().refresh()
-        self.background(mode.free, lambda _: None)
-        self.background(mode.restart, lambda _: None)
 
     def window(self) -> Drawer:
         """The window, which exists once the application has started."""

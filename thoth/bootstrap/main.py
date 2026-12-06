@@ -318,6 +318,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
                     auto_mode,
                     TurnAutoMode(auto_mode, the_harness, policies),
                     card_report,
+                    lambda work: run_answer_work(work, lambda _: None),
                 ),
             )
         ),
