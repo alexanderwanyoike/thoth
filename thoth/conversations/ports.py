@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
+from thoth.changes import CreditLog
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change
 from thoth.engine import Event, Past, PastTurn
@@ -100,5 +101,11 @@ class Logs(Protocol):
         ...
 
 
-class AnswerLog(Protocol):
+class AnswerLog(CreditLog, Protocol):
     def ran_by_question(self, session: str) -> list[list[str]]: ...
+
+
+class AnswerFolders(Protocol):
+    def folder_of(self, session: str) -> Path: ...
+
+    def worked_on(self, session: str, folder: Path) -> None: ...

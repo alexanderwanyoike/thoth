@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from thoth.engine import FileChange
-from thoth.log import HarnessLog
+from thoth.log import Change
 
 _FILE = re.compile(r"^diff --git a/(.+) b/(.+)$", re.MULTILINE)
 
@@ -20,8 +20,16 @@ class ProgramHistory(Protocol):
     def label(self, name: str) -> str: ...
 
 
+class CreditLog(Protocol):
+    def asked_at(self, session: str) -> datetime | None: ...
+
+    def changes_by_question(self, session: str) -> list[list[Change]]: ...
+
+    def write(self, kind: str, **fields: object) -> None: ...
+
+
 def credit_shell_commits(
-    log: HarnessLog,
+    log: CreditLog,
     history: ProgramHistory,
     session: str,
     project: str | None = None,

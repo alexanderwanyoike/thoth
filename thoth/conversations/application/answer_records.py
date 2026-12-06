@@ -1,11 +1,35 @@
+from collections.abc import Callable
+from pathlib import Path
+
+from osiris.platform import HttpError
+
+from thoth.changes import ProgramHistory, credit_shell_commits
 from thoth.conversations.domain import Conversation
-from thoth.conversations.ports import AnswerLog
+from thoth.conversations.ports import AnswerFolders, AnswerLog
+from thoth.history import project_program
 
 
 class AnswerRecords:
-    def __init__(self, log: AnswerLog) -> None:
+    def __init__(
+        self,
+        log: AnswerLog,
+        history: Callable[[], ProgramHistory],
+        folders: AnswerFolders,
+        home: Path,
+    ) -> None:
         self._log = log
+        self._history = history
+        self._folders = folders
+        self._home = home
 
     def ran(self, session: str, conversation: Conversation) -> None:
         ran = self._log.ran_by_question(session)
         conversation.ran(ran[-1] if ran else [])
+
+    def credit(self, session: str) -> None:
+        try:
+            folder = self._folders.folder_of(session)
+        except HttpError:
+            folder = None
+        project = project_program(folder, self._home) if folder is not None else None
+        credit_shell_commits(self._log, self._history(), session, project)
