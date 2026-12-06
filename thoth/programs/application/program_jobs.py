@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 
 from thoth.programs.domain.change import ProgramChange
+from thoth.programs.domain.prepared_program import PreparedProgram
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.ports import Builds, Launcher, ProgramReports
 
@@ -34,6 +35,15 @@ class ProgramJobs:
             self._launcher.launch(*self._builds.prepare_try(name))
 
         self._run(name, "Building…", build_and_launch)
+
+    def prepare_try(self, name: str) -> PreparedProgram | None:
+        self._move(name, lambda state: state.started("Building…"))
+        try:
+            argv, folder = self._builds.prepare_try(name)
+        except Exception:
+            self._move(name, lambda state: state.failed(str(error)))
+            return None
+        return PreparedProgram(tuple(argv), folder)
 
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))
