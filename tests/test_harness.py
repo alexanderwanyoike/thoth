@@ -1283,3 +1283,13 @@ def test_stopping_one_conversation_leaves_another_running() -> None:
     assert subject.handle(Text("ses_2", "still working")) == Text(
         "ses_2", "still working"
     )
+
+
+def test_asking_without_a_conversation_returns_the_id_in_the_given_folder() -> None:
+    subject, engine, _ = harness()
+
+    session, message = subject.ask(None, "hello", directory=POMODORO)
+
+    assert (session, message) == ("ses_1", "msg_1")
+    assert engine.directories == [POMODORO]
+    assert engine.sent == [(session, "hello")]
