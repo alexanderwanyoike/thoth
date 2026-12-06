@@ -29,3 +29,25 @@ def test_a_reopened_conversation_offers_its_program_card_again() -> None:
     )
     talk = details.restored("ses_1", [PastTurn("build me a timer", "Made it.", GPT)])
     assert talk.turns[0].programs == ["pomodoro"]
+
+
+def test_recovery_identifies_old_answers_that_the_restarted_engine_lost():
+    from thoth.conversations import Conversation, State
+
+    live = LiveConversations()
+    for session in ("active", "lost", "unsent"):
+        talk = Conversation(session=session)
+        turn = talk.asked("question")
+        if session != "unsent":
+            turn.message = f"{session}_message"
+            turn.move(State.ANSWERING)
+        live.keep(session, talk)
+    details = HistoryDetails(
+        live,
+        Unread(Kept()),
+        HarnessLog(FakeFileSystem(), Path("/home/tester") / LOG_FILE),
+        frozenset,
+        lambda _: None,
+    )
+    assert details.restore_running(frozenset({"active"}), restarted=True) == ("lost",)
+    assert details.restore_running(frozenset({"active"}), restarted=False) == ()
