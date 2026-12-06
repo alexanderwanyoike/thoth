@@ -45,6 +45,12 @@ class ProgramJobs:
             return None
         return PreparedProgram(tuple(argv), folder)
 
+    def launched(self, name: str, problem: str | None) -> None:
+        if problem is None:
+            self._move(name, lambda state: state.finished())
+        else:
+            self._move(name, lambda state: state.failed(problem))
+
     def install(self, name: str) -> None:
         self._run(name, "Installing…", lambda: self._builds.install(name))
 
