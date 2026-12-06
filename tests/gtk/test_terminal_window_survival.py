@@ -89,4 +89,5 @@ def assert_headless_terminal(runner, path):
         "read",
         "ses_prior",
     )
+    assert "synthetic-test-only" not in output
     assert json.loads(output)["session"] == "ses_prior"
