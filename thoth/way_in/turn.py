@@ -10,6 +10,7 @@ from thoth.way_in.recorded_change import (
 )
 from thoth.way_in.step import StepForm, decode_step, encode_step
 from thoth.way_in.task import TaskForm, decode_task, encode_task
+from thoth.way_in.turn_cards import TurnCardsForm, encode_turn_cards, restore_turn_cards
 from thoth.way_in.typed_form import TypedForm
 
 
@@ -25,6 +26,7 @@ class TurnForm(TypedForm[Literal["turn"]]):
     served: int
     proposals: list[ProposalForm]
     held: StepForm | None
+    cards: TurnCardsForm
     tasks: list[TaskForm]
     message: str
     note: str
@@ -45,6 +47,7 @@ def encode_turn(turn: Turn) -> TurnForm:
         "served": turn.served,
         "proposals": [encode_proposal(proposal) for proposal in turn.proposals],
         "held": encode_step(turn.held) if turn.held is not None else None,
+        "cards": encode_turn_cards(turn),
         "tasks": [encode_task(task) for task in turn.tasks],
         "message": turn.message,
         "note": turn.note,
@@ -53,7 +56,7 @@ def encode_turn(turn: Turn) -> TurnForm:
 
 
 def decode_turn(form: TurnForm) -> Turn:
-    return Turn(
+    turn = Turn(
         question=form["question"],
         answer=form["answer"],
         state=State(form["state"]),
@@ -70,3 +73,5 @@ def decode_turn(form: TurnForm) -> Turn:
         note=form["note"],
         finished=form["finished"],
     )
+    restore_turn_cards(turn, form["cards"])
+    return turn
