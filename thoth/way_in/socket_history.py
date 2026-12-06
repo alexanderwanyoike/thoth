@@ -48,8 +48,7 @@ class SocketHistory(SocketArea):
 
     def take_back(self, session: str, message: str) -> None:
         self._call("conversation.take_back", session, message)
-        if (talk := self._view.get(session)) is not None:
-            talk.unqueued(message)
+        self._view.unqueue(session, message)
 
     def stop(self, session: str | None) -> None:
         self._call("conversation.stop", session)

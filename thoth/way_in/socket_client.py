@@ -31,7 +31,7 @@ class SocketClient:
                 lambda: self._events.receive(method, params)
             ),
         )
-        view = ConversationsView()
+        view = ConversationsView(deliver)
         self._asking = SocketAsking(rpc, view)
         self._history = SocketHistory(rpc, view)
         self.cards = SocketCards(rpc)
