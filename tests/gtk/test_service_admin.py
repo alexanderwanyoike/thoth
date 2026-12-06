@@ -87,7 +87,7 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
         state.service, lambda method, params: server.notify(method, params)
     )
     server = SocketServer(path, os.getuid(), dispatch.call)
-    client = SocketClient(path, on_main_loop)
+    client = SocketClient(path, on_main_loop, home=tmp_path)
     changes = []
     client.subscribe_changes(changes.append)
     try:

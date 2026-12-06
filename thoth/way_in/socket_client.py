@@ -28,7 +28,7 @@ class SocketClient:
         deliver: Callable[[Callable[[], None]], None],
         *,
         reconnect: bool = False,
-        home: Path | None = None,
+        home: Path,
     ) -> None:
         self._rpc = rpc = RpcClient(
             path,
@@ -41,7 +41,7 @@ class SocketClient:
         self._history = SocketHistory(rpc, view)
         self.cards = SocketCards(rpc)
         self.accounts = SocketAccounts(rpc)
-        self.workspace = SocketWorkspace(rpc, home or Path.home())
+        self.workspace = SocketWorkspace(rpc, home)
         self.programs = SocketPrograms(rpc)
         self.skills = SocketSkills(rpc)
         self.connectors = SocketConnectors(rpc)

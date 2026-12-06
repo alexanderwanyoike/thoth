@@ -32,7 +32,7 @@ def call_from_screen(work, *args, **kwargs):
 
 def test_screen_recovers_when_the_service_starts_and_restarts(tmp_path):
     path = tmp_path / "box.sock"
-    client = SocketClient(path, on_main_loop, reconnect=True)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
     listener = Thread(target=client.engine.start, daemon=True)
     listener.start()
     server = None
@@ -76,7 +76,7 @@ def test_a_version_mismatch_reports_restart_and_tries_again(tmp_path, monkeypatc
     path = tmp_path / "box.sock"
     service, _ = fake_service()
     server = serve(path, service)
-    client = SocketClient(path, on_main_loop, reconnect=True)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
     current = rpc_client.VERSION
     monkeypatch.setattr(rpc_client, "VERSION", 999)
     listener = Thread(target=client.engine.start, daemon=True)
@@ -122,7 +122,7 @@ def test_screen_refreshes_after_the_service_finishes_engine_recovery(tmp_path):
     state = EngineState(False, "Starting the Engine...", None, starting=True)
     service.engine.state = lambda: state
     server = serve(path, service)
-    client = SocketClient(path, on_main_loop, reconnect=True)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
     listener = Thread(target=client.engine.start, daemon=True)
     listener.start()
     try:

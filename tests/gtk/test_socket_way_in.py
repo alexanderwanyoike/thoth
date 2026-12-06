@@ -40,7 +40,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
         service, lambda method, params: server.notify(method, params)
     )
     server = SocketServer(path, os.getuid(), dispatch.call)
-    screen = SocketClient(path, on_main_loop)
+    screen = SocketClient(path, on_main_loop, home=tmp_path)
     changes, asking = [], []
     screen.subscribe_changes(changes.append)
     screen.subscribe_asking(asking.append)

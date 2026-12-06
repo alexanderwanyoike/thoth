@@ -177,7 +177,7 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
         service, lambda method, params: server.notify(method, params)
     )
     server = SocketServer(path, os.getuid(), dispatch.call)
-    client = SocketClient(path, on_main_loop)
+    client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:
 
@@ -255,7 +255,7 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
         service, lambda method, params: server.notify(method, params)
     )
     server = SocketServer(path, os.getuid(), dispatch.call)
-    client = SocketClient(path, on_main_loop)
+    client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:
             opened = worker.submit(client.engine.start)
@@ -287,7 +287,7 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
         service, lambda method, params: server.notify(method, params)
     )
     server = SocketServer(path, os.getuid(), dispatch.call)
-    client = SocketClient(path, on_main_loop)
+    client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
         with ThreadPoolExecutor(max_workers=1) as worker:
             opened = worker.submit(client.engine.start)
