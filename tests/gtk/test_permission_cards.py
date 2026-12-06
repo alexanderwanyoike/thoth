@@ -134,3 +134,19 @@ def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
     work, done = waiting.pop()
     done(work())
     assert messages == ["answered on another screen"]
+
+
+def test_approval_answer_conflict_is_a_deliberate_screen_result():
+    from thoth.way_in import CardAnswerConflict
+
+    messages = []
+    host = SimpleNamespace(
+        background=lambda work, done: done(work()),
+        load_history=lambda: None,
+        show_card_problem=messages.append,
+    )
+    client = SimpleNamespace(
+        answer_approval=lambda *_: CardAnswerConflict("answered on another screen")
+    )
+    PermissionCards(client, host).answer_card(ASKING, Answer.ONCE, "")
+    assert messages == ["answered on another screen"]

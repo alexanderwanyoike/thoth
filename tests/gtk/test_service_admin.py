@@ -6,7 +6,6 @@ from pathlib import Path
 from threading import get_ident
 from types import SimpleNamespace
 
-import pytest
 from gi.repository import GLib
 from osiris.platform import FakeFileSystem
 
@@ -129,8 +128,7 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
                 client.cards.answer_admin, "ses_1", "duplicate", card.request.request_id
             )
             assert pump_until(repeated.done)
-            with pytest.raises(CardAnswerConflict, match="answered on another screen"):
-                repeated.result()
+            assert repeated.result() == CardAnswerConflict("answered on another screen")
             assert state.call.allowed == ["synthetic-test-password"]
             assert pump_until(
                 lambda: any(isinstance(change, AdminClosed) for change in changes)

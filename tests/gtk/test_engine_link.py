@@ -935,4 +935,7 @@ def test_a_card_conflict_is_visible_while_engine_is_connected():
     )
     recording(app, "refresh")
     app.show_card_problem("answered on another screen")
-    assert app.footer_line() == "answered on another screen"
+    assert "answered on another screen" in app.footer_line()
+    assert "0 tokens" in app.footer_line()
+    app.clear_problem()
+    assert app.footer_line() == "0 tokens  ·  allowance not reported"
