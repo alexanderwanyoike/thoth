@@ -3,6 +3,8 @@ from collections.abc import Callable
 
 from thoth.conversations.domain import Conversation
 
+type QuestionWork = Callable[[], Callable[[], None]]
+
 type QuestionRun = Callable[
     [Callable[[], Exception | None], Callable[[Exception | None], None]], None
 ]
@@ -14,9 +16,9 @@ class QuestionSequence:
     def __init__(self, run: QuestionRun, failed: Callable[[Exception], None]) -> None:
         self._run = run
         self._failed = failed
-        self._pending: dict[Conversation, deque[Callable[[], None]]] = {}
+        self._pending: dict[Conversation, deque[QuestionWork]] = {}
 
-    def submit(self, conversation: Conversation, work: Callable[[], None]) -> None:
+    def submit(self, conversation: Conversation, work: QuestionWork) -> None:
         if conversation in self._pending:
             self._pending[conversation].append(work)
             return
@@ -28,7 +30,7 @@ class QuestionSequence:
         if not pending:
             del self._pending[conversation]
             return
-        work = pending.popleft()
+        work = pending.popleft()()
 
         def attempt() -> Exception | None:
             try:

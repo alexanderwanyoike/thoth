@@ -1,6 +1,7 @@
 """Asking, as the Conversation view shows it, decided without GTK."""
 
 from collections.abc import Callable
+from functools import partial
 
 from thoth.conversations import (
     AskingChange,
@@ -35,22 +36,39 @@ class AskingPresenter:
     def ask(self, text: str, references: tuple[Reference, ...]) -> None:
         conversation = self._on_screen()
         if conversation.busy:
-            queue = self._jobs.queue
             self._sequence.submit(
-                conversation, lambda: queue.queue(conversation, text, references)
+                conversation, lambda: self._queued_work(conversation, text, references)
             )
             return
+        work = self._ask_work(conversation, text, references)
+        self._sequence.submit(conversation, lambda: work)
+
+    def _ask_work(
+        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
+    ) -> Callable[[], None]:
         turn = conversation.asked(text)
-        ask = self._jobs.ask
-        self._sequence.submit(
-            conversation, lambda: ask.ask(conversation, turn, references)
-        )
+        return partial(self._jobs.ask.ask, conversation, turn, references)
+
+    def _queued_work(
+        self,
+        conversation: Conversation,
+        text: str,
+        references: tuple[Reference, ...],
+        *,
+        now: bool = False,
+    ) -> Callable[[], None]:
+        if conversation.session is None:
+            return self._ask_work(conversation, text, references)
+        queue = self._jobs.queue
+        send = queue.send_now if now else queue.queue
+        return partial(send, conversation, text, references)
 
     def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
-        conversation, queue = self._on_screen(), self._jobs.queue
-        send = queue.send_now if conversation.session is not None else queue.queue
+        conversation = self._on_screen()
+        now = conversation.session is not None
         self._sequence.submit(
-            conversation, lambda: send(conversation, text, references)
+            conversation,
+            lambda: self._queued_work(conversation, text, references, now=now),
         )
 
     def take_back(self, message: str) -> str:
