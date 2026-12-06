@@ -147,10 +147,19 @@ def test_service_watches_busy_conversations_and_programs() -> None:
 
 def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypatch):
     from thoth.bootstrap import service
+    from thoth.bootstrap.desktop_notices import DesktopNotices
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     calls = []
     desktops = []
+    sinks = []
+    build = service.build_runtime
+
+    def wired(files, identity, notices, **kwargs):
+        sinks.append(notices)
+        return build(files, identity, notices, **kwargs)
+
+    monkeypatch.setattr(service, "build_runtime", wired)
     from types import SimpleNamespace
 
     monkeypatch.setattr(
@@ -167,6 +176,7 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
     assert desktops[0][0] == "dev.osiris.Harness"
+    assert isinstance(sinks[0], DesktopNotices)
 
 
 def test_upgrade_waits_for_answer_finalization(tmp_path):
