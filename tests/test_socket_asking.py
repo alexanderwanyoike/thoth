@@ -58,3 +58,25 @@ def test_a_failed_first_rpc_settles_the_unnamed_draft_without_retrying():
     assert turn.state is State.FAILED
     assert "Delivery was not confirmed" in turn.error
     assert isinstance(changes[-1], NotSent)
+
+
+def test_received_sent_report_wins_over_a_lost_rpc_reply():
+    view = ConversationsView(lambda work: work())
+    changes = []
+
+    def accepted(_method, params, *, timeout):
+        token = decode_arguments(params)[-1]
+        client.changed({"token": token, "event": "opened", "session": "ses_1"})
+        client.changed({"token": token, "event": "sent", "message": "msg_1"})
+        raise ConnectionError("Reply lost")
+
+    client = SocketAsking(SimpleNamespace(call=accepted), view)
+    client.subscribe(changes.append)
+    talk = Conversation()
+    turn = talk.asked("hello")
+    with pytest.raises(ConnectionError):
+        client.ask(talk, turn, ())
+    assert talk.session == "ses_1"
+    assert turn.message == "msg_1"
+    assert turn.state == State.WAITING
+    assert turn.error == ""

@@ -47,8 +47,8 @@ class AdminCards:
     def _make(self, session: str, request: AdminRequest) -> AdminCard:
         card = AdminCard(
             admin_view(request, clock=self._clock),
-            on_allow=lambda password: self.answer(session, password),
-            on_deny=lambda: self.answer(session, None),
+            on_allow=lambda password: self.answer(session, password, request=request),
+            on_deny=lambda: self.answer(session, None, request=request),
         )
         deadline = request.expires_at
         assert deadline is not None
@@ -72,17 +72,49 @@ class AdminCards:
         if shown is not None and shown.request != request:
             self._remove(session)
             shown = None
-        card = shown.card if shown is not None else self._make(session, request)
-        card.set_sensitive(
-            self._host.service_reached
-            and admin_view(request, clock=self._clock).expiry is not None
-        )
-        return card
+        if shown is None:
+            self._make(session, request)
+            shown = self.shown[session]
+        shown.card.set_sensitive(self._can_answer(shown))
+        return shown.card
 
-    def answer(self, session: str, password: str | None) -> None:
-        self._host.background(
-            lambda: self._client.answer_admin(session, password), lambda _: None
+    def _can_answer(self, shown: AdminShown) -> bool:
+        deadline = shown.request.expires_at
+        return (
+            self._host.service_reached
+            and not shown.submitting
+            and deadline is not None
+            and expiry_text(deadline, self._clock) is not None
         )
+
+    def answer(
+        self, session: str, password: str | None, *, request: AdminRequest | None = None
+    ) -> None:
+        shown = self.shown.get(session)
+        if (
+            shown is None
+            or not self._can_answer(shown)
+            or (request is not None and shown.request != request)
+        ):
+            return
+        shown.submitting = True
+        shown.card.problem.show_message(None)
+        shown.card.set_sensitive(False)
+
+        def submit() -> Exception | None:
+            try:
+                self._client.answer_admin(session, password)
+            except Exception as error:
+                return error
+            return None
+
+        def done(error: Exception | None) -> None:
+            if error is not None and self.shown.get(session) is shown:
+                shown.submitting = False
+                shown.card.set_sensitive(self._can_answer(shown))
+                shown.card.problem.show_message(str(error))
+
+        self._host.background(submit, done)
 
     def _remove(self, session: str) -> None:
         shown = self.shown.pop(session, None)

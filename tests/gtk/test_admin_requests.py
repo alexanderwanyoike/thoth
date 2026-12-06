@@ -183,7 +183,7 @@ def test_deny_refuses_the_helper() -> None:
 def test_a_card_that_lapses_refuses_and_goes_away() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    state.cards.answer("ses_1", None)
+    state.card_calls.answer_admin("ses_1", None)
     assert (call.allowed, call.denied) == ([], 1)
     assert state.conversation.turns[-1].admin is None
 
@@ -338,7 +338,7 @@ def test_answering_at_the_deadline_shows_the_expiry_reason() -> None:
     state.admin_object.asked(300, COMMAND, call)
     now[0] = 390.0
 
-    state.cards.answer("ses_1", "late")
+    state.card_calls.answer_admin("ses_1", "late")
 
     assert call.allowed == [] and call.refused == [EXPIRED]
     assert state.conversation.turns[-1].admin is None

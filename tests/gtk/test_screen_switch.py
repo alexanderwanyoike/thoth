@@ -77,6 +77,8 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
         replacement = cards.card(replace(request, expires_at=400.0), session="ses_1")
         assert replacement is not card
         assert find(card, Gtk.PasswordEntry).get_text() == ""
+        find(card, Gtk.Button, "Deny").emit("clicked")
+        assert answered == [("ses_1", "synthetic")]
     finally:
         cards.clear()
 
@@ -153,6 +155,7 @@ def test_auto_mode_does_not_send_while_the_service_is_absent():
     app.drawer = SimpleNamespace(refresh=lambda: None)
     failures = []
     app._failed = failures.append
+    app.background = now
     state = EngineState(True, "", 42)
     app.set_auto_mode(True)
     assert str(failures[0]) == "Lost during request"

@@ -76,14 +76,23 @@ class PermissionCards:
         self._sending_forms.add(form.form)
         card = self._forms.get(form.form)
         if card is not None:
+            card.problem.show_message(None)
             card.set_sensitive(False)
 
-        def sent(why: str | None) -> None:
+        def submit() -> str | Exception | None:
+            try:
+                return self._client.answer_form(form, answers)
+            except Exception as error:
+                return error
+
+        def sent(why: str | Exception | None) -> None:
             self._sending_forms.discard(form.form)
             if why is None:
                 self._forms.pop(form.form, None)
             elif card is not None:
                 card.set_sensitive(True)
+                if isinstance(why, Exception):
+                    card.problem.show_message(str(why))
             self._host.load_history()
 
-        self._host.background(lambda: self._client.answer_form(form, answers), sent)
+        self._host.background(submit, sent)

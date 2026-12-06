@@ -107,6 +107,7 @@ def test_a_form_submission_that_loses_its_socket_keeps_its_answers():
     entry.set_text("My answer")
     find(card, Gtk.Button, "Send").emit("clicked")
     assert card.get_sensitive()
+    assert card.problem.get_text() == "Thoth is not reachable"
     assert entry.get_text() == "My answer"
     assert permission_cards.form_card(turn) is card
     assert not permission_cards._sending_forms

@@ -14,3 +14,4 @@ class AdminShown:
     request: AdminRequest
     card: AdminCard
     lapse: int
+    submitting: bool = False

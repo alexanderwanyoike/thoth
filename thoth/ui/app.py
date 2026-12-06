@@ -45,6 +45,7 @@ from thoth.ui.entry_points import EntryPoints
 from thoth.ui.given import Given
 from thoth.ui.look import Look
 from thoth.ui.model_choices import ModelChoices
+from thoth.ui.ordered_actions import OrderedActions
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
@@ -78,6 +79,11 @@ class Application(Adw.Application):
         self.client = given.client
         self.model_choices = ModelChoices(
             self.client.accounts,
+            lambda work, done: self.background(work, done),
+            lambda: self.refresh(),
+            lambda error: self._failed(error),
+        )
+        self.auto_mode_choices = OrderedActions(
             lambda work, done: self.background(work, done),
             lambda: self.refresh(),
             lambda error: self._failed(error),
@@ -308,11 +314,7 @@ class Application(Adw.Application):
 
     def set_auto_mode(self, on: bool) -> None:
         if self.service_reached:
-            try:
-                self.client.auto_mode.set(on=on)
-            except OSError as error:
-                self._failed(error)
-            self.window().refresh()
+            self.auto_mode_choices.submit(lambda: self.client.auto_mode.set(on=on))
 
     def window(self) -> Drawer:
         """The window, which exists once the application has started."""
