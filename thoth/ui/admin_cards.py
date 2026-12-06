@@ -46,7 +46,7 @@ class AdminCards:
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
         host: AdminHost,
         *,
-        clock: Callable[[], float] = time.time,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._requests = requests
         self._call_of = call_of

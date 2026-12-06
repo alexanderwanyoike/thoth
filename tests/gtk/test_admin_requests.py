@@ -98,7 +98,7 @@ def app(
     sudo_session: str | None = "ses_1",
     engine: int | None = 50,
     processes: FakeProcesses = PROCESSES,
-    clock: Callable[[], float] = time.time,
+    clock: Callable[[], float] = time.monotonic,
 ) -> SimpleNamespace:
     """The admin cards, over the Conversation on screen asking to install
     cowsay; ``brought_up`` and ``redrawn`` record what the window was asked."""

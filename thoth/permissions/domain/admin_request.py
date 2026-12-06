@@ -16,6 +16,7 @@ class AdminRequest:
     user: str = "root"
     #: Run through the target user's shell, as ``sudo -s`` and ``-i`` do.
     shell: bool = False
+    #: The deadline on the box's monotonic clock.
     expires_at: float | None = None
 
     @property

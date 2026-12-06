@@ -22,7 +22,7 @@ def admin_view(
     request: AdminRequest,
     *,
     asker: str = "Osiris",
-    clock: Callable[[], float] = time.time,
+    clock: Callable[[], float] = time.monotonic,
 ) -> AdminView:
     whom = "" if request.user == "root" else f" as {request.user}"
     return AdminView(

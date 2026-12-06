@@ -40,7 +40,7 @@ class AdminRequests:
         log: Logs,
         *,
         uid: int,
-        clock: Callable[[], float] = time.time,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._processes = processes
         self._harness = harness
