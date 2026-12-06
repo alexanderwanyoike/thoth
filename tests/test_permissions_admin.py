@@ -232,7 +232,7 @@ def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
     assert not requests.expire("ses_1")
     now[0] = 390.0
 
-    assert requests.answer("ses_1", "unused") is AdminOutcome.ANSWERED
+    assert requests.answer("ses_1", "unused") is AdminOutcome.EXPIRED
     assert (call.allowed, call.denied) == ([], 0)
     assert call.refused == ["dev.osiris.Harness.Admin.Expired"]
     assert log.written[-1][1]["expired"] is True
