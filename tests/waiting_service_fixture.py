@@ -41,6 +41,9 @@ class WaitingEngine(FixtureEngine):
             )
         )
 
+    def conversations(self):
+        return super().conversations() if self.raise_first else []
+
     def waiting(self, session):
         return (
             [self.card]

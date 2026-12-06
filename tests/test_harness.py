@@ -1376,3 +1376,13 @@ def test_a_failed_policy_read_does_not_lose_a_waiting_card():
     with pytest.raises(OSError, match="Policy not ready"):
         subject.handle(request)
     assert isinstance(subject.handle(request), Asking)
+
+
+def test_restore_running_does_not_return_sessions_that_the_engine_no_longer_runs():
+    subject, engine, _ = harness()
+    engine.active_sessions = lambda: frozenset({"ses_prior"})
+    subject.resume("ses_prior")
+    assert subject.restore_running() == frozenset({"ses_prior"})
+    engine.active_sessions = frozenset
+    assert subject.restore_running() == frozenset()
+

@@ -152,3 +152,17 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
     cards.ended(Finished("ses_1"))
     assert answers == [("ses_1", None, None)]
     assert reports == [AdminClosed("ses_1", False)]
+
+
+def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connection():
+    from osiris.platform import HttpError
+
+    from thoth.conversations import RestoreWaiting
+
+    heard = []
+
+    def gone(_session):
+        raise HttpError(404, "gone")
+
+    RestoreWaiting(lambda: SimpleNamespace(waiting=gone), heard.append)("ses")
+    assert heard == []

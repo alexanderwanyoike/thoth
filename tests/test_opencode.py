@@ -1326,15 +1326,29 @@ class TestWaiting:
         ]
 
 
-def test_active_sessions_are_read_from_the_engine():
+def test_active_sessions_are_read_from_the_engine_without_foreign_or_child_sessions():
     http = FakeHttpClient(
         replies={
             ("GET", f"{URL}/api/session/active"): {
-                "data": {SESSION: {"type": "running"}}
-            }
+                "data": {
+                    session: {"type": "running"}
+                    for session in (SESSION, "archived", "other", "child", "gone")
+                }
+            },
+            ("GET", f"{URL}/api/session/{SESSION}"): {
+                "data": {"metadata": {"osiris": "harness"}}
+            },
+            ("GET", f"{URL}/api/session/archived"): {
+                "data": {"metadata": {"osiris": "harness", "archived": True}}
+            },
+            ("GET", f"{URL}/api/session/other"): {"data": {"metadata": {}}},
+            ("GET", f"{URL}/api/session/child"): {
+                "data": {"metadata": {"osiris": "harness"}, "parentID": SESSION}
+            },
+            ("GET", f"{URL}/api/session/gone"): HttpError(404, "gone"),
         }
     )
-    assert engine(http).active_sessions() == frozenset({SESSION})
+    assert engine(http).active_sessions() == frozenset({SESSION, "archived"})
 
 
 def test_recovered_history_does_not_replay_already_projected_text():
