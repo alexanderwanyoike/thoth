@@ -8,11 +8,14 @@ from thoth.way_in.approval import (
     decode_approval as decode_approval,
     encode_approval as encode_approval,
 )
+from thoth.way_in.asking_client import AskingClient as AskingClient
+from thoth.way_in.back_client import BackClient as BackClient
 from thoth.way_in.change import (
     ChangeForm as ChangeForm,
     decode_change as decode_change,
     encode_change as encode_change,
 )
+from thoth.way_in.client import Client as Client
 from thoth.way_in.conversation import (
     ConversationForm as ConversationForm,
     decode_conversation as decode_conversation,
@@ -28,6 +31,7 @@ from thoth.way_in.history import (
     decode_history as decode_history,
     encode_history as encode_history,
 )
+from thoth.way_in.history_client import HistoryClient as HistoryClient
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
     encode_remote_admin as encode_remote_admin,
