@@ -144,7 +144,7 @@ def restore_live(
     details: HistoryDetails,
     connected: Connected,
     report: Callable[[Change], None],
-) -> None:
+) -> frozenset[str]:
     recovery.restore()
     active = harness.restore_running()
     lost = call_on_main_loop(
@@ -152,6 +152,7 @@ def restore_live(
     )
     for session in lost:
         report(Stopped(session))
+    return active
 
 
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
@@ -186,9 +187,11 @@ def build_runtime(
     def on_connected(connected: Connected) -> None:
         access.use(connected)
         if recover:
-            restore_live(
+            active = restore_live(
                 recovery, the_harness, history_details, connected, events.changes.report
             )
+            for session in active:
+                restore_waiting(session)
 
     connection = EngineConnection(
         connector,
@@ -252,6 +255,7 @@ def build_runtime(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
     hearing = Hearing(the_harness, events.changes)
+    restore_waiting = RestoreWaiting(lambda: access.current.engine, hearing.heard)
 
     def card_report(change: Change) -> None:
         on_main_loop(lambda: events.changes.deliver(change))
@@ -260,7 +264,7 @@ def build_runtime(
         permission_jobs.approval,
         permission_jobs.form,
         admin_requests,
-        RestoreWaiting(lambda: access.current.engine, hearing.heard),
+        restore_waiting,
         card_report,
     )
     events.changes.subscribe(cards.ended)
