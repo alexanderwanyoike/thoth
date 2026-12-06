@@ -1267,3 +1267,19 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     kinds = [entry["kind"] for entry in logged]
     assert "reply-failed" not in kinds
     assert "form-answer-failed" not in kinds
+
+
+def test_stopping_one_conversation_leaves_another_running() -> None:
+    subject, engine, _ = harness()
+    subject.ask("first")
+    subject.new_conversation()
+    subject.ask("second")
+
+    subject.stop("ses_1")
+    subject.handle(Stopped("ses_1"))
+
+    assert engine.stopped == ["ses_1"]
+    assert subject.running == {"ses_2"}
+    assert subject.handle(Text("ses_2", "still working")) == Text(
+        "ses_2", "still working"
+    )
