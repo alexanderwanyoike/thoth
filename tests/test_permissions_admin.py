@@ -214,3 +214,21 @@ def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
 
     assert (call.allowed, call.denied) == ([], 1)
     assert [f["approved"] for _, f in log.written] == [False]
+
+
+def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
+    now = [100.0]
+    log, call = Log(), Call()
+    requests = AdminRequests(PROCESSES, Sessions(), log, uid=ME, clock=lambda: now[0])
+    shown = requests.ask(300, COMMAND, call, engine=50, known=lambda _session: True)
+    assert shown is not None
+    assert shown.request.expires_at == 390.0
+    now[0] = 389.0
+    assert not requests.expire("ses_1")
+    now[0] = 390.0
+
+    assert requests.answer("ses_1", "unused")
+    assert (call.allowed, call.denied) == ([], 0)
+    assert call.refused == ["dev.osiris.Harness.Admin.Expired"]
+    assert log.written[-1][1]["expired"] is True
+    assert not requests.answer("ses_1", None)
