@@ -34,10 +34,12 @@ class SocketServer:
         dispatch: Callable[[str, str, Message], object],
         *,
         lifecycle: PeerLifecycle = PeerLifecycle(),
+        on_box: bool = True,
     ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
+        self._on_box = on_box
         self._connected = lifecycle.connected
         self._disconnected = lifecycle.disconnected
         self._peers: dict[str, SocketPeer] = {}
@@ -75,7 +77,8 @@ class SocketServer:
                 peer = SocketPeer(
                     connection,
                     RpcSession(
-                        lambda method, params: self._dispatch(screen, method, params)
+                        lambda method, params: self._dispatch(screen, method, params),
+                        on_box=self._on_box,
                     ),
                     lambda _: self._closed(screen),
                     self._started,

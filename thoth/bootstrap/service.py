@@ -13,6 +13,7 @@ from osiris.platform import RealFileSystem, SystemIdentity
 from thoth.bootstrap.admin_lifecycle import AdminLifecycle
 from thoth.bootstrap.desktop_bus import DesktopBus
 from thoth.bootstrap.runtime import build_runtime
+from thoth.bootstrap.socket_listeners import SocketListeners
 from thoth.bootstrap.socket_location import runtime_socket
 from thoth.bootstrap.upgrade_watch import watched_upgrades
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
@@ -21,9 +22,6 @@ from thoth.restart import UPGRADE_POLL, RestartWhenIdle
 from thoth.upgraded import Upgraded
 from thoth.way_in import Client
 from thoth.way_in.screen_subscriptions import Presence
-from thoth.way_in.socket_dispatch import SocketDispatch
-from thoth.way_in.socket_path import clear_stale_socket
-from thoth.way_in.socket_server import PeerLifecycle, SocketServer
 
 
 def service_in_use(client: Client) -> bool:
@@ -48,18 +46,7 @@ def run_service(
     options: ServiceOptions,
 ) -> int:
     loop = GLib.MainLoop()
-    dispatch = SocketDispatch(
-        client,
-        lambda method, params, scope: server.notify(method, params, scope=scope),
-        presence=options.presence,
-    )
-    clear_stale_socket(path, uid)
-    server = SocketServer(
-        path,
-        uid,
-        dispatch.call,
-        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
-    )
+    listeners = SocketListeners(client, path, uid, options.presence)
     restarting = False
 
     def restart_now() -> None:
@@ -69,7 +56,9 @@ def run_service(
 
     restart = RestartWhenIdle(
         upgrades,
-        lambda: server.pending() or service_in_use(client) or options.background_busy(),
+        lambda: (
+            listeners.pending() or service_in_use(client) or options.background_busy()
+        ),
         restart_now,
     )
 
@@ -89,7 +78,7 @@ def run_service(
         for source in sources:
             if loop.get_context().find_source_by_id(source) is not None:
                 GLib.source_remove(source)
-        server.close()
+        listeners.close()
     return os.EX_TEMPFAIL if restarting else 0
 
 

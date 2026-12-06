@@ -91,7 +91,7 @@ class SocketPeer:
         if self._connection.fileno() == -1:
             return
         try:
-            line = line_of(message)
+            line = line_of(self.session.outgoing(message))
         except ValueError, TypeError, RecursionError:
             self.close()
             return

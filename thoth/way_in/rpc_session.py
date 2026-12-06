@@ -1,5 +1,7 @@
 from collections.abc import Callable
+from time import monotonic
 
+from thoth.way_in.remote_report import remote_report
 from thoth.way_in.rpc_message import (
     VERSION,
     VERSION_MISMATCH,
@@ -14,13 +16,14 @@ type Dispatch = Callable[[str, Message], object]
 
 
 class RpcSession:
-    def __init__(self, dispatch: Dispatch) -> None:
+    def __init__(self, dispatch: Dispatch, *, on_box: bool = True) -> None:
         self._dispatch = dispatch
+        self._on_box = on_box
         self.ready = False
 
     def receive(self, line: bytes) -> Message:
         step = self.prepare(line)
-        return self.execute(step) if isinstance(step, Request) else step
+        return self.outgoing(self.execute(step) if isinstance(step, Request) else step)
 
     def prepare(self, line: bytes) -> Request | Message:
         request = request_from(line)
@@ -37,9 +40,14 @@ class RpcSession:
         if type(version) is not int or version != VERSION:
             return RpcFailure(VERSION_MISMATCH, "Protocol version mismatch")
         self.ready = True
-        return {"type": "hello", "version": VERSION, "on_box": True}
+        return {"type": "hello", "version": VERSION, "on_box": self._on_box}
+
+    def outgoing(self, message: Message) -> Message:
+        return message if self._on_box else remote_report(message, monotonic())
 
     def execute(self, request: Request) -> Message:
+        if not self._on_box and request.method == "cards.answer_admin":
+            return reply(request.id, RpcFailure(-32006, "Approve on the box"))
         try:
             result = self._dispatch(request.method, request.params)
         except Exception:
