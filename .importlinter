@@ -189,6 +189,7 @@ type = layers
 containers =
     thoth
 layers =
+    way_in
     conversations
     programs | permissions | tools | accounts
     media | log | engine
@@ -284,3 +285,23 @@ forbidden_modules =
     thoth.*.adapters
     thoth.*.adapters.**
 as_packages = False
+
+
+[importlinter:contract:way-in-is-used-through-its-api]
+name = Only the Way in itself and bootstrap reach into the Way in
+type = protected
+protected_modules =
+    thoth.way_in.*
+allowed_importers =
+    thoth.way_in
+    thoth.bootstrap
+
+[importlinter:contract:domain-does-not-read-json]
+name = Domain packages know no JSON forms
+type = forbidden
+source_modules =
+    thoth.*.domain
+forbidden_modules =
+    json
+    thoth.way_in
+allow_indirect_imports = True
