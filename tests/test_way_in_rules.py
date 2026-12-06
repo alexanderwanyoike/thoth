@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from thoth.saved_rules import SavedRule
 from thoth.way_in.in_process_rules import InProcessRules
 
 
@@ -9,6 +10,12 @@ from thoth.way_in.in_process_rules import InProcessRules
     ("method", "args", "delegated", "expected"),
     [
         ("rules", (), ("saved",), []),
+        (
+            "remove",
+            (SavedRule("rule", "read", "notes", None),),
+            ("saved", SavedRule("rule", "read", "notes", None)),
+            None,
+        ),
     ],
 )
 def test_rules_client_routes_each_call(method, args, delegated, expected) -> None:
