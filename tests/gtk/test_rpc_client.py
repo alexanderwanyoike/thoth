@@ -55,3 +55,40 @@ def test_the_rpc_client_reports_the_remote_error(tmp_path) -> None:
     finally:
         rpc.close()
         server.close()
+
+
+def test_the_rpc_client_reports_that_the_service_cannot_be_reached(tmp_path) -> None:
+    import pytest
+
+    rpc = RpcClient(tmp_path / "absent.sock", lambda *_: None)
+    with pytest.raises(OSError):
+        rpc.start()
+    with pytest.raises(ConnectionError, match="not reachable"):
+        rpc.call("List", {})
+
+
+def test_the_rpc_client_wakes_a_pending_call_when_the_socket_closes(tmp_path) -> None:
+    import pytest
+
+    path = tmp_path / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: None)
+    rpc = RpcClient(path, lambda *_: None)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            opened = worker.submit(rpc.start)
+            assert pump_until(opened.done)
+            opened.result()
+            waiting = worker.submit(rpc.call, "List", {})
+            import time
+
+            until = time.monotonic() + 3
+            while not rpc._pending and time.monotonic() < until:
+                time.sleep(0.005)
+            assert rpc._pending
+            server.close()
+            assert pump_until(waiting.done)
+            with pytest.raises(ConnectionError, match="not reachable"):
+                waiting.result()
+    finally:
+        rpc.close()
+        server.close()

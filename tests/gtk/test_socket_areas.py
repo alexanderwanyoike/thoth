@@ -1,0 +1,206 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+
+from tests.gtk.test_socket_transport import pump_until
+from tests.test_wire_values import (
+    ENTRY,
+    FILE,
+    HOME,
+    LOCATION,
+    METHOD,
+    MODEL,
+    PAST,
+    PROGRAM,
+)
+from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
+from thoth.connectors import Connector, State
+from thoth.conversations import Conversation, HistoryRead, PanelRead
+from thoth.engine import PastTurn
+from thoth.programs import (
+    BackOutcome,
+    ChangesRead,
+    PreparedProgram,
+    ProgramChange,
+    ProgramState,
+    WentBack,
+)
+from thoth.proposals import Proposal
+from thoth.saved_rules import SavedRule
+from thoth.settings import Models
+from thoth.skill_rules import SkillInfo
+from thoth.status import Status
+from thoth.ui.main_loop import on_main_loop
+from thoth.way_in.engine_state import EngineState
+from thoth.way_in.socket_client import SocketClient
+from thoth.way_in.socket_dispatch import SocketDispatch
+from thoth.way_in.socket_server import SocketServer
+
+SIGN_IN = SignIn("provider", "attempt", "https://example.test", "", True)
+PROPOSAL = Proposal("review", "Review", "body")
+RULE = SavedRule("id", "file", "resource", HOME)
+CONNECTOR = Connector("wiki", url="https://example.test")
+SETTINGS = Models(MODEL, None)
+
+CASES = [
+    ("accounts", "providers", (), [Provider("provider", "Provider", (METHOD,), False)]),
+    ("accounts", "connect_key", ("provider", "test-key"), None),
+    ("accounts", "start_sign_in", ("provider", "method"), SIGN_IN),
+    ("accounts", "sign_in_state", ("provider", "attempt"), SignInState("complete", "")),
+    ("accounts", "finish_sign_in", ("provider", "attempt", None), None),
+    ("accounts", "connector_sign_in", ("wiki",), SIGN_IN),
+    ("accounts", "models", (), [ModelInfo(MODEL, "Model", 100)]),
+    ("accounts", "settings", (), SETTINGS),
+    ("accounts", "choose_model", ("ses_1", MODEL), SETTINGS),
+    ("media", "connected", (), True),
+    ("media", "save_key", ("test-key",), None),
+    ("media", "remove_key", (), None),
+    ("media", "limit", (), 3),
+    ("media", "set_limit", (4,), None),
+    ("programs", "state", ("timer",), ProgramState()),
+    ("programs", "any_busy", (), False),
+    (
+        "programs",
+        "try_program",
+        ("timer",),
+        PreparedProgram(("timer",), HOME, "launch"),
+    ),
+    ("programs", "launched", ("timer", "launch", None), True),
+    ("programs", "install", ("timer",), None),
+    ("programs", "fix", ("timer", "Timer"), "fix"),
+    ("programs", "read", ((("timer", "abc"),),), ChangesRead((FILE,), (), False)),
+    (
+        "skills",
+        "skills",
+        (HOME,),
+        [SkillInfo("id", "Skill", "", "/builtin/id", "body")],
+    ),
+    ("skills", "choice", ("id",), "ask"),
+    ("skills", "offered", (HOME,), [ENTRY]),
+    ("skills", "choose", ("id", "off"), True),
+    ("skills", "origin", ("path", HOME), "Yours"),
+    ("skills", "keep", (PROPOSAL,), None),
+    ("skills", "decline", (PROPOSAL,), None),
+    ("skills", "decided", ("id",), False),
+    ("connectors", "read", (), [CONNECTOR]),
+    ("connectors", "save", (CONNECTOR,), True),
+    ("connectors", "remove", ("wiki",), True),
+    ("connectors", "states", (HOME,), {"wiki": State("connected")}),
+    ("connectors", "offered", (HOME,), [ENTRY]),
+    ("rules", "rules", (), [RULE]),
+    ("rules", "remove", (RULE,), None),
+    ("auto_mode", "enabled", (), True),
+    ("auto_mode", "set", (False,), None),
+    ("workspace", "location", ("ses_1", HOME), LOCATION),
+    ("workspace", "panel", ("ses_1", HOME), PanelRead(LOCATION, "main", {}, None, 0)),
+    ("workspace", "canvas", ("ses_1", HOME), [(PROGRAM, [HOME / "file"])]),
+    ("workspace", "programs", (), [PROGRAM]),
+    ("workspace", "files", ("timer",), [HOME / "file"]),
+    ("workspace", "label_of", ("timer",), "Timer"),
+    ("cards", "answer_admin", ("ses_1", "fake-password"), None),
+    ("cards", "expire_admin", ("ses_1",), True),
+    ("cards", "restore_waiting", ("ses_1",), None),
+    ("screen", "show", ("ses_1", True), True),
+    ("screen", "unread", (), frozenset({"ses_1"})),
+]
+
+
+class Area:
+    def __init__(self, name, calls):
+        self.name = name
+        self.calls = calls
+        self.subscribers = []
+
+    def subscribe(self, *subscribers):
+        self.subscribers.extend(subscribers)
+
+    def __getattr__(self, method):
+        def run(*args, **kwargs):
+            values = (*args, *kwargs.values())
+            self.calls.append((self.name, method, values))
+            return next(
+                result
+                for area, name, _args, result in CASES
+                if (area, name) == (self.name, method)
+            )
+
+        return run
+
+
+def fake_service():
+    calls = []
+    areas = {area: Area(area, calls) for area, *_ in CASES}
+    areas["accounts"].media = areas.pop("media")
+    talk = Conversation(session="ses_1", folder=HOME)
+    talk.asked("hello")
+    service = SimpleNamespace(
+        **areas,
+        engine=SimpleNamespace(
+            state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+        ),
+        subscribe_changes=lambda *_: None,
+        subscribe_asking=lambda *_: None,
+        load_history=lambda: HistoryRead([PAST], frozenset()),
+        history_statuses=lambda: {"ses_1": Status.WORKING},
+        conversation=lambda _: talk,
+        open_past=lambda _: talk,
+        archive=lambda _: None,
+        delete=lambda _: None,
+        go_back=lambda *_: WentBack(BackOutcome.WENT_BACK, [PastTurn("a", "b", None)]),
+        take_back=lambda *_: None,
+        stop=lambda _: None,
+    )
+    service.screen.live = lambda: {"ses_1": talk}
+    return service, calls
+
+
+def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
+    service, calls = fake_service()
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service, lambda method, params: server.notify(method, params)
+    )
+    server = SocketServer(path, os.getuid(), dispatch.call)
+    client = SocketClient(path, on_main_loop)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def call(work, *args, **kwargs):
+                result = worker.submit(work, *args, **kwargs)
+                assert pump_until(result.done)
+                return result.result()
+
+            call(client.engine.start)
+            for area, method, args, expected in CASES:
+                group = (
+                    client.accounts.media if area == "media" else getattr(client, area)
+                )
+                work = getattr(group, method)
+                if (area, method) == ("auto_mode", "set"):
+                    actual = call(work, on=args[0])
+                elif (area, method) == ("screen", "show"):
+                    actual = call(work, args[0], visible=args[1])
+                else:
+                    actual = call(work, *args)
+                assert actual == expected, (area, method)
+                assert calls[-1] == (area, method, args)
+            assert call(client.load_history).pasts == [PAST]
+            assert call(client.history_statuses) == {"ses_1": Status.WORKING}
+            talk = call(client.open_past, "ses_1")
+            assert call(client.screen.live)["ses_1"] is talk
+            assert call(client.conversation, "ses_1") is talk
+            assert (
+                call(client.go_back, "ses_1", "msg", 1).outcome is BackOutcome.WENT_BACK
+            )
+            call(client.archive, "ses_1")
+            call(client.delete, "ses_1")
+            changed = []
+            client.programs.subscribe(changed.append)
+            service.programs.subscribers[0](
+                ProgramChange("timer", ProgramState(busy="build"))
+            )
+            assert pump_until(lambda: bool(changed))
+            assert changed == [ProgramChange("timer", ProgramState(busy="build"))]
+    finally:
+        client.close()
+        server.close()

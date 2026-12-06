@@ -4,13 +4,29 @@ from concurrent.futures import ThreadPoolExecutor
 from tests.gtk.test_engine_link import given
 from tests.gtk.test_socket_transport import pump_until
 from tests.test_harness import harness
-from thoth.conversations import Conversation, Hearing, Opened, Sent
+from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import Action, FormAsked, FormField, Reply, Text, ToolRequested
 from thoth.permissions import Answer, Asking
 from thoth.ui.main_loop import MainLoopReports, on_main_loop
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
+
+
+def queue_and_withdraw(call, screen, conversation, asking, service_parts):
+    service, engine = service_parts
+    call(screen.queue, conversation, "follow up", ())
+    assert pump_until(lambda: len(asking) == 3)
+    assert asking[-1] == Queued(conversation, "msg_2", "follow up")
+    call(screen.send_now, conversation, "now", ())
+    assert pump_until(lambda: len(asking) == 4)
+    assert asking[-1] == Queued(conversation, "msg_3", "now")
+    call(screen.take_back, "ses_1", "msg_2")
+    assert engine.withdrawn == [("ses_1", "msg_2")]
+    assert [message.message for message in conversation.waiting] == ["msg_3"]
+    assert [message.message for message in service.conversation("ses_1").waiting] == [
+        "msg_3"
+    ]
 
 
 def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
@@ -47,6 +63,8 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             assert asking == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
             assert engine.sent == [("ses_1", "hello")]
             assert call(screen.conversation, "ses_1") is conversation
+
+            queue_and_withdraw(call, screen, conversation, asking, (service, engine))
 
             hearing = Hearing(subject, reports)
             hearing.heard(Text("ses_1", "hello back"))
