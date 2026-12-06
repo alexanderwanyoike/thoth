@@ -1,0 +1,22 @@
+from collections.abc import Callable
+from pathlib import Path
+
+from thoth.picker import Entry
+from thoth.proposals import Proposal
+from thoth.skill_rules import SkillInfo
+from thoth.tools import SkillDetails, SkillJobs, Skills
+
+
+class InProcessSkills:
+    def __init__(
+        self,
+        jobs: SkillJobs,
+        skills: Callable[[], Skills],
+        details: Callable[[], SkillDetails],
+    ) -> None:
+        self._jobs = jobs
+        self._skills = skills
+        self._details = details
+
+    def skills(self, directory: Path) -> list[SkillInfo]:
+        return self._jobs.skills(self._details(), directory)
