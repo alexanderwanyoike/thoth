@@ -317,3 +317,16 @@ def test_a_request_no_card_shows_draws_an_empty_card() -> None:
     card = app().cards.card(request_of(SUDO_LINE))
     assert isinstance(card, Gtk.Box)
     assert card.get_first_child() is None
+
+
+def test_answering_at_the_deadline_shows_the_expiry_reason() -> None:
+    now = [100.0]
+    state, call = app(clock=lambda: now[0]), Call()
+    state.cards.asked(300, COMMAND, call)
+    now[0] = 390.0
+
+    state.cards.answer("ses_1", "late")
+
+    assert call.allowed == [] and call.refused == [EXPIRED]
+    assert state.conversation.turns[-1].admin is None
+    assert state.conversation.turns[-1].note == EXPIRED_REASON
