@@ -1,3 +1,7 @@
+from thoth.conversations import (
+    PanelRead as PanelRead,
+    WorkspaceLocation as WorkspaceLocation,
+)
 from thoth.way_in.accounts_client import AccountsClient as AccountsClient
 from thoth.way_in.admin import (
     AdminForm as AdminForm,
@@ -40,7 +44,6 @@ from thoth.way_in.history import (
 from thoth.way_in.history_client import HistoryClient as HistoryClient
 from thoth.way_in.local_admin import LocalAdmin as LocalAdmin
 from thoth.way_in.media_client import MediaClient as MediaClient
-from thoth.way_in.panel_read import PanelRead as PanelRead
 from thoth.way_in.programs_client import ProgramsClient as ProgramsClient
 from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
@@ -59,4 +62,3 @@ from thoth.way_in.turn import (
     encode_turn as encode_turn,
 )
 from thoth.way_in.workspace_client import WorkspaceClient as WorkspaceClient
-from thoth.way_in.workspace_location import WorkspaceLocation as WorkspaceLocation

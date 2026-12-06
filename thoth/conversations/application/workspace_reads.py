@@ -1,14 +1,13 @@
 from pathlib import Path
 
+from thoth.conversations.application.workspace_parts import WorkspaceParts
+from thoth.conversations.domain import PanelRead, WorkspaceLocation
 from thoth.history import project_program
 from thoth.programs import Program
-from thoth.way_in.panel_read import PanelRead
-from thoth.way_in.workspace_location import WorkspaceLocation
-from thoth.way_in.workspace_parts import WorkspaceParts
 from thoth.where import branch, project_name
 
 
-class InProcessWorkspace:
+class WorkspaceReads:
     def __init__(self, parts: WorkspaceParts) -> None:
         self._parts = parts
 
@@ -22,8 +21,8 @@ class InProcessWorkspace:
     def panel(self, session: str | None, draft_folder: Path | None) -> PanelRead:
         parts = self._parts
         location = self.location(session, draft_folder)
-        states = parts.connectors.states(location.folder)
-        conversation = parts.live.get(session) if session is not None else None
+        states = parts.connector_states(location.folder)
+        conversation = parts.conversation(session) if session is not None else None
         model = (
             conversation.model if conversation is not None else None
         ) or parts.default_model()
@@ -44,7 +43,7 @@ class InProcessWorkspace:
         location = self.location(session, draft_folder)
         here = project_program(location.folder, parts.home)
         earlier = parts.worked(session) if session is not None else []
-        conversation = parts.live.get(session) if session is not None else None
+        conversation = parts.conversation(session) if session is not None else None
         current = conversation.programs if conversation is not None else []
         names = list(dict.fromkeys([*([here] if here else []), *earlier, *current]))
         catalog = parts.catalog()

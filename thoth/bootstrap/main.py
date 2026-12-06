@@ -49,6 +49,8 @@ from thoth.conversations import (
     Stop,
     TakeBack,
     Unread,
+    WorkspaceParts,
+    WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef
@@ -100,8 +102,6 @@ from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
-from thoth.way_in.in_process_workspace import InProcessWorkspace
-from thoth.way_in.workspace_parts import WorkspaceParts
 
 RECONNECT_SECONDS = 3
 #: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
@@ -260,15 +260,15 @@ def build(files: FileSystem, identity: Identity) -> Application:
     connector_client = InProcessConnectors(
         ConnectorJobs(engine_config), lambda: access.current.engine
     )
-    workspace = InProcessWorkspace(
+    workspace = WorkspaceReads(
         WorkspaceParts(
             home,
             the_harness.known_folder,
-            live,
+            live.get,
             lambda: runner,
             lambda: catalog,
             log.programs_of,
-            connector_client,
+            connector_client.states,
             lambda: access.current.engine,
             account_client.models,
             lambda: account_client.settings().default,

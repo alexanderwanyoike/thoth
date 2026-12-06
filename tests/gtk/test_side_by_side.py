@@ -37,6 +37,8 @@ from thoth.conversations import (
     Stop,
     TakeBack,
     Unread,
+    WorkspaceParts,
+    WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, Event, Finished, PastTurn, Text
@@ -94,8 +96,6 @@ from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
-from thoth.way_in.in_process_workspace import InProcessWorkspace
-from thoth.way_in.workspace_parts import WorkspaceParts
 
 from .conftest import now
 
@@ -398,15 +398,15 @@ def app() -> tuple[App, FakeEngine]:
                 stand_in.reports.deliver,
                 lambda work: stand_in.background(work, lambda _: None),
             ),
-            InProcessWorkspace(
+            WorkspaceReads(
                 WorkspaceParts(
                     HOME,
                     lambda session: stand_in.harness.known_folder(session),
-                    live,
+                    live.get,
                     lambda: stand_in.runner,
                     lambda: stand_in._programs,
                     stand_in.log.programs_of,
-                    stand_in.connector_jobs,
+                    stand_in.connector_jobs.states,
                     lambda: stand_in.contexts,
                     lambda: stand_in.accounts.models(),
                     lambda: stand_in.models.default,

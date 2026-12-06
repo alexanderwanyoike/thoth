@@ -1,9 +1,8 @@
 from pathlib import Path
 from typing import Protocol
 
+from thoth.conversations import PanelRead, WorkspaceLocation
 from thoth.programs import Program
-from thoth.way_in.panel_read import PanelRead
-from thoth.way_in.workspace_location import WorkspaceLocation
 
 
 class WorkspaceClient(Protocol):

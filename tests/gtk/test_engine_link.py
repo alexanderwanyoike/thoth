@@ -40,6 +40,8 @@ from thoth.conversations import (
     Stop,
     TakeBack,
     Unread,
+    WorkspaceParts,
+    WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
@@ -89,8 +91,6 @@ from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
 from thoth.way_in.in_process_skills import InProcessSkills
-from thoth.way_in.in_process_workspace import InProcessWorkspace
-from thoth.way_in.workspace_parts import WorkspaceParts
 
 from .conftest import look_parts, settle
 
@@ -173,15 +173,15 @@ def given(**fakes: object) -> Given:
     engine_reports = MainLoopReports()
     engine_client = InProcessEngine(engine_reports, engine_reports.report)
     hearing = fakes.get("hearing") or Hearing(harness, reports)
-    workspace = InProcessWorkspace(
+    workspace = WorkspaceReads(
         WorkspaceParts(
             HOME,
             harness.known_folder,
-            live,
+            live.get,
             FakeRunner,
             lambda: OsirisPrograms(Programs(files, FakeRunner(), HOME)),
             log.programs_of,
-            connectors,
+            connectors.states,
             lambda: not_connected.engine,
             accounts.models,
             lambda: accounts.settings().default,

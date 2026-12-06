@@ -1,15 +1,14 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from thoth.way_in.in_process_workspace import InProcessWorkspace
-from thoth.way_in.workspace_location import WorkspaceLocation
+from thoth.conversations import WorkspaceLocation, WorkspaceReads
 
 HOME = Path("/home/tester")
 PROJECT = HOME / "Code" / "timer"
 
 
 def test_workspace_location_uses_the_known_folder_or_the_draft() -> None:
-    client = InProcessWorkspace(
+    client = WorkspaceReads(
         SimpleNamespace(
             home=HOME, folder=lambda session: PROJECT if session == "ses_1" else None
         )
@@ -23,9 +22,8 @@ def test_panel_reads_branch_connectors_and_context_from_the_service() -> None:
     from thoth.accounts import ModelInfo
     from thoth.connectors import State
     from thoth.context import ContextUse
-    from thoth.conversations import Conversation, LiveConversations
+    from thoth.conversations import Conversation, LiveConversations, PanelRead
     from thoth.engine import ModelRef
-    from thoth.way_in.panel_read import PanelRead
 
     live = LiveConversations()
     model = ModelRef("provider", "model")
@@ -33,13 +31,13 @@ def test_panel_reads_branch_connectors_and_context_from_the_service() -> None:
     conversation.model = model
     live.keep("ses_1", conversation)
     context = ContextUse({"questions": 10}, used=100)
-    client = InProcessWorkspace(
+    client = WorkspaceReads(
         SimpleNamespace(
             home=HOME,
             folder=lambda _: PROJECT,
-            live=live,
+            conversation=live.get,
             runner=lambda: SimpleNamespace(capture=lambda *_: "feature"),
-            connectors=SimpleNamespace(states=lambda _: {"wiki": State("connected")}),
+            connector_states=lambda _: {"wiki": State("connected")},
             contexts=lambda: SimpleNamespace(context_use=lambda _: context),
             models=lambda: [ModelInfo(model, "Model", 1000)],
             default_model=lambda: None,
@@ -75,11 +73,11 @@ def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> N
     catalog = SimpleNamespace(
         programs=lambda: [newer, timer, prior], files=lambda name: [Path(name + ".txt")]
     )
-    client = InProcessWorkspace(
+    client = WorkspaceReads(
         SimpleNamespace(
             home=HOME,
             folder=lambda _: PROJECT,
-            live=live,
+            conversation=live.get,
             catalog=lambda: catalog,
             worked=lambda _: ["prior", "timer", "missing"],
         )
@@ -100,7 +98,7 @@ def test_workspace_programs_delegates_to_its_catalog() -> None:
         return expected
 
     catalog = SimpleNamespace(programs=call)
-    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    client = WorkspaceReads(SimpleNamespace(catalog=lambda: catalog))
     assert client.programs() == expected
     assert calls == [()]
 
@@ -114,7 +112,7 @@ def test_workspace_files_delegates_to_its_catalog() -> None:
         return expected
 
     catalog = SimpleNamespace(files=call)
-    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    client = WorkspaceReads(SimpleNamespace(catalog=lambda: catalog))
     assert client.files("timer") == expected
     assert calls == [("timer",)]
 
@@ -128,6 +126,6 @@ def test_workspace_label_of_delegates_to_its_catalog() -> None:
         return expected
 
     catalog = SimpleNamespace(label_of=call)
-    client = InProcessWorkspace(SimpleNamespace(catalog=lambda: catalog))
+    client = WorkspaceReads(SimpleNamespace(catalog=lambda: catalog))
     assert client.label_of("timer") == expected
     assert calls == [("timer",)]

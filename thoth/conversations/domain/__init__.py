@@ -13,11 +13,13 @@ from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
 from thoth.conversations.domain.notice import Notice, notice_of
 from thoth.conversations.domain.opened import Opened
+from thoth.conversations.domain.panel_read import PanelRead
 from thoth.conversations.domain.queued import Queued
 from thoth.conversations.domain.sent import Sent
 from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.unread import becomes_unread
 from thoth.conversations.domain.waiting import Waiting
+from thoth.conversations.domain.workspace_location import WorkspaceLocation
 
 #: What asking reports, for the window to show.
 AskingChange = Opened | Sent | NotSent | Queued
@@ -36,11 +38,13 @@ __all__ = [
     "NotSent",
     "Notice",
     "Opened",
+    "PanelRead",
     "Queued",
     "Sent",
     "State",
     "Turn",
     "Waiting",
+    "WorkspaceLocation",
     "becomes_unread",
     "notice_of",
 ]
