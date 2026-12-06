@@ -88,7 +88,13 @@ class Application(Adw.Application):
         self.connection = connection
         self.drawer: Drawer | None = None
         self.live = given.live
-        self.screen = ConversationScreen(self.live)
+        self.screen = ConversationScreen(
+            self.live,
+            lambda session, visible: given.screens.show(
+                "window", session, visible=visible
+            ),
+        )
+        self.notices = given.notices
         self.harness: Harness = given.harness
         self.skill_jobs = given.skill_jobs
         self.connector_jobs = given.connector_jobs
@@ -142,7 +148,9 @@ class Application(Adw.Application):
         given.program_reports.subscribe(self._program_changed)
         self.engine_reached = False
         self.problem = "Starting the Engine..."
-        self.placement = Placement(lambda: self.drawer, given.extension)
+        self.placement = Placement(
+            lambda: self.drawer, given.extension, self.screen.visible
+        )
         self.upgrade_restart = UpgradeRestart(self, given.upgrades)
         self.engine_pid: int | None = None
         #: The admin object registered on the bus, or 0 while there is none.
@@ -216,8 +224,7 @@ class Application(Adw.Application):
 
     def summon(self) -> None:
         self.placement.summon()
-        if self.session in self.unread_sessions:
-            self._mark_read(self.session)
+        if self.notices.read_if_unread(self.session):
             self.load_history()
 
     def close_drawer(self) -> None:
@@ -375,10 +382,6 @@ class Application(Adw.Application):
 
     def conversation_of(self, session: str) -> Conversation | None:
         return self.live.get(session)
-
-    def _mark_read(self, session: str) -> None:
-        self.unread.read(session)
-        self.withdraw_notification(session)
 
     def refresh(self) -> bool:
         self.window().refresh()

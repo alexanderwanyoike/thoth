@@ -24,6 +24,7 @@ from thoth.conversations import (
     Ask,
     AskingJobs,
     Conversation,
+    ConversationNotices,
     Delete,
     Hearing,
     HistoryJobs,
@@ -32,6 +33,7 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
+    ScreenPresence,
     Stop,
     TakeBack,
     Unread,
@@ -120,6 +122,14 @@ def given(**fakes: object) -> Given:
     reports.subscribe(live.apply, work.ran, work.ended)
     asking.subscribe(live.opened)
     unread = Unread(UnreadFile(files, HOME))
+    screens = ScreenPresence()
+    notices = ConversationNotices(
+        live,
+        screens,
+        unread,
+        SimpleNamespace(send=lambda *_: None, withdraw=lambda _: None),
+    )
+    reports.subscribe(notices.changed)
     setting = AutoModeFile(files, HOME)
     return Given(
         files=files,
@@ -127,6 +137,8 @@ def given(**fakes: object) -> Given:
         runner=FakeRunner(),
         models=Models(default=None, fallback=None),
         live=live,
+        screens=screens,
+        notices=notices,
         unread=unread,
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),
@@ -283,12 +295,14 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
     app = main.Application(FakeConnection(), given(reports=reports))
 
     assert reports.subscribers[0] == app.live.apply
-    assert [job.__name__ for job in reports.subscribers[1:3]] == ["ran", "ended"]
-    assert reports.subscribers[3:] == [
+    assert [job.__name__ for job in reports.subscribers[1:4]] == [
+        "ran",
+        "ended",
+        "changed",
+    ]
+    assert reports.subscribers[4:] == [
         app.reactions.draw,
         app.reactions.open_web_page,
-        app.reactions.mark_unread,
-        app.reactions.notify_change,
         app.admin_cards.ended,
     ]
 

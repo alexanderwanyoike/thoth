@@ -21,6 +21,7 @@ from thoth.conversations import (
     Ask,
     AskingJobs,
     Conversation,
+    ConversationNotices,
     Delete,
     Hearing,
     HistoryJobs,
@@ -29,6 +30,7 @@ from thoth.conversations import (
     LoggedEngine,
     OpenPast,
     Queue,
+    ScreenPresence,
     Stop,
     TakeBack,
     Unread,
@@ -74,6 +76,7 @@ from thoth.ui.placement import Placement
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
+from thoth.ui.window_notices import WindowNotices
 
 from .conftest import now
 
@@ -138,12 +141,16 @@ def app() -> tuple[App, FakeEngine]:
     )
     harness.use_model(None, GPT)
     live = LiveConversations()
+    screens = ScreenPresence()
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
         live=live,
-        screen=ConversationScreen(live),
+        screen=ConversationScreen(
+            live,
+            lambda session, visible: screens.show("window", session, visible=visible),
+        ),
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -176,9 +183,17 @@ def app() -> tuple[App, FakeEngine]:
         (session, notification)
     )
     stand_in.withdraw_notification = stand_in.withdrawn.append
+    stand_in.notices = ConversationNotices(
+        live,
+        screens,
+        stand_in.unread,
+        WindowNotices(stand_in.send_notification, stand_in.withdraw_notification),
+    )
     # No session bus, so placement falls back on the window.
     stand_in.placement = Placement(
-        lambda: stand_in.drawer, CinnamonExtension(lambda: None)
+        lambda: stand_in.drawer,
+        CinnamonExtension(lambda: None),
+        stand_in.screen.visible,
     )
     stand_in.placement.open = True
     stand_in.reports = MainLoopReports()
@@ -204,6 +219,7 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.live.apply,
         answer_work.ran,
         answer_work.ended,
+        stand_in.notices.changed,
         *stand_in.reactions.subscribers(),
     )
     # Through the Programs and Harness in place when each job runs, as some

@@ -32,6 +32,7 @@ from thoth.conversations import (
     AskingChange,
     AskingJobs,
     Change,
+    ConversationNotices,
     Delete,
     Hearing,
     HistoryJobs,
@@ -39,6 +40,7 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
+    ScreenPresence,
     Stop,
     TakeBack,
     Unread,
@@ -78,6 +80,7 @@ from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
 from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.window_notices import WindowNotices
 from thoth.upgrade import MARKER as THOTH_MARKER
 
 RECONNECT_SECONDS = 3
@@ -187,6 +190,19 @@ def build(files: FileSystem, identity: Identity) -> Application:
     reports.subscribe(live.apply, answer_work.ran, answer_work.ended)
     asking_reports.subscribe(live.opened)
     unread = Unread(UnreadFile(files, home))
+    screens = ScreenPresence()
+    notices = ConversationNotices(
+        live,
+        screens,
+        unread,
+        WindowNotices(
+            lambda session, notification: application.send_notification(
+                session, notification
+            ),
+            lambda session: application.withdraw_notification(session),
+        ),
+    )
+    reports.subscribe(notices.changed)
     processes = ProcFs()
     given = Given(
         files=files,
@@ -194,6 +210,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         runner=runner,
         models=models,
         live=live,
+        screens=screens,
+        notices=notices,
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
@@ -239,7 +257,8 @@ def build(files: FileSystem, identity: Identity) -> Application:
         ),
         asking_reports=asking_reports,
     )
-    return Application(connection, given)
+    application = Application(connection, given)
+    return application
 
 
 def main() -> int:
