@@ -934,8 +934,24 @@ def test_a_card_conflict_is_visible_while_engine_is_connected():
         given(connection=FakeConnection(), client=fake_client(engine=engine))
     )
     recording(app, "refresh")
-    app.show_card_problem("answered on another screen")
+    app.show_card_problem(app.session, "answered on another screen")
     assert "answered on another screen" in app.footer_line()
     assert "0 tokens" in app.footer_line()
     app.clear_problem()
     assert app.footer_line() == "0 tokens  ·  allowance not reported"
+
+
+def test_a_delayed_card_conflict_is_scoped_to_the_card_conversation():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.conversation.session = "ses_b"
+    app.show_card_problem("ses_a", "answered on another screen")
+    assert "answered" not in app.footer_line()
+    app.conversation.session = "ses_a"
+    assert "answered on another screen" in app.footer_line()
+    app.clear_problem()

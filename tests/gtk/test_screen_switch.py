@@ -219,7 +219,7 @@ def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
         background=lambda work, done: waiting.append((work, done)),
         refresh=lambda: None,
         service_reached=True,
-        show_card_problem=messages.append,
+        show_card_problem=lambda session, message: messages.append((session, message)),
     )
 
     def refused(*_):
@@ -232,4 +232,4 @@ def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
     cards.clear()
     work, done = waiting.pop()
     done(work())
-    assert messages == ["answered on another screen"]
+    assert messages == [("ses_1", "answered on another screen")]
