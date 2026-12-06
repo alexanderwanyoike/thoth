@@ -178,3 +178,14 @@ def test_preparing_a_try_returns_the_launch_without_starting_it() -> None:
     assert plan == PreparedProgram(("./timer",), TIMER)
     assert launcher.launched == []
     assert reports.reported == [("timer", ProgramState(busy="Building…"))]
+
+
+def test_the_screen_reports_the_result_of_launching_a_prepared_program() -> None:
+    subject, reports = jobs()
+    subject.prepare_try("timer")
+    subject.launched("timer", "not found")
+    assert subject.state("timer") == ProgramState(problem="not found")
+    assert reports.reported[-1] == ("timer", ProgramState(problem="not found"))
+    subject.prepare_try("timer")
+    subject.launched("timer", None)
+    assert subject.state("timer") == ProgramState()
