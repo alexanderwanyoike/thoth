@@ -1,5 +1,4 @@
-"""The Harness quits onto upgraded code only when nothing is under way, so
-D-Bus starts the new code on the next Super+A."""
+"""The idle Screen replaces its interpreter when an upgrade is ready."""
 
 from __future__ import annotations
 
@@ -22,6 +21,7 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
     files = FakeFileSystem()
     app = SimpleNamespace(
         drawer_open=False,
+        local_work_pending=False,
         conversation=Conversation(),
         backgrounded={},
         client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: False)),

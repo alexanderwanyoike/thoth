@@ -26,10 +26,10 @@ from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk
 
-from thoth.background import off_main_loop
 from thoth.conversations import AskingChange, Conversation, Opened
 from thoth.desktop import SCREEN_BUS
 from thoth.engine import ModelRef
+from thoth.loop_work import LoopWork
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models
@@ -76,6 +76,7 @@ class Application(Adw.Application):
     def __init__(self, given: Given):
         super().__init__(application_id=APP_ID)
         self.drawer: Drawer | None = None
+        self._work = LoopWork(lambda error: self._failed(error))
         self.client = given.client
         self.model_choices = ModelChoices(
             self.client.accounts,
@@ -222,8 +223,12 @@ class Application(Adw.Application):
         spent = self.conversation.tokens_spent
         return f"{spent:,} tokens  ·  allowance not reported"
 
+    @property
+    def local_work_pending(self) -> bool:
+        return self._work.busy()
+
     def background[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
-        off_main_loop(work, done, self._failed)
+        self._work.run(work, done)
 
     def _failed(self, error: Exception) -> None:
         self.problem = str(error)

@@ -16,6 +16,9 @@ class RestartHost(Protocol):
     @property
     def drawer_open(self) -> bool: ...
 
+    @property
+    def local_work_pending(self) -> bool: ...
+
     def quit(self) -> None: ...
 
 
@@ -34,6 +37,8 @@ class UpgradeRestart:
 
     def _in_use(self) -> bool:
         host = self._host
-        return host.drawer_open or (
-            host.conversation.session is None and host.conversation.busy
+        return (
+            host.drawer_open
+            or host.local_work_pending
+            or (host.conversation.session is None and host.conversation.busy)
         )
