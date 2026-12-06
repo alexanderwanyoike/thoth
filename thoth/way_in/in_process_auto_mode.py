@@ -16,3 +16,6 @@ class InProcessAutoMode:
 
     def enabled(self) -> bool:
         return self._setting.auto_mode()
+
+    def keep(self, *, on: bool) -> None:
+        self._jobs.keep(on=on)
