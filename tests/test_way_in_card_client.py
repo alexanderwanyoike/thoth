@@ -90,3 +90,16 @@ def test_expiring_an_admin_card_through_the_client_reports_the_close() -> None:
     assert not cards.expire_admin("ses_1")
     assert cards.expire_admin("ses_1")
     assert reports == [AdminClosed("ses_1", True)]
+
+
+def test_restore_waiting_uses_the_client() -> None:
+    restored = []
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(),
+        SimpleNamespace(),
+        restored.append,
+        lambda _: None,
+    )
+    cards.restore_waiting("ses_1")
+    assert restored == ["ses_1"]
