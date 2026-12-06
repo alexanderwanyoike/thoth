@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from thoth.conversations.domain import Conversation
-from thoth.engine import Past, PastTurn
+from thoth.engine import Event, Failed, Finished, Past, PastTurn, Stopped
 from thoth.loop_call import LoopCall
 
 
@@ -19,6 +19,7 @@ class RecoverConversations:
         self._live = live
         self._keep = keep
         self._on_main = on_main
+        self._restored: dict[str, str] = {}
 
     def restore(self) -> None:
         for past in self._sessions():
@@ -28,3 +29,27 @@ class RecoverConversations:
         if self._on_main(lambda: self._live(session)) is None:
             turns = self._resume(session)
             self._on_main(lambda: self._keep(session, turns))
+            if turns:
+                self._restored[session] = turns[-1].message
+
+    def reconcile_ending(self, event: Event) -> None:
+        if not isinstance(event, Finished | Stopped | Failed):
+            return
+        session = event.session
+        message = self._restored.pop(session, None)
+        if message is None or not self._on_main(
+            lambda: self._matches(session, message)
+        ):
+            return
+        past = self._resume(session)
+        if past and past[-1].message == message:
+            self._on_main(lambda: self._replace_answer(session, message, past[-1]))
+
+    def _matches(self, session: str, message: str) -> bool:
+        talk = self._live(session)
+        return bool(talk and talk.turns and talk.turns[-1].message == message)
+
+    def _replace_answer(self, session: str, message: str, past: PastTurn) -> None:
+        talk = self._live(session)
+        if talk is not None and talk.turns and talk.turns[-1].message == message:
+            talk.turns[-1].answer = past.answer

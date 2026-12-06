@@ -191,7 +191,14 @@ def build_runtime(
 
     def listen() -> None:
         os.environ.update(agent_environment(os.environ))
-        connection.run(EngineServiceEvents(engine_client, hearing.heard, on_main_loop))
+        connection.run(
+            EngineServiceEvents(
+                engine_client,
+                hearing.heard,
+                on_main_loop,
+                recovery.reconcile_ending if recover else lambda _: None,
+            )
+        )
 
     engine_client = InProcessEngine(events.engine, events.engine.report, listen)
     live = LiveConversations()
