@@ -1,0 +1,28 @@
+from collections.abc import Callable
+
+from thoth.accounts import (
+    Accounts,
+    ModelInfo,
+    ModelSelection,
+    Provider,
+    SignIn,
+    SignInState,
+)
+from thoth.engine import ModelRef
+from thoth.settings import Models
+from thoth.way_in.media_client import MediaClient
+
+
+class InProcessAccounts:
+    def __init__(
+        self,
+        current: Callable[[], Accounts],
+        models: ModelSelection,
+        media: MediaClient,
+    ) -> None:
+        self._current = current
+        self._models = models
+        self.media = media
+
+    def providers(self) -> list[Provider]:
+        return self._current().providers()
