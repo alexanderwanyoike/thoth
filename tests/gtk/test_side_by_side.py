@@ -142,6 +142,10 @@ def app() -> tuple[App, FakeEngine]:
     harness.use_model(None, GPT)
     live = LiveConversations()
     screens = ScreenPresence()
+
+    def show_presence(session: str | None, visible: bool) -> None:
+        stand_in.notices.show("window", session, visible=visible)
+
     stand_in = App(
         harness=harness,
         log=log,
@@ -149,7 +153,7 @@ def app() -> tuple[App, FakeEngine]:
         live=live,
         screen=ConversationScreen(
             live,
-            lambda session, visible: stand_in.notices.show("window", session, visible=visible),
+            show_presence,
         ),
         drawer=FakeDrawer(),
         background=now,
