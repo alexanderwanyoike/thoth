@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from thoth.proposals import Proposal
 from thoth.way_in.in_process_skills import InProcessSkills
 
 
@@ -18,6 +19,12 @@ from thoth.way_in.in_process_skills import InProcessSkills
             ("review", Path("/home/tester")),
             ("review", Path("/home/tester")),
             "Yours",
+        ),
+        (
+            "keep",
+            (Proposal("review", "Review", "Read"),),
+            (Proposal("review", "Review", "Read"),),
+            None,
         ),
     ],
 )
