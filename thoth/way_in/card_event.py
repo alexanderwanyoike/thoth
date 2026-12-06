@@ -1,4 +1,4 @@
-from thoth.conversations import AdminClosed, AdminOpened, FormResolved
+from thoth.conversations import AdminClosed, AdminOpened, FormResolved, FormSubmitting
 from thoth.engine import FormAsked
 from thoth.permissions import Asking
 from thoth.way_in.admin_closed_form import (
@@ -18,10 +18,22 @@ from thoth.way_in.form_resolved_form import (
     decode_form_resolved,
     encode_form_resolved,
 )
+from thoth.way_in.form_submitting_form import (
+    FormSubmittingForm,
+    decode_form_submitting,
+    encode_form_submitting,
+)
 
-type CardChange = Asking | FormAsked | AdminOpened | AdminClosed | FormResolved
+type CardChange = (
+    Asking | FormAsked | AdminOpened | AdminClosed | FormResolved | FormSubmitting
+)
 type CardEventForm = (
-    ApprovalForm | CardForm | AdminOpenedForm | AdminClosedForm | FormResolvedForm
+    ApprovalForm
+    | CardForm
+    | AdminOpenedForm
+    | AdminClosedForm
+    | FormResolvedForm
+    | FormSubmittingForm
 )
 
 
@@ -34,6 +46,8 @@ def encode_card_event(event: CardChange) -> CardEventForm:
         return encode_admin_opened(event)
     if isinstance(event, AdminClosed):
         return encode_admin_closed(event)
+    if isinstance(event, FormSubmitting):
+        return encode_form_submitting(event)
     return encode_form_resolved(event)
 
 
@@ -46,4 +60,6 @@ def decode_card_event(form: CardEventForm) -> CardChange:
         return decode_admin_opened(form)
     if form["type"] == "admin_closed":
         return decode_admin_closed(form)
+    if form["type"] == "form_submitting":
+        return decode_form_submitting(form)
     return decode_form_resolved(form)

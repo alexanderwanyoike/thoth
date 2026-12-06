@@ -6,6 +6,7 @@ from thoth.conversations.domain import (
     Change,
     Conversation,
     FormResolved,
+    FormSubmitting,
     Opened,
 )
 
@@ -34,6 +35,13 @@ class LiveConversations:
                 conversation.password_expired()
             else:
                 conversation.password_answered()
+        elif isinstance(change, FormSubmitting):
+            if (
+                conversation.turns
+                and (form := conversation.turns[-1].form) is not None
+                and form.form == change.form
+            ):
+                conversation.form_answered()
         elif isinstance(change, FormResolved):
             if change.why is None:
                 if conversation.turns and conversation.turns[-1].form == change.form:

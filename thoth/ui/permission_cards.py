@@ -7,7 +7,7 @@ from typing import Protocol
 
 from gi.repository import Gtk
 
-from thoth.conversations import Conversation, Turn
+from thoth.conversations import Turn
 from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import Answer, Asking
 from thoth.ui.approval_card import ApprovalCard
@@ -24,10 +24,6 @@ class PermissionHost(Protocol):
     ) -> None: ...
 
     def load_history(self) -> None: ...
-
-    def conversation_of(self, session: str) -> Conversation | None: ...
-
-    def refresh(self) -> object: ...
 
 
 class PermissionCards:
@@ -73,10 +69,6 @@ class PermissionCards:
     def answer_form(self, form: FormAsked, answers: dict[str, FormAnswer]) -> None:
         """The card goes at once and the Engine is answered off the main loop;
         an answer it refuses brings the same card back, as it was left."""
-        conversation = self._host.conversation_of(form.session)
-        if conversation is not None:
-            conversation.form_answered()
-            self._host.refresh()
 
         def sent(why: str | None) -> None:
             if why is None:

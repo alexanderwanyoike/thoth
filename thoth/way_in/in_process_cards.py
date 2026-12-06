@@ -1,6 +1,6 @@
 from collections.abc import Callable, Mapping
 
-from thoth.conversations import AdminClosed, Change, FormResolved
+from thoth.conversations import AdminClosed, Change, FormResolved, FormSubmitting
 from thoth.engine import Failed, Finished, FormAnswer, FormAsked, Stopped
 from thoth.permissions import (
     AdminOutcome,
@@ -35,6 +35,7 @@ class InProcessCards:
     def answer_form(
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
     ) -> str | None:
+        self._report(FormSubmitting(form.session, form.form))
         why = self._form.answer(form, answers)
         self._report(FormResolved(form, why))
         return why

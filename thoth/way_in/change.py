@@ -6,6 +6,7 @@ from thoth.conversations import (
     AnswerRecorded,
     Change,
     FormResolved,
+    FormSubmitting,
 )
 from thoth.engine import (
     Answered,
@@ -44,7 +45,8 @@ class ChangeForm(TypedForm[Literal["change"]]):
 
 def _event(change: Change) -> EventForm:
     if isinstance(
-        change, Asking | FormAsked | AdminOpened | AdminClosed | FormResolved
+        change,
+        Asking | FormAsked | AdminOpened | AdminClosed | FormResolved | FormSubmitting,
     ):
         return encode_card_event(change)
     if isinstance(change, ToolCalled | ToolFinished | ToolRequested):
@@ -67,6 +69,7 @@ def _read_event(form: EventForm) -> Change:
         "admin_opened",
         "admin_closed",
         "form_resolved",
+        "form_submitting",
     ):
         return decode_card_event(form)
     if form["type"] in ("tool_called", "tool_finished", "tool_requested"):
