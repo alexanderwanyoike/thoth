@@ -16,3 +16,6 @@ class InProcessMedia:
 
     def limit(self) -> int | None:
         return self._settings.limit()
+
+    def set_limit(self, images: int | None) -> None:
+        self._settings.set_limit(images)
