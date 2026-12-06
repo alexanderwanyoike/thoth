@@ -33,3 +33,18 @@ def test_client_state() -> None:
     client = InProcessPrograms(jobs, changes, SimpleNamespace())
     assert client.state("timer") == expected
     assert calls == [("timer",)]
+
+
+def test_client_any_busy() -> None:
+    calls = []
+    expected = True
+
+    def call(*given):
+        calls.append(given)
+        return expected
+
+    jobs = SimpleNamespace(any_busy=call)
+    changes = SimpleNamespace()
+    client = InProcessPrograms(jobs, changes, SimpleNamespace())
+    assert client.any_busy() == expected
+    assert calls == [()]
