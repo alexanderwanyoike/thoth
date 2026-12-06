@@ -189,7 +189,6 @@ type = layers
 containers =
     thoth
 layers =
-    way_in
     conversations
     programs | permissions | tools | accounts
     media | log | engine
@@ -305,3 +304,19 @@ forbidden_modules =
     json
     thoth.way_in
 allow_indirect_imports = True
+
+
+[importlinter:contract:modules-do-not-use-the-way-in]
+name = The Way in uses the modules, never the reverse
+type = forbidden
+source_modules =
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
+forbidden_modules =
+    thoth.way_in
