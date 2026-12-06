@@ -2,7 +2,9 @@
 0018). What the command is and how it is labelled is decided in
 the permissions module."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from math import ceil
 
 from thoth.permissions import AdminRequest
 
@@ -24,3 +26,8 @@ def admin_view(request: AdminRequest, *, asker: str = "Osiris") -> AdminView:
 def password_given(text: str) -> str | None:
     """An empty entry is no answer."""
     return text or None
+
+
+def expiry_text(expires_at: float, clock: Callable[[], float]) -> str | None:
+    left = expires_at - clock()
+    return f"Expires in {ceil(left / 60)} min" if left > 0 else None
