@@ -131,7 +131,7 @@ class Application(Adw.Application):
         self.engine_events = EngineEvents(self)
         self.engine_events.use(given.not_connected)
         self.reactions = EngineReactions(self, lambda: self.program_history())
-        self.reports.subscribe(self.live.apply, *self.reactions.subscribers())
+        self.reports.subscribe(*self.reactions.subscribers())
         self.program_jobs = given.program_jobs
         self.media_settings = given.media_settings
         self.asking = AskingPresenter(
@@ -140,7 +140,7 @@ class Application(Adw.Application):
             lambda: self.conversation,
             self._failed,
         )
-        given.asking_reports.subscribe(self.live.opened, self._asking_changed)
+        given.asking_reports.subscribe(self._asking_changed)
         given.program_reports.subscribe(self._program_changed)
         self.engine_reached = False
         self.problem = "Starting the Engine..."

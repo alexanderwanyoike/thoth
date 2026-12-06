@@ -24,12 +24,14 @@ class ConversationScreen:
         if self._session is None:
             self._draft = conversation
         else:
-            self._live.keep(self._session, conversation)
+            if self._live.get(self._session) is not conversation:
+                self._live.keep(self._session, conversation)
             self._draft = Conversation()
 
     def opened(self, change: Opened) -> None:
         if change.conversation is self._draft:
-            self.show(change.conversation)
+            self._session = change.session
+            self._draft = Conversation()
 
     def off_screen(
         self, working: Callable[[Conversation], bool]

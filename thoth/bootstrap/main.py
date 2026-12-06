@@ -170,6 +170,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
     reports = MainLoopReports[Change]()
     program_reports = MainLoopReports[ProgramChange]()
     asking_reports = MainLoopReports[AskingChange]()
+    live = LiveConversations()
+    reports.subscribe(live.apply)
+    asking_reports.subscribe(live.opened)
     unread = Unread(UnreadFile(files, home))
     processes = ProcFs()
     given = Given(
@@ -177,7 +180,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
         home=home,
         runner=runner,
         models=models,
-        live=LiveConversations(),
+        live=live,
         unread=unread,
         auto_mode_setting=auto_mode,
         turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),

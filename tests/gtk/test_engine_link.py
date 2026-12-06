@@ -110,6 +110,9 @@ def given(**fakes: object) -> Given:
     )
     reports = fakes.get("reports") or MainLoopReports()
     asking = fakes.get("asking_reports") or MainLoopReports()
+    live = LiveConversations()
+    reports.subscribe(live.apply)
+    asking.subscribe(live.opened)
     unread = Unread(UnreadFile(files, HOME))
     setting = AutoModeFile(files, HOME)
     return Given(
@@ -117,7 +120,7 @@ def given(**fakes: object) -> Given:
         home=HOME,
         runner=FakeRunner(),
         models=Models(default=None, fallback=None),
-        live=LiveConversations(),
+        live=live,
         unread=unread,
         auto_mode_setting=setting,
         admin_requests=AdminRequests(FakeProcesses({}), harness, log, uid=1000),

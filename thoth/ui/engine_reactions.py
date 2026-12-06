@@ -150,8 +150,7 @@ class EngineReactions:
         self._host.send_notification(session, notification)
 
     def _ended(self, session: str, conversation: Conversation) -> None:
-        """An answer is over. One that ended off screen is let go, for the
-        history to show; the changes and the Canvas are the screen's."""
+        """Record the ended answer, whether or not its Conversation is shown."""
         self._host.admin_cards.answer(session, None)
         log, harness, home = self._host.log, self._host.harness, self._host.home
         history = self._history()
