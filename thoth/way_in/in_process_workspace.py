@@ -50,3 +50,6 @@ class InProcessWorkspace:
         catalog = parts.catalog()
         known = {program.name: program for program in catalog.programs()}
         return [(known[name], catalog.files(name)) for name in names if name in known]
+
+    def programs(self) -> list[Program]:
+        return self._parts.catalog().programs()
