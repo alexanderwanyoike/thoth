@@ -1386,3 +1386,23 @@ def test_restore_running_does_not_return_sessions_that_the_engine_no_longer_runs
     engine.active_sessions = frozenset
     assert subject.restore_running() == frozenset()
 
+
+
+def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    assert isinstance(subject.handle(request), Asking)
+    original = engine.reply
+
+    def failed(*_):
+        raise HttpError(500, "busy")
+
+    engine.reply = failed
+    subject.answer("ses_1", "request", Answer.ONCE)
+    assert engine.replies == []
+    assert subject.handle(request) is None
+    engine.reply = original
+    assert isinstance(subject.restore_waiting(request), Asking)
+    assert isinstance(subject.answer("ses_1", "request", Answer.ONCE), Allowed)
+    assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
