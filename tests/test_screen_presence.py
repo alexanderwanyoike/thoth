@@ -133,3 +133,17 @@ def test_a_history_read_dispatches_state_and_withdrawal_together() -> None:
     pending.pop()()
     assert unread.sessions() == frozenset()
     assert withdrawn == ["ses_1"]
+
+
+def test_history_read_withdraws_a_notice_from_before_restart() -> None:
+    withdrawn: list[str] = []
+    job = ConversationNotices(
+        LiveConversations(),
+        ScreenPresence(),
+        Unread(Kept()),
+        SimpleNamespace(withdraw=withdrawn.append),
+    )
+
+    job.read("ses_1")
+    job.read("ses_1")
+    assert withdrawn == ["ses_1"]
