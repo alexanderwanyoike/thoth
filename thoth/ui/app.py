@@ -90,7 +90,7 @@ class Application(Adw.Application):
         # Each job reads the application, or calls back into it, only when it
         # needs to, as the Engine's process and the drawer come later and tests
         # replace them.
-        self.admin_cards = AdminCards(self, self.client.cards, service_owned=True)
+        self.admin_cards = AdminCards(self, self.client.cards)
         self.permission_cards = PermissionCards(self.client.cards, self)
         self.program_cards = ProgramCards(
             self.client.programs,
@@ -145,13 +145,6 @@ class Application(Adw.Application):
 
     def do_activate(self) -> None:
         self.toggle()
-
-    def bring_up(self, session: str) -> None:
-        """A session's Conversation on screen, with the window open."""
-        if session != self.session:
-            self.open_past(session)
-        if not self.drawer_open:
-            self.toggle()
 
     def toggle(self) -> None:
         if self.drawer is None:

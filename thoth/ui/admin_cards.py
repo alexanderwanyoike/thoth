@@ -15,8 +15,6 @@ from thoth.way_in import CardsClient
 
 
 class AdminHost(Protocol):
-    def bring_up(self, session: str) -> None: ...
-
     def refresh(self) -> object: ...
 
     @property
@@ -34,28 +32,17 @@ class AdminCards:
         client: CardsClient,
         *,
         clock: Callable[[], float] = time.monotonic,
-        service_owned: bool = False,
     ) -> None:
         self._client = client
         self._host = host
         self._clock = clock
-        self._service_owned = service_owned
         self.shown: dict[str, AdminShown] = {}
 
     def changed(self, change: Change) -> None:
         if isinstance(change, AdminOpened):
-            self._show(change)
+            self._host.refresh()
         elif isinstance(change, AdminClosed):
             self._close(change.session)
-
-    def _show(self, opened: AdminOpened) -> None:
-        if self._service_owned:
-            self._host.refresh()
-            return
-        card = self._make(opened.session, opened.request)
-        self._host.bring_up(opened.session)
-        self._host.refresh()
-        card.entry.grab_focus()
 
     def _make(self, session: str, request: AdminRequest) -> AdminCard:
         card = AdminCard(
@@ -69,10 +56,7 @@ class AdminCards:
         def tick() -> bool:
             expiry = expiry_text(deadline, self._clock)
             if expiry is None:
-                if self._service_owned:
-                    card.set_sensitive(False)
-                else:
-                    self._expire(session)
+                card.set_sensitive(False)
                 return False
             card.set_expiry(expiry)
             return True
@@ -82,32 +66,23 @@ class AdminCards:
         return card
 
     def card(self, request: AdminRequest, *, session: str | None = None) -> Gtk.Widget:
-        if self._service_owned and session is not None:
-            shown = self.shown.get(session)
-            if shown is not None and shown.request != request:
-                self._remove(session)
-                shown = None
-            card = shown.card if shown is not None else self._make(session, request)
-            card.set_sensitive(
-                self._host.service_reached
-                and admin_view(request, clock=self._clock).expiry is not None
-            )
-            return card
-        for shown in self.shown.values():
-            if shown.request == request:
-                return shown.card
-        return Gtk.Box()
+        if session is None:
+            return Gtk.Box()
+        shown = self.shown.get(session)
+        if shown is not None and shown.request != request:
+            self._remove(session)
+            shown = None
+        card = shown.card if shown is not None else self._make(session, request)
+        card.set_sensitive(
+            self._host.service_reached
+            and admin_view(request, clock=self._clock).expiry is not None
+        )
+        return card
 
     def answer(self, session: str, password: str | None) -> None:
-        if self._service_owned:
-            self._host.background(
-                lambda: self._client.answer_admin(session, password), lambda _: None
-            )
-        else:
-            self._client.answer_admin(session, password)
-
-    def _expire(self, session: str) -> bool:
-        return self._client.expire_admin(session)
+        self._host.background(
+            lambda: self._client.answer_admin(session, password), lambda _: None
+        )
 
     def _remove(self, session: str) -> None:
         shown = self.shown.pop(session, None)

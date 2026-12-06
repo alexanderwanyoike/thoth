@@ -62,7 +62,7 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
         expire_admin=lambda _session: False,
     )
     host = SimpleNamespace(background=now, refresh=lambda: None, service_reached=True)
-    cards = AdminCards(host, client, clock=lambda: clock[0], service_owned=True)
+    cards = AdminCards(host, client, clock=lambda: clock[0])
     request = replace(request_of(SUDO_LINE), expires_at=390.0)
     try:
         card = cards.card(request, session="ses_1")

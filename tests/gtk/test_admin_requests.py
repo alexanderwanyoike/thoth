@@ -12,6 +12,7 @@ import pytest
 from gi.repository import GLib, Gtk
 from osiris.platform.processes import FakeProcesses, Process
 
+from thoth.bootstrap.admin_lifecycle import AdminLifecycle
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.conversations import Conversation, LiveConversations
 from thoth.engine import Finished
@@ -28,7 +29,7 @@ from thoth.ui.admin_cards import AdminCards
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
 
-from .conftest import find, texts
+from .conftest import find, now, texts
 
 ME = 1000
 SUDO_LINE = ("/usr/bin/sudo", "-k", "-A", "pacman", "-S", "cowsay")
@@ -129,11 +130,16 @@ def app(
     )
     state.cards = AdminCards(
         SimpleNamespace(
-            bring_up=state.brought_up.append,
             refresh=lambda: state.redrawn.append(True),
+            service_reached=True,
+            background=now,
         ),
         state.card_calls,
         clock=clock,
+    )
+    state.lifecycle = AdminLifecycle(
+        SimpleNamespace(cards=state.card_calls, subscribe_changes=reports.subscribe),
+        state.brought_up.append,
     )
     reports.subscribe(state.cards.changed)
     return state
@@ -152,7 +158,7 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    card = state.cards.card(state.conversation.turns[-1].admin)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
     find(card, Gtk.Button, "Deny").emit("clicked")
@@ -168,7 +174,7 @@ def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> No
 def test_deny_refuses_the_helper() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    card = state.cards.card(state.conversation.turns[-1].admin)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
     find(card, Gtk.Button, "Deny").emit("clicked")
     assert (call.allowed, call.denied) == ([], 1)
     assert state.admin_log.answers == [("ses_1", tuple(COMMAND), False)]
@@ -223,7 +229,7 @@ def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> N
         helper.pid, helper.parent, helper.name, helper.uid, helper.euid,
         helper.cmdline, helper.exe, tracer=100,
     )  # fmt: skip
-    card = state.cards.card(state.conversation.turns[-1].admin)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
     find(card, Gtk.PasswordEntry).set_text("hunter2")
     find(card, Gtk.Button, "Allow").emit("clicked")
     assert (call.allowed, call.denied) == ([], 1)
@@ -303,15 +309,18 @@ def test_a_card_left_unanswered_lapses_by_itself(
     now = [100.0]
     state, call = app(clock=lambda: now[0]), Call()
     state.admin_object.asked(300, COMMAND, call)
-    card = state.cards.card(state.conversation.turns[-1].admin)
-    (lapsed,) = timers
-    assert callable(lapsed)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+    service_tick, display_tick = timers
+    assert callable(service_tick)
+    assert callable(display_tick)
     assert "Expires in 5 min" in texts(card)
     now[0] += 60
-    assert lapsed() is True
+    assert display_tick() is True
     assert "Expires in 4 min" in texts(card)
     now[0] = 390.0
-    assert lapsed() is False
+    assert display_tick() is False
+    assert not card.get_sensitive()
+    assert not service_tick()
     assert (call.allowed, call.denied, call.refused) == ([], 0, [EXPIRED])
     assert state.conversation.turns[-1].admin is None
     assert state.conversation.turns[-1].note == EXPIRED_REASON
