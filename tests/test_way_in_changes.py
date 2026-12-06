@@ -76,3 +76,13 @@ def test_the_change_has_an_explicit_wire_shape() -> None:
         "sequence": 13,
         "event": {"type": "text", "session": "ses_1", "delta": "hi"},
     }
+
+
+def test_an_unknown_change_tag_is_not_read_as_a_failure() -> None:
+    form = {
+        "type": "change",
+        "sequence": 4,
+        "event": {"type": "not_a_change", "session": "ses_1", "message": "unknown"},
+    }
+    with pytest.raises(ValueError, match="Unknown Conversation change"):
+        decode_change(json.loads(json.dumps(form)))
