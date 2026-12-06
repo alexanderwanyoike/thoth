@@ -16,3 +16,6 @@ class InProcessConnectors:
 
     def save(self, connector: Connector) -> bool:
         return self._jobs.save(connector)
+
+    def remove(self, name: str) -> bool:
+        return self._jobs.remove(name)
