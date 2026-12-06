@@ -24,7 +24,9 @@ def test_a_reopened_conversation_offers_its_program_card_again() -> None:
         undo={"action": "trash_program", "name": "pomodoro"},
         program="pomodoro",
     )
-    app = SimpleNamespace(log=log)
+    app = SimpleNamespace(
+        log=log, harness=SimpleNamespace(known_folder=lambda _session: None)
+    )
     talk = ConversationHistory(app, None).restored(
         "ses_1", [PastTurn("build me a timer", "Made it.", GPT)]
     )
