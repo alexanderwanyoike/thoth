@@ -86,6 +86,9 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
     dispatch = SocketDispatch(
         state.service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: state.service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,

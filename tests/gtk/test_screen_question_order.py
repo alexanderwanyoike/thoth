@@ -30,6 +30,9 @@ def test_queue_acknowledgements_belong_to_the_originating_screen(tmp_path):
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,

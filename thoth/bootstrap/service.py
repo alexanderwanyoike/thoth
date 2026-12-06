@@ -34,9 +34,9 @@ def service_in_use(client: Client) -> bool:
 
 @dataclass(frozen=True)
 class ServiceOptions:
+    presence: Presence
     poll: int = UPGRADE_POLL
     background_busy: Callable[[], bool] = lambda: False
-    presence: Presence | None = None
 
 
 def run_service(
@@ -45,7 +45,7 @@ def run_service(
     uid: int,
     upgrades: Iterable[Upgraded],
     *,
-    options: ServiceOptions = ServiceOptions(),
+    options: ServiceOptions,
 ) -> int:
     loop = GLib.MainLoop()
     dispatch = SocketDispatch(

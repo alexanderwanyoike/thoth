@@ -138,6 +138,9 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,

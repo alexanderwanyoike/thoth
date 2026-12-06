@@ -40,16 +40,9 @@ OWNER_CALLS = frozenset(
 
 
 class SocketDispatch:
-    def __init__(
-        self, client: Client, emit: ScopedEmit, *, presence: Presence | None = None
-    ) -> None:
+    def __init__(self, client: Client, emit: ScopedEmit, *, presence: Presence) -> None:
         self._subscriptions = ScreenSubscriptions(
-            presence
-            or (
-                lambda _screen, session, visible: client.screen.show(
-                    session, visible=visible
-                )
-            ),
+            presence,
             lambda screen, session: reports.show(screen, session),
             lambda session: reports.history_changed(session),
         )

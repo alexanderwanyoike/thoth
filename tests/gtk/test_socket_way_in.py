@@ -39,6 +39,9 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,
@@ -124,6 +127,9 @@ def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path)
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,

@@ -176,6 +176,9 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,
@@ -261,6 +264,9 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,
@@ -300,6 +306,9 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
     dispatch = SocketDispatch(
         service,
         lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
     )
     server = SocketServer(
         path,

@@ -10,7 +10,7 @@ from threading import Timer
 from gi.repository import GLib
 
 from tests.gtk.test_socket_areas import fake_service
-from thoth.bootstrap.service import run_service
+from thoth.bootstrap.service import ServiceOptions, run_service
 from thoth.permissions import AdminRequest
 
 
@@ -36,7 +36,16 @@ def main():
     fallback.daemon = True
     fallback.start()
     try:
-        assert run_service(service, root / "box.sock", os.getuid(), ()) == 0
+        assert (
+            run_service(
+                service,
+                root / "box.sock",
+                os.getuid(),
+                (),
+                options=ServiceOptions(presence=lambda *_: False),
+            )
+            == 0
+        )
     finally:
         fallback.cancel()
     print("The fake service exited.")

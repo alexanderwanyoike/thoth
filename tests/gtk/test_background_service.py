@@ -129,7 +129,13 @@ def test_service_quits_the_glib_loop_to_restart_when_the_marker_changes(tmp_path
     path = tmp_path / "box.sock"
     upgrades = [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
     assert (
-        run_service(client, path, os.getuid(), upgrades, options=ServiceOptions(poll=1))
+        run_service(
+            client,
+            path,
+            os.getuid(),
+            upgrades,
+            options=ServiceOptions(presence=lambda *_: False, poll=1),
+        )
         == os.EX_TEMPFAIL
     )
     assert started.is_set()
@@ -223,7 +229,9 @@ def test_upgrade_waits_for_answer_finalization(tmp_path):
             tmp_path / "box.sock",
             os.getuid(),
             [SimpleNamespace(restart_due=due)],
-            options=ServiceOptions(poll=1, background_busy=work.busy),
+            options=ServiceOptions(
+                presence=lambda *_: False, poll=1, background_busy=work.busy
+            ),
         )
     finally:
         fallback.cancel()
