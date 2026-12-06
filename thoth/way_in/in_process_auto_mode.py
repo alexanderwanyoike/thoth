@@ -23,3 +23,6 @@ class InProcessAutoMode:
     def free(self) -> None:
         for decision in self._jobs.free():
             self._report(decision)
+
+    def restart(self) -> None:
+        self._jobs.restart()
