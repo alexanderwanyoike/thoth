@@ -85,6 +85,9 @@ class SocketPeer:
             return
         self._pending_calls += 1
         self._started()
+        if step.method in self.session.in_order:
+            self._completed(self.session.execute(step))
+            return
         off_main_loop(
             lambda: self.session.execute(step),
             self._completed,
