@@ -141,6 +141,11 @@ def test_the_window_imports_only_module_data() -> None:
         "from thoth.way_in import LocalAdmin",
         "import thoth",
         "from thoth.bootstrap import main",
+        "from thoth.engine_config import read",
+        "from thoth.where import branch",
+        "from thoth.settings import load_models",
+        "from thoth.upgrade import mark_setup",
+        "import thoth.engine_config",
     ),
 )
 def test_the_contract_rejects_non_data_imports(
