@@ -891,6 +891,16 @@ def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
     assert subject.running_sudo() == "ses_1"
 
 
+def test_in_auto_mode_a_sudo_allowed_beside_another_command_finds_its_session() -> None:
+    subject, _, _ = in_auto_mode()
+    subject.ask(None, "install cowsay")
+    subject.handle(
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S x",), "c1")
+    )
+    subject.handle(ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /",), "c2"))
+    assert subject.running_sudo() == "ses_1"
+
+
 def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     """Two Conversations can run at once: a sudo the other one starts, from a
     script with no sudo in its command, must not show its card here."""
