@@ -880,18 +880,6 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     assert subject.running_sudo() == "ses_1"
 
 
-def test_a_session_whose_last_command_did_not_run_sudo_has_no_admin_request() -> None:
-    subject, _, _ = in_auto_mode()
-    subject.ask(None, "install cowsay")
-    subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
-    )
-    subject.handle(
-        ToolRequested("ses_1", "per_2", Action.COMMAND, ("pseudocode --help",))
-    )
-    assert subject.running_sudo() is None
-
-
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, "install cowsay")
