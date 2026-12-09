@@ -49,6 +49,7 @@ class InProcessCards:
         # itself; until then the card can be answered again.
         except Exception as error:
             self._report(FormResolved(form, None))
+            self._report(form)
             return str(error) or type(error).__name__
         self._report(FormResolved(form, why))
         return why
