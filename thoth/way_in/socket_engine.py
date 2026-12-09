@@ -77,6 +77,7 @@ class SocketEngine(SocketArea):
         state = cast(EngineState, self._call("engine.state", timeout=2))
         if self._reconnect:
             self._on_ready()
+            self._last_error = ""
         self._report(state)
 
     def received(self, state: EngineState) -> None:
