@@ -64,6 +64,9 @@ class AdminCards:
             card.set_expiry(expiry)
             return True
 
+        # Drawn on screen, however late, the card takes the keys: in the
+        # composer, a typed password would be sent to the model.
+        card.connect("map", lambda _card: card.entry.grab_focus())
         lapse = GLib.timeout_add_seconds(1, tick)
         self.shown[session] = AdminShown(request, card, lapse)
         return card
