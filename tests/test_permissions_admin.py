@@ -134,7 +134,12 @@ def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
     assert shown is not None
     assert shown.request.expires_at is not None
     assert shown == Show(
-        replace(request_of(SUDO_LINE), expires_at=shown.request.expires_at), "ses_1"
+        replace(
+            request_of(SUDO_LINE),
+            expires_at=shown.request.expires_at,
+            request_id=shown.request.request_id,
+        ),
+        "ses_1",
     )
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
 

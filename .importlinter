@@ -83,6 +83,17 @@ allowed_importers =
     # The helper's admin password call reaches the Harness over D-Bus, whose
     # binding is Gio; it draws nothing.
     thoth.permissions.adapters.dbus_admin
+    thoth.bootstrap.admin_object
+    # The headless service owns the local D-Bus name and GLib expiry sources.
+    thoth.bootstrap.desktop_bus
+    thoth.conversations.adapters.desktop_notices
+    thoth.bootstrap.admin_lifecycle
+    thoth.background
+    thoth.glib_loop
+    thoth.bootstrap.service
+    # GLib file descriptor sources for the local sockets. No GTK.
+    thoth.way_in.socket_server
+    thoth.way_in.socket_peer
     # Osiris's own GTK helpers, which the window and the composition root use.
     osiris.apps
 
@@ -103,6 +114,7 @@ source_modules =
     thoth.ui.placement
     thoth.ui.program_card_view
     thoth.ui.proposal_presenter
+    thoth.ui.question_sequence
     thoth.ui.skills_presenter
 forbidden_modules =
     gi
@@ -284,3 +296,39 @@ forbidden_modules =
     thoth.*.adapters
     thoth.*.adapters.**
 as_packages = False
+
+
+[importlinter:contract:way-in-is-used-through-its-api]
+name = Only the Way in itself and bootstrap reach into the Way in
+type = protected
+protected_modules =
+    thoth.way_in.*
+allowed_importers =
+    thoth.way_in
+    thoth.bootstrap
+
+[importlinter:contract:domain-does-not-read-json]
+name = Domain packages know no JSON forms
+type = forbidden
+source_modules =
+    thoth.*.domain
+forbidden_modules =
+    json
+    thoth.way_in
+allow_indirect_imports = True
+
+
+[importlinter:contract:modules-do-not-use-the-way-in]
+name = The Way in uses the modules, never the reverse
+type = forbidden
+source_modules =
+    thoth.conversations
+    thoth.programs
+    thoth.permissions
+    thoth.tools
+    thoth.accounts
+    thoth.media
+    thoth.log
+    thoth.engine
+forbidden_modules =
+    thoth.way_in

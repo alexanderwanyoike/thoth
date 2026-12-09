@@ -42,6 +42,11 @@ def _made_by(change: Mapping[str, Any], asking: str) -> str:
     return session if isinstance(session, str) else asking
 
 
+def _recorded_question(entry: Mapping[str, Any], count: int) -> int:
+    index = entry.get("question")
+    return index if isinstance(index, int) and 0 <= index < count else -1
+
+
 def _in_time_order(
     sources: Sequence[list[dict[str, Any]]],
 ) -> list[tuple[dict[str, Any], int]]:
@@ -192,7 +197,7 @@ class HarnessLog:
                 and questions
                 and _made_by(entry, asking) == session
             ):
-                questions[-1].append(made(entry))
+                questions[_recorded_question(entry, len(questions))].append(made(entry))
         return questions
 
     def decided(self) -> dict[str, bool]:
