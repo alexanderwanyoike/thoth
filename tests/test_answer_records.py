@@ -224,3 +224,60 @@ def test_an_answer_whose_records_fail_says_so_and_still_reports() -> None:
     assert conversation.turns[-1].note == (
         "Osiris could not record what this answer changed: the log could not be written"
     )
+
+
+def _ended_with(records, note=""):
+    from thoth.conversations import AnswerWork, LiveConversations
+    from thoth.engine import Finished
+
+    live = LiveConversations()
+    conversation = Conversation()
+    conversation.asked("make timer").note = note
+    live.keep("ses_1", conversation)
+    reports = []
+
+    def run(job, done):
+        done(job())
+
+    work = AnswerWork(live, records, run, SimpleNamespace(report=reports.append))
+    work.ended(Finished("ses_1"))
+    return conversation.turns[-1], reports
+
+
+def test_an_answer_whose_commits_fail_keeps_what_the_log_already_had() -> None:
+    """The Program changes, proposals and the move into its Project were
+    known before crediting the shell commits failed."""
+    from thoth.conversations.domain.question_record import QuestionRecord
+
+    known = ["a change the tools logged"]
+    applied, moved = [], []
+    record = QuestionRecord(0, 0.0, known, ["a proposal"])
+
+    def fails(*_args):
+        raise OSError("git could not be read")
+
+    records = SimpleNamespace(
+        capture=lambda _session: record,
+        credit=fails,
+        apply=lambda found, changes, turn: (
+            applied.append((found, changes)) or Path("/home/tester/Code/timer")
+        ),
+        move=lambda session, folder: moved.append(folder),
+    )
+    turn, _reports = _ended_with(records)
+    assert applied == [(record, known)]
+    assert moved == [Path("/home/tester/Code/timer")]
+    assert "git could not be read" in turn.note
+
+
+def test_an_answer_whose_log_cannot_be_read_says_so_and_keeps_its_note() -> None:
+    from thoth.conversations import AnswerRecorded
+
+    def unreadable(_session):
+        raise KeyError("summary")
+
+    records = SimpleNamespace(capture=unreadable)
+    turn, reports = _ended_with(records, note="The password card expired.")
+    assert reports == [AnswerRecorded("ses_1")]
+    assert turn.note.startswith("The password card expired.")
+    assert "Osiris could not record what this answer changed" in turn.note
