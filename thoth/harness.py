@@ -409,6 +409,8 @@ class Harness:
             self._failed_replies.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
+        for call in [key for key in self._sudo_calls if key[0] == event.session]:
+            del self._sudo_calls[call]
         cut_in = event.session in self._cutting_in
         self._cutting_in.discard(event.session)
         if not (cut_in and isinstance(event, Stopped)):
