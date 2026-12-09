@@ -73,6 +73,10 @@ class InProcessCards:
         return True
 
     def expire_admin(self, session: str) -> bool:
+        if not self._admin.sudo_waits(session) and self._complete_admin(
+            session, None, None
+        ):
+            return True
         expired = self._admin.expire(session)
         if expired:
             self._report(AdminClosed(session, True))

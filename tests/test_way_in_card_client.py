@@ -92,7 +92,9 @@ def test_expiring_an_admin_card_through_the_client_reports_the_close() -> None:
     cards = InProcessCards(
         SimpleNamespace(),
         SimpleNamespace(),
-        SimpleNamespace(expire=lambda _: next(outcomes)),
+        SimpleNamespace(
+            expire=lambda _: next(outcomes), sudo_waits=lambda _session: True
+        ),
         lambda _: None,
         reports.append,
     )
