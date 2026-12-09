@@ -12,6 +12,7 @@ from thoth.engine import (
     FormField,
 )
 from thoth.ui.form_presenter import reply
+from thoth.ui.problem_label import ProblemLabel
 
 
 class FormCard(Gtk.Box):
@@ -31,6 +32,8 @@ class FormCard(Gtk.Box):
         send.add_css_class("suggested-action")
         send.connect("clicked", lambda _b: self._send())
         self.append(send)
+        self.problem = ProblemLabel()
+        self.append(self.problem)
 
     def _question(self, field: FormField) -> None:
         heading = Gtk.Label(label=field.title, xalign=0, wrap=True)

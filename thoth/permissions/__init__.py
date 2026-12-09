@@ -41,6 +41,7 @@ from thoth.permissions.domain import (
     Refused,
     Show,
     agent_environment,
+    minutes_left,
     request_of,
 )
 from thoth.permissions.ports import (
@@ -102,5 +103,6 @@ __all__ = [
     "TurnAutoMode",
     "agent_environment",
     "helper_answer",
+    "minutes_left",
     "request_of",
 ]

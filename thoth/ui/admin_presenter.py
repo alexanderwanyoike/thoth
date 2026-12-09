@@ -5,9 +5,8 @@ the permissions module."""
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from math import ceil
 
-from thoth.permissions import AdminRequest
+from thoth.permissions import AdminRequest, minutes_left
 
 
 @dataclass(frozen=True)
@@ -41,5 +40,5 @@ def password_given(text: str) -> str | None:
 
 
 def expiry_text(expires_at: float, clock: Callable[[], float]) -> str | None:
-    left = expires_at - clock()
-    return f"Expires in {ceil(left / 60)} min" if left > 0 else None
+    left = minutes_left(expires_at, clock())
+    return f"Expires in {left} min" if left > 0 else None

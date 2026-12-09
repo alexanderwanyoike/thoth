@@ -9,8 +9,8 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
+from thoth.background import Background
 from thoth.skill_rules import SkillInfo
-from thoth.ui.background import Background
 from thoth.ui.config_not_kept import NOT_KEPT
 from thoth.ui.skill_picker import SkillPicker
 from thoth.ui.skills_presenter import CHOICES, SkillRow, skill_rows
