@@ -168,7 +168,9 @@ to look again.
   name, `dev.osiris.Harness.Service`. The window keeps `dev.osiris.Harness`,
   whose activation entry starts it on demand; the service passes a notice
   click on to it. The service expires
-  admin cards. Approval and form replies are claimed on the owner loop, and
+  admin cards. An answer's end closes its admin card only when the sudo
+  behind it has gone: the Engine can move a slow command to the
+  background and end the answer while the sudo still waits. Approval and form replies are claimed on the owner loop, and
   an admin reply names its individual request. A competing Screen gets
   "answered on another screen"; successful replies close the card on all
   subscribed Screens. After recovering live history, the service asks the
