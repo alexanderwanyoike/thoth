@@ -272,7 +272,26 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
     def active_sessions(self) -> frozenset[str]:
-        return frozenset(self._get("/api/session/active")["data"])
+        return frozenset(
+            session
+            for session in self._get("/api/session/active")["data"]
+            if self._owned_active(session)
+        )
+
+    def _owned_active(self, session: str) -> bool:
+        try:
+            record = self._get(f"/api/session/{session}")["data"]
+        except HttpError as error:
+            if error.status == 404:
+                return False
+            raise
+        return not record.get("parentID") and (
+            (record.get("metadata") or {}).get("osiris") == MINE["osiris"]
+            or (
+                record.get("title") == UNMARKED_TITLE
+                and self._adopt(session) is not None
+            )
+        )
 
     def conversations(self) -> list[Past]:
         sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]

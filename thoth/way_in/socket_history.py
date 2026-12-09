@@ -1,8 +1,10 @@
+from threading import Lock
 from typing import cast
 
 from thoth.conversations import Conversation, HistoryRead
 from thoth.programs import WentBack
 from thoth.status import Status
+from thoth.way_in.conversation import ConversationForm, decode_conversation
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
@@ -12,31 +14,44 @@ class SocketHistory(SocketArea):
     def __init__(self, rpc: RpcClient, view: ConversationsView) -> None:
         super().__init__(rpc)
         self._view = view
+        self._presence = Lock()
+        self._shown: tuple[str | None, bool] = (None, False)
 
     def load_history(self) -> HistoryRead:
         return cast(HistoryRead, self._call("history.load_history"))
 
     def history_statuses(self) -> dict[str, Status]:
-        return cast(dict[str, Status], self._call("history.statuses"))
+        return self._read_or("history.statuses", {})
 
     def conversation(self, session: str) -> Conversation | None:
         return self._view.get(session) or self._read(session)
 
+    def refresh(self, session: str) -> Conversation | None:
+        """Read the whole Conversation again, past the copy kept."""
+        return self._read(session)
+
     def _read(self, session: str) -> Conversation | None:
-        talk = cast(Conversation | None, self._call("history.conversation", session))
-        return self._view.keep(talk) if talk is not None else None
+        try:
+            raw = self._raw("history.conversation", session, timeout=2)
+        except OSError:
+            return None
+        return self._snapshot(raw) if raw is not None else None
 
     def open_past(self, session: str) -> Conversation:
-        return self._view.keep(
-            cast(Conversation, self._call("history.open_past", session))
-        )
+        talk = self._snapshot(self._raw("history.open_past", session))
+        if talk is None:
+            raise ValueError("Conversation was deleted")
+        return talk
+
+    def _snapshot(self, raw: object) -> Conversation | None:
+        talk, sequence = decode_conversation(cast(ConversationForm, raw))
+        return self._view.snapshot(talk, sequence)[0]
 
     def archive(self, session: str) -> None:
         self._call("history.archive", session)
 
     def delete(self, session: str) -> None:
         self._call("history.delete", session)
-        self._view.forget(session)
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         result = cast(
@@ -54,11 +69,37 @@ class SocketHistory(SocketArea):
         self._call("conversation.stop", session)
 
     def show(self, session: str | None, *, visible: bool) -> bool:
-        return cast(bool, self._call("screen.show", session, visible))
+        with self._presence:
+            self._shown = (session, visible)
+            return self._send_presence()
+
+    def _send_presence(self) -> bool:
+        try:
+            return self._presence_call()
+        except OSError:
+            return False
+
+    def _presence_call(self) -> bool:
+        return cast(bool, self._call("screen.show", *self._shown, timeout=2))
+
+    def resync(self) -> None:
+        self._live_read()
+        with self._presence:
+            self._presence_call()
 
     def live(self) -> dict[str, Conversation]:
-        talks = cast(dict[str, Conversation], self._call("screen.live"))
-        return {session: self._view.keep(talk) for session, talk in talks.items()}
+        try:
+            return self._live_read()
+        except OSError:
+            return self._view.all()
+
+    def _live_read(self) -> dict[str, Conversation]:
+        raw = cast(dict[str, dict[str, object]], self._raw("screen.live", timeout=2))
+        return {
+            session: talk
+            for session, encoded in raw["items"].items()
+            if (talk := self._snapshot(encoded)) is not None
+        }
 
     def unread(self) -> frozenset[str]:
-        return cast(frozenset[str], self._call("screen.unread"))
+        return self._read_or("screen.unread", frozenset())

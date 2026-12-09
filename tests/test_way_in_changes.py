@@ -7,6 +7,7 @@ from thoth.conversations import (
     AdminOpened,
     AnswerRecorded,
     Change,
+    ConversationRefreshed,
     FormResolved,
     FormSubmitting,
 )
@@ -51,6 +52,7 @@ from thoth.way_in import decode_change, encode_change
         Refused("ses_1", "read", ("a", "b"), "call", "rule"),
         Asking("ses_1", "request", "read", ("a", "b"), "call", ("*",)),
         AnswerRecorded("ses_1"),
+        ConversationRefreshed("ses_1", history=True),
         AdminOpened("ses_1", AdminRequest(("test",), expires_at=150.0)),
         AdminClosed("ses_1", True),
         AdminClosed("ses_2", False),

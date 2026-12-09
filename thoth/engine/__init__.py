@@ -292,7 +292,9 @@ class Engine(Protocol):
         """Carry on the session in another folder: its Project."""
         ...
 
-    def active_sessions(self) -> frozenset[str]: ...
+    def active_sessions(self) -> frozenset[str]:
+        """The Harness's own running sessions, even outside the history list."""
+        ...
 
     def conversations(self) -> list[Past]:
         """The Harness's own sessions, newest first; other programs' are left out."""

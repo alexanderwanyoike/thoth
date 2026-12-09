@@ -10,6 +10,7 @@ from thoth.permissions import (
     AnswerForm,
     Asking,
 )
+from thoth.way_in.cards_client import CardAnswerConflict
 
 
 class InProcessCards:
@@ -27,23 +28,49 @@ class InProcessCards:
         self._restore = restore
         self._report = report
 
-    def answer_approval(self, asking: Asking, answer: Answer, reply: str) -> None:
+    def answer_approval(
+        self, asking: Asking, answer: Answer, reply: str
+    ) -> CardAnswerConflict | None:
         decision = self._approval.answer(asking, answer, reply)
-        if decision is not None:
-            self._report(decision)
+        if decision is None:
+            return CardAnswerConflict()
+        self._report(decision)
+        if self._approval.needs_restore(asking):
+            self._restore(asking.session)
+        return None
 
     def answer_form(
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
     ) -> str | None:
         self._report(FormSubmitting(form.session, form.form))
-        why = self._form.answer(form, answers)
+        try:
+            why = self._form.answer(form, answers)
+        # The Engine may have taken it before the reply failed: the card
+        # comes back only if the Engine still waits on it.
+        except Exception as error:
+            self._report(FormResolved(form, None))
+            self._restore(form.session)
+            return str(error) or type(error).__name__
         self._report(FormResolved(form, why))
         return why
 
-    def answer_admin(self, session: str, password: str | None) -> None:
-        outcome = self._admin.answer(session, password)
-        if outcome is not AdminOutcome.MISSING:
-            self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
+    def answer_admin(
+        self, session: str, password: str | None, request_id: str
+    ) -> CardAnswerConflict | None:
+        return (
+            None
+            if self._complete_admin(session, password, request_id)
+            else CardAnswerConflict()
+        )
+
+    def _complete_admin(
+        self, session: str, password: str | None, request_id: str | None
+    ) -> bool:
+        outcome = self._admin.answer(session, password, request_id)
+        if outcome is AdminOutcome.MISSING:
+            return False
+        self._report(AdminClosed(session, outcome is AdminOutcome.EXPIRED))
+        return True
 
     def expire_admin(self, session: str) -> bool:
         expired = self._admin.expire(session)
@@ -56,4 +83,4 @@ class InProcessCards:
 
     def ended(self, change: Change) -> None:
         if isinstance(change, Finished | Stopped | Failed):
-            self.answer_admin(change.session, None)
+            self._complete_admin(change.session, None, None)

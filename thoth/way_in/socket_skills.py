@@ -30,4 +30,4 @@ class SocketSkills(SocketArea):
         self._call("skills.decline", proposal)
 
     def decided(self, name: str) -> bool | None:
-        return cast(bool | None, self._call("skills.decided", name))
+        return self._read_or("skills.decided", None, name)
