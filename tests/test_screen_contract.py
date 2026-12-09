@@ -128,7 +128,7 @@ def forbidden(module: str, name: str | None = None) -> bool:
     if bits[0] != "thoth":
         return False
     if len(bits) == 1:
-        return name is None or name == "*" or name in DATA
+        return name is None or name not in PURE | {"__version__"}
     if bits[1] in PURE:
         return False
     if bits[1] not in DATA:
@@ -183,6 +183,9 @@ def test_the_window_imports_only_module_data() -> None:
         "from thoth.settings import load_models",
         "from thoth.upgrade import mark_setup",
         "import thoth.engine_config",
+        "from thoth import engine_config",
+        "from .. import engine_config",
+        "from thoth import upgrade",
     ),
 )
 def test_the_contract_rejects_non_data_imports(

@@ -48,3 +48,13 @@ def test_a_conversation_the_engine_no_longer_has_is_removed() -> None:
     subject.show("screen_1", "ses_gone")
     assert pump_until(lambda: bool(sent))
     assert sent[0][0] == "Removed"
+
+
+def test_a_hidden_screen_does_not_load_and_so_read_a_conversation() -> None:
+    """Opening a past Conversation marks it read and withdraws its notice; a
+    Screen with its drawer closed has not seen the answer yet."""
+    opened: list[str] = []
+    subject, sent = reports(lambda session: opened.append(session))
+    subject.show("screen_1", "ses_old", visible=False)
+    assert opened == []
+    assert sent == []
