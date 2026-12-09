@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -17,6 +17,7 @@ from thoth.engine import (
     Failed,
     Finished,
     FormAnswer,
+    FormAsked,
     ModelRef,
     Past,
     PastTurn,
@@ -74,7 +75,6 @@ class Harness:
         if connected:
             self._connected.set()
         self._model: ModelRef | None = None
-        self._directory = directory
         #: Where a Conversation with no Project runs.
         self._home = directory
         #: The tool servers, by name and command, which the Engine keeps per folder.
@@ -84,10 +84,8 @@ class Harness:
         self._attaching = threading.Lock()
         #: A restart of the tool servers held until no answer runs.
         self._restart_when_idle = False
-        self._session: str | None = None
-        #: Sessions working on a question, served whichever one is on screen,
-        #: and the folder each runs in.
-        self._running: dict[str, Path] = {}
+        self._folders: dict[str, Path] = {}
+        self._running: set[str] = set()
         #: How a request is answered now: Auto mode or asking the person.
         self._policy = policy
         #: Each session's latest command: when it was noted, counted across
@@ -98,22 +96,45 @@ class Harness:
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
+        self._seen_requests: dict[str, set[tuple[str, str]]] = {}
+        self._failed_replies: dict[str, set[str]] = {}
+        self._request_lock = threading.Lock()
 
-    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str:
-        """Send a question; while the session works it waits and steers the
-        model at its next step. Answers where it waits."""
+    def ask(
+        self,
+        session: str | None,
+        text: str,
+        references: tuple[Reference, ...] = (),
+        *,
+        directory: Path | None = None,
+        opened: Callable[[str], None] | None = None,
+    ) -> tuple[str, str]:
+        """Send a question, opening a Conversation if none is named.
+        Return the Conversation and message IDs."""
         with self._turns:
             turn = self._asked
             self._asked += 1
         self._connected.wait()
         with self._in_turn(turn):
-            directory, session = self._directory, self._session
-            self._ready(directory)
             if session is None:
-                session = self._session = self._engine.start(self._model, directory)
-                self._engine.rename(session, title_of(text))
-            self._running[session] = directory
-            return self._engine.send(session, text, references)
+                session = self._start(text, directory or self._home, opened)
+            else:
+                folder = self.known_folder(session) or self.folder_of(session)
+                self._ready(folder)
+                self._folders[session] = folder
+            self._running.add(session)
+            return session, self._engine.send(session, text, references)
+
+    def _start(
+        self, text: str, directory: Path, opened: Callable[[str], None] | None
+    ) -> str:
+        self._ready(directory)
+        session = self._engine.start(self._model, directory)
+        self._folders[session] = directory
+        if opened is not None:
+            opened(session)
+        self._engine.rename(session, title_of(text))
+        return session
 
     @contextmanager
     def _in_turn(self, turn: int) -> Iterator[None]:
@@ -126,38 +147,41 @@ class Harness:
                 self._serving += 1
                 self._turns.notify_all()
 
-    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str:
-        """Send while the session works, stopping its step at once so the
-        model takes this next. Answers where it waits until then."""
-        session = self._session
-        working = session is not None and session in self._running
-        message = self.ask(text, references)
-        if session is not None and working:
+    def send_now(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str:
+        """Send while a Conversation works, stopping its step at once."""
+        working = session in self._running
+        _, message = self.ask(session, text, references)
+        if working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
         return message
 
-    def withdraw(self, message: str) -> None:
-        """Take back a message still waiting in the session on screen."""
-        if self._session is None:
-            return
-        self._engine.withdraw(self._session, message)
-
-    @property
-    def session(self) -> str | None:
-        return self._session
+    def withdraw(self, session: str, message: str) -> None:
+        """Take back a message still waiting in the named Conversation."""
+        self._engine.withdraw(session, message)
 
     @property
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
 
-    @property
-    def directory(self) -> Path:
-        """The folder the session runs in: its Project, or home for none."""
-        return self._directory
+    def active_sessions(self) -> frozenset[str]:
+        return self._engine.active_sessions()
+
+    def restore_running(self, active: frozenset[str] | None = None) -> frozenset[str]:
+        found = (self.active_sessions() if active is None else active).intersection(
+            self._folders
+        )
+        self._running.update(found)
+        return found
+
+    def known_folder(self, session: str) -> Path | None:
+        """The last known folder of a followed Conversation, without Engine I/O."""
+        return self._folders.get(session)
 
     def folder_of(self, session: str) -> Path:
-        """Where any session runs, as the Engine has it."""
+        """Where a Conversation runs, as the Engine has it."""
         return self._engine.where(session)
 
     def conversations(self) -> list[Past]:
@@ -174,8 +198,8 @@ class Harness:
             self._tools_in.add(directory)
 
     def reconnect(self, engine: Engine, *, restarted: bool) -> None:
-        """Go on with a new connection to the Engine, in the same Conversation:
-        the service keeps its sessions. A restarted service took with it the
+        """Go on with a new connection to the Engine: the service keeps
+        its sessions. A restarted service took with it the
         answers it was running, the actions held for the person and its tool
         servers; one that ran on still holds them."""
         with self._attaching:
@@ -185,6 +209,9 @@ class Harness:
         if restarted:
             self._running.clear()
             self._waiting.clear()
+            with self._request_lock:
+                self._seen_requests.clear()
+                self._failed_replies.clear()
             self._cutting_in.clear()
             self._last_command.clear()
             self._restart_when_idle = False
@@ -192,10 +219,11 @@ class Harness:
         self._connected.set()
 
     def restart_tools(self) -> None:
-        """Attach every tool server again where it runs now; other folders get
-        fresh ones when next used."""
+        """Attach every tool server again in the folders in use."""
+        folders = sorted(self._tools_in)
         self._tools_in.clear()
-        self._ready(self._directory)
+        for folder in folders:
+            self._ready(folder)
 
     def restart_tools_once_idle(self) -> None:
         """Restart the tool servers now, or once no answer runs: a restart
@@ -208,16 +236,9 @@ class Harness:
     def resume(self, session: str) -> list[PastTurn]:
         """Continue a past Conversation, in its folder; returns what was said."""
         directory = self._engine.where(session)
-        self._session = session
-        self._directory = directory
+        self._folders[session] = directory
         self._ready(directory)
         return self._engine.history(session)
-
-    def new_conversation(self, folder: Path | None = None) -> None:
-        """The next question opens a new session, in ``folder``'s Project or in
-        none; the old one is left as it is."""
-        self._session = None
-        self._directory = folder or self._home
 
     def archive(self, session: str) -> None:
         self._engine.archive(session)
@@ -225,26 +246,20 @@ class Harness:
     def delete(self, session: str) -> None:
         """Erase a Conversation; what it did stays done (CONTEXT.md)."""
         self._engine.delete(session)
-        self._running.pop(session, None)
-        if session == self._session:
-            self.new_conversation()
+        self._running.discard(session)
+        self._folders.pop(session, None)
 
     def worked_on(self, session: str, folder: Path) -> None:
         """A Conversation with no Project takes the Project of the first Program
-        it works on; one already in a Project stays there (CONTEXT.md). Only the
-        current one is moved here; the history's pass over misplaced
-        Conversations moves the rest."""
-        if session != self._session or self._directory != self._home:
-            return
-        self.move(self._session, folder)
+        it works on; one already in a Project stays there (CONTEXT.md)."""
+        if self.folder_of(session) == self._home:
+            self.move(session, folder)
 
     def move(self, session: str, folder: Path) -> None:
         self._ready(folder)
         self._engine.move(session, folder)
-        if session == self._session:
-            self._directory = folder
-        if session in self._running:
-            self._running[session] = folder
+        if session in self._folders:
+            self._folders[session] = folder
 
     def go_back(self, session: str, message: str) -> Revert | None:
         """Go back to before ``message``: its files and the Conversation, which
@@ -264,15 +279,15 @@ class Harness:
         self._engine.keep_revert(session)
         return revert
 
-    def use_model(self, model: ModelRef) -> None:
-        """Answer with this model from now on, in this conversation too."""
+    def use_model(self, session: str | None, model: ModelRef) -> None:
+        """Set the default model and switch the named Conversation, if any."""
         self._model = model
-        if self._session is not None:
-            self._engine.switch_model(self._session, model)
+        if session is not None:
+            self._engine.switch_model(session, model)
 
-    def stop(self) -> None:
-        if self._session is not None:
-            self._engine.stop(self._session)
+    def stop(self, session: str | None) -> None:
+        if session is not None:
+            self._engine.stop(session)
 
     def running_sudo(self) -> str | None:
         """The session an admin request is for: of those running, the one
@@ -298,8 +313,11 @@ class Harness:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
         # The logged Engine records a refused reply (Thoth ADR 0006).
-        with suppress(HttpError):
+        try:
             self._engine.reply(session, request, answer, message)
+        except HttpError:
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(request)
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -335,6 +353,11 @@ class Harness:
             self._engine.answer_form(session, form, answers)
         except HttpError as error:
             return str(error)
+        except Exception:
+            # Lost on its way: only the Engine knows whether it took it.
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(form)
+            raise
         return None
 
     def _called(self, event: ToolCalled) -> None:
@@ -343,13 +366,29 @@ class Harness:
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
 
-    def _requested(self, requested: ToolRequested) -> Decision:
+    def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
         their card."""
-        decision = self._policy().request(requested)
+        key = ("approval", requested.request)
+        if not self._first_card(requested.session, key):
+            return None
+        try:
+            decision = self._policy().request(requested)
+        except Exception:
+            with self._request_lock:
+                self._seen_requests.get(requested.session, set()).discard(key)
+            raise
         if isinstance(decision, Asking):
             self._waiting[(decision.session, decision.request)] = decision
         return decision
+
+    def _first_card(self, session: str, key: tuple[str, str]) -> bool:
+        with self._request_lock:
+            seen = self._seen_requests.setdefault(session, set())
+            if key in seen:
+                return False
+            seen.add(key)
+            return True
 
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
@@ -363,22 +402,44 @@ class Harness:
         the Engine goes on with the message at once."""
         if not isinstance(event, Finished | Stopped | Failed):
             return
+        with self._request_lock:
+            self._seen_requests.pop(event.session, None)
+            self._failed_replies.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
         cut_in = event.session in self._cutting_in
         self._cutting_in.discard(event.session)
         if not (cut_in and isinstance(event, Stopped)):
-            self._running.pop(event.session, None)
+            self._running.discard(event.session)
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
+
+    def reply_failed(self, session: str, request: str) -> bool:
+        with self._request_lock:
+            return request in self._failed_replies.get(session, set())
+
+    def restore_waiting(self, event: Event) -> Event | Decision | None:
+        # A failed reply is not evidence that the Engine consumed the request.
+        if isinstance(event, ToolRequested):
+            self._forget_failed(event.session, event.request, "approval")
+        elif isinstance(event, FormAsked):
+            self._forget_failed(event.session, event.form, "form")
+        return self.handle(event)
+
+    def _forget_failed(self, session: str, request: str, kind: str) -> None:
+        with self._request_lock:
+            failed = self._failed_replies.get(session, set())
+            if request in failed:
+                failed.discard(request)
+                self._seen_requests.get(session, set()).discard((kind, request))
 
     def handle(self, event: Event) -> Event | Decision | None:
         """Apply policy to what the Engine reports; the event is passed on.
 
         None for another program's session: the Engine's stream carries them all.
         """
-        if event.session != self._session and event.session not in self._running:
+        if event.session not in self._folders:
             return None
         self._ended(event)
         match event:
@@ -386,4 +447,8 @@ class Harness:
                 self._called(event)
             case ToolRequested():
                 return self._requested(event)
+            case FormAsked() if not self._first_card(
+                event.session, ("form", event.form)
+            ):
+                return None
         return event

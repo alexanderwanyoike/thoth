@@ -2,13 +2,17 @@
 and report what changed, the history, and the record of unread
 Conversations."""
 
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change
+from thoth.conversations.domain import AskingChange, Change, Notice
 from thoth.engine import Event, Past, PastTurn
+from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
+from thoth.proposals import Proposal
 
 
 class Contexts(Protocol):
@@ -23,6 +27,8 @@ class Handles(Protocol):
         program's session."""
         ...
 
+    def restore_waiting(self, event: Event) -> Change | None: ...
+
 
 class Reports(Protocol):
     def report(self, change: Change) -> None: ...
@@ -31,13 +37,23 @@ class Reports(Protocol):
 class Asks(Protocol):
     """The Harness, as asking uses it."""
 
-    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> str: ...
+    def ask(
+        self,
+        session: str | None,
+        text: str,
+        references: tuple[Reference, ...] = (),
+        *,
+        directory: Path | None = None,
+        opened: Callable[[str], None] | None = None,
+    ) -> tuple[str, str]: ...
 
-    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> str: ...
+    def send_now(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str: ...
 
-    def withdraw(self, message: str) -> None: ...
+    def withdraw(self, session: str, message: str) -> None: ...
 
-    def stop(self) -> None: ...
+    def stop(self, session: str | None) -> None: ...
 
 
 class PastConversations(Protocol):
@@ -87,3 +103,55 @@ class Logs(Protocol):
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation."""
         ...
+
+
+class ProgramHistory(Protocol):
+    def commits_since(self, name: str, since: datetime) -> list[tuple[str, str]]: ...
+
+    def label(self, name: str) -> str: ...
+
+
+class CreditLog(Protocol):
+    def asked_at(self, session: str) -> datetime | None: ...
+
+    def changes_by_question(self, session: str) -> list[list[ProgramChange]]: ...
+
+    def write(self, kind: str, **fields: object) -> None: ...
+
+
+class AnswerLog(CreditLog, Protocol):
+    def ran_by_question(self, session: str) -> list[list[str]]: ...
+
+    def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
+
+
+class AnswerFolders(Protocol):
+    def folder_of(self, session: str) -> Path: ...
+
+    def worked_on(self, session: str, folder: Path) -> None: ...
+
+
+class Work(Protocol):
+    def __call__[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None: ...
+
+
+class Notices(Protocol):
+    def send(self, session: str, notice: Notice) -> None: ...
+
+    def withdraw(self, session: str) -> None: ...
+
+
+class Reads(Protocol):
+    def read(self, session: str) -> None: ...
+
+
+class HistoryRecords(Protocol):
+    def tokens_spent(self, session: str) -> int: ...
+
+    def changes_by_question(self, session: str) -> list[list[ProgramChange]]: ...
+
+    def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
+
+
+class MainLoopCall(Protocol):
+    def __call__[T](self, work: Callable[[], T]) -> T: ...

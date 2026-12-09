@@ -1,5 +1,4 @@
-"""Starts a tried Program through GIO, for the programs module's Launcher
-port."""
+"""Starts a prepared Program on this Screen through GIO."""
 
 from pathlib import Path
 

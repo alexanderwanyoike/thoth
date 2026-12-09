@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from osiris.platform import HttpError
 
-from thoth.conversations.domain import NotSent, Sent, Turn
+from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
 from thoth.picker import Reference
 
@@ -14,9 +14,19 @@ class Ask:
     _harness: Asks
     _reports: AskingReports
 
-    def ask(self, turn: Turn, text: str, references: tuple[Reference, ...]) -> None:
+    def ask(
+        self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
+    ) -> None:
         try:
-            message = self._harness.ask(text, references)
+            _, message = self._harness.ask(
+                conversation.session,
+                turn.question,
+                references,
+                directory=conversation.folder,
+                opened=lambda session: self._reports.report(
+                    Opened(conversation, session)
+                ),
+            )
         except HttpError as error:
             self._reports.report(NotSent(turn, str(error)))
             return

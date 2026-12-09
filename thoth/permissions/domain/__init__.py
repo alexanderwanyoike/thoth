@@ -6,6 +6,8 @@ from thoth.permissions.domain.admin_helper import (
     AGENT_SUDO_SCRIPT,
     ASK_TIMEOUT,
     BUS_NAME,
+    EXPIRED,
+    EXPIRED_REASON,
     HARNESS_GIVES_UP,
     HELPER,
     HELPER_ARGV,
@@ -18,7 +20,8 @@ from thoth.permissions.domain.admin_helper import (
     agent_environment,
     asks_itself,
 )
-from thoth.permissions.domain.admin_request import AdminRequest
+from thoth.permissions.domain.admin_outcome import AdminOutcome
+from thoth.permissions.domain.admin_request import AdminRequest, minutes_left
 from thoth.permissions.domain.allowed import Allowed
 from thoth.permissions.domain.answer import Answer
 from thoth.permissions.domain.asking import Asking
@@ -41,6 +44,8 @@ __all__ = [
     "AGENT_SUDO_SCRIPT",
     "ASK_TIMEOUT",
     "BUS_NAME",
+    "EXPIRED",
+    "EXPIRED_REASON",
     "HARNESS_GIVES_UP",
     "HELPER",
     "HELPER_ARGV",
@@ -51,6 +56,7 @@ __all__ = [
     "OBJECT_PATH",
     "REFUSED",
     "SHELLS",
+    "AdminOutcome",
     "AdminRequest",
     "Allowed",
     "Answer",
@@ -66,5 +72,6 @@ __all__ = [
     "Verdict",
     "agent_environment",
     "asks_itself",
+    "minutes_left",
     "request_of",
 ]

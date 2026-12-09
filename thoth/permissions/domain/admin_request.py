@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
+from math import ceil
 
 from thoth.permissions.domain.command_kind import Kind, kind_of
 
@@ -16,6 +17,9 @@ class AdminRequest:
     user: str = "root"
     #: Run through the target user's shell, as ``sudo -s`` and ``-i`` do.
     shell: bool = False
+    #: The deadline on the box's monotonic clock.
+    expires_at: float | None = None
+    request_id: str | None = None
 
     @property
     def kind(self) -> Kind:
@@ -37,3 +41,7 @@ class AdminRequest:
         if self.kind is Kind.SCRIPT:
             return "Runs a script; its contents are not shown."
         return None
+
+
+def minutes_left(expires_at: float | None, now: float) -> int:
+    return 0 if expires_at is None else max(0, ceil((expires_at - now) / 60))

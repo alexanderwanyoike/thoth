@@ -57,3 +57,24 @@ def test_with_no_display_there_is_no_dialog_and_no_password(
 ) -> None:
     monkeypatch.setattr(askpass.Gdk.Display, "get_default", lambda: None)
     assert askpass.ask_person("claude", PACMAN) is None
+
+
+def test_an_expired_password_card_tells_sudo_why_it_did_not_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from types import SimpleNamespace
+
+    from gi.repository import GLib
+
+    from thoth.permissions import EXPIRED, EXPIRED_REASON
+
+    def expired(*_args, **_kwargs):
+        raise GLib.Error("expired")
+
+    monkeypatch.setattr(
+        askpass.Gio, "bus_get_sync", lambda *_: SimpleNamespace(call_sync=expired)
+    )
+    monkeypatch.setattr(askpass.Gio.DBusError, "get_remote_error", lambda _: EXPIRED)
+
+    assert askpass.ask_harness(PACMAN, "").error == EXPIRED
+    assert capsys.readouterr().err.strip() == EXPIRED_REASON
