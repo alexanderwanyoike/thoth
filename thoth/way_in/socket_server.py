@@ -10,6 +10,7 @@ from thoth.way_in.peer_lifecycle import NO_PEER_EVENTS, PeerLifecycle
 from thoth.way_in.rpc_message import Message, notification
 from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 
 def peer_uid(connection: socket.socket) -> int:
@@ -28,12 +29,12 @@ class SocketServer:
         dispatch: Callable[[str, str, Message], object],
         *,
         lifecycle: PeerLifecycle = NO_PEER_EVENTS,
-        on_box: bool = True,
+        policy: SocketPolicy = BOX,
     ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
-        self._on_box = on_box
+        self._policy = policy
         self._connected = lifecycle.connected
         self._disconnected = lifecycle.disconnected
         self._peers: dict[str, SocketPeer] = {}
@@ -74,7 +75,7 @@ class SocketServer:
                     connection,
                     RpcSession(
                         lambda method, params: self._dispatch(screen, method, params),
-                        on_box=self._on_box,
+                        on_box=self._policy.on_box,
                     ),
                     lambda _: self._closed(screen),
                     self._started,

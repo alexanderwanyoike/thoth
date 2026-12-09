@@ -6,6 +6,7 @@ from thoth.way_in.rpc_message import Message
 from thoth.way_in.screen_subscriptions import Presence
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_path import clear_stale_socket
+from thoth.way_in.socket_policy import SocketPolicy
 from thoth.way_in.socket_server import SocketServer
 
 
@@ -19,7 +20,11 @@ class SocketListeners:
                 clear_stale_socket(path, uid)
                 self._listeners.append(
                     SocketServer(
-                        path, uid, dispatch.call, lifecycle=lifecycle, on_box=on_box
+                        path,
+                        uid,
+                        dispatch.call,
+                        lifecycle=lifecycle,
+                        policy=SocketPolicy(on_box=on_box),
                     )
                 )
         except OSError:

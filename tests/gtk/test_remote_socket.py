@@ -15,6 +15,7 @@ from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.rpc_message import VERSION
 from thoth.way_in.socket_dispatch import SocketDispatch
+from thoth.way_in.socket_policy import SocketPolicy
 from thoth.way_in.socket_server import SocketServer
 from thoth.way_in.wire_value import arguments
 
@@ -105,7 +106,11 @@ def test_remote_subscriber_receives_only_the_redacted_admin_card(tmp_path):
     servers.append(SocketServer(box, os.getuid(), dispatch.call, lifecycle=lifecycle))
     servers.append(
         SocketServer(
-            remote, os.getuid(), dispatch.call, lifecycle=lifecycle, on_box=False
+            remote,
+            os.getuid(),
+            dispatch.call,
+            lifecycle=lifecycle,
+            policy=SocketPolicy(on_box=False),
         )
     )
     inboxes = [[], []]
