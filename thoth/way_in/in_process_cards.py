@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping
 
 from thoth.conversations import AdminClosed, Change, FormResolved, FormSubmitting
-from thoth.engine import Failed, Finished, FormAnswer, FormAsked, Stopped
+from thoth.engine import FormAnswer, FormAsked
 from thoth.permissions import (
     AdminOutcome,
     AdminRequests,
@@ -84,9 +84,3 @@ class InProcessCards:
 
     def restore_waiting(self, session: str) -> None:
         self._restore(session)
-
-    def ended(self, change: Change) -> None:
-        if isinstance(
-            change, Finished | Stopped | Failed
-        ) and not self._admin.sudo_waits(change.session):
-            self._complete_admin(change.session, None, None)

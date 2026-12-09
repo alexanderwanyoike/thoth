@@ -121,7 +121,6 @@ def app(
     state.card_calls = InProcessCards(
         SimpleNamespace(), SimpleNamespace(), requests, lambda _: None, reports.deliver
     )
-    reports.subscribe(state.card_calls.ended)
     state.admin_object = AdminObject(
         AdminIngress(requests, reports.deliver),
         lambda _invocation: Call(),
@@ -307,17 +306,6 @@ def test_a_second_request_while_one_waits_is_refused() -> None:
     state.admin_object.asked(300, COMMAND, second)
     assert (second.allowed, second.denied) == ([], 1)
     assert (first.allowed, first.denied) == ([], 0)
-
-
-def test_an_answer_that_ends_after_its_sudo_is_gone_lets_its_card_lapse() -> None:
-    processes = FakeProcesses(dict(PROCESSES.table))
-    state, call = app(processes=processes), Call()
-    state.admin_object.asked(300, COMMAND, call)
-    del processes.table[300], processes.table[200]
-    state.reports.deliver(Finished("ses_1"))
-
-    assert (call.allowed, call.denied) == ([], 1)
-    assert state.conversation.turns[-1].admin is None
 
 
 def test_a_card_stays_after_its_answer_ends_while_its_sudo_waits() -> None:
