@@ -13,13 +13,13 @@ from thoth.programs.domain.changes_read import ChangesRead
 from thoth.programs.domain.installed import Installed
 from thoth.programs.domain.launch_failed import LaunchFailed
 from thoth.programs.domain.no_such_program import NoSuchProgram
+from thoth.programs.domain.prepared_program import PreparedProgram
 from thoth.programs.domain.program import Program
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.domain.went_back import WentBack
 from thoth.programs.ports import (
     Builds,
     GoesBack,
-    Launcher,
     Logs,
     ProgramCatalog,
     ProgramHistory,
@@ -34,9 +34,9 @@ __all__ = [
     "GoesBack",
     "Installed",
     "LaunchFailed",
-    "Launcher",
     "Logs",
     "NoSuchProgram",
+    "PreparedProgram",
     "Program",
     "ProgramBusy",
     "ProgramCatalog",
