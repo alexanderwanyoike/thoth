@@ -70,8 +70,9 @@ class AdminCards:
         first: list[int] = []
 
         def take(_card: Gtk.Widget) -> None:
-            card.disconnect(first.pop())
-            card.entry.grab_focus()
+            # A greyed out card cannot take them yet; a usable draw will.
+            if card.entry.grab_focus():
+                card.disconnect(first.pop())
 
         first.append(card.connect("map", take))
         lapse = GLib.timeout_add_seconds(1, tick)
