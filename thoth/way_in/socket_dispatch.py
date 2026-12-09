@@ -43,7 +43,9 @@ class SocketDispatch:
     def __init__(self, client: Client, emit: ScopedEmit, *, presence: Presence) -> None:
         self._subscriptions = ScreenSubscriptions(
             presence,
-            lambda screen, session: reports.show(screen, session),
+            lambda screen, session, visible: reports.show(
+                screen, session, visible=visible
+            ),
             lambda session: reports.history_changed(session),
         )
         reports = ServiceReports(client, emit, self._subscriptions.following)
