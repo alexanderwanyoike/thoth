@@ -153,8 +153,13 @@ def test_an_upgrade_waits_for_local_screen_work_to_finish():
     from tests.gtk.conftest import settle
     from tests.gtk.test_engine_link import FakeConnection, given
     from thoth.ui.app import Application
+    from thoth.way_in import EngineState
 
     app = Application(given(connection=FakeConnection()))
+    # The service has moved on to the new code, so only local work holds on.
+    app.client.engine.state = lambda: EngineState(
+        False, "Osiris is restarting", None, service_reached=False
+    )
     release = Event()
     quits = []
     app.quit = lambda: quits.append(True)
