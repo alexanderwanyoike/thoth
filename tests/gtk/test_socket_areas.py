@@ -34,6 +34,7 @@ from thoth.settings import Models
 from thoth.skill_rules import SkillInfo
 from thoth.status import Status
 from thoth.way_in.engine_state import EngineState
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
@@ -101,7 +102,7 @@ CASES = [
     ("workspace", "programs", (), [PROGRAM]),
     ("workspace", "files", ("timer",), [HOME / "file"]),
     ("workspace", "label_of", ("timer",), "Timer"),
-    ("cards", "answer_admin", ("ses_1", "fake-password"), None),
+    ("cards", "answer_admin", ("ses_1", "fake-password", "admin-id"), None),
     ("cards", "expire_admin", ("ses_1",), True),
     ("cards", "restore_waiting", ("ses_1",), None),
     ("screen", "show", ("ses_1", True), True),
@@ -171,7 +172,12 @@ def assert_request_errors(call, client):
 
 
 def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
+    from thoth.permissions import AdminRequest
+
     service, calls = fake_service()
+    service.conversation("ses_1").needs_password(
+        AdminRequest(("test",), request_id="admin-id")
+    )
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
         service,
@@ -184,8 +190,7 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
@@ -272,8 +277,7 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
@@ -314,8 +318,7 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:

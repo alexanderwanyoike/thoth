@@ -13,7 +13,7 @@ const Gio = imports.gi.Gio;
 const Clutter = imports.gi.Clutter;
 const Meta = imports.gi.Meta;
 
-const APP_IDS = new Set(['dev.osiris.Harness', 'dev.osiris.Harness.Screen']);
+const APP_IDS = new Set(['dev.osiris.Harness']);
 // Matches WIDTH in apps/harness/main.py.
 const WIDTH = 440;
 const SLIDE_MS = 220;

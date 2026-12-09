@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from threading import get_ident
 
 from tests.gtk.test_engine_link import given
 from tests.gtk.test_socket_transport import pump_until
@@ -8,6 +9,7 @@ from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import Action, FormAsked, FormField, Reply, Text, ToolRequested
 from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.permissions import Answer, Asking
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -34,6 +36,9 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
 ):
     subject, engine, _files = harness()
     reports = MainLoopReports()
+    owner = get_ident()
+    report_threads = []
+    reports.subscribe(lambda _: report_threads.append(get_ident()))
     service = given(harness=subject, reports=reports).client
     path = tmp_path / "box.sock"
     dispatch = SocketDispatch(
@@ -47,8 +52,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     screen = SocketClient(path, on_main_loop, home=tmp_path)
     changes, asking = [], []
@@ -80,7 +84,6 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             hearing = Hearing(subject, reports)
             hearing.heard(Text("ses_1", "hello back"))
             assert pump_until(lambda: Text("ses_1", "hello back") in changes)
-            assert Text("ses_1", "hello back") in changes
             assert conversation.turns[-1].answer == "hello back"
             hearing.heard(ToolRequested("ses_1", "req_1", Action.COMMAND, ("ls",)))
             assert pump_until(
@@ -89,6 +92,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             approval = next(change for change in changes if isinstance(change, Asking))
             call(screen.cards.answer_approval, approval, Answer.ONCE, "")
             assert engine.replies == [("ses_1", "req_1", Reply.ONCE, "")]
+            assert set(report_threads) == {owner}
             form = FormAsked(
                 "ses_1",
                 "form_1",
@@ -135,8 +139,7 @@ def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path)
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     reports = []
     first = RpcClient(path, lambda method, params: reports.append((method, params)))

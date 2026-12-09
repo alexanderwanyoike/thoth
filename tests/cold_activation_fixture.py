@@ -1,4 +1,4 @@
-"""Start the private Screen through a real isolated session bus."""
+"""Start the absent window from the service through a real isolated session bus."""
 
 import sys
 import time
@@ -10,7 +10,7 @@ from gi.repository import Gio, GLib
 from osiris.platform import SubprocessRunner
 
 from thoth.bootstrap.desktop_bus import DesktopBus
-from thoth.desktop import SCREEN_BUS
+from thoth.desktop import WINDOW_BUS
 from thoth.permissions import BUS_NAME
 
 
@@ -51,7 +51,7 @@ def main():
                 "/org/freedesktop/DBus",
                 "org.freedesktop.DBus",
                 "NameHasOwner",
-                GLib.Variant("(s)", (SCREEN_BUS,)),
+                GLib.Variant("(s)", (WINDOW_BUS,)),
                 GLib.VariantType.new("(b)"),
                 Gio.DBusCallFlags.NONE,
                 3000,
@@ -60,8 +60,7 @@ def main():
             assert reply.unpack() == (False,)
             desktop.open("ses_1")
             marker = root / "screen-opened"
-            assert wait_for(marker.exists)
-            assert marker.read_text() == "ses_1"
+            assert wait_for(lambda: marker.exists() and marker.read_text() == "ses_1")
             print("The cold D-Bus action opened the GTK Screen on ses_1.")
         finally:
             (folder / "stop").touch()

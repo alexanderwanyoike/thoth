@@ -305,6 +305,9 @@ def app() -> tuple[App, FakeEngine]:
         allow_once=lambda requested: stand_in.harness.allow_once(requested),
         allow_waiting=lambda: stand_in.harness.allow_waiting(),
         restart_tools_once_idle=lambda: stand_in.harness.restart_tools_once_idle(),
+        reply_failed=lambda session, request: stand_in.harness.reply_failed(
+            session, request
+        ),
         answer=lambda session, request, answer, reply="": stand_in.harness.answer(
             session, request, answer, reply
         ),

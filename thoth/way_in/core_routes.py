@@ -37,7 +37,7 @@ def core_routes(
         "cards.answer_form": Route(
             cards.form, (str, str, dict[str, str | tuple[str, ...]])
         ),
-        "cards.answer_admin": Route(client.cards.answer_admin, (str, str | None)),
+        "cards.answer_admin": Route(cards.admin, (str, str | None, str)),
         "cards.expire_admin": Route(client.cards.expire_admin, (str,)),
         "cards.restore_waiting": Route(client.cards.restore_waiting, (str,)),
         "screen.live": Route(client.screen.live, encode=reports.encode_live),

@@ -142,6 +142,7 @@ def app(
         state.brought_up.append,
     )
     reports.subscribe(state.cards.changed)
+    state.reports = reports
     return state
 
 
@@ -150,9 +151,105 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     state.admin_object.asked(300, COMMAND, call)
     request = state.conversation.turns[-1].admin
     assert request is not None and request.expires_at is not None
-    assert replace(request, expires_at=None) == request_of(SUDO_LINE)
+    assert replace(request, expires_at=None, request_id=None) == request_of(SUDO_LINE)
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
     assert (state.brought_up, state.redrawn) == (["ses_1"], [True])
+
+
+def test_a_password_card_drawn_in_the_drawer_takes_the_keys() -> None:
+    """Typed into the composer, the password would be sent to the model."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    state.cards = AdminCards(
+        SimpleNamespace(
+            refresh=lambda: window.set_child(
+                state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+            ),
+            service_reached=True,
+            background=now,
+        ),
+        state.card_calls,
+    )
+    state.reports.subscribe(state.cards.changed)
+    window.present()
+    state.admin_object.asked(300, COMMAND, call)
+    shown = state.cards.shown["ses_1"].card
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(shown.entry)
+
+
+def test_a_password_card_drawn_after_the_drawer_came_up_takes_the_keys() -> None:
+    """The service opens the window on the card's Conversation: the drawer
+    comes up first, with the keys in the composer, and the card is drawn
+    when that Conversation loads."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    window.set_child(composer)
+    window.present()
+    composer.grab_focus()
+    state.admin_object.asked(300, COMMAND, call)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+    window.set_child(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(card.entry)
+
+
+def test_a_password_card_redrawn_does_not_take_the_keys_again() -> None:
+    """The transcript redraws the card on every refresh. Taking the keys each
+    time moved them out of the composer mid-sentence, and selected what the
+    person had typed in the password field."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    box = Gtk.Box()
+    box.append(composer)
+    window.set_child(box)
+    window.present()
+    state.admin_object.asked(300, COMMAND, call)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+    box.append(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    composer.grab_focus()
+    box.remove(card)
+    box.append(card)
+    while context.pending():
+        context.iteration(False)
+    assert composer.has_focus() or composer.get_focus_child() is not None
+
+
+def test_a_password_card_first_drawn_greyed_out_takes_the_keys_once_usable() -> None:
+    """Drawn before the service is reached, the card cannot take the keys;
+    it must still take them once it can be answered."""
+    state, call = app(), Call()
+    host = SimpleNamespace(refresh=lambda: None, service_reached=False, background=now)
+    state.cards = AdminCards(host, state.card_calls)
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    box = Gtk.Box()
+    box.append(composer)
+    window.set_child(box)
+    window.present()
+    composer.grab_focus()
+    state.admin_object.asked(300, COMMAND, call)
+    request = state.conversation.turns[-1].admin
+    card = state.cards.card(request, session="ses_1")
+    box.append(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    host.service_reached = True
+    box.remove(card)
+    box.append(state.cards.card(request, session="ses_1"))
+    while context.pending():
+        context.iteration(False)
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(card.entry)
 
 
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
@@ -183,7 +280,9 @@ def test_deny_refuses_the_helper() -> None:
 def test_a_card_that_lapses_refuses_and_goes_away() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    state.card_calls.answer_admin("ses_1", None)
+    state.card_calls.answer_admin(
+        "ses_1", None, state.conversation.turns[-1].admin.request_id
+    )
     assert (call.allowed, call.denied) == ([], 1)
     assert state.conversation.turns[-1].admin is None
 
@@ -338,7 +437,9 @@ def test_answering_at_the_deadline_shows_the_expiry_reason() -> None:
     state.admin_object.asked(300, COMMAND, call)
     now[0] = 390.0
 
-    state.card_calls.answer_admin("ses_1", "late")
+    state.card_calls.answer_admin(
+        "ses_1", "late", state.conversation.turns[-1].admin.request_id
+    )
 
     assert call.allowed == [] and call.refused == [EXPIRED]
     assert state.conversation.turns[-1].admin is None

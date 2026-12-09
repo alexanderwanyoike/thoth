@@ -42,6 +42,9 @@ class FixtureEngine(FakeEngine):
     def active_sessions(self):
         return frozenset({"ses_prior"})
 
+    def waiting(self, _session):
+        return []
+
     def stop(self, session):
         self.pending.put(Stopped(session))
 

@@ -6,9 +6,10 @@ from types import SimpleNamespace
 
 from gi.repository import Gio, GLib
 
-from thoth.bootstrap.desktop_bus import SCREEN_BUS, DesktopBus
+from thoth.bootstrap.desktop_bus import DesktopBus
 from thoth.conversations import Notice
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
+from thoth.desktop import WINDOW_BUS
 from thoth.permissions import BUS_NAME
 
 BUS = "org.freedesktop.Notifications"
@@ -67,7 +68,7 @@ def notification_bus():
 
 def fake_screen():
     opened = []
-    screen = Gio.Application(application_id=SCREEN_BUS)
+    screen = Gio.Application(application_id=WINDOW_BUS)
     action = Gio.SimpleAction.new("open-conversation", GLib.VariantType.new("s"))
     action.connect("activate", lambda _, target: opened.append(target.get_string()))
     screen.add_action(action)
@@ -123,7 +124,7 @@ def main():
         notices.withdraw("ses_pending")
         assert wait_for(lambda: len(calls) == 3)
         assert calls[-1] == ("CloseNotification", (2,))
-        assert screen.get_application_id() == SCREEN_BUS
+        assert screen.get_application_id() == WINDOW_BUS
         print("Notification, click and withdrawal crossed the session bus.")
     finally:
         desktop.close()
