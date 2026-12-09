@@ -880,6 +880,16 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     assert subject.running_sudo() == "ses_1"
 
 
+def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
+    """Seen on the Osiris VM: the model called sudo and a second command in
+    one step, and the person allowed the sudo while the other still waited."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolCalled("ses_1", "call_2", {"command": 'echo "$?"'}, False))
+    assert subject.running_sudo() == "ses_1"
+
+
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, "install cowsay")
