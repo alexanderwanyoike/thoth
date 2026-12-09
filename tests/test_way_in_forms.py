@@ -111,3 +111,34 @@ def test_history_entry_survives_a_json_round_trip(status: Status | None) -> None
     form = encode_history(past, status)
     assert form["type"] == "history_entry"
     assert decode_history(json.loads(json.dumps(form))) == (past, status)
+
+
+def _replayed(talk: Conversation, then: object) -> tuple[Conversation, Conversation]:
+    """``talk`` on the service and as a Screen decodes it, after ``then``."""
+    copy, _ = decode_conversation(json.loads(json.dumps(encode_conversation(talk, 1))))
+    talk.apply(then)
+    copy.apply(then)
+    return talk, copy
+
+
+def test_a_paragraph_break_still_comes_after_a_decoded_conversation() -> None:
+    from thoth.engine import Answered, Text, Tokens
+
+    talk = Conversation(session="ses_1")
+    talk.asked("question")
+    talk.apply(Text("ses_1", "first"))
+    talk.apply(Answered("ses_1", ModelRef("p", "m"), Tokens(1, 1, 0, 0, 0), 0.0))
+    service, screen = _replayed(talk, Text("ses_1", "second"))
+    assert screen.turns[-1].answer == service.turns[-1].answer
+
+
+def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
+    from thoth.engine import ToolCalled
+    from thoth.permissions import Refused
+
+    talk = Conversation(session="ses_1")
+    talk.asked("question")
+    talk.apply(ToolCalled("ses_1", "call_1", {"command": "rm -rf build"}, False))
+    service, screen = _replayed(talk, Refused("ses_1", "command", ("rm",), "call_1"))
+    assert screen.turns[-1].steps[-1].input == {"command": "rm -rf build"}
+    assert screen.turns[-1].steps == service.turns[-1].steps

@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Protocol
 
 from thoth.history import project_program
 from thoth.picker import Entry, project_files
-from thoth.programs import NoSuchProgram, ProgramCatalog
-from thoth.way_in import Client
+from thoth.programs import NoSuchProgram
+from thoth.way_in import Client, WorkspaceClient
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -34,7 +34,7 @@ class OffersHost(Protocol):
         self, work: Callable[[], T], done: Callable[[T], None]
     ) -> None: ...
 
-    def programs(self) -> ProgramCatalog: ...
+    def programs(self) -> WorkspaceClient: ...
 
 
 class PickerOffers:

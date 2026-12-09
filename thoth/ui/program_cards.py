@@ -5,8 +5,8 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk, Pango
 
+from thoth.background import Background
 from thoth.programs import NoSuchProgram, PreparedProgram, Program
-from thoth.ui.background import Background
 from thoth.ui.program_card import ProgramCard
 from thoth.ui.program_card_host import ProgramCardHost
 from thoth.ui.program_card_view import card_view

@@ -19,7 +19,7 @@ from thoth.accounts import (
     SignIn,
     SignInState,
 )
-from thoth.ui.background import Background, Later
+from thoth.background import Background, Later
 from thoth.ui.badge import badge
 from thoth.ui.provider_parts import add_key, connected_chip
 from thoth.ui.setting_choices import SettingChoices

@@ -23,6 +23,8 @@ from thoth.engine import (
     FileChange,
     Finished,
     FormAnswer,
+    FormAsked,
+    FormField,
     ModelRef,
     Past,
     PastTurn,
@@ -103,7 +105,9 @@ class FakeEngine:
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        if on_ready is not None:
+            on_ready()
         return iter(self.stream)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
@@ -165,6 +169,9 @@ class FakeEngine:
 
     def history(self, session: str) -> list[PastTurn]:
         return self.past
+
+    def active_sessions(self) -> frozenset[str]:
+        return frozenset()
 
     def conversations(self) -> list[Past]:
         return [Past("ses_1", "hello", HOME, 1.0)]
@@ -1316,3 +1323,101 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     assert not overtook
     assert engine.sent == [("ses_1", "first"), ("ses_2", "second")]
+
+
+def test_recovery_follows_only_our_active_sessions():
+    engine = FakeEngine()
+    engine.active_sessions = lambda: frozenset({"ses_prior", "ses_other"})
+    log = HarnessLog(FakeFileSystem(), HOME / LOG_FILE, clock=lambda: NOON)
+    harness = Harness(engine, directory=HOME, policy=asking_the_person(log))
+    harness.resume("ses_prior")
+    assert harness.restore_running() == frozenset({"ses_prior"})
+    assert harness.running == frozenset({"ses_prior"})
+
+
+def test_recovered_request_repeated_by_the_stream_is_not_opened_or_answered_twice():
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    assert isinstance(subject.handle(request), Asking)
+    assert subject.handle(request) is None
+    assert isinstance(subject.answer("ses_1", "request", Answer.ONCE), Allowed)
+    assert subject.handle(request) is None
+    assert subject.answer("ses_1", "request", Answer.ONCE) is None
+    assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
+
+
+def test_a_recovered_form_repeated_by_the_stream_is_not_opened_again():
+    subject, _, _ = harness()
+    subject.ask(None, "hello")
+    form = FormAsked("ses_1", "form", (FormField("name", "Name", "Which?"),))
+    assert subject.handle(form) == form
+    assert subject.handle(form) is None
+    assert subject.answer_form("ses_1", "form", {"name": "Timer"}) is None
+    assert subject.handle(form) is None
+
+
+def test_a_failed_policy_read_does_not_lose_a_waiting_card():
+    attempted = []
+
+    def decide(request):
+        attempted.append(request)
+        if len(attempted) == 1:
+            raise OSError("Policy not ready")
+        return Asking(
+            request.session, request.request, request.action, request.resources
+        )
+
+    subject = Harness(
+        FakeEngine(), directory=HOME, policy=lambda: SimpleNamespace(request=decide)
+    )
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    with pytest.raises(OSError, match="Policy not ready"):
+        subject.handle(request)
+    assert isinstance(subject.handle(request), Asking)
+
+
+def test_restore_running_does_not_return_sessions_that_the_engine_no_longer_runs():
+    subject, engine, _ = harness()
+    engine.active_sessions = lambda: frozenset({"ses_prior"})
+    subject.resume("ses_prior")
+    assert subject.restore_running() == frozenset({"ses_prior"})
+    engine.active_sessions = frozenset
+    assert subject.restore_running() == frozenset()
+
+
+def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    request = ToolRequested("ses_1", "request", Action.COMMAND, ("ls",))
+    assert isinstance(subject.handle(request), Asking)
+    original = engine.reply
+
+    def failed(*_):
+        raise HttpError(500, "busy")
+
+    engine.reply = failed
+    subject.answer("ses_1", "request", Answer.ONCE)
+    assert engine.replies == []
+    assert subject.handle(request) is None
+    engine.reply = original
+    assert isinstance(subject.restore_waiting(request), Asking)
+    assert isinstance(subject.answer("ses_1", "request", Answer.ONCE), Allowed)
+    assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
+
+
+def test_a_form_whose_answer_failed_on_its_way_can_be_reopened_by_restoration():
+    """A failed reply is not proof the Engine took the answer: if the Engine
+    still waits on the form, restoring it must show the card again."""
+    import pytest
+
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    form = FormAsked("ses_1", "que_1", ())
+    assert subject.handle(form) == form
+    engine.form_refused = TimeoutError("the Engine took too long")
+    with pytest.raises(TimeoutError):
+        subject.answer_form("ses_1", "que_1", {})
+    assert subject.handle(form) is None
+    assert subject.restore_waiting(form) == form
