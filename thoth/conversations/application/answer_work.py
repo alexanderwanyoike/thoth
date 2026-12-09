@@ -6,6 +6,8 @@ from thoth.conversations.ports import Reports, Work
 from thoth.engine import Failed, Finished, Stopped, ToolFinished
 from thoth.log import Change as ProgramChange
 
+NOT_RECORDED = "Osiris could not record what this answer changed"
+
 
 class AnswerWork:
     def __init__(
@@ -36,12 +38,22 @@ class AnswerWork:
             return
         ended = conversation.turns[-1]
         record = self._records.capture(session)
-        self._run(
-            lambda: self._records.credit(session, record),
-            lambda changes: self._recorded(
-                session, conversation, ended, record, changes
-            ),
-        )
+
+        def credit() -> list[ProgramChange] | Exception:
+            try:
+                return self._records.credit(session, record)
+            # Any failure is the person's to see on the answer.
+            except Exception as error:
+                return error
+
+        def credited(changes: list[ProgramChange] | Exception) -> None:
+            if isinstance(changes, Exception):
+                ended.note = f"{NOT_RECORDED}: {changes}"
+                self._reports.report(AnswerRecorded(session))
+                return
+            self._recorded(session, conversation, ended, record, changes)
+
+        self._run(credit, credited)
 
     def _recorded(
         self,
