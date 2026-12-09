@@ -37,7 +37,7 @@ class SocketPeer:
             GLib.PRIORITY_DEFAULT, connection.fileno(), READ_CONDITIONS, self._read
         )
 
-    def _read(self, _fd: int, condition: GLib.IOCondition) -> bool:
+    def _read(self, _fd: int, condition: object) -> bool:
         try:
             chunk = self._connection.recv(65536)
         except BlockingIOError:
@@ -46,7 +46,9 @@ class SocketPeer:
             chunk = b""
         if not chunk:
             self._read_source = 0
-            if condition & GLib.IOCondition.HUP:
+            if isinstance(condition, GLib.IOCondition) and (
+                condition & GLib.IOCondition.HUP
+            ):
                 self.close()
                 return False
             # The peer only shut its writing side: answer first.
