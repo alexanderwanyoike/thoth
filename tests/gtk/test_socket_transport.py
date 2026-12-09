@@ -10,6 +10,7 @@ import pytest
 from gi.repository import GLib
 
 from thoth.way_in.rpc_message import VERSION, RpcFailure
+from thoth.way_in.socket_policy import SocketPolicy
 from thoth.way_in.socket_server import SocketServer
 
 
@@ -388,7 +389,12 @@ def test_calls_that_run_on_the_main_loop_run_in_the_order_sent(tmp_path) -> None
         seen.append(params.get("visible"))
         return True
 
-    server = SocketServer(path, os.getuid(), dispatch, in_order={"screen.show"})
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch,
+        policy=SocketPolicy(in_order=frozenset({"screen.show"})),
+    )
     try:
         with connect(path) as peer:
             call(peer, "Hello", {"version": VERSION, "on_box": True})
