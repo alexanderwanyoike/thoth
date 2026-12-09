@@ -193,6 +193,7 @@ def test_an_answer_whose_records_fail_says_so_and_still_reports() -> None:
     """The error went only to stderr: the person saw nothing, and no Screen
     refreshed the Canvas or the sidebar."""
     from thoth.conversations import AnswerRecorded, AnswerWork, LiveConversations
+    from thoth.conversations.domain.question_record import QuestionRecord
     from thoth.engine import Finished
 
     live = LiveConversations()
@@ -212,7 +213,7 @@ def test_an_answer_whose_records_fail_says_so_and_still_reports() -> None:
         done(result)
 
     records = SimpleNamespace(
-        capture=lambda _session: None,
+        capture=lambda _session: QuestionRecord(None, None, [], []),
         credit=fails,
         apply=lambda *_: None,
         move=lambda *_: None,
