@@ -314,7 +314,7 @@ def test_an_answer_that_ends_after_its_sudo_is_gone_lets_its_card_lapse() -> Non
     state, call = app(processes=processes), Call()
     state.admin_object.asked(300, COMMAND, call)
     del processes.table[300], processes.table[200]
-    state.card_calls.ended(Finished("ses_1"))
+    state.reports.deliver(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 1)
     assert state.conversation.turns[-1].admin is None
@@ -325,7 +325,7 @@ def test_a_card_stays_after_its_answer_ends_while_its_sudo_waits() -> None:
     the sudo keeps running and waits on the helper for the password."""
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    state.card_calls.ended(Finished("ses_1"))
+    state.reports.deliver(Finished("ses_1"))
 
     assert (call.allowed, call.denied) == ([], 0)
     assert state.conversation.turns[-1].admin is not None
@@ -352,7 +352,7 @@ def test_a_card_kept_past_its_answer_still_expires() -> None:
     now = [100.0]
     state, call = app(clock=lambda: now[0]), Call()
     state.admin_object.asked(300, COMMAND, call)
-    state.card_calls.ended(Finished("ses_1"))
+    state.reports.deliver(Finished("ses_1"))
     now[0] = 390.0
 
     assert state.card_calls.expire_admin("ses_1")
