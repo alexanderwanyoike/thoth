@@ -24,7 +24,8 @@ one copy per Screen.
   what the caller says in Hello. Admin passwords can be answered on the box
   socket only.
 - The service command is `/usr/bin/thoth-service`. The systemd user unit is
-  `thoth.service` and restarts the service if it fails.
+  `thoth.service` and restarts the service whenever it exits, unless
+  systemd stopped it.
 - The window keeps the D-Bus name `dev.osiris.Harness`, so Super+A, the
   applet, Appearance and the Cinnamon extension open it whether or not the
   service runs, and the window can say when Thoth cannot be reached. The
