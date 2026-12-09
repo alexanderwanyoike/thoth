@@ -313,3 +313,64 @@ def test_pending_work_survives_disconnection(tmp_path):
     finally:
         release.set()
         server.close()
+
+
+def test_a_peer_that_half_closes_still_gets_its_replies(tmp_path) -> None:
+    """A script that sends and then shuts its writing side, as nc -N does."""
+    path = tmp_path / "harness" / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: {"type": "ok"})
+    try:
+        with connect(path) as peer:
+            hello = {"version": VERSION, "on_box": True}
+            peer.sendall(
+                b"".join(
+                    (
+                        json.dumps(
+                            {"jsonrpc": "2.0", "id": n, "method": m, "params": p}
+                        )
+                        + "\n"
+                    ).encode()
+                    for n, m, p in ((1, "Hello", hello), (2, "List", {}))
+                )
+            )
+            peer.shutdown(socket.SHUT_WR)
+            data = bytearray()
+
+            def ended() -> bool:
+                try:
+                    chunk = peer.recv(65536)
+                except BlockingIOError:
+                    return False
+                data.extend(chunk)
+                return not chunk
+
+            assert pump_until(ended)
+            replies = [json.loads(line) for line in data.splitlines()]
+            assert [each["id"] for each in replies] == [1, 2]
+            assert replies[1]["result"] == {"type": "ok"}
+    finally:
+        server.close()
+
+
+def test_a_notification_from_a_peer_gets_no_reply(tmp_path) -> None:
+    """JSON-RPC 2.0: the server must not reply to a notification."""
+    path = tmp_path / "harness" / "box.sock"
+    server = SocketServer(path, os.getuid(), lambda *_: {"type": "ok"})
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": VERSION, "on_box": True})
+            peer.sendall(b'{"jsonrpc": "2.0", "method": "List", "params": {}}\n')
+            assert call(peer, "List", {}, 7)["id"] == 7
+    finally:
+        server.close()
+
+
+def test_an_existing_socket_folder_is_made_private(tmp_path) -> None:
+    folder = tmp_path / "harness"
+    folder.mkdir(mode=0o755)
+    folder.chmod(0o755)
+    server = SocketServer(folder / "box.sock", os.getuid(), lambda *_: None)
+    try:
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    finally:
+        server.close()
