@@ -280,7 +280,8 @@ class Drawer(Gtk.ApplicationWindow):
 
     def summon(self) -> None:
         self.present()
-        self.entry.grab_focus()
+        if not self.app.admin_cards.focus(self.app.conversation.session):
+            self.entry.grab_focus()
 
     def hidden(self) -> None:
         """Put away what floats beside the drawer, which would otherwise stay
