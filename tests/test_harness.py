@@ -901,6 +901,17 @@ def test_in_auto_mode_a_sudo_allowed_beside_another_command_finds_its_session() 
     assert subject.running_sudo() == "ses_1"
 
 
+def test_a_sudo_allowed_with_no_call_is_left_to_its_tool_call() -> None:
+    """No end ever names an empty call, so noting one would keep the sudo
+    until the answer ends; its tool call is noted with its id anyway."""
+    subject, _, _ = in_auto_mode()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo true",)))
+    subject.handle(ToolFinished("ses_1", "call_1", ""))
+    assert subject.running_sudo() is None
+
+
 def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     """Two Conversations can run at once: a sudo the other one starts, from a
     script with no sudo in its command, must not show its card here."""
