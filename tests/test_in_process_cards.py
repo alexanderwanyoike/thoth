@@ -30,3 +30,29 @@ def test_a_form_answer_that_fails_on_its_way_brings_the_card_back() -> None:
     # Not refused: the Engine may have taken it before the reply was late,
     # and it says so itself; until then the card can be answered again.
     assert reported == [FormSubmitting("ses_1", "que_1"), FormResolved(FORM, None)]
+
+
+def test_after_a_failed_form_answer_the_conversation_shows_the_card_again() -> None:
+    """Resolving it as answered left the turn with no card and nothing
+    waiting for the person, while the Engine still waited on the form."""
+    from thoth.conversations import Conversation, LiveConversations
+
+    live = LiveConversations()
+    talk = Conversation()
+    talk.asked("plan a trip")
+    live.keep("ses_1", talk)
+    live.apply(FORM)
+
+    def times_out(_form, _answers):
+        raise TimeoutError("the Engine took too long")
+
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(answer=times_out),
+        SimpleNamespace(),
+        lambda _session: None,
+        live.apply,
+    )
+    cards.answer_form(FORM, {})
+    assert talk.turns[-1].form == FORM
+    assert talk.waits_for_person
