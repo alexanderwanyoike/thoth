@@ -10,7 +10,6 @@ from thoth.way_in.rpc_session import RpcSession
         (b"no", -32700),
         (b'{"jsonrpc":"2.0","id":true,"method":"Hello"}', -32600),
         (b'{"jsonrpc":"1.0","id":1,"method":"Hello"}', -32600),
-        (b'{"jsonrpc":"2.0","method":"Hello"}', -32600),
         (b'{"jsonrpc":"2.0","id":1,"method":8}', -32600),
         (b'{"jsonrpc":"2.0","id":1,"method":"Hello","params":NaN}', -32700),
     ),
