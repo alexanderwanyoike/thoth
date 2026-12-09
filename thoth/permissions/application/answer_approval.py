@@ -19,3 +19,6 @@ class AnswerApproval:
                 **({"reply": reply} if reply else {}),
             )
         return decision
+
+    def needs_restore(self, asking: Asking) -> bool:
+        return self._harness.reply_failed(asking.session, asking.request)

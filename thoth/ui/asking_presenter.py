@@ -5,16 +5,13 @@ from functools import partial
 
 from thoth.conversations import (
     AskingChange,
-    AskingJobs,
     Conversation,
     NotSent,
-    Opened,
-    QuestionRun,
-    QuestionSequence,
-    Queued,
     Sent,
 )
 from thoth.picker import Reference
+from thoth.ui.question_sequence import QuestionRun, QuestionSequence
+from thoth.way_in import AskingClient
 
 
 class AskingPresenter:
@@ -23,17 +20,15 @@ class AskingPresenter:
 
     def __init__(
         self,
-        jobs: AskingJobs,
+        client: AskingClient,
         run: QuestionRun,
         on_screen: Callable[[], Conversation],
         failed: Callable[[Exception], None],
-        release: Callable[[Conversation], None],
     ) -> None:
-        self._jobs = jobs
+        self._client = client
         self._run = run
         self._on_screen = on_screen
-        self._release = release
-        self._sequence = QuestionSequence(run, failed, self._settled)
+        self._sequence = QuestionSequence(run, failed)
 
     def ask(self, text: str, references: tuple[Reference, ...]) -> None:
         conversation = self._on_screen()
@@ -45,7 +40,7 @@ class AskingPresenter:
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> Callable[[], None]:
         turn = conversation.asked(text)
-        return partial(self._jobs.ask.ask, conversation, turn, references)
+        return partial(self._client.ask, conversation, turn, references)
 
     def _queued_work(
         self,
@@ -57,8 +52,7 @@ class AskingPresenter:
     ) -> Callable[[], None]:
         if conversation.session is None or not conversation.busy:
             return self._ask_work(conversation, text, references)
-        queue = self._jobs.queue
-        send = queue.send_now if now else queue.queue
+        send = self._client.send_now if now else self._client.queue
         return partial(send, conversation, text, references)
 
     def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
@@ -74,39 +68,35 @@ class AskingPresenter:
     def working(self, conversation: Conversation) -> bool:
         return self._sequence.working(conversation) or bool(conversation.waiting)
 
-    def _settled(self, conversation: Conversation) -> None:
-        if not (conversation.busy or self.working(conversation)):
-            self._release(conversation)
-
     def take_back(self, message: str) -> str:
         """Take a waiting message back; its text, or nothing if it has gone."""
         conversation = self._on_screen()
         session = conversation.session
         text = conversation.unqueued(message)
         if text and session is not None:
-            take_back = self._jobs.take_back
             self._run(
-                lambda: take_back.take_back(session, message), lambda _result: None
+                lambda: self._client.take_back(session, message), lambda _result: None
             )
         return text
 
     def stop(self) -> None:
         conversation = self._on_screen()
-        self._run(
-            lambda: self._jobs.stop.stop(conversation.session), lambda _result: None
-        )
+        if self._sequence.working(conversation) and not _sent(conversation):
+            # Its question is still on its way: stop once the Engine has it.
+            self._sequence.submit(
+                conversation, lambda: lambda: self._client.stop(conversation.session)
+            )
+            return
+        self._run(lambda: self._client.stop(conversation.session), lambda _result: None)
 
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""
-        match change:
-            case Opened(conversation, session):
-                conversation.session = session
-            case Sent(turn, message):
-                turn.message = message
-                return True
-            case NotSent(turn, error):
-                turn.not_sent(error)
-                return True
-            case Queued(conversation, message, text):
-                conversation.queued(message, text)
-        return False
+        return isinstance(change, Sent | NotSent)
+
+
+def _sent(conversation: Conversation) -> bool:
+    return (
+        conversation.session is not None
+        and bool(conversation.turns)
+        and bool(conversation.turns[-1].message)
+    )

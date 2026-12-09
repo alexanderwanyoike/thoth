@@ -1,0 +1,6 @@
+from typing import Protocol
+
+
+class AutoModeClient(Protocol):
+    def enabled(self) -> bool: ...
+    def set(self, *, on: bool) -> None: ...

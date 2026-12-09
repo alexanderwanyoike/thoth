@@ -1,9 +1,8 @@
-from thoth.conversations.application.unread import Unread
-from thoth.conversations.ports import Archives
+from thoth.conversations.ports import Archives, Reads
 
 
 class Archive:
-    def __init__(self, pasts: Archives, unread: Unread) -> None:
+    def __init__(self, pasts: Archives, unread: Reads) -> None:
         self._pasts = pasts
         self._unread = unread
 

@@ -79,7 +79,10 @@ def test_a_request_given_while_a_question_is_on_its_way_waits_for_its_own(
     assert stand_in.drawer.drafts == []
     turn = sending.turns[-1]
     sending.session, message = stand_in.harness.ask(None, "make it calm")
-    stand_in._asking_changed(Sent(turn, message))
+    stand_in.conversation = sending
+    report = Sent(turn, message)
+    stand_in.live.opened(report)
+    stand_in._asking_changed(report)
     settle()
     assert stand_in.conversation is not sending
     assert stand_in.directory == tmp_path
@@ -92,9 +95,9 @@ def test_a_request_waiting_on_a_question_that_fails_to_send_starts(
     stand_in, _ = app()
     stand_in.conversation.asked("make it calm")
     stand_in.start_in(tmp_path, "Convert this theme")
-    stand_in._asking_changed(
-        NotSent(stand_in.conversation.turns[-1], "The Engine is not reachable")
-    )
+    report = NotSent(stand_in.conversation.turns[-1], "The Engine is not reachable")
+    stand_in.live.opened(report)
+    stand_in._asking_changed(report)
     assert stand_in.directory == tmp_path
     assert stand_in.drawer.drafts == ["Convert this theme"]
 
