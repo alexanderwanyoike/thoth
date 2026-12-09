@@ -10,8 +10,12 @@ class RemoteAdminForm(TypedForm[Literal["approve_on_box"]]):
 
 
 def encode_remote_admin(request: AdminRequest, now: float) -> RemoteAdminForm:
+    return remote_admin_form(request.expires_at, now)
+
+
+def remote_admin_form(deadline: float | None, now: float) -> RemoteAdminForm:
     return {
         "type": "approve_on_box",
         "message": "Approve on the box",
-        "minutes_left": minutes_left(request.expires_at, now),
+        "minutes_left": minutes_left(deadline, now),
     }

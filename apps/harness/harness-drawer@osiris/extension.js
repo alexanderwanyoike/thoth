@@ -13,7 +13,7 @@ const Gio = imports.gi.Gio;
 const Clutter = imports.gi.Clutter;
 const Meta = imports.gi.Meta;
 
-const APP_ID = 'dev.osiris.Harness';
+const APP_IDS = new Set(['dev.osiris.Harness']);
 // Matches WIDTH in apps/harness/main.py.
 const WIDTH = 440;
 const SLIDE_MS = 220;
@@ -49,7 +49,7 @@ class Drawer {
 
     _adopt(window) {
         if (!window || this._windows.has(window) ||
-            window.get_gtk_application_id() !== APP_ID)
+            !APP_IDS.has(window.get_gtk_application_id()))
             return;
         this._windows.set(window, [
             window.connect('notify::minimized', () => {

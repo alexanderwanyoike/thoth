@@ -24,7 +24,15 @@ one copy per Screen.
   what the caller says in Hello. Admin passwords can be answered on the box
   socket only.
 - The service command is `/usr/bin/thoth-service`. The systemd user unit is
-  `thoth.service` and restarts the service if it fails.
+  `thoth.service` and restarts the service whenever it exits, unless
+  systemd stopped it.
+- The window keeps the D-Bus name `dev.osiris.Harness`, so Super+A, the
+  applet, Appearance and the Cinnamon extension open it whether or not the
+  service runs, and the window can say when Thoth cannot be reached. The
+  service owns `dev.osiris.Harness.Service`. The askpass helper asks the
+  admin password object there, so a sudo works with no window open. A notice
+  click reaches the service, which passes it on to the window's
+  `open-conversation` action.
 - The Way in is a package outside the domain modules. Before the process
   split, the window uses an in-process adapter of the same client port.
 
@@ -35,10 +43,14 @@ one copy per Screen.
   are.
 - A single socket with a flag from the caller: a remote Screen could claim
   to be on the box. The socket used decides which policy applies.
+- The service owning `dev.osiris.Harness` and passing the desktop actions on
+  to a window under another name: Super+A then opened nothing while the
+  service was down or restarting.
 
 ## Consequences
 
 Closing a Screen does not stop a Conversation. The service owns each card,
 which one Screen can answer once. Screens get the current Conversation with
-its sequence number, then changes in order. A Screen that reconnects gets a
-fresh copy. Only the service holds the Engine's credentials.
+its sequence number, then changes in order. A streamed word carries only
+itself; a Screen adds it to its copy and reads the whole Conversation again
+after a gap. A Screen that reconnects gets a fresh copy. Only the service holds the Engine's credentials.
