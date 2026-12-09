@@ -1,7 +1,7 @@
 from collections import deque
 from collections.abc import Callable
 
-from thoth.conversations.domain import Conversation
+from thoth.conversations import Conversation
 
 type QuestionWork = Callable[[], Callable[[], None]]
 

@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
-from thoth.conversations import Conversation, LiveConversations, Opened
+from thoth.conversations import Conversation, Opened
+from thoth.way_in import ScreenClient
 
 
 class ConversationScreen:
@@ -8,21 +9,22 @@ class ConversationScreen:
 
     def __init__(
         self,
-        live: LiveConversations,
+        screens: ScreenClient,
         presence: Callable[[str | None, bool], None],
         lookup: Callable[[str], Conversation | None],
     ) -> None:
-        self._live = live
+        self._screens = screens
         self._presence = presence
         self._lookup = lookup
         self._visible = False
         self._draft = Conversation()
         self._session: str | None = None
+        self._selected: Conversation | None = None
 
     @property
     def current(self) -> Conversation:
         if self._session is not None:
-            found = self._lookup(self._session) or self._live.get(self._session)
+            found = self._lookup(self._session) or self._selected
             if found is not None:
                 return found
         return self._draft
@@ -31,9 +33,9 @@ class ConversationScreen:
         self._session = conversation.session
         if self._session is None:
             self._draft = conversation
+            self._selected = None
         else:
-            if self._live.get(self._session) is not conversation:
-                self._live.keep(self._session, conversation)
+            self._selected = conversation
             self._draft = Conversation()
         self._presence(self._session, self._visible)
 
@@ -41,6 +43,7 @@ class ConversationScreen:
         if change.conversation is self._draft:
             self._draft.session = change.session
             self._session = change.session
+            self._selected = change.conversation
             self._draft = Conversation()
             self._presence(self._session, self._visible)
 
@@ -53,6 +56,6 @@ class ConversationScreen:
     ) -> dict[str, Conversation]:
         return {
             session: talk
-            for session, talk in self._live.all().items()
+            for session, talk in self._screens.live().items()
             if session != self._session and (talk.busy or working(talk))
         }

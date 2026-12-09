@@ -7,11 +7,11 @@ from gi.repository import Gtk
 
 from thoth.proposals import Proposal
 from thoth.ui.proposal_card import ProposalCard
-from thoth.ui.tool_work import SkillWork
+from thoth.way_in import SkillsClient
 
 
 class ProposalCards:
-    def __init__(self, jobs: SkillWork, *, redraw: Callable[[], object]) -> None:
+    def __init__(self, jobs: SkillsClient, *, redraw: Callable[[], object]) -> None:
         self._jobs = jobs
         self._redraw = redraw
 

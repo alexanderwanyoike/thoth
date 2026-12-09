@@ -3,7 +3,7 @@ again, so the window never builds or finds an Engine itself."""
 
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from osiris.platform import FakeFileSystem
@@ -20,7 +20,9 @@ class FakeEngine:
     def __init__(self, *events: object) -> None:
         self._events = events
 
-    def events(self) -> Iterator[object]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[object]:
+        if on_ready is not None:
+            on_ready()
         yield from self._events
 
 
@@ -77,6 +79,7 @@ def test_a_failed_connect_is_reported_and_the_next_one_connects() -> None:
         ("problem", "The Engine is not reachable: refused"),
         ("connected", 42),
         ("event", Stopped("ses_9")),
+        ("problem", "The Engine is not reachable: event stream ended"),
     ]
 
 
@@ -161,7 +164,10 @@ def test_the_events_of_a_session_sent_on_before_a_reconnect_are_logged() -> None
     connection.run_once(Listener())
     connection.run_once(listener := Listener())
 
-    assert listener.seen[1:] == [("event", Stopped("ses_1"))]
+    assert listener.seen[1:] == [
+        ("event", Stopped("ses_1")),
+        ("problem", "The Engine is not reachable: event stream ended"),
+    ]
     kinds = [
         json.loads(line)["kind"] for line in files.read(HOME / LOG_FILE).splitlines()
     ]
@@ -217,3 +223,36 @@ def test_waiting_cards_read_the_connected_engine_without_a_window() -> None:
     )
     connection.run_once(Reader())
     assert seen == [waiting]
+
+
+def test_recovery_begins_after_the_event_stream_is_open() -> None:
+    order = []
+
+    class Recorded(FakeEngine):
+        def events(self, on_ready=None):
+            order.append("subscribed")
+            if on_ready:
+                on_ready()
+            yield Stopped("ses_1")
+
+    connection = EngineConnection(
+        lambda: Connected(Recorded(), object(), 42),
+        wait=lambda: None,
+        harness=Idle(),
+        log=FakeLog(),
+        on_connected=lambda _: order.append("recovered"),
+    )
+    connection.run_once(Listener())
+    assert order == ["subscribed", "recovered"]
+
+
+def test_engine_event_work_does_not_block_the_main_loop() -> None:
+    from thoth.bootstrap.service_events import EngineServiceEvents
+
+    event = Stopped("ses_1")
+    seen = []
+    queued = []
+    listener = EngineServiceEvents(None, seen.append, queued.append)
+    listener.engine_event(event)
+    assert seen == [event]
+    assert queued == []

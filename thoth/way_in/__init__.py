@@ -1,3 +1,7 @@
+from thoth.conversations import (
+    PanelRead as PanelRead,
+    WorkspaceLocation as WorkspaceLocation,
+)
 from thoth.way_in.accounts_client import AccountsClient as AccountsClient
 from thoth.way_in.admin import (
     AdminForm as AdminForm,
@@ -10,19 +14,26 @@ from thoth.way_in.approval import (
     encode_approval as encode_approval,
 )
 from thoth.way_in.asking_client import AskingClient as AskingClient
+from thoth.way_in.auto_mode_client import AutoModeClient as AutoModeClient
 from thoth.way_in.back_client import BackClient as BackClient
-from thoth.way_in.cards_client import CardsClient as CardsClient
+from thoth.way_in.cards_client import (
+    CardAnswerConflict as CardAnswerConflict,
+    CardsClient as CardsClient,
+)
 from thoth.way_in.change import (
     ChangeForm as ChangeForm,
     decode_change as decode_change,
     encode_change as encode_change,
 )
 from thoth.way_in.client import Client as Client
+from thoth.way_in.connectors_client import ConnectorsClient as ConnectorsClient
 from thoth.way_in.conversation import (
     ConversationForm as ConversationForm,
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.engine_client import EngineClient as EngineClient
+from thoth.way_in.engine_state import EngineState as EngineState
 from thoth.way_in.form import (
     CardForm as CardForm,
     decode_form as decode_form,
@@ -41,6 +52,9 @@ from thoth.way_in.remote_admin import (
     RemoteAdminForm as RemoteAdminForm,
     encode_remote_admin as encode_remote_admin,
 )
+from thoth.way_in.rules_client import RulesClient as RulesClient
+from thoth.way_in.screen_client import ScreenClient as ScreenClient
+from thoth.way_in.skills_client import SkillsClient as SkillsClient
 from thoth.way_in.step import (
     StepForm as StepForm,
     decode_step as decode_step,
@@ -51,3 +65,4 @@ from thoth.way_in.turn import (
     decode_turn as decode_turn,
     encode_turn as encode_turn,
 )
+from thoth.way_in.workspace_client import WorkspaceClient as WorkspaceClient
