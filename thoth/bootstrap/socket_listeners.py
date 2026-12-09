@@ -36,7 +36,8 @@ class SocketListeners:
                         policy=SocketPolicy(
                             on_box=on_box,
                             in_order=OWNER_CALLS,
-                            on_newer_screen=on_newer_screen,
+                            # Only the person's own Screens count.
+                            on_newer_screen=on_newer_screen if on_box else lambda: None,
                         ),
                     )
                 )
