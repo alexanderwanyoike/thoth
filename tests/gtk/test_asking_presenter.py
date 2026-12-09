@@ -5,7 +5,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from thoth.conversations import AskingJobs, Conversation, NotSent, Queued, Sent, State
+from thoth.conversations import (
+    AskingChange,
+    Conversation,
+    LiveConversations,
+    NotSent,
+    Queued,
+    Sent,
+    State,
+)
 from thoth.engine import FormAsked, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
@@ -34,13 +42,12 @@ class Jobs:
 
 def presenter(conversation: Conversation) -> tuple[AskingPresenter, Jobs]:
     jobs = Jobs()
-    each = AskingJobs(ask=jobs, queue=jobs, take_back=jobs, stop=jobs)
 
     def at_once(work: Callable[[], object], done: Callable[[object], None]) -> None:
         done(work())
 
     return AskingPresenter(
-        each,
+        jobs,
         at_once,
         lambda: conversation,
         lambda _error: None,
@@ -104,12 +111,17 @@ def test_stop_stops_the_answer() -> None:
     assert jobs.done == [("stop", None)]
 
 
+def show(subject: AskingPresenter, change: AskingChange) -> bool:
+    LiveConversations().opened(change)
+    return subject.shown(change)
+
+
 def test_a_sent_question_keeps_the_message_it_went_as() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
     subject, _ = presenter(conversation)
 
-    subject.shown(Sent(turn, "msg_1"))
+    show(subject, Sent(turn, "msg_1"))
 
     assert turn.message == "msg_1"
 
@@ -118,7 +130,7 @@ def test_a_queued_message_waits_on_the_conversation_it_was_asked_in() -> None:
     asked_in, on_screen = Conversation(), Conversation()
     subject, _ = presenter(on_screen)
 
-    subject.shown(Queued(asked_in, "msg_2", "and darker"))
+    show(subject, Queued(asked_in, "msg_2", "and darker"))
 
     assert [w.text for w in asked_in.waiting] == ["and darker"]
     assert on_screen.waiting == []
@@ -131,9 +143,9 @@ def test_a_question_sent_or_refused_is_settled_and_a_queued_one_is_not() -> None
     turn = conversation.asked("make it calm")
     subject, _ = presenter(conversation)
 
-    assert subject.shown(Sent(turn, "msg_1")) is True
-    assert subject.shown(NotSent(conversation.turns[-1], "HTTP 500: busy")) is True
-    assert subject.shown(Queued(conversation, "msg_2", "and darker")) is False
+    assert show(subject, Sent(turn, "msg_1")) is True
+    assert show(subject, NotSent(conversation.turns[-1], "HTTP 500: busy")) is True
+    assert show(subject, Queued(conversation, "msg_2", "and darker")) is False
 
 
 def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
@@ -143,7 +155,7 @@ def test_a_question_not_sent_fails_its_own_turn_whatever_is_on_screen() -> None:
     on_screen.asked("something else")
     subject, _ = presenter(on_screen)
 
-    subject.shown(NotSent(turn, "HTTP 500: busy"))
+    show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
     assert on_screen.turns[-1].state is not State.FAILED
@@ -156,7 +168,7 @@ def test_a_question_refused_while_its_answer_is_written_fails() -> None:
     talk.apply(Text("ses_1", "Calmer"))
     subject, _ = presenter(talk)
 
-    subject.shown(NotSent(turn, "HTTP 500: busy"))
+    show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
 
@@ -169,7 +181,7 @@ def test_a_question_refused_after_its_answer_ended_fails_and_says_why() -> None:
     talk.apply(Stopped("ses_1"))
     subject, _ = presenter(talk)
 
-    subject.shown(NotSent(turn, "HTTP 500: busy"))
+    show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert (turn.state, turn.error) == (State.FAILED, "HTTP 500: busy")
 
@@ -182,7 +194,7 @@ def test_a_card_the_engine_opened_stays_when_the_send_then_fails() -> None:
     talk.apply(FormAsked("ses_1", "que_1", ()))
     subject, _ = presenter(talk)
 
-    subject.shown(NotSent(turn, "HTTP 500: busy"))
+    show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert (turn.state, turn.form) == (State.FAILED, FormAsked("ses_1", "que_1", ()))
 
@@ -192,6 +204,54 @@ def test_a_question_not_sent_says_when_it_ended() -> None:
     turn = talk.asked("make it calm")
     subject, _ = presenter(talk)
 
-    subject.shown(NotSent(turn, "HTTP 500: busy"))
+    show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert turn.finished is not None
+
+
+def test_stop_pressed_while_a_new_conversation_opens_stops_it_once_it_has_an_id():
+    """Each job runs on its own thread: Stop ran beside the opening ask, read
+    no session and stopped nothing, and the answer ran on."""
+    conversation = Conversation()
+    jobs = Jobs()
+    held: list[tuple[Callable[[], object], Callable[[object], None]]] = []
+    subject = AskingPresenter(
+        jobs,
+        lambda work, done: held.append((work, done)),
+        lambda: conversation,
+        lambda _error: None,
+    )
+    subject.ask("build me a timer", ())
+    subject.stop()
+    assert len(held) == 1
+    work, done = held.pop(0)
+    done(work())
+    conversation.session = "ses_1"
+    while held:
+        work, done = held.pop(0)
+        done(work())
+    assert jobs.done[-1] == ("stop", "ses_1")
+
+
+def test_stop_pressed_after_the_id_but_before_the_question_is_sent_waits_for_it():
+    """The session reaches the Screen before the Engine has the question;
+    Stop there aborted an idle session and the answer ran on."""
+    conversation = Conversation()
+    jobs = Jobs()
+    held: list[tuple[Callable[[], object], Callable[[object], None]]] = []
+    subject = AskingPresenter(
+        jobs,
+        lambda work, done: held.append((work, done)),
+        lambda: conversation,
+        lambda _error: None,
+    )
+    subject.ask("build me a timer", ())
+    work, done = held.pop(0)
+    conversation.session = "ses_1"
+    subject.stop()
+    assert held == []
+    done(work())
+    while held:
+        work, done = held.pop(0)
+        done(work())
+    assert [job[0] for job in jobs.done] == ["ask", "stop"]

@@ -10,8 +10,8 @@ from dataclasses import replace
 from gi.repository import Adw, Gtk, Pango
 
 from thoth.accounts import SignIn, SignInState
+from thoth.background import Background, Later
 from thoth.connectors import Connector, State
-from thoth.ui.background import Background, Later
 from thoth.ui.config_not_kept import NOT_KEPT
 from thoth.ui.connector_row import ConnectorRow
 from thoth.ui.connector_sign_in import ConnectorSignIn
@@ -21,7 +21,7 @@ from thoth.ui.connectors_presenter import (
     settling,
     state_view,
 )
-from thoth.ui.tool_work import ConnectorStore
+from thoth.way_in import ConnectorsClient
 
 
 class ConnectorsPage(Gtk.Box):
@@ -32,7 +32,7 @@ class ConnectorsPage(Gtk.Box):
 
     def __init__(
         self,
-        store: ConnectorStore,
+        store: ConnectorsClient,
         states: Callable[[], dict[str, State]],
         background: Background,
         later: Later = lambda _s, _t: None,

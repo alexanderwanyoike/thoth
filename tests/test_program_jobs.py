@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from thoth.programs import (
-    LaunchFailed,
     ProgramBusy,
     ProgramChange,
     ProgramJobs,
@@ -31,17 +30,6 @@ class Builds:
         return "abc123"
 
 
-class Launcher:
-    def __init__(self, fails: str | None = None) -> None:
-        self.fails = fails
-        self.launched: list[tuple[list[str], Path]] = []
-
-    def launch(self, argv: list[str], folder: Path) -> None:
-        if self.fails is not None:
-            raise LaunchFailed(self.fails)
-        self.launched.append((argv, folder))
-
-
 class Reports:
     def __init__(self) -> None:
         self.reported: list[tuple[str, ProgramState]] = []
@@ -50,11 +38,9 @@ class Reports:
         self.reported.append((change.name, change.state))
 
 
-def jobs(
-    builds: Builds | None = None, launcher: Launcher | None = None
-) -> tuple[ProgramJobs, Reports]:
+def jobs(builds: Builds | None = None) -> tuple[ProgramJobs, Reports]:
     reports = Reports()
-    return ProgramJobs(builds or Builds(), launcher or Launcher(), reports), reports
+    return ProgramJobs(builds or Builds(), reports), reports
 
 
 def test_a_busy_program_cannot_start_a_second_install() -> None:
@@ -87,36 +73,10 @@ def test_an_install_shows_busy_then_ready() -> None:
     assert subject.state("timer") == ProgramState()
 
 
-def test_trying_builds_then_launches_in_its_folder() -> None:
-    launcher = Launcher()
-    subject, reports = jobs(launcher=launcher)
-
-    subject.try_program("timer")
-
-    assert launcher.launched == [(["./timer"], TIMER)]
-    assert reports.reported[0] == ("timer", ProgramState(busy="Building…"))
-
-
-def test_a_build_that_fails_keeps_its_problem_on_the_card() -> None:
-    subject, _ = jobs(Builds(fails=RuntimeError("cargo: not found")))
-
-    subject.try_program("timer")
-
-    assert subject.state("timer") == ProgramState(problem="cargo: not found")
-
-
-def test_a_program_that_cannot_start_keeps_why_on_the_card() -> None:
-    subject, _ = jobs(launcher=Launcher(fails="No such file"))
-
-    subject.try_program("timer")
-
-    assert subject.state("timer") == ProgramState(problem="No such file")
-
-
 def test_fixing_clears_the_problem_and_says_what_to_ask_osiris() -> None:
     """The request names the problem the card holds."""
     subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
-    subject.try_program("timer")
+    subject.prepare_try("timer")
 
     request = subject.fix("timer", "Timer")
 
@@ -162,6 +122,84 @@ def test_fixing_a_busy_program_asks_nothing() -> None:
 
     builds.prepare_try = fix_while_building
 
-    subject.try_program("timer")
+    subject.prepare_try("timer")
 
     assert answers == [None]
+
+
+def test_preparing_a_try_returns_the_launch_without_starting_it() -> None:
+    subject, reports = jobs()
+
+    plan = subject.prepare_try("timer")
+
+    assert plan is not None
+    assert (plan.argv, plan.folder) == (("./timer",), TIMER)
+    assert plan.launch_id
+    assert reports.reported == [("timer", ProgramState(busy="Building…"))]
+
+
+def test_the_screen_reports_the_result_of_launching_a_prepared_program() -> None:
+    subject, reports = jobs()
+    plan = subject.prepare_try("timer")
+    assert plan is not None
+    assert subject.launched("timer", plan.launch_id, "not found")
+    assert subject.state("timer") == ProgramState(problem="not found")
+    assert reports.reported[-1] == ("timer", ProgramState(problem="not found"))
+    plan = subject.prepare_try("timer")
+    assert plan is not None
+    assert subject.launched("timer", plan.launch_id, None)
+    assert subject.state("timer") == ProgramState()
+
+
+def test_preparing_a_failed_build_returns_no_launch() -> None:
+    subject, reports = jobs(Builds(fails=RuntimeError("cargo: not found")))
+    assert subject.prepare_try("timer") is None
+    assert reports.reported[-1] == ("timer", ProgramState(problem="cargo: not found"))
+
+
+def test_only_the_matching_prepared_launch_can_finish_its_job() -> None:
+    builds = Builds()
+    subject, _ = jobs(builds)
+
+    def install(name: str) -> str:
+        assert not subject.launched(name, "not-a-launch", None)
+        assert subject.state(name).busy == "Installing…"
+        return "commit"
+
+    builds.install = install
+    subject.install("timer")
+    assert subject.state("timer") == ProgramState()
+
+    first = subject.prepare_try("timer")
+    assert first is not None
+    assert subject.launched("timer", first.launch_id, None)
+    assert not subject.launched("timer", first.launch_id, "duplicate")
+
+    def prepare(name: str) -> tuple[list[str], Path]:
+        assert not subject.launched(name, first.launch_id, None)
+        return ["./timer"], TIMER
+
+    builds.prepare_try = prepare
+    second = subject.prepare_try("timer")
+    assert second is not None
+    assert second.launch_id != first.launch_id
+    assert not subject.launched("timer", first.launch_id, "stale")
+    assert subject.state("timer").busy == "Building…"
+    assert subject.launched("timer", second.launch_id, "failed")
+    assert subject.state("timer") == ProgramState(problem="failed")
+
+
+def test_a_try_no_screen_reports_on_lets_the_program_go_after_a_while() -> None:
+    """A Screen that dies or cannot launch never says how the try went; the
+    card must not stay Building for good, nor hold every later upgrade."""
+    now = [100.0]
+    reports = Reports()
+    jobs = ProgramJobs(Builds(), reports, clock=lambda: now[0])
+    plan = jobs.prepare_try("timer")
+    assert plan is not None
+    assert jobs.any_busy()
+    now[0] += 121
+    assert not jobs.any_busy()
+    assert jobs.state("timer") == ProgramState()
+    assert reports.reported[-1] == ("timer", ProgramState())
+    assert not jobs.launched("timer", plan.launch_id, None)
