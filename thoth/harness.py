@@ -393,7 +393,7 @@ class Harness:
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
         sudo finds its session as soon as it starts."""
-        if requested.action == Action.COMMAND:
+        if requested.action == Action.COMMAND and requested.call:
             self._noted_sudo(requested.session, requested.call, requested.resources)
         self._reply(requested.session, requested.request, Reply.ONCE, "")
 
