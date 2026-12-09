@@ -100,6 +100,7 @@ def changes(inbox):
 def ended(inbox):
     return any(
         report["method"] == "Changed"
+        and report["params"]["snapshot"] is not None
         and report["params"]["snapshot"]["turns"][-1]["state"] == "done"
         and "Continued after the card."
         in report["params"]["snapshot"]["turns"][-1]["answer"]
