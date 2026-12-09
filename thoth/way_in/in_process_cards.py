@@ -82,5 +82,7 @@ class InProcessCards:
         self._restore(session)
 
     def ended(self, change: Change) -> None:
-        if isinstance(change, Finished | Stopped | Failed):
+        if isinstance(
+            change, Finished | Stopped | Failed
+        ) and not self._admin.sudo_waits(change.session):
             self._complete_admin(change.session, None, None)

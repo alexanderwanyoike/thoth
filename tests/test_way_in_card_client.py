@@ -129,7 +129,7 @@ def test_the_local_admin_ingress_reports_an_open_card() -> None:
     assert reports == [AdminOpened("ses_1", request)]
 
 
-def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> None:
+def test_ending_an_answer_closes_its_admin_card_once_its_sudo_has_gone() -> None:
     from thoth.conversations import AdminClosed
     from thoth.engine import Finished, Text
     from thoth.permissions import AdminOutcome
@@ -143,7 +143,7 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
     cards = InProcessCards(
         SimpleNamespace(),
         SimpleNamespace(),
-        SimpleNamespace(answer=answer),
+        SimpleNamespace(answer=answer, sudo_waits=lambda _session: False),
         lambda _: None,
         reports.append,
     )
