@@ -81,6 +81,12 @@ class AskingPresenter:
 
     def stop(self) -> None:
         conversation = self._on_screen()
+        if conversation.session is None and self._sequence.working(conversation):
+            # Its first question is opening it: stop once it has its id.
+            self._sequence.submit(
+                conversation, lambda: lambda: self._client.stop(conversation.session)
+            )
+            return
         self._run(lambda: self._client.stop(conversation.session), lambda _result: None)
 
     def shown(self, change: AskingChange) -> bool:
