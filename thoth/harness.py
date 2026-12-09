@@ -303,11 +303,10 @@ class Harness:
         return max(asking)[1] if asking else None
 
     def _noted_command(self, session: str, resources: tuple[str, ...]) -> None:
+        if not any(_SUDO.search(resource) for resource in resources):
+            return
         self._commands_noted += 1
-        self._last_command[session] = (
-            self._commands_noted,
-            any(_SUDO.search(resource) for resource in resources),
-        )
+        self._last_command[session] = (self._commands_noted, True)
 
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
