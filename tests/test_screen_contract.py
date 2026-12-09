@@ -128,7 +128,7 @@ def forbidden(module: str, name: str | None = None) -> bool:
     if bits[0] != "thoth":
         return False
     if len(bits) == 1:
-        return name is None or name == "*" or name in DATA
+        return name is None or name not in PURE | {"__version__"}
     if bits[1] in PURE:
         return False
     if bits[1] not in DATA:
