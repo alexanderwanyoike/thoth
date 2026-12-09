@@ -2,6 +2,7 @@ from collections.abc import Callable
 from threading import get_ident
 
 from thoth.conversations import Conversation
+from thoth.engine import Text
 from thoth.loop_call import call_on_loop
 
 
@@ -55,6 +56,23 @@ class ConversationsView:
                 return self._talks.get(session), False
             self._sequences[session] = sequence
             return self._keep(talk), True
+
+        return self.on_owner(apply)
+
+    def follow_on(self, change: Text, sequence: int) -> bool | None:
+        """Add a streamed word that follows on to the copy: True when added,
+        False when the copy already has it, None after a gap."""
+
+        def apply() -> bool | None:
+            talk = self._talks.get(change.session)
+            previous = self._sequences.get(change.session, -1)
+            if talk is not None and sequence <= previous:
+                return False
+            if talk is None or sequence != previous + 1:
+                return None
+            talk.apply(change)
+            self._sequences[change.session] = sequence
+            return True
 
         return self.on_owner(apply)
 

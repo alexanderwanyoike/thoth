@@ -9,7 +9,7 @@ from thoth.conversations import (
     Conversation,
     FormResolved,
 )
-from thoth.engine import Failed, Finished, FormAsked, Stopped
+from thoth.engine import Failed, Finished, FormAsked, Stopped, Text
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
 from thoth.way_in.change import encode_change
@@ -88,7 +88,11 @@ class ServiceReports:
                 {
                     "type": "conversation_change",
                     "change": encode_change(change, sequence),
-                    "snapshot": self._snapshot(session),
+                    # Streamed words are most of the traffic; a Screen adds
+                    # each to its copy and asks again after a gap.
+                    "snapshot": None
+                    if isinstance(change, Text)
+                    else self._snapshot(session),
                 },
                 scope,
             )

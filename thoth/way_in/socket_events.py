@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import cast
 
 from thoth.conversations import Change, ConversationRefreshed
+from thoth.engine import Text
 from thoth.programs import ProgramChange
 from thoth.way_in.change import ChangeForm, decode_change
 from thoth.way_in.conversation import ConversationForm, decode_conversation
@@ -21,8 +22,11 @@ class SocketEvents:
         asking: SocketAsking,
         engine: SocketEngine,
         programs: SocketPrograms,
+        *,
+        refetch: Callable[[str], None] = lambda _session: None,
     ) -> None:
         self._view = view
+        self._refetch = refetch
         self._asking = asking
         self._engine = engine
         self._programs = programs
@@ -61,8 +65,14 @@ class SocketEvents:
                 self._engine.received(cast(EngineState, decode_value(params["value"])))
 
     def _changed(self, params: Message) -> None:
-        change, _sequence = decode_change(cast(ChangeForm, params["change"]))
-        self._snapshot(params)
+        change, sequence = decode_change(cast(ChangeForm, params["change"]))
+        if params["snapshot"] is not None:
+            self._snapshot(params)
+        elif isinstance(change, Text) and (
+            self._view.follow_on(change, sequence) is None
+        ):
+            self._refetch(change.session)
+            return
         self._publish(change)
 
     def _snapshot(self, params: Message) -> str | None:
@@ -73,6 +83,9 @@ class SocketEvents:
         )
         _, accepted = self._view.snapshot(snapshot, sequence)
         return snapshot.session if accepted else None
+
+    def refreshed(self, session: str) -> None:
+        self._publish(ConversationRefreshed(session))
 
     def _publish(self, change: Change) -> None:
         for subscriber in self._subscribers:

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from threading import Thread
 
 from thoth.conversations import AskingChange, Change, Conversation, HistoryRead, Turn
 from thoth.picker import Reference
@@ -54,7 +55,19 @@ class SocketClient:
             before_connect=view.reset_sequences,
         )
         self.screen = self._history
-        self._events = SocketEvents(view, self._asking, self.engine, self.programs)
+        self._deliver = deliver
+        self._events = SocketEvents(
+            view, self._asking, self.engine, self.programs, refetch=self._refetch
+        )
+
+    def _refetch(self, session: str) -> None:
+        """After a gap in the streamed words, off the loop that delivered them."""
+
+        def read() -> None:
+            if self._history.refresh(session) is not None:
+                self._deliver(lambda: self._events.refreshed(session))
+
+        Thread(target=read, daemon=True).start()
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
