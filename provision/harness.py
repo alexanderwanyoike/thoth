@@ -89,7 +89,7 @@ Description=Thoth background service
 Type=dbus
 BusName={BUS_NAME}
 ExecStart={THOTH_SERVICE}
-Restart=on-failure
+Restart=always
 RestartSec=3
 TimeoutStartSec=15
 # The independent Engine must survive a restart of its Thoth client.
