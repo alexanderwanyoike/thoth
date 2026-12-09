@@ -231,3 +231,27 @@ def test_stop_pressed_while_a_new_conversation_opens_stops_it_once_it_has_an_id(
         work, done = held.pop(0)
         done(work())
     assert jobs.done[-1] == ("stop", "ses_1")
+
+
+def test_stop_pressed_after_the_id_but_before_the_question_is_sent_waits_for_it():
+    """The session reaches the Screen before the Engine has the question;
+    Stop there aborted an idle session and the answer ran on."""
+    conversation = Conversation()
+    jobs = Jobs()
+    held: list[tuple[Callable[[], object], Callable[[object], None]]] = []
+    subject = AskingPresenter(
+        jobs,
+        lambda work, done: held.append((work, done)),
+        lambda: conversation,
+        lambda _error: None,
+    )
+    subject.ask("build me a timer", ())
+    work, done = held.pop(0)
+    conversation.session = "ses_1"
+    subject.stop()
+    assert held == []
+    done(work())
+    while held:
+        work, done = held.pop(0)
+        done(work())
+    assert [job[0] for job in jobs.done] == ["ask", "stop"]

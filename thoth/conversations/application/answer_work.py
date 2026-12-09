@@ -1,3 +1,5 @@
+import traceback
+
 from thoth.conversations.application.answer_records import AnswerRecords
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.domain import AnswerRecorded, Change, Conversation, Turn
@@ -37,20 +39,24 @@ class AnswerWork:
         if conversation is None or not conversation.turns:
             return
         ended = conversation.turns[-1]
-        record = self._records.capture(session)
+        try:
+            record = self._records.capture(session)
+        # Any failure is the person's to see on the answer.
+        except Exception as error:
+            _not_recorded(ended, error)
+            self._reports.report(AnswerRecorded(session))
+            return
 
         def credit() -> list[ProgramChange] | Exception:
             try:
                 return self._records.credit(session, record)
-            # Any failure is the person's to see on the answer.
             except Exception as error:
                 return error
 
         def credited(changes: list[ProgramChange] | Exception) -> None:
             if isinstance(changes, Exception):
-                ended.note = f"{NOT_RECORDED}: {changes}"
-                self._reports.report(AnswerRecorded(session))
-                return
+                _not_recorded(ended, changes)
+                changes = record.changes
             self._recorded(session, conversation, ended, record, changes)
 
         self._run(credit, credited)
@@ -75,3 +81,9 @@ class AnswerWork:
                 )
             return
         self._reports.report(AnswerRecorded(session))
+
+
+def _not_recorded(turn: Turn, error: Exception) -> None:
+    traceback.print_exception(error)
+    said = f"{NOT_RECORDED}: {error}"
+    turn.note = f"{turn.note}\n\n{said}" if turn.note else said
