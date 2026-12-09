@@ -20,7 +20,7 @@ def test_bootstrap_gives_the_window_only_the_socket_client(tmp_path, monkeypatch
     app = build(FakeFileSystem(), FakeIdentity(home=tmp_path / "home"))
     assert isinstance(app.client, SocketClient)
     assert app.client._rpc._path == tmp_path / "osiris" / "harness" / "box.sock"
-    assert app.get_application_id() == "dev.osiris.Harness.Screen"
+    assert app.get_application_id() == "dev.osiris.Harness"
     assert not hasattr(app, "_admin_method")
     assert app.directory == tmp_path / "home"
 

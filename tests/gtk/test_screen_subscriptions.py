@@ -6,6 +6,7 @@ from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import LiveConversations, ScreenPresence
 from thoth.engine import Text
 from thoth.glib_loop import MainLoopReports
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -38,8 +39,7 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     received = [[], [], []]
     peers = [
@@ -84,6 +84,8 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
                 record["change"]["sequence"] for record in events(1, "Changed")
             ] == [1, 2, 3]
             assert events(2, "Changed") == []
+            # A streamed word does not carry the whole Conversation again.
+            assert all(record["snapshot"] is None for record in events(0, "Changed"))
             assert received[0][0][0] == "Snapshot"
 
             rpc(first.call, "screen.show", arguments(None, False))
@@ -147,8 +149,7 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     inboxes = [[], []]
     clients = [

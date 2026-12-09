@@ -27,7 +27,7 @@ from pathlib import Path
 from gi.repository import Adw, GLib, Gtk
 
 from thoth.conversations import AskingChange, Conversation, Opened
-from thoth.desktop import SCREEN_BUS
+from thoth.desktop import WINDOW_BUS
 from thoth.engine import ModelRef
 from thoth.loop_work import LoopWork
 from thoth.picker import Entry, Reference
@@ -63,7 +63,7 @@ from thoth.way_in import (
     WorkspaceClient,
 )
 
-APP_ID = SCREEN_BUS
+APP_ID = WINDOW_BUS
 
 
 class Application(Adw.Application):
@@ -328,9 +328,6 @@ class Application(Adw.Application):
 
     def open_past(self, session: str) -> None:
         self.history.open_past(session)
-
-    def restore_waiting(self, session: str) -> None:
-        self.history.restore_waiting(session)
 
     @property
     def skill_jobs(self) -> SkillsClient:

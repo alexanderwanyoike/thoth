@@ -21,6 +21,7 @@ from thoth.permissions import EXPIRED, INTERFACE, OBJECT_PATH, AdminRequests
 from thoth.way_in import CardAnswerConflict
 from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -95,8 +96,7 @@ def test_fake_helper_receives_password_once_from_the_box_socket(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     changes = []
@@ -165,8 +165,9 @@ def test_admin_card_expires_even_with_no_screen(monkeypatch):
         state.lifecycle.close()
 
 
-def test_service_owns_admin_name_and_forwards_desktop_actions():
-    from thoth.bootstrap.desktop_bus import SCREEN_BUS, SCREEN_PATH, DesktopBus
+def test_service_owns_admin_name_and_passes_a_notice_click_to_the_window():
+    from thoth.bootstrap.desktop_bus import DesktopBus
+    from thoth.desktop import WINDOW_BUS, WINDOW_PATH
     from thoth.permissions import BUS_NAME
 
     calls = []
@@ -190,9 +191,9 @@ def test_service_owns_admin_name_and_forwards_desktop_actions():
 
     forwarded = []
 
-    def screen_of(bus, name, path):
+    def window_of(bus, name, path):
         assert bus is connection
-        assert (name, path) == (SCREEN_BUS, SCREEN_PATH)
+        assert (name, path) == (WINDOW_BUS, WINDOW_PATH)
         return SimpleNamespace(
             activate_action=lambda action, target: forwarded.append(
                 (action, target.unpack())
@@ -200,31 +201,12 @@ def test_service_owns_admin_name_and_forwards_desktop_actions():
         )
 
     admin = SimpleNamespace(method_call=lambda *_: None)
-    desktop = DesktopBus(application, admin, screen_of=screen_of)
+    desktop = DesktopBus(application, admin, window_of=window_of)
     try:
         assert calls == [(OBJECT_PATH, INTERFACE, admin.method_call)]
         desktop.open("ses_1")
         assert forwarded == [("open-conversation", "ses_1")]
-        assert set(actions) == {
-            "show",
-            "open-conversation",
-            "new-conversation-in",
-            "new-conversation-in-with",
-        }
+        assert set(actions) == {"open-conversation"}
     finally:
         desktop.close()
     assert calls[-1] == ("unregister", 2)
-
-
-def test_public_desktop_action_crosses_a_real_session_bus_without_gtk():
-    import sys
-
-    from osiris.platform import SubprocessRunner
-
-    runner = SubprocessRunner(sink=lambda _: None)
-    assert (
-        runner.capture(
-            "dbus-run-session", "--", sys.executable, "-m", "tests.service_bus_fixture"
-        )
-        == "The public action reached the Screen without GTK."
-    )

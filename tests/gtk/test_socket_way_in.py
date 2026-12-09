@@ -9,6 +9,7 @@ from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import Action, FormAsked, FormField, Reply, Text, ToolRequested
 from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.permissions import Answer, Asking
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -51,8 +52,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     screen = SocketClient(path, on_main_loop, home=tmp_path)
     changes, asking = [], []
@@ -139,8 +139,7 @@ def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path)
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     reports = []
     first = RpcClient(path, lambda method, params: reports.append((method, params)))

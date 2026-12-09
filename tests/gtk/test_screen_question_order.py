@@ -6,6 +6,7 @@ from tests.gtk.test_socket_areas import fake_service
 from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import LiveConversations, Queued
 from thoth.glib_loop import MainLoopReports
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
@@ -38,8 +39,7 @@ def test_queue_acknowledgements_belong_to_the_originating_screen(tmp_path):
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     inboxes = [[], []]
     peers = [

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 
 from osiris.platform import HttpError
@@ -17,6 +17,7 @@ from thoth.engine import (
     Failed,
     Finished,
     FormAnswer,
+    FormAsked,
     ModelRef,
     Past,
     PastTurn,
@@ -95,6 +96,9 @@ class Harness:
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
         self._waiting: dict[tuple[str, str], Asking] = {}
+        self._seen_requests: dict[str, set[tuple[str, str]]] = {}
+        self._failed_replies: dict[str, set[str]] = {}
+        self._request_lock = threading.Lock()
 
     def ask(
         self,
@@ -162,10 +166,15 @@ class Harness:
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
 
-    def restore_running(self) -> frozenset[str]:
-        active = self._engine.active_sessions().intersection(self._folders)
-        self._running.update(active)
-        return self.running
+    def active_sessions(self) -> frozenset[str]:
+        return self._engine.active_sessions()
+
+    def restore_running(self, active: frozenset[str] | None = None) -> frozenset[str]:
+        found = (self.active_sessions() if active is None else active).intersection(
+            self._folders
+        )
+        self._running.update(found)
+        return found
 
     def known_folder(self, session: str) -> Path | None:
         """The last known folder of a followed Conversation, without Engine I/O."""
@@ -200,6 +209,9 @@ class Harness:
         if restarted:
             self._running.clear()
             self._waiting.clear()
+            with self._request_lock:
+                self._seen_requests.clear()
+                self._failed_replies.clear()
             self._cutting_in.clear()
             self._last_command.clear()
             self._restart_when_idle = False
@@ -301,8 +313,11 @@ class Harness:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
         # The logged Engine records a refused reply (Thoth ADR 0006).
-        with suppress(HttpError):
+        try:
             self._engine.reply(session, request, answer, message)
+        except HttpError:
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(request)
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -338,6 +353,11 @@ class Harness:
             self._engine.answer_form(session, form, answers)
         except HttpError as error:
             return str(error)
+        except Exception:
+            # Lost on its way: only the Engine knows whether it took it.
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(form)
+            raise
         return None
 
     def _called(self, event: ToolCalled) -> None:
@@ -346,13 +366,29 @@ class Harness:
         if isinstance(command := event.input.get("command"), str):
             self._noted_command(event.session, (command,))
 
-    def _requested(self, requested: ToolRequested) -> Decision:
+    def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
         their card."""
-        decision = self._policy().request(requested)
+        key = ("approval", requested.request)
+        if not self._first_card(requested.session, key):
+            return None
+        try:
+            decision = self._policy().request(requested)
+        except Exception:
+            with self._request_lock:
+                self._seen_requests.get(requested.session, set()).discard(key)
+            raise
         if isinstance(decision, Asking):
             self._waiting[(decision.session, decision.request)] = decision
         return decision
+
+    def _first_card(self, session: str, key: tuple[str, str]) -> bool:
+        with self._request_lock:
+            seen = self._seen_requests.setdefault(session, set())
+            if key in seen:
+                return False
+            seen.add(key)
+            return True
 
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
@@ -366,6 +402,9 @@ class Harness:
         the Engine goes on with the message at once."""
         if not isinstance(event, Finished | Stopped | Failed):
             return
+        with self._request_lock:
+            self._seen_requests.pop(event.session, None)
+            self._failed_replies.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
         cut_in = event.session in self._cutting_in
@@ -375,6 +414,25 @@ class Harness:
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
+
+    def reply_failed(self, session: str, request: str) -> bool:
+        with self._request_lock:
+            return request in self._failed_replies.get(session, set())
+
+    def restore_waiting(self, event: Event) -> Event | Decision | None:
+        # A failed reply is not evidence that the Engine consumed the request.
+        if isinstance(event, ToolRequested):
+            self._forget_failed(event.session, event.request, "approval")
+        elif isinstance(event, FormAsked):
+            self._forget_failed(event.session, event.form, "form")
+        return self.handle(event)
+
+    def _forget_failed(self, session: str, request: str, kind: str) -> None:
+        with self._request_lock:
+            failed = self._failed_replies.get(session, set())
+            if request in failed:
+                failed.discard(request)
+                self._seen_requests.get(session, set()).discard((kind, request))
 
     def handle(self, event: Event) -> Event | Decision | None:
         """Apply policy to what the Engine reports; the event is passed on.
@@ -389,4 +447,8 @@ class Harness:
                 self._called(event)
             case ToolRequested():
                 return self._requested(event)
+            case FormAsked() if not self._first_card(
+                event.session, ("form", event.form)
+            ):
+                return None
         return event

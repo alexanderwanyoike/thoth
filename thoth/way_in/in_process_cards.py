@@ -35,13 +35,22 @@ class InProcessCards:
         if decision is None:
             return CardAnswerConflict()
         self._report(decision)
+        if self._approval.needs_restore(asking):
+            self._restore(asking.session)
         return None
 
     def answer_form(
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
     ) -> str | None:
         self._report(FormSubmitting(form.session, form.form))
-        why = self._form.answer(form, answers)
+        try:
+            why = self._form.answer(form, answers)
+        # The Engine may have taken it before the reply failed: the card
+        # comes back only if the Engine still waits on it.
+        except Exception as error:
+            self._report(FormResolved(form, None))
+            self._restore(form.session)
+            return str(error) or type(error).__name__
         self._report(FormResolved(form, why))
         return why
 
