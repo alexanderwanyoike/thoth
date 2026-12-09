@@ -4,7 +4,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, Turn
-from thoth.engine import PastTurn
 from thoth.programs import ChangesRead, WentBack
 from thoth.review import comment
 from thoth.ui.changes_presenter import (
@@ -14,7 +13,7 @@ from thoth.ui.changes_presenter import (
     went_back_note,
 )
 from thoth.ui.going_back import going_back_dialog
-from thoth.ui.program_work import BackWork, ChangesWork
+from thoth.way_in import BackClient, ProgramsClient
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -38,14 +37,14 @@ class ChangesHost(Protocol):
 
     def ask(self, text: str) -> None: ...
 
-    def back_to(self, session: str, past: list[PastTurn]) -> None:
+    def back_to(self, session: str) -> None:
         """Put the Conversation back as it was before a question, from the
         Engine's history of what is left."""
 
 
 class QuestionChanges:
     def __init__(
-        self, changes: ChangesWork, going_back: BackWork, host: ChangesHost
+        self, changes: ProgramsClient, going_back: BackClient, host: ChangesHost
     ) -> None:
         self._changes = changes
         self._going_back = going_back
@@ -113,7 +112,7 @@ class QuestionChanges:
                 turn.note = note
             # Only an answer that went back has no note, and it has its past.
             elif result.past is not None:
-                self._host.back_to(session, result.past)
+                self._host.back_to(session)
                 if again:
                     self._host.ask(turn.question)
                 else:

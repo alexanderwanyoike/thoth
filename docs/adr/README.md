@@ -20,3 +20,4 @@ and 0015 to 0021. Thoth's own records start here, at 0001.
 | [0004](0004-the-harness-is-told-of-a-reconnect.md) | The Harness is told of a reconnect | Accepted; when the Harness is built superseded by 0005, who tells it by 0006 |
 | [0005](0005-the-harness-is-built-before-the-engine-connects.md) | The Harness is built before the Engine connects | Accepted |
 | [0006](0006-the-engine-connection-gives-the-harness-its-engine.md) | The Engine connection gives the Harness its Engine | Accepted |
+| [0007](0007-the-way-in-is-json-rpc-on-local-sockets.md) | The Way in is JSON-RPC on local sockets | Accepted |

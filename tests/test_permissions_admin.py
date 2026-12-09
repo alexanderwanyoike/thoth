@@ -4,6 +4,7 @@ file (ADR 0018)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from tests.test_harness import asking_the_person
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.harness import Harness
 from thoth.log import HarnessLog
-from thoth.permissions import AdminRequests
+from thoth.permissions import AdminOutcome, AdminRequests
 from thoth.permissions.domain import (
     HELPER_ARGV,
     NOT_THE_AGENTS,
@@ -130,7 +131,16 @@ def asked(
 def test_the_agents_sudo_is_shown_in_its_conversation() -> None:
     _, call, _, shown = asked()
 
-    assert shown == Show(request_of(SUDO_LINE), "ses_1")
+    assert shown is not None
+    assert shown.request.expires_at is not None
+    assert shown == Show(
+        replace(
+            request_of(SUDO_LINE),
+            expires_at=shown.request.expires_at,
+            request_id=shown.request.request_id,
+        ),
+        "ses_1",
+    )
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
 
 
@@ -164,8 +174,8 @@ def test_a_second_request_while_one_waits_is_denied() -> None:
 def test_a_request_is_answered_once() -> None:
     requests, call, log, _ = asked()
 
-    assert requests.answer("ses_1", "hunter2")
-    assert not requests.answer("ses_1", "hunter2")
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.ANSWERED
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.MISSING
     assert (call.allowed, call.denied) == (["hunter2"], 0)
     assert [(f["session"], f["approved"]) for _, f in log.written] == [("ses_1", True)]
 
@@ -196,7 +206,7 @@ def test_an_answer_is_logged_without_the_password(
 def test_nothing_waiting_is_no_answer() -> None:
     requests = AdminRequests(PROCESSES, Sessions(), Log(), uid=ME)
 
-    assert not requests.answer("ses_1", "hunter2")
+    assert requests.answer("ses_1", "hunter2") is AdminOutcome.MISSING
 
 
 def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
@@ -214,3 +224,30 @@ def test_attack_a_debugger_attached_while_it_waits_gets_no_password() -> None:
 
     assert (call.allowed, call.denied) == ([], 1)
     assert [f["approved"] for _, f in log.written] == [False]
+
+
+def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
+    now = [100.0]
+    log, call = Log(), Call()
+    requests = AdminRequests(PROCESSES, Sessions(), log, uid=ME, clock=lambda: now[0])
+    shown = requests.ask(300, COMMAND, call, engine=50, known=lambda _session: True)
+    assert shown is not None
+    assert shown.request.expires_at == 390.0
+    now[0] = 389.0
+    assert not requests.expire("ses_1")
+    now[0] = 390.0
+
+    assert requests.answer("ses_1", "unused") is AdminOutcome.EXPIRED
+    assert (call.allowed, call.denied) == ([], 0)
+    assert call.refused == ["dev.osiris.Harness.Admin.Expired"]
+    assert log.written[-1][1]["expired"] is True
+    assert requests.answer("ses_1", None) is AdminOutcome.MISSING
+
+
+def test_the_password_deadline_uses_elapsed_time_not_the_wall_clock() -> None:
+    from time import monotonic
+
+    before = monotonic()
+    _, _, _, shown = asked()
+    assert shown is not None and shown.request.expires_at is not None
+    assert before + 290 <= shown.request.expires_at <= monotonic() + 290

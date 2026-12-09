@@ -5,15 +5,19 @@ in-memory unread record."""
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import (
     Archive,
+    ConversationNotices,
     Delete,
     HistoryRead,
+    LiveConversations,
     LoadHistory,
     OpenPast,
+    ScreenPresence,
     Unread,
 )
 from thoth.engine import Past, PastTurn
@@ -117,4 +121,20 @@ def test_deleting_a_conversation_erases_it_and_marks_it_read() -> None:
     Delete(engine, Unread(record)).delete("ses_1")
 
     assert engine.deleted == ["ses_1"]
+    assert record.kept == frozenset()
+
+
+def test_opening_archiving_or_deleting_withdraws_the_desktop_notice() -> None:
+    engine, record = Engine(), Kept("ses_1", "ses_2", "ses_3")
+    withdrawn: list[str] = []
+    notices = ConversationNotices(
+        LiveConversations(),
+        ScreenPresence(),
+        Unread(record),
+        SimpleNamespace(withdraw=withdrawn.append),
+    )
+    OpenPast(engine, notices).open("ses_1")
+    Archive(engine, notices).archive("ses_2")
+    Delete(engine, notices).delete("ses_3")
+    assert withdrawn == ["ses_1", "ses_2", "ses_3"]
     assert record.kept == frozenset()

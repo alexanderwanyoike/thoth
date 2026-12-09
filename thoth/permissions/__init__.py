@@ -22,6 +22,8 @@ from thoth.permissions.domain import (
     AGENT_SUDO_SCRIPT,
     ASK_TIMEOUT,
     BUS_NAME,
+    EXPIRED,
+    EXPIRED_REASON,
     HARNESS_GIVES_UP,
     HELPER,
     HELPER_SCRIPT,
@@ -29,6 +31,7 @@ from thoth.permissions.domain import (
     INTERFACE_XML,
     OBJECT_PATH,
     REFUSED,
+    AdminOutcome,
     AdminRequest,
     Allowed,
     Answer,
@@ -38,6 +41,7 @@ from thoth.permissions.domain import (
     Refused,
     Show,
     agent_environment,
+    minutes_left,
     request_of,
 )
 from thoth.permissions.ports import (
@@ -59,6 +63,8 @@ __all__ = [
     "AGENT_SUDO_SCRIPT",
     "ASK_TIMEOUT",
     "BUS_NAME",
+    "EXPIRED",
+    "EXPIRED_REASON",
     "HARNESS_GIVES_UP",
     "HELPER",
     "HELPER_SCRIPT",
@@ -67,6 +73,7 @@ __all__ = [
     "OBJECT_PATH",
     "REFUSED",
     "AdminCall",
+    "AdminOutcome",
     "AdminRequest",
     "AdminRequests",
     "Allowed",
@@ -96,5 +103,6 @@ __all__ = [
     "TurnAutoMode",
     "agent_environment",
     "helper_answer",
+    "minutes_left",
     "request_of",
 ]
