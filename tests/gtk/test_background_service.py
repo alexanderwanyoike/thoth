@@ -191,7 +191,7 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
     )
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
-    assert desktops[0][0] == "dev.osiris.Harness"
+    assert desktops[0][0] == "dev.osiris.Harness.Service"
     assert isinstance(sinks[0], DesktopNotices)
 
 
