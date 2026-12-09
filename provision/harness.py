@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from osiris.platform import RealFileSystem
 
-from thoth.desktop import SCREEN_BUS
+from thoth.desktop import WINDOW_BUS
 from thoth.permissions import (
     AGENT_SUDO,
     AGENT_SUDO_SCRIPT,
@@ -102,8 +102,8 @@ Exec=/usr/bin/systemctl --user start thoth.service
 SystemdService=thoth.service
 """
 
-SCREEN_SERVICE = f"""[D-BUS Service]
-Name={SCREEN_BUS}
+WINDOW_SERVICE = f"""[D-BUS Service]
+Name={WINDOW_BUS}
 Exec={LAUNCHER_PATH} --gapplication-service
 """
 
@@ -180,7 +180,7 @@ def install(repo: Path, root: Path) -> None:
     write(under(root, THOTH_UNIT), UNIT)
     write(under(root, f"/usr/share/dbus-1/services/{BUS_NAME}.service"), SERVICE)
     write(
-        under(root, f"/usr/share/dbus-1/services/{SCREEN_BUS}.service"), SCREEN_SERVICE
+        under(root, f"/usr/share/dbus-1/services/{WINDOW_BUS}.service"), WINDOW_SERVICE
     )
     write(under(root, "/etc/xdg/autostart/osiris-harness.desktop"), AUTOSTART)
     for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):

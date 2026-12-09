@@ -191,7 +191,7 @@ def test_service_owns_admin_name_and_passes_a_notice_click_to_the_window():
 
     forwarded = []
 
-    def screen_of(bus, name, path):
+    def window_of(bus, name, path):
         assert bus is connection
         assert (name, path) == (WINDOW_BUS, WINDOW_PATH)
         return SimpleNamespace(
@@ -201,7 +201,7 @@ def test_service_owns_admin_name_and_passes_a_notice_click_to_the_window():
         )
 
     admin = SimpleNamespace(method_call=lambda *_: None)
-    desktop = DesktopBus(application, admin, screen_of=screen_of)
+    desktop = DesktopBus(application, admin, window_of=window_of)
     try:
         assert calls == [(OBJECT_PATH, INTERFACE, admin.method_call)]
         desktop.open("ses_1")
@@ -210,4 +210,3 @@ def test_service_owns_admin_name_and_passes_a_notice_click_to_the_window():
     finally:
         desktop.close()
     assert calls[-1] == ("unregister", 2)
-
