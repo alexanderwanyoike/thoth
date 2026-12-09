@@ -54,12 +54,14 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
             assert wait_for(
                 lambda: any(
                     method == "Changed"
+                    and params["snapshot"] is not None
                     and params["snapshot"]["turns"][-1]["state"] == "done"
                     for method, params in reports
                 )
             )
             assert any(
                 method == "Changed"
+                and params["snapshot"] is not None
                 and params["snapshot"]["turns"][-1]["answer"]
                 == "The fake Engine answered."
                 for method, params in reports
