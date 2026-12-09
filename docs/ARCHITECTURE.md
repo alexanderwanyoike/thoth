@@ -178,7 +178,9 @@ to look again.
   Repeated request identities from the stream do not reopen the cards. If
   an approval reply fails, the service reads the Engine's pending requests
   again and reopens the card if it still waits. Reconnect can recover one
-  if that read also fails.
+  if that read also fails. If a form reply fails on its way, the card can
+  be answered again; the Engine's own report that it took the answer
+  closes it.
   The Screen starts prepared Programs and opens local pages.
   If the service is unavailable, the Screen retains its draft and last
   display data, and the Client reconnects. The Engine connection stays in
