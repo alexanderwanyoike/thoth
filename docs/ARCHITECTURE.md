@@ -164,9 +164,10 @@ to look again.
   and removes the subscription and presence when that Screen disconnects.
   The window uses a socket Client for
   Conversation, card, Program, account, media, tool and workspace calls.
-  The local admin helper uses the existing public D-Bus name and path, owned
-  by the service. It forwards desktop actions to the private Screen name.
-  The private activation entry starts the Screen on demand. The service expires
+  The local admin helper asks the admin object on the service's own D-Bus
+  name, `dev.osiris.Harness.Service`. The window keeps `dev.osiris.Harness`,
+  whose activation entry starts it on demand; the service passes a notice
+  click on to it. The service expires
   admin cards. Approval and form replies are claimed on the owner loop, and
   an admin reply names its individual request. A competing Screen gets
   "answered on another screen"; successful replies close the card on all
