@@ -24,7 +24,8 @@ one copy per Screen.
   what the caller says in Hello. Admin passwords can be answered on the box
   socket only.
 - The service command is `/usr/bin/thoth-service`. The systemd user unit is
-  `thoth.service` and restarts the service if it fails.
+  `thoth.service` and restarts the service whenever it exits, unless
+  systemd stopped it.
 - The window keeps the D-Bus name `dev.osiris.Harness`, so Super+A, the
   applet, Appearance and the Cinnamon extension open it whether or not the
   service runs, and the window can say when Thoth cannot be reached. The
@@ -50,5 +51,6 @@ one copy per Screen.
 
 Closing a Screen does not stop a Conversation. The service owns each card,
 which one Screen can answer once. Screens get the current Conversation with
-its sequence number, then changes in order. A Screen that reconnects gets a
-fresh copy. Only the service holds the Engine's credentials.
+its sequence number, then changes in order. A streamed word carries only
+itself; a Screen adds it to its copy and reads the whole Conversation again
+after a gap. A Screen that reconnects gets a fresh copy. Only the service holds the Engine's credentials.

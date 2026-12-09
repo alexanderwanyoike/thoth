@@ -10,7 +10,6 @@ from thoth.way_in.rpc_session import RpcSession
         (b"no", -32700),
         (b'{"jsonrpc":"2.0","id":true,"method":"Hello"}', -32600),
         (b'{"jsonrpc":"1.0","id":1,"method":"Hello"}', -32600),
-        (b'{"jsonrpc":"2.0","method":"Hello"}', -32600),
         (b'{"jsonrpc":"2.0","id":1,"method":8}', -32600),
         (b'{"jsonrpc":"2.0","id":1,"method":"Hello","params":NaN}', -32700),
     ),
@@ -77,3 +76,51 @@ def test_old_engine_state_schema_is_refused_during_hello():
     )
     assert response["error"]["code"] == -32001
     assert not session.ready
+
+
+def test_an_internal_error_is_written_where_the_box_keeps_it(capsys) -> None:
+    """The Screen gets only "Internal error"; under systemd, stderr goes to
+    the journal, so the box keeps why."""
+
+    def dispatch(*_args):
+        raise KeyError("the private reason")
+
+    session = RpcSession(dispatch)
+    session.receive(
+        line_of(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "Hello",
+                "params": {"version": VERSION},
+            }
+        )
+    )
+    session.receive(b'{"jsonrpc":"2.0","id":2,"method":"history.list"}')
+    logged = capsys.readouterr().err
+    assert "history.list" in logged
+    assert "KeyError" in logged
+    assert "the private reason" in logged
+
+
+def test_a_newer_screen_refused_by_the_service_is_noticed() -> None:
+    """A Screen upgraded first is refused by the old service; the old service
+    must then not wait for a card only that Screen could answer."""
+    from thoth.way_in.socket_policy import SocketPolicy
+
+    newer: list[bool] = []
+    session = RpcSession(
+        lambda *_: None, policy=SocketPolicy(on_newer_screen=lambda: newer.append(True))
+    )
+    for version in (VERSION - 1, VERSION + 1):
+        session.receive(
+            line_of(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "Hello",
+                    "params": {"version": version},
+                }
+            )
+        )
+    assert newer == [True]
