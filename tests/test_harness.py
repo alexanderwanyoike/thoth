@@ -914,6 +914,15 @@ def test_a_sudo_allowed_with_no_call_is_left_to_its_tool_call() -> None:
     assert subject.running_sudo() is None
 
 
+def test_a_command_with_sudo_only_inside_a_word_is_no_admin_request() -> None:
+    subject, _, _ = harness()
+    subject.ask(None, "who may use sudo")
+    subject.handle(
+        ToolCalled("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
+    )
+    assert subject.running_sudo() is None
+
+
 def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     """Two Conversations can run at once: a sudo the other one starts, from a
     script with no sudo in its command, must not show its card here."""
