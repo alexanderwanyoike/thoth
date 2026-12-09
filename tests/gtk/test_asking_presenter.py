@@ -207,3 +207,27 @@ def test_a_question_not_sent_says_when_it_ended() -> None:
     show(subject, NotSent(turn, "HTTP 500: busy"))
 
     assert turn.finished is not None
+
+
+def test_stop_pressed_while_a_new_conversation_opens_stops_it_once_it_has_an_id():
+    """Each job runs on its own thread: Stop ran beside the opening ask, read
+    no session and stopped nothing, and the answer ran on."""
+    conversation = Conversation()
+    jobs = Jobs()
+    held: list[tuple[Callable[[], object], Callable[[object], None]]] = []
+    subject = AskingPresenter(
+        jobs,
+        lambda work, done: held.append((work, done)),
+        lambda: conversation,
+        lambda _error: None,
+    )
+    subject.ask("build me a timer", ())
+    subject.stop()
+    assert len(held) == 1
+    work, done = held.pop(0)
+    done(work())
+    conversation.session = "ses_1"
+    while held:
+        work, done = held.pop(0)
+        done(work())
+    assert jobs.done[-1] == ("stop", "ses_1")
