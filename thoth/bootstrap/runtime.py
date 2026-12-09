@@ -145,7 +145,8 @@ def restore_live(
     connected: Connected,
     report: Callable[[Change], None],
 ) -> frozenset[str]:
-    recovery.restore()
+    # A card waits only in a running answer; the rest load when a Screen
+    # shows them.
     active = harness.active_sessions()
     recovery.restore_sessions(active)
     active = harness.restore_running(active)
