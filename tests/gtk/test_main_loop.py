@@ -5,7 +5,7 @@ import threading
 from collections.abc import Callable
 
 from thoth.engine import Finished
-from thoth.ui.main_loop import MainLoopReports
+from thoth.glib_loop import MainLoopReports
 
 from .conftest import settle
 
@@ -48,7 +48,7 @@ def test_a_change_delivered_on_the_main_loop_reaches_each_subscriber_at_once() -
 
 
 def test_a_worker_waits_for_a_history_state_change_on_the_main_loop() -> None:
-    from thoth.ui.main_loop import call_on_main_loop
+    from thoth.glib_loop import call_on_main_loop
 
     results: list[object] = []
 
@@ -71,3 +71,20 @@ def test_a_worker_waits_for_a_history_state_change_on_the_main_loop() -> None:
     thread.join(timeout=1)
     assert results == [True, "failed"]
     assert call_on_main_loop(on_main)
+
+
+def test_a_report_from_a_subscriber_follows_the_report_that_caused_it() -> None:
+    from thoth.conversations import AdminClosed
+
+    reports = MainLoopReports()
+    heard = []
+    ended = Finished("ses_1")
+    closed = AdminClosed("ses_1", False)
+
+    def derive(change) -> None:
+        if change == ended:
+            reports.deliver(closed)
+
+    reports.subscribe(derive, heard.append)
+    reports.deliver(ended)
+    assert heard == [ended, closed]

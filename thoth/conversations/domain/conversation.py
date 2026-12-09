@@ -72,9 +72,9 @@ class Conversation:
         self.model: ModelRef | None = None
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
-        self._step_ended = False
+        self.step_ended = False
         #: What the model gave each tool call, kept until a decision names it.
-        self._inputs: dict[str, Mapping[str, object]] = {}
+        self.inputs: dict[str, Mapping[str, object]] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
 
@@ -202,6 +202,25 @@ class Conversation:
             self.turns[-1].doing = THINKING
             self.turns[-1].note = ""
 
+    def form_submitted(self, form_id: str) -> None:
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        if turn.form is not None and turn.form.form == form_id:
+            turn.submitting_form = form_id
+            self.form_answered()
+
+    def form_resolved(self, form: FormAsked, why: str | None) -> None:
+        if not self.turns:
+            return
+        turn = self.turns[-1]
+        if turn.submitting_form == form.form:
+            turn.submitting_form = None
+            if why is not None:
+                self.form_refused(form, why)
+        elif why is None and turn.form == form:
+            self.form_answered()
+
     def form_refused(self, form: FormAsked, why: str) -> None:
         if self.busy:
             self.apply(form)
@@ -229,7 +248,7 @@ class Conversation:
             self.turns[-1].proposals = proposals
 
     def _input(self, call: str) -> Mapping[str, object] | None:
-        return self._inputs.pop(call, None) if call else None
+        return self.inputs.pop(call, None) if call else None
 
     def _called(self, turn: Turn, event: ToolCalled) -> None:
         """A tool call: the task list, or a step the Engine ran without asking."""
@@ -237,7 +256,7 @@ class Conversation:
         if name == TASK_TOOL:
             turn.tasks = tasks_of(arguments)
             return
-        self._inputs[call] = arguments
+        self.inputs[call] = arguments
         # The catalogue's code is no step: the tool servers report what they ran.
         if name and name != "execute":
             turn.steps.append(_ran(name, call, arguments))
@@ -292,7 +311,7 @@ class Conversation:
             event.action,
             event.resources,
             call=event.call,
-            input=self._inputs.get(event.call),
+            input=self.inputs.get(event.call),
         )
         waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
         if any(w is not None and w.request == event.request for w in waiting):
@@ -303,9 +322,9 @@ class Conversation:
             turn.queued.append((event, held))
 
     def _streamed(self, turn: Turn, delta: str) -> None:
-        if self._step_ended:
+        if self.step_ended:
             turn.answer = next_step(turn.answer)
-        self._step_ended = False
+        self.step_ended = False
         turn.answer += delta
         if turn.state is not State.ANSWERING:
             turn.move(State.ANSWERING)
@@ -331,13 +350,15 @@ class Conversation:
             case Answered(_, model, tokens, _):
                 turn.model = self.model = model
                 turn.doing = THINKING
-                self._step_ended = True
+                self.step_ended = True
                 self.tokens_spent += tokens.input + tokens.output + tokens.reasoning
             case Asking() | ToolCalled() | Allowed() | Refused() | ToolFinished():
                 self._step(turn, event)
             case FormAsked():
-                turn.form = event
-                turn.doing = Status.WAITING.value
+                if turn.submitting_form != event.form:
+                    turn.submitting_form = None
+                    turn.form = event
+                    turn.doing = Status.WAITING.value
             case Delivered(_, message):
                 self._delivered(message)
             case Finished() | Stopped() | Failed():

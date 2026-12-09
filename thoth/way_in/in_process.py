@@ -2,33 +2,34 @@ from collections.abc import Callable
 
 from thoth.conversations import (
     AskingChange,
-    AskingJobs,
     Change,
     Conversation,
-    HistoryJobs,
     HistoryRead,
     Turn,
 )
 from thoth.picker import Reference
-from thoth.programs import GoBack, WentBack
+from thoth.programs import WentBack
 from thoth.status import Status
-from thoth.way_in.report_source import ReportSource
+from thoth.way_in.in_process_parts import InProcessParts
 
 
 class InProcessClient:
-    def __init__(
-        self,
-        asking: AskingJobs,
-        history: HistoryJobs,
-        back: GoBack,
-        changes: ReportSource[Change],
-        asking_reports: ReportSource[AskingChange],
-    ) -> None:
-        self._asking = asking
-        self._history = history
-        self._back = back
-        self._changes = changes
-        self._asking_reports = asking_reports
+    def __init__(self, parts: InProcessParts) -> None:
+        self._asking = parts.asking
+        self._history = parts.history
+        self._back = parts.back
+        self._changes = parts.changes
+        self._asking_reports = parts.asking_reports
+        self.cards = parts.cards
+        self.programs = parts.programs
+        self.accounts = parts.accounts
+        self.workspace = parts.workspace
+        self.engine = parts.engine
+        self.screen = parts.screen
+        self.skills = parts.skills
+        self.connectors = parts.connectors
+        self.rules = parts.rules
+        self.auto_mode = parts.auto_mode
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
@@ -47,6 +48,7 @@ class InProcessClient:
 
     def take_back(self, session: str, message: str) -> None:
         self._asking.take_back.take_back(session, message)
+        self._history.on_main(lambda: self._history.details.unqueued(session, message))
 
     def stop(self, session: str | None) -> None:
         self._asking.stop.stop(session)

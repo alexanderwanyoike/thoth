@@ -13,8 +13,7 @@ from thoth.ui.changes_presenter import (
     went_back_note,
 )
 from thoth.ui.going_back import going_back_dialog
-from thoth.ui.program_work import ChangesWork
-from thoth.way_in import BackClient
+from thoth.way_in import BackClient, ProgramsClient
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -45,7 +44,7 @@ class ChangesHost(Protocol):
 
 class QuestionChanges:
     def __init__(
-        self, changes: ChangesWork, going_back: BackClient, host: ChangesHost
+        self, changes: ProgramsClient, going_back: BackClient, host: ChangesHost
     ) -> None:
         self._changes = changes
         self._going_back = going_back

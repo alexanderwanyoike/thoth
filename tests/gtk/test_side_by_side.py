@@ -13,6 +13,7 @@ from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
+from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import (
     AnswerRecords,
@@ -31,13 +32,18 @@ from thoth.conversations import (
     LoggedEngine,
     OpenPast,
     Queue,
+    RestoreWaiting,
     ScreenPresence,
     Stop,
     TakeBack,
     Unread,
+    WorkspaceParts,
+    WorkspaceReads,
 )
+from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, Event, Finished, PastTurn, Text
+from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
@@ -57,6 +63,7 @@ from thoth.permissions import (
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
 from thoth.programs import GoBack, ShowChanges
 from thoth.programs.adapters.osiris_programs import OsirisPrograms
+from thoth.settings import Models
 from thoth.tools import ConnectorJobs, SkillJobs
 from thoth.tools.adapters.config_file import EngineConfigFile
 from thoth.tools.adapters.log_decisions import LogDecisions
@@ -70,15 +77,26 @@ from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
-from thoth.ui.main_loop import MainLoopReports
+from thoth.ui.model_choices import ModelChoices
+from thoth.ui.ordered_actions import OrderedActions
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
-from thoth.ui.window_notices import WindowNotices
 from thoth.way_in.in_process import InProcessClient
+from thoth.way_in.in_process_accounts import InProcessAccounts
+from thoth.way_in.in_process_auto_mode import InProcessAutoMode
+from thoth.way_in.in_process_cards import InProcessCards
+from thoth.way_in.in_process_connectors import InProcessConnectors
+from thoth.way_in.in_process_engine import InProcessEngine
+from thoth.way_in.in_process_media import InProcessMedia
+from thoth.way_in.in_process_parts import InProcessParts
+from thoth.way_in.in_process_programs import InProcessPrograms
+from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
+from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import now
 
@@ -126,11 +144,54 @@ class FakeDrawer:
 class App(SimpleNamespace):
     """Stands in for the Application: its own methods, on plain state."""
 
-    conversation = main.Application.conversation
+    @property
+    def conversation(self):
+        return self.screen.current
+
+    @conversation.setter
+    def conversation(self, conversation):
+        if conversation.session is not None:
+            self.live.keep(conversation.session, conversation)
+        self.screen.show(conversation)
+
     backgrounded = main.Application.backgrounded
 
     def __getattr__(self, name: str) -> Any:
         return getattr(main.Application, name).__get__(self)
+
+
+def tool_clients(stand_in: App) -> None:
+    stand_in.skill_jobs = InProcessSkills(
+        stand_in.skill_jobs, lambda: stand_in.skills, lambda: stand_in.skill_details
+    )
+    stand_in.connector_jobs = InProcessConnectors(
+        stand_in.connector_jobs, lambda: stand_in.servers
+    )
+    stand_in.proposal_cards = ProposalCards(
+        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
+    )
+
+
+def setup_screen(stand_in: App) -> InProcessScreen:
+    screen_client = InProcessScreen(
+        lambda session, visible: stand_in.notices.show(
+            "window", session, visible=visible
+        ),
+        stand_in.live.all,
+        stand_in.unread.sessions,
+    )
+    stand_in.screen = ConversationScreen(
+        screen_client,
+        stand_in._show_presence,
+        lambda session: stand_in.client.conversation(session),
+    )
+    # No session bus, so placement falls back on the window.
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer,
+        CinnamonExtension(lambda: None),
+        stand_in.screen.visible,
+    )
+    return screen_client
 
 
 def app() -> tuple[App, FakeEngine]:
@@ -145,19 +206,12 @@ def app() -> tuple[App, FakeEngine]:
     live = LiveConversations()
     screens = ScreenPresence()
 
-    def show_presence(session: str | None, visible: bool) -> None:
-        stand_in._show_presence(session, visible)
-
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
+        service_reached=True,
         live=live,
-        screen=ConversationScreen(
-            live,
-            show_presence,
-            lambda session: stand_in.client.conversation(session),
-        ),
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -167,7 +221,10 @@ def app() -> tuple[App, FakeEngine]:
         sent=[],
         withdrawn=[],
         problem=None,
+        contexts=NotConnected().engine,
         servers=NotConnected().engine,
+        skills=NotConnected().engine,
+        skill_details=NotConnected().engine,
         saved=NotConnected().engine,
         requests=NotConnected().engine,
         files=files,
@@ -182,10 +239,8 @@ def app() -> tuple[App, FakeEngine]:
             HOME,
         ),
         connector_jobs=ConnectorJobs(EngineConfigFile(files, HOME)),
-        media_settings=MediaSettings(
-            FileFalKey(files, HOME), FileLimitSetting(files, HOME)
-        ),
     )
+    tool_clients(stand_in)
     stand_in.send_notification = lambda session, notification: stand_in.sent.append(
         (session, notification)
     )
@@ -194,15 +249,9 @@ def app() -> tuple[App, FakeEngine]:
         live,
         screens,
         stand_in.unread,
-        WindowNotices(stand_in.send_notification, stand_in.withdraw_notification),
+        DesktopNotices(stand_in.send_notification, stand_in.withdraw_notification),
     )
-    # No session bus, so placement falls back on the window.
-    stand_in.placement = Placement(
-        lambda: stand_in.drawer,
-        CinnamonExtension(lambda: None),
-        stand_in.screen.visible,
-    )
-    stand_in.placement.open = True
+    screen_client = setup_screen(stand_in)
     stand_in.reports = MainLoopReports()
     stand_in.reactions = EngineReactions(stand_in)
     recorder = AnswerRecords(
@@ -247,9 +296,6 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.entry_points = EntryPoints(stand_in)
     stand_in.picker_offers = PickerOffers(stand_in)
     stand_in.settings_data = SettingsData(stand_in)
-    stand_in.proposal_cards = ProposalCards(
-        stand_in.skill_jobs, redraw=lambda: stand_in.drawer.refresh()
-    )
     harness_then = SimpleNamespace(
         conversations=lambda: stand_in.harness.conversations(),
         move=lambda session, folder: stand_in.harness.move(session, folder),
@@ -259,6 +305,9 @@ def app() -> tuple[App, FakeEngine]:
         allow_once=lambda requested: stand_in.harness.allow_once(requested),
         allow_waiting=lambda: stand_in.harness.allow_waiting(),
         restart_tools_once_idle=lambda: stand_in.harness.restart_tools_once_idle(),
+        reply_failed=lambda session, request: stand_in.harness.reply_failed(
+            session, request
+        ),
         answer=lambda session, request, answer, reply="": stand_in.harness.answer(
             session, request, answer, reply
         ),
@@ -279,27 +328,36 @@ def app() -> tuple[App, FakeEngine]:
             lambda session: stand_in.harness.known_folder(session),
         ),
     )
-    stand_in.admin_cards = AdminCards(
-        AdminRequests(
-            FakeProcesses({}),
-            SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
-            log,
-            uid=1000,
-        ),
-        lambda _invocation: None,
-        SimpleNamespace(
-            engine_pid=None,
-            conversation_of=lambda session: stand_in.conversation_of(session),
-            bring_up=lambda _session: None,
-            refresh=lambda: stand_in.drawer.refresh(),
-        ),
+    admin_requests = AdminRequests(
+        FakeProcesses({}),
+        SimpleNamespace(running_sudo=lambda: stand_in.harness.running_sudo()),
+        log,
+        uid=1000,
     )
     stand_in.permission_jobs = PermissionJobs(
         approval=AnswerApproval(harness_then, log),
         form=AnswerForm(harness_then),
         saved_rules=SavedRuleJobs(log),
     )
-    stand_in.permission_cards = PermissionCards(stand_in.permission_jobs, stand_in)
+    cards = InProcessCards(
+        stand_in.permission_jobs.approval,
+        stand_in.permission_jobs.form,
+        admin_requests,
+        RestoreWaiting(
+            lambda: stand_in.requests, lambda event: stand_in.hearing.heard(event)
+        ),
+        stand_in.reports.deliver,
+    )
+    stand_in.reports.subscribe(cards.ended)
+    stand_in.admin_cards = AdminCards(
+        SimpleNamespace(
+            refresh=lambda: stand_in.drawer.refresh(),
+            service_reached=True,
+            background=now,
+        ),
+        cards,
+    )
+    stand_in.permission_cards = PermissionCards(cards, stand_in)
     setting = stand_in.auto_mode_setting
     stand_in.turn_auto_mode = TurnAutoMode(
         setting,
@@ -321,20 +379,77 @@ def app() -> tuple[App, FakeEngine]:
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
     stand_in.client = InProcessClient(
-        AskingJobs(
-            ask=Ask(harness_now, at_once),
-            queue=Queue(harness_now, at_once),
-            take_back=TakeBack(harness_now),
-            stop=Stop(harness_now),
-        ),
-        stand_in.history_jobs,
-        stand_in.going_back,
-        stand_in.reports,
-        asking_reports,
+        InProcessParts(
+            AskingJobs(
+                ask=Ask(harness_now, at_once),
+                queue=Queue(harness_now, at_once),
+                take_back=TakeBack(harness_now),
+                stop=Stop(harness_now),
+            ),
+            stand_in.history_jobs,
+            stand_in.going_back,
+            stand_in.reports,
+            asking_reports,
+            cards,
+            InProcessPrograms(SimpleNamespace(), stand_in.changes, MainLoopReports()),
+            InProcessAccounts(
+                lambda: NotConnected().accounts,
+                ModelSelection(
+                    files,
+                    HOME,
+                    Models(GPT, None),
+                    lambda session, model: stand_in.harness.use_model(session, model),
+                ),
+                InProcessMedia(
+                    MediaSettings(
+                        FileFalKey(files, HOME), FileLimitSetting(files, HOME)
+                    )
+                ),
+            ),
+            stand_in.skill_jobs,
+            stand_in.connector_jobs,
+            InProcessRules(
+                stand_in.permission_jobs.saved_rules, lambda: stand_in.saved
+            ),
+            InProcessAutoMode(
+                setting,
+                stand_in.turn_auto_mode,
+                stand_in.reports.deliver,
+                lambda work: stand_in.background(work, lambda _: None),
+            ),
+            WorkspaceReads(
+                WorkspaceParts(
+                    HOME,
+                    lambda session: stand_in.harness.known_folder(session),
+                    live.get,
+                    lambda: stand_in.runner,
+                    lambda: stand_in._programs,
+                    stand_in.log.programs_of,
+                    stand_in.connector_jobs.states,
+                    lambda: stand_in.contexts,
+                    lambda: stand_in.accounts.models(),
+                    lambda: stand_in.models.default,
+                )
+            ),
+            InProcessEngine(MainLoopReports(), lambda _: None),
+            screen_client,
+        )
+    )
+    stand_in.placement.open = True
+    stand_in.model_choices = ModelChoices(
+        stand_in.client.accounts,
+        lambda work, done: stand_in.background(work, done),
+        stand_in.refresh,
+        stand_in._failed,
+    )
+    stand_in.auto_mode_choices = OrderedActions(
+        lambda work, done: stand_in.background(work, done),
+        stand_in.refresh,
+        stand_in._failed,
     )
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(
-        stand_in.changes, stand_in.client, stand_in
+        stand_in.client.programs, stand_in.client, stand_in
     )
     stand_in.asking = AskingPresenter(
         stand_in.client,
@@ -345,7 +460,7 @@ def app() -> tuple[App, FakeEngine]:
     asking_reports.subscribe(stand_in.live.opened)
     stand_in.client.subscribe_asking(stand_in._asking_changed)
     stand_in.client.subscribe_changes(
-        *stand_in.reactions.subscribers(), stand_in.admin_cards.ended
+        *stand_in.reactions.subscribers(), stand_in.admin_cards.changed
     )
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
@@ -771,8 +886,8 @@ def test_the_canvas_is_told_which_conversation_it_shows() -> None:
     )
     stand_in.drawer.conversation_panel = SimpleNamespace(get_mapped=lambda: False)
     stand_in.refresh_offers = lambda: None
-    stand_in.programs = lambda: SimpleNamespace(programs=lambda: [])
     asked(stand_in, "build me a timer")
+    stand_in.client.workspace = SimpleNamespace(canvas=lambda *_: [])
     stand_in.update_canvas()
     assert shown == [([], "ses_1")]
 

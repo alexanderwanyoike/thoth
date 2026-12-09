@@ -1,5 +1,5 @@
 """The past Conversations the sidebar lists: loading them, opening one,
-archiving and deleting, and bringing back the cards one still waits on."""
+archiving and deleting."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -9,12 +9,10 @@ from thoth.conversations import (
     Conversation,
     HistoryRead,
 )
-from thoth.permissions import Requests
 from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
-from thoth.ui.engine_link import Hears
 from thoth.ui.history_presenter import deleting_view, sidebar_view
-from thoth.way_in import HistoryClient
+from thoth.way_in import Client
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -30,8 +28,6 @@ class HistoryHost(Protocol):
     def window(self) -> Drawer: ...
 
     home: Path
-    requests: Requests
-    hearing: Hears
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
@@ -44,15 +40,13 @@ class HistoryHost(Protocol):
 
     def load_history(self) -> None: ...
 
-    def restore_waiting(self, session: str) -> None: ...
-
     def update_panel(self) -> None: ...
 
     def update_canvas(self) -> None: ...
 
 
 class ConversationHistory:
-    def __init__(self, host: HistoryHost, client: HistoryClient) -> None:
+    def __init__(self, host: HistoryHost, client: Client) -> None:
         self._host = host
         self._client = client
 
@@ -95,8 +89,8 @@ class ConversationHistory:
         dialog.connect("response", chosen)
         dialog.present(self._host.window())
 
-    def deleted(self, _session: str, *, on_screen: bool) -> None:
-        if on_screen:
+    def deleted(self, session: str, *, on_screen: bool) -> None:
+        if on_screen and self._host.session == session:
             self._host.conversation = Conversation()
             self._host.window().clear()
             self._host.window().refresh()
@@ -120,17 +114,5 @@ class ConversationHistory:
             self._host.window().refresh()
             self._host.load_history()
             self._host.update_canvas()
-            self._host.restore_waiting(session)
 
         self._host.background(lambda: self._client.open_past(session), opened)
-
-    def restore_waiting(self, session: str) -> None:
-        """Bring back the cards of requests and forms the Engine still waits
-        on, which a restart of the drawer lost while the Engine kept them."""
-        requests, hearing = self._host.requests, self._host.hearing
-
-        def heard() -> None:
-            for event in requests.waiting(session):
-                hearing.heard(event)
-
-        self._host.background(heard, lambda _result: None)

@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict
 from pathlib import Path
 
@@ -53,8 +53,8 @@ class LoggedEngine:
         self._engine.withdraw(session, message)
         self._log.write("withdrawn", session=session, message=message)
 
-    def events(self) -> Iterator[Event]:
-        for event in self._engine.events():
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        for event in self._engine.events(on_ready):
             if event.session in self._ours:
                 self._logged(event)
             yield event
@@ -143,6 +143,9 @@ class LoggedEngine:
 
     def move(self, session: str, directory: Path) -> None:
         self._engine.move(session, directory)
+
+    def active_sessions(self) -> frozenset[str]:
+        return self._engine.active_sessions()
 
     def conversations(self) -> list[Past]:
         return self._engine.conversations()
