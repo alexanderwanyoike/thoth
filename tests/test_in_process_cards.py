@@ -27,4 +27,6 @@ def test_a_form_answer_that_fails_on_its_way_brings_the_card_back() -> None:
     )
     why = cards.answer_form(FORM, {})
     assert why == "the Engine took too long"
-    assert reported == [FormSubmitting("ses_1", "que_1"), FormResolved(FORM, why)]
+    # Not refused: the Engine may have taken it before the reply was late,
+    # and it says so itself; until then the card can be answered again.
+    assert reported == [FormSubmitting("ses_1", "que_1"), FormResolved(FORM, None)]
