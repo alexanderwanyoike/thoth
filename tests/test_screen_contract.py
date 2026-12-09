@@ -183,6 +183,9 @@ def test_the_window_imports_only_module_data() -> None:
         "from thoth.settings import load_models",
         "from thoth.upgrade import mark_setup",
         "import thoth.engine_config",
+        "from thoth import engine_config",
+        "from .. import engine_config",
+        "from thoth import upgrade",
     ),
 )
 def test_the_contract_rejects_non_data_imports(
