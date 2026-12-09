@@ -62,11 +62,13 @@ class ServiceReports:
     def _snapshot(self, session: str) -> ConversationForm | None:
         return self.encode_talk(self._client.conversation(session))
 
-    def show(self, screen: str, session: str) -> None:
+    def show(self, screen: str, session: str, *, visible: bool = True) -> None:
         scope = frozenset({screen})
         snapshot = self._snapshot(session)
         if snapshot is None and self._client.engine.state().connected:
-            self._load(session, scope)
+            # Loading reads it; a hidden Screen loads it once it is shown.
+            if visible:
+                self._load(session, scope)
             return
         self._sent(snapshot, scope)
 
