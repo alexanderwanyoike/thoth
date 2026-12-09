@@ -7,9 +7,9 @@ from types import SimpleNamespace
 from gi.repository import Gio, GLib
 
 from thoth.bootstrap.desktop_bus import DesktopBus
-from thoth.desktop import WINDOW_BUS
 from thoth.conversations import Notice
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
+from thoth.desktop import WINDOW_BUS
 from thoth.permissions import BUS_NAME
 
 BUS = "org.freedesktop.Notifications"
