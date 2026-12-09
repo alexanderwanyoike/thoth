@@ -72,6 +72,8 @@ class SocketPeer:
 
     def _request(self, line: bytes) -> None:
         step = self.session.prepare(line)
+        if step is None:
+            return
         if not isinstance(step, Request):
             self.send(step)
             return

@@ -21,12 +21,16 @@ class RpcSession:
         self._on_box = on_box
         self.ready = False
 
-    def receive(self, line: bytes) -> Message:
+    def receive(self, line: bytes) -> Message | None:
         step = self.prepare(line)
+        if step is None:
+            return None
         return self.outgoing(self.execute(step) if isinstance(step, Request) else step)
 
-    def prepare(self, line: bytes) -> Request | Message:
+    def prepare(self, line: bytes) -> Request | Message | None:
         request = request_from(line)
+        if request is None:
+            return None
         if isinstance(request, RpcFailure):
             return reply(request.request_id, request)
         if request.method == "Hello":
