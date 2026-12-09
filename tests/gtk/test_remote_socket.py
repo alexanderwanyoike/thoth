@@ -195,3 +195,36 @@ def test_a_live_remote_socket_is_not_replaced_and_box_listener_is_cleaned(tmp_pa
             SocketListeners(service, box, os.getuid(), lambda *_: False)
         assert remote.exists()
         assert not box.exists()
+
+
+def test_only_a_newer_screen_on_the_box_lets_the_old_service_restart(
+    tmp_path, monkeypatch
+):
+    """A linked device, or anything else that reaches the remote socket, must
+    not restart the service under a card the person's own Screen can answer."""
+    from tests.gtk.test_socket_areas import fake_service
+    from thoth.bootstrap.socket_listeners import SocketListeners
+    from thoth.way_in import rpc_client
+
+    service, _ = fake_service()
+    newer: list[bool] = []
+    listeners = SocketListeners(
+        service,
+        tmp_path / "box.sock",
+        os.getuid(),
+        lambda *_: False,
+        on_newer_screen=lambda: newer.append(True),
+    )
+    monkeypatch.setattr(rpc_client, "VERSION", VERSION + 1)
+    try:
+        for name, expected in (("remote.sock", []), ("box.sock", [True])):
+            peer = RpcClient(tmp_path / name, lambda *_: None)
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                hello = worker.submit(peer.start)
+                assert pump_until(hello.done)
+                with pytest.raises(RemoteError):
+                    hello.result()
+            peer.close()
+            assert newer == expected
+    finally:
+        listeners.close()

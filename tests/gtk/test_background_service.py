@@ -163,6 +163,27 @@ def test_service_watches_busy_conversations_and_programs() -> None:
     assert service_in_use(client)
 
 
+def test_a_newer_screen_lets_a_card_stop_holding_the_service() -> None:
+    """The newer Screen cannot answer the old service's card, and the card
+    comes back from the Engine after the restart."""
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+    from thoth.engine import FormAsked
+
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(FormAsked("ses_1", "que_1", ()))
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert talk.waits_for_person
+    assert service_in_use(client)
+    assert not service_in_use(client, newer_screen=True)
+
+
 def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypatch):
     from thoth.bootstrap import service
     from thoth.conversations.adapters.desktop_notices import DesktopNotices
@@ -240,3 +261,23 @@ def test_upgrade_waits_for_answer_finalization(tmp_path):
     assert result == os.EX_TEMPFAIL
     assert busy_checks[0]
     assert ended == [True]
+
+
+def test_a_newer_screen_does_not_end_a_waiting_sudo() -> None:
+    """The askpass helper waits on the service itself, so a restart kills the
+    sudo; the admin card does not come back from the Engine, and it lapses
+    within minutes anyway."""
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+    from thoth.permissions import AdminRequest
+
+    talk = Conversation()
+    talk.asked("install cowsay")
+    talk.needs_password(AdminRequest(("pacman", "-S", "cowsay"), "root", False))
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert service_in_use(client, newer_screen=True)

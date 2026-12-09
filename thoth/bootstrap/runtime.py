@@ -171,6 +171,8 @@ def build_runtime(
     connect: Callable[[], Connected] | None = None,
     recover: bool = False,
 ) -> Runtime:
+    # Before any thread runs: the Engine and the commands it starts inherit it.
+    os.environ.update(agent_environment(os.environ))
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connector = connect or ENGINES[ENGINE](files, identity, runner, UrllibClient())
@@ -211,7 +213,6 @@ def build_runtime(
     events = RuntimeReports()
 
     def listen() -> None:
-        os.environ.update(agent_environment(os.environ))
         connection.run(
             EngineServiceEvents(
                 engine_client,
