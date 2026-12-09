@@ -40,8 +40,10 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, Event, Finished, PastTurn, Text
+from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.media import MediaSettings
@@ -75,16 +77,14 @@ from thoth.ui.conversation_screen import ConversationScreen
 from thoth.ui.conversation_side import ConversationSide
 from thoth.ui.engine_reactions import EngineReactions
 from thoth.ui.entry_points import EntryPoints
-from thoth.ui.main_loop import MainLoopReports
 from thoth.ui.model_choices import ModelChoices
+from thoth.ui.ordered_actions import OrderedActions
 from thoth.ui.permission_cards import PermissionCards
 from thoth.ui.picker_offers import PickerOffers
 from thoth.ui.placement import Placement
 from thoth.ui.proposal_cards import ProposalCards
 from thoth.ui.question_changes import QuestionChanges
 from thoth.ui.settings_data import SettingsData
-from thoth.ui.window_notices import WindowNotices
-from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
@@ -95,6 +95,7 @@ from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import now
@@ -143,7 +144,16 @@ class FakeDrawer:
 class App(SimpleNamespace):
     """Stands in for the Application: its own methods, on plain state."""
 
-    conversation = main.Application.conversation
+    @property
+    def conversation(self):
+        return self.screen.current
+
+    @conversation.setter
+    def conversation(self, conversation):
+        if conversation.session is not None:
+            self.live.keep(conversation.session, conversation)
+        self.screen.show(conversation)
+
     backgrounded = main.Application.backgrounded
 
     def __getattr__(self, name: str) -> Any:
@@ -162,6 +172,28 @@ def tool_clients(stand_in: App) -> None:
     )
 
 
+def setup_screen(stand_in: App) -> InProcessScreen:
+    screen_client = InProcessScreen(
+        lambda session, visible: stand_in.notices.show(
+            "window", session, visible=visible
+        ),
+        stand_in.live.all,
+        stand_in.unread.sessions,
+    )
+    stand_in.screen = ConversationScreen(
+        screen_client,
+        stand_in._show_presence,
+        lambda session: stand_in.client.conversation(session),
+    )
+    # No session bus, so placement falls back on the window.
+    stand_in.placement = Placement(
+        lambda: stand_in.drawer,
+        CinnamonExtension(lambda: None),
+        stand_in.screen.visible,
+    )
+    return screen_client
+
+
 def app() -> tuple[App, FakeEngine]:
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE)
@@ -174,19 +206,12 @@ def app() -> tuple[App, FakeEngine]:
     live = LiveConversations()
     screens = ScreenPresence()
 
-    def show_presence(session: str | None, visible: bool) -> None:
-        stand_in._show_presence(session, visible)
-
     stand_in = App(
         harness=harness,
         log=log,
         home=HOME,
+        service_reached=True,
         live=live,
-        screen=ConversationScreen(
-            live,
-            show_presence,
-            lambda session: stand_in.client.conversation(session),
-        ),
         drawer=FakeDrawer(),
         background=now,
         histories=0,
@@ -224,15 +249,9 @@ def app() -> tuple[App, FakeEngine]:
         live,
         screens,
         stand_in.unread,
-        WindowNotices(stand_in.send_notification, stand_in.withdraw_notification),
+        DesktopNotices(stand_in.send_notification, stand_in.withdraw_notification),
     )
-    # No session bus, so placement falls back on the window.
-    stand_in.placement = Placement(
-        lambda: stand_in.drawer,
-        CinnamonExtension(lambda: None),
-        stand_in.screen.visible,
-    )
-    stand_in.placement.open = True
+    screen_client = setup_screen(stand_in)
     stand_in.reports = MainLoopReports()
     stand_in.reactions = EngineReactions(stand_in)
     recorder = AnswerRecords(
@@ -286,6 +305,9 @@ def app() -> tuple[App, FakeEngine]:
         allow_once=lambda requested: stand_in.harness.allow_once(requested),
         allow_waiting=lambda: stand_in.harness.allow_waiting(),
         restart_tools_once_idle=lambda: stand_in.harness.restart_tools_once_idle(),
+        reply_failed=lambda session, request: stand_in.harness.reply_failed(
+            session, request
+        ),
         answer=lambda session, request, answer, reply="": stand_in.harness.answer(
             session, request, answer, reply
         ),
@@ -328,13 +350,10 @@ def app() -> tuple[App, FakeEngine]:
     )
     stand_in.reports.subscribe(cards.ended)
     stand_in.admin_cards = AdminCards(
-        AdminIngress(admin_requests, stand_in.reports.deliver),
-        lambda _invocation: None,
         SimpleNamespace(
-            engine_pid=None,
-            conversation_of=lambda session: stand_in.conversation_of(session),
-            bring_up=lambda _session: None,
             refresh=lambda: stand_in.drawer.refresh(),
+            service_reached=True,
+            background=now,
         ),
         cards,
     )
@@ -413,10 +432,17 @@ def app() -> tuple[App, FakeEngine]:
                 )
             ),
             InProcessEngine(MainLoopReports(), lambda _: None),
+            screen_client,
         )
     )
+    stand_in.placement.open = True
     stand_in.model_choices = ModelChoices(
         stand_in.client.accounts,
+        lambda work, done: stand_in.background(work, done),
+        stand_in.refresh,
+        stand_in._failed,
+    )
+    stand_in.auto_mode_choices = OrderedActions(
         lambda work, done: stand_in.background(work, done),
         stand_in.refresh,
         stand_in._failed,

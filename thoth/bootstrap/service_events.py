@@ -7,19 +7,28 @@ from thoth.engine import Event
 from thoth.way_in.in_process_engine import InProcessEngine
 
 if TYPE_CHECKING:
-    from thoth.ui.engine_link import Connection
+    from thoth.bootstrap.engine_link import Connection
 
 
 class EngineServiceEvents:
-    def __init__(self, engine: InProcessEngine, heard: Callable[[Event], None]) -> None:
+    def __init__(
+        self,
+        engine: InProcessEngine,
+        heard: Callable[[Event], None],
+        dispatch: Callable[[Callable[[], None]], None] = lambda work: work(),
+        before: Callable[[Event], None] = lambda _: None,
+    ) -> None:
         self._engine = engine
         self._heard = heard
+        self._dispatch = dispatch
+        self._before = before
 
     def engine_connected(self, connected: Connection) -> None:
-        self._engine.connected(connected.pid)
+        self._dispatch(lambda: self._engine.connected(connected.pid))
 
     def engine_event(self, event: Event) -> None:
+        self._before(event)
         self._heard(event)
 
     def engine_unreachable(self, message: str) -> None:
-        self._engine.unreachable(message)
+        self._dispatch(lambda: self._engine.unreachable(message))

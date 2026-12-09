@@ -6,8 +6,8 @@ from pathlib import Path
 
 from gi.repository import Adw, Gtk
 
+from thoth.background import Background
 from thoth.saved_rules import SavedRule
-from thoth.ui.background import Background
 
 
 class AllowedTab(Gtk.Box):

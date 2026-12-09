@@ -15,11 +15,8 @@ from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
 from thoth.conversations.application.open_past import OpenPast
-from thoth.conversations.application.question_sequence import (
-    QuestionRun,
-    QuestionSequence,
-)
 from thoth.conversations.application.queue import Queue
+from thoth.conversations.application.recover_conversations import RecoverConversations
 from thoth.conversations.application.restore_waiting import RestoreWaiting
 from thoth.conversations.application.screen_presence import ScreenPresence
 from thoth.conversations.application.stop import Stop
@@ -43,9 +40,8 @@ __all__ = [
     "LoadHistory",
     "LoggedEngine",
     "OpenPast",
-    "QuestionRun",
-    "QuestionSequence",
     "Queue",
+    "RecoverConversations",
     "RestoreWaiting",
     "ScreenPresence",
     "Stop",

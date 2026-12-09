@@ -56,6 +56,8 @@ class AnswersRequests(Protocol):
         """Answer a card; None when nothing is waiting under it."""
         ...
 
+    def reply_failed(self, session: str, request: str) -> bool: ...
+
 
 class AnswersForms(Protocol):
     def answer_form(

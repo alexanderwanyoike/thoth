@@ -12,11 +12,15 @@ from thoth.way_in.engine_client import EngineClient
 from thoth.way_in.history_client import HistoryClient
 from thoth.way_in.programs_client import ProgramsClient
 from thoth.way_in.rules_client import RulesClient
+from thoth.way_in.screen_client import ScreenClient
 from thoth.way_in.skills_client import SkillsClient
 from thoth.way_in.workspace_client import WorkspaceClient
 
 
 class Client(AskingClient, HistoryClient, BackClient, Protocol):
+    @property
+    def screen(self) -> ScreenClient: ...
+
     @property
     def cards(self) -> CardsClient: ...
 

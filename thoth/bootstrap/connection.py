@@ -11,7 +11,7 @@ from thoth.engine import Engine
 
 if TYPE_CHECKING:
     # Only for the type checker: importing the window's package loads GTK.
-    from thoth.ui.engine_link import ConnectedEngine, EngineListener
+    from thoth.bootstrap.engine_link import ConnectedEngine, EngineListener
 
 
 @dataclass(frozen=True)
@@ -62,10 +62,13 @@ class EngineConnection:
         try:
             connected = self._connect()
             engine = LoggedEngine(connected.engine, self._log, self._ours)
-            self._harness.reconnect(engine, restarted=connected.restarted)
-            self._on_connected(connected)
-            listener.engine_connected(connected)
-            for event in engine.events():
+
+            def ready() -> None:
+                self._harness.reconnect(engine, restarted=connected.restarted)
+                self._on_connected(connected)
+                listener.engine_connected(connected)
+
+            for event in engine.events(ready):
                 listener.engine_event(event)
             listener.engine_unreachable(
                 "The Engine is not reachable: event stream ended"

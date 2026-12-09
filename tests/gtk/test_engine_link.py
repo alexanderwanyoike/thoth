@@ -15,7 +15,7 @@ from osiris.programs.programs import Programs
 
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
-from thoth.bootstrap.connection import Connected, EngineConnection
+from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.service_events import EngineServiceEvents
@@ -45,6 +45,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
+from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -64,7 +65,6 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
-from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.programs.adapters.osiris_programs import OsirisPrograms
 from thoth.proposals import Proposal
@@ -77,9 +77,7 @@ from thoth.tools.adapters.skill_shelf import FileSkillShelf
 from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
-from thoth.ui.main_loop import MainLoopReports
 from thoth.way_in import EngineState, WorkspaceLocation
-from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
@@ -90,6 +88,7 @@ from thoth.way_in.in_process_media import InProcessMedia
 from thoth.way_in.in_process_parts import InProcessParts
 from thoth.way_in.in_process_programs import InProcessPrograms
 from thoth.way_in.in_process_rules import InProcessRules
+from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import look_parts, settle
@@ -100,6 +99,7 @@ HOME = Path("/home/tester")
 #: The parts of what the composition root gives that a test may replace.
 FAKEABLE = frozenset(
     {
+        "connection",
         "harness",
         "hearing",
         "reports",
@@ -156,7 +156,7 @@ def given(**fakes: object) -> Given:
         permissions.form,
         admin,
         lambda _: None,
-        lambda change: reports.deliver(change),
+        lambda change: on_main_loop(lambda: reports.deliver(change)),
     )
     reports.subscribe(cards.ended)
     accounts = InProcessAccounts(
@@ -171,8 +171,13 @@ def given(**fakes: object) -> Given:
         lambda: not_connected.engine,
     )
     engine_reports = MainLoopReports()
-    engine_client = InProcessEngine(engine_reports, engine_reports.report)
     hearing = fakes.get("hearing") or Hearing(harness, reports)
+    connection = fakes.get("connection") or FakeConnection()
+
+    def listen():
+        connection.run(EngineServiceEvents(engine_client, hearing.heard))
+
+    engine_client = InProcessEngine(engine_reports, engine_reports.report, listen)
     workspace = WorkspaceReads(
         WorkspaceParts(
             HOME,
@@ -189,15 +194,9 @@ def given(**fakes: object) -> Given:
     )
     return Given(
         home=HOME,
-        live=live,
-        notices=notices,
-        unread=unread,
-        local_admin=AdminIngress(admin, lambda change: reports.deliver(change)),
-        admin_call_of=DBusAdminCall,
         upgrades=(),
         user_css=UserCss(HOME / "gtk.css"),
         look_parts=look_parts(),
-        engine_listener=EngineServiceEvents(engine_client, hearing.heard),
         launcher=SimpleNamespace(),
         extension=fakes.get("extension") or CinnamonExtension(lambda: None),
         client=fakes.get("client")
@@ -254,11 +253,18 @@ def given(**fakes: object) -> Given:
                         harness,
                         Policies(setting, AutoMode(harness, log), AskThePerson(log)),
                     ),
-                    lambda change: reports.deliver(change),
+                    lambda change: on_main_loop(lambda: reports.deliver(change)),
                     lambda work: work(),
                 ),
                 workspace,
                 engine_client,
+                InProcessScreen(
+                    lambda session, visible: notices.show(
+                        "window", session, visible=visible
+                    ),
+                    live.all,
+                    unread.sessions,
+                ),
             )
         ),
     )
@@ -287,6 +293,10 @@ def fake_client(**calls: object) -> object:
                 False, "Starting the Engine...", None, starting=True
             ),
             subscribe=lambda *_: None,
+            start=lambda: None,
+        ),
+        "screen": SimpleNamespace(
+            show=lambda *args, **kwargs: False, live=lambda: {}, unread=frozenset
         ),
         "conversation": lambda _session: None,
         "history_statuses": lambda: {},
@@ -319,7 +329,11 @@ def recording(app: main.Application, *names: str) -> list[str]:
 
 def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
     app = main.Application(
-        FakeConnection(("problem", "The Engine is not reachable: refused")), given()
+        given(
+            connection=FakeConnection(
+                ("problem", "The Engine is not reachable: refused")
+            )
+        )
     )
     called = recording(app, "refresh")
 
@@ -332,10 +346,11 @@ def test_an_unreachable_engine_is_the_problem_the_window_shows() -> None:
 def test_a_connection_updates_the_window_state_without_replacing_its_client() -> None:
     accounts = object()
     app = main.Application(
-        FakeConnection(
-            ("connected", Connected(engine=object(), accounts=accounts, pid=7))
-        ),
-        given(),
+        given(
+            connection=FakeConnection(
+                ("connected", Connected(engine=object(), accounts=accounts, pid=7))
+            )
+        )
     )
     called = recording(
         app, "refresh", "refresh_offers", "start_waiting", "load_history"
@@ -366,7 +381,7 @@ def test_each_event_is_heard_through_the_use_case() -> None:
 
     hearing = FakeHearing()
     app = main.Application(
-        FakeConnection(("event", "Finished")), given(hearing=hearing)
+        given(connection=FakeConnection(("event", "Finished")), hearing=hearing)
     )
 
     app._listen()
@@ -387,9 +402,9 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
 
     reports = FakeReports()
 
-    app = main.Application(FakeConnection(), given(reports=reports))
+    app = main.Application(given(connection=FakeConnection(), reports=reports))
 
-    assert reports.subscribers[0] == app.live.apply
+    assert reports.subscribers[0].__name__ == "apply"
     assert [job.__name__ for job in reports.subscribers[1:4]] == [
         "ran",
         "ended",
@@ -403,27 +418,36 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
     ]
 
 
-def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
+def test_the_composition_root_gives_the_window_an_engine_connection(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
 
-    assert isinstance(app.connection, EngineConnection)
+    assert callable(app.client.engine.start)
+    assert not hasattr(app, "connection")
 
 
 def test_admin_requests_are_checked_against_the_user_the_identity_names() -> None:
-    """The uid comes through the Identity port like the home folder."""
-    app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
+    from tests.fake_notices import SilentNotices
+    from thoth.bootstrap.runtime import build_runtime
 
-    assert vars(vars(vars(app.admin_cards)["_ingress"])["_requests"])["_uid"] == 4321
+    runtime = build_runtime(
+        FakeFileSystem(), FakeIdentity(uid=4321, home=HOME), SilentNotices()
+    )
+    assert runtime.admin._ingress._requests._uid == 4321
 
 
-def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
+def test_the_screen_defaults_its_draft_folder_to_the_home(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     app = build(FakeFileSystem(), FakeIdentity(home=HOME))
-
     assert app.directory == HOME
 
 
 def test_before_the_engine_connects_the_window_says_it_is_starting() -> None:
-    app = main.Application(FakeConnection(), given())
+    app = main.Application(given(connection=FakeConnection()))
 
     assert app.footer_line() == "Starting the Engine..."
 
@@ -442,7 +466,7 @@ def test_a_proposed_skill_is_kept_through_the_tools_use_case() -> None:
             self.kept.append(proposal)
 
     jobs = FakeSkillJobs()
-    app = main.Application(FakeConnection(), given(skills_client=jobs))
+    app = main.Application(given(connection=FakeConnection(), skills_client=jobs))
     app.drawer = Drawer()
     review = Proposal("review", "Reviews a change", "Read the diff.")
 
@@ -461,7 +485,9 @@ def test_the_window_redraws_when_a_programs_status_changes() -> None:
 
     program_reports = FakeReports()
 
-    app = main.Application(FakeConnection(), given(program_reports=program_reports))
+    app = main.Application(
+        given(connection=FakeConnection(), program_reports=program_reports)
+    )
 
     assert program_reports.subscribers == [app._program_changed]
 
@@ -473,7 +499,9 @@ def test_expanding_asks_the_extension_the_composition_root_gives() -> None:
         def expand(self, expanded: bool, failed: object) -> None:
             asked.append(expanded)
 
-    app = main.Application(FakeConnection(), given(extension=FakeExtension()))
+    app = main.Application(
+        given(connection=FakeConnection(), extension=FakeExtension())
+    )
     app.drawer = SimpleNamespace(maximize=lambda: None, unmaximize=lambda: None)
 
     app.expand(True)
@@ -491,9 +519,12 @@ def test_the_window_shows_what_asking_reports() -> None:
 
     asking_reports = FakeReports()
 
-    app = main.Application(FakeConnection(), given(asking_reports=asking_reports))
+    app = main.Application(
+        given(connection=FakeConnection(), asking_reports=asking_reports)
+    )
 
-    assert asking_reports.subscribers == [app.live.opened, app._asking_changed]
+    assert asking_reports.subscribers[0].__name__ == "opened"
+    assert asking_reports.subscribers[1:] == [app._asking_changed]
 
 
 def test_going_back_asks_the_client_the_composition_root_gives() -> None:
@@ -505,7 +536,10 @@ def test_going_back_asks_the_client_the_composition_root_gives() -> None:
             return WentBack(BackOutcome.STILL_ANSWERING)
 
     app = main.Application(
-        FakeConnection(), given(client=fake_client(go_back=FakeGoBack().go_back))
+        given(
+            connection=FakeConnection(),
+            client=fake_client(go_back=FakeGoBack().go_back),
+        )
     )
     app.background = lambda work, done: done(work())
     app.drawer = Drawer()
@@ -534,7 +568,7 @@ def test_archiving_goes_through_the_history_use_cases_it_is_given() -> None:
         load_history=load,
         archive=lambda s: done.append(("archived", s)),
     )
-    app = main.Application(FakeConnection(), given(client=client))
+    app = main.Application(given(connection=FakeConnection(), client=client))
     app.background = lambda work, then: then(work())
     app.drawer = History()
 
@@ -552,12 +586,11 @@ class QuietDrawer(Drawer):
 
 
 def history_window(client: object) -> main.Application:
-    app = main.Application(FakeConnection(), given(client=client))
+    app = main.Application(given(connection=FakeConnection(), client=client))
     app.background = lambda work, then: then(work())
     app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
     app.update_canvas = lambda: None
-    app.restore_waiting = lambda _session: None
     return app
 
 
@@ -649,30 +682,39 @@ def test_the_window_sets_auto_mode_with_one_client_command() -> None:
             done.append("redrawn")
 
     client = SimpleNamespace(set=lambda *, on: done.append(f"set {on}"))
-    app = main.Application(FakeConnection(), given(auto_mode_client=client))
-    app.background = lambda *_: pytest.fail("The service schedules Auto mode work")
+    app = main.Application(given(connection=FakeConnection(), auto_mode_client=client))
+    pending = []
+    app.background = lambda work, finished: pending.append((work, finished))
     app.drawer = Redrawn()
 
     app.set_auto_mode(True)
+    app.set_auto_mode(False)
+    assert done == []
+    assert len(pending) == 1
+    work, finished = pending.pop(0)
+    finished(work())
     assert done == ["set True", "redrawn"]
+    work, finished = pending.pop(0)
+    finished(work())
+    assert done == ["set True", "redrawn", "set False", "redrawn"]
 
 
 def test_the_admin_cards_read_the_application_itself() -> None:
     """The Engine's process is known only once it connects, and the
     Conversation on screen changes, so the cards read the application, not
     a copy of it."""
-    app = main.Application(FakeConnection(), given())
+    app = main.Application(given(connection=FakeConnection()))
     assert vars(app.admin_cards)["_host"] is app
 
 
 def answering_window(*, rules: object = None, cards: object = None) -> main.Application:
     app = main.Application(
-        FakeConnection(),
         given(
+            connection=FakeConnection(),
             client=fake_client(
                 cards=cards or SimpleNamespace(), rules=rules or SimpleNamespace()
-            )
-        ),
+            ),
+        )
     )
     app.background = lambda work, then: then(work())
     app.drawer = Drawer()
@@ -721,14 +763,14 @@ def test_saved_rules_are_read_and_taken_back_through_the_client() -> None:
 
 
 def test_work_off_the_main_loop_hands_its_result_back_to_it() -> None:
-    app = main.Application(FakeConnection(), given())
+    app = main.Application(given(connection=FakeConnection()))
     results: list[int] = []
     app.background(lambda: 42, results.append)
     assert settle(lambda: results == [42])
 
 
 def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
-    app = main.Application(FakeConnection(), given())
+    app = main.Application(given(connection=FakeConnection()))
     refreshed: list[bool] = []
     app.refresh = lambda: refreshed.append(True)
 
@@ -741,7 +783,7 @@ def test_work_off_the_main_loop_that_fails_is_shown_as_the_problem() -> None:
 
 
 def test_the_window_is_reached_only_once_it_is_drawn() -> None:
-    app = main.Application(FakeConnection(), given())
+    app = main.Application(given(connection=FakeConnection()))
     with pytest.raises(RuntimeError):
         app.window()
 
@@ -782,6 +824,7 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
         remote_turn.message = "msg_1"
         for subscriber in subscribers:
             subscriber(Opened(draft, "ses_1"))
+            turn.message = "msg_1"
             subscriber(Sent(turn, "msg_1"))
 
     client = fake_client(
@@ -850,7 +893,9 @@ def test_the_window_draws_engine_state_from_its_client() -> None:
     engine = SimpleNamespace(
         state=lambda: state, subscribe=lambda *others: subscribers.extend(others)
     )
-    app = main.Application(FakeConnection(), given(client=fake_client(engine=engine)))
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
     called = recording(
         app, "refresh", "refresh_offers", "start_waiting", "load_history"
     )
@@ -870,8 +915,42 @@ def test_a_local_problem_does_not_hide_why_the_engine_is_unreachable() -> None:
         state=lambda: EngineState(False, "Engine refused connection", None),
         subscribe=lambda *_: None,
     )
-    app = main.Application(FakeConnection(), given(client=fake_client(engine=engine)))
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
 
     app.problem = "the disk is full"
 
     assert app.footer_line() == "Engine refused connection"
+
+
+def test_a_card_conflict_is_visible_while_engine_is_connected():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7),
+        subscribe=lambda *_: None,
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.show_card_problem(app.session, "answered on another screen")
+    assert "answered on another screen" in app.footer_line()
+    assert "0 tokens" in app.footer_line()
+    app.clear_problem()
+    assert app.footer_line() == "0 tokens  ·  allowance not reported"
+
+
+def test_a_delayed_card_conflict_is_scoped_to_the_card_conversation():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.conversation.session = "ses_b"
+    app.show_card_problem("ses_a", "answered on another screen")
+    assert "answered" not in app.footer_line()
+    app.conversation.session = "ses_a"
+    assert "answered on another screen" in app.footer_line()
+    app.clear_problem()

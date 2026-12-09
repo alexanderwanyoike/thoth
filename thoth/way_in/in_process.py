@@ -25,6 +25,7 @@ class InProcessClient:
         self.accounts = parts.accounts
         self.workspace = parts.workspace
         self.engine = parts.engine
+        self.screen = parts.screen
         self.skills = parts.skills
         self.connectors = parts.connectors
         self.rules = parts.rules
@@ -47,6 +48,7 @@ class InProcessClient:
 
     def take_back(self, session: str, message: str) -> None:
         self._asking.take_back.take_back(session, message)
+        self._history.on_main(lambda: self._history.details.unqueued(session, message))
 
     def stop(self, session: str | None) -> None:
         self._asking.stop.stop(session)

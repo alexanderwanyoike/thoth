@@ -25,7 +25,8 @@ class EngineEvents:
         host = self._host
         host.clear_problem()
         host.refresh()
+        if state.service_reached:
+            host.start_waiting()
         if state.connected:
             host.refresh_offers()
-            host.start_waiting()
             host.load_history()
