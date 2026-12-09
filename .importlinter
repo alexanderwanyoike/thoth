@@ -84,6 +84,16 @@ allowed_importers =
     # binding is Gio; it draws nothing.
     thoth.permissions.adapters.dbus_admin
     thoth.bootstrap.admin_object
+    # The headless service owns the local D-Bus name and GLib expiry sources.
+    thoth.bootstrap.desktop_bus
+    thoth.conversations.adapters.desktop_notices
+    thoth.bootstrap.admin_lifecycle
+    thoth.background
+    thoth.glib_loop
+    thoth.bootstrap.service
+    # GLib file descriptor sources for the local sockets. No GTK.
+    thoth.way_in.socket_server
+    thoth.way_in.socket_peer
     # Osiris's own GTK helpers, which the window and the composition root use.
     osiris.apps
 

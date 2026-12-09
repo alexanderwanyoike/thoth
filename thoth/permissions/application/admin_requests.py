@@ -1,6 +1,7 @@
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from uuid import uuid4
 
 from osiris.platform.processes import Processes
 
@@ -76,13 +77,24 @@ class AdminRequests:
         if verdict.session in self._waiting:
             call.deny()
             return None
-        request = replace(verdict.request, expires_at=self._clock() + HARNESS_GIVES_UP)
+        request = replace(
+            verdict.request,
+            expires_at=self._clock() + HARNESS_GIVES_UP,
+            request_id=uuid4().hex,
+        )
         self._waiting[verdict.session] = _Waiting(call, request, caller)
         return Show(request, verdict.session)
 
-    def answer(self, session: str, password: str | None) -> AdminOutcome:
+    def answer(
+        self, session: str, password: str | None, request_id: str | None = None
+    ) -> AdminOutcome:
         """Answer a waiting request once: with the password, or refused when
         it is None. The password goes to the helper and is not kept."""
+        current = self._waiting.get(session)
+        if current is None or (
+            request_id is not None and current.request.request_id != request_id
+        ):
+            return AdminOutcome.MISSING
         if self.expire(session):
             return AdminOutcome.EXPIRED
         waiting = self._waiting.pop(session, None)

@@ -19,6 +19,7 @@ class AdminRequest:
     shell: bool = False
     #: The deadline on the box's monotonic clock.
     expires_at: float | None = None
+    request_id: str | None = None
 
     @property
     def kind(self) -> Kind:

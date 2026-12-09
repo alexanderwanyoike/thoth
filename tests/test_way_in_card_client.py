@@ -14,7 +14,7 @@ def test_approval_answer_through_the_client_reports_the_closed_card() -> None:
         return allowed
 
     cards = InProcessCards(
-        SimpleNamespace(answer=answer),
+        SimpleNamespace(answer=answer, needs_restore=lambda _: False),
         SimpleNamespace(),
         SimpleNamespace(),
         lambda _: None,
@@ -62,8 +62,8 @@ def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
     reports, answers = [], []
     outcomes = iter((AdminOutcome.ANSWERED, AdminOutcome.EXPIRED, AdminOutcome.MISSING))
 
-    def answer(session, password):
-        answers.append((session, password))
+    def answer(session, password, request_id):
+        answers.append((session, password, request_id))
         return next(outcomes)
 
     cards = InProcessCards(
@@ -73,10 +73,14 @@ def test_admin_answer_through_the_client_reports_only_its_outcome() -> None:
         lambda _: None,
         reports.append,
     )
-    cards.answer_admin("ses_1", "test password")
-    cards.answer_admin("ses_2", None)
-    cards.answer_admin("ses_3", None)
-    assert answers == [("ses_1", "test password"), ("ses_2", None), ("ses_3", None)]
+    cards.answer_admin("ses_1", "test password", "request1")
+    cards.answer_admin("ses_2", None, "request2")
+    cards.answer_admin("ses_3", None, "request3")
+    assert answers == [
+        ("ses_1", "test password", "request1"),
+        ("ses_2", None, "request2"),
+        ("ses_3", None, "request3"),
+    ]
     assert reports == [AdminClosed("ses_1", False), AdminClosed("ses_2", True)]
 
 
@@ -132,8 +136,8 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
 
     answers, reports = [], []
 
-    def answer(session, password):
-        answers.append((session, password))
+    def answer(session, password, request_id):
+        answers.append((session, password, request_id))
         return AdminOutcome.ANSWERED
 
     cards = InProcessCards(
@@ -146,5 +150,47 @@ def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> N
     cards.ended(Text("ses_1", "answer"))
     assert answers == []
     cards.ended(Finished("ses_1"))
-    assert answers == [("ses_1", None)]
+    assert answers == [("ses_1", None, None)]
     assert reports == [AdminClosed("ses_1", False)]
+
+
+def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connection():
+    from osiris.platform import HttpError
+
+    from thoth.conversations import RestoreWaiting
+
+    heard = []
+
+    def gone(_session):
+        raise HttpError(404, "gone")
+
+    RestoreWaiting(lambda: SimpleNamespace(waiting=gone), heard.append)("ses")
+    assert heard == []
+
+
+def test_a_failed_waiting_read_other_than_deletion_is_retried_by_connection():
+    import pytest
+    from osiris.platform import HttpError
+
+    from thoth.conversations import RestoreWaiting
+
+    def broken(_session):
+        raise HttpError(500, "unavailable")
+
+    with pytest.raises(HttpError, match="HTTP 500"):
+        RestoreWaiting(lambda: SimpleNamespace(waiting=broken), lambda _: None)("ses")
+
+
+def test_a_failed_approval_reply_checks_the_engines_pending_requests_immediately():
+    asked = Asking("ses_1", "request_1", "read", ("notes",), "call_1")
+    allowed = Allowed("ses_1", "read", ("notes",), "call_1")
+    changes = []
+    cards = InProcessCards(
+        SimpleNamespace(answer=lambda *_: allowed, needs_restore=lambda _: True),
+        SimpleNamespace(),
+        SimpleNamespace(),
+        lambda session: changes.append(("restored", session)),
+        lambda change: changes.append(("reported", change)),
+    )
+    cards.answer_approval(asked, Answer.ONCE, "")
+    assert changes == [("reported", allowed), ("restored", "ses_1")]

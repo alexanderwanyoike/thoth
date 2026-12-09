@@ -12,7 +12,11 @@ class Hearing:
         self._harness = harness
         self._reports = reports
 
-    def heard(self, event: Event) -> None:
-        change = self._harness.handle(event)
+    def heard(self, event: Event, *, restored: bool = False) -> None:
+        change = (
+            self._harness.restore_waiting(event)
+            if restored
+            else self._harness.handle(event)
+        )
         if change is not None:
             self._reports.report(change)
