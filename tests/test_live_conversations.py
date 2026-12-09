@@ -67,3 +67,20 @@ def test_a_late_form_refusal_belongs_to_its_original_submission_and_turn() -> No
     latest = talk.asked("second")
     live.apply(FormResolved(new, "refused"))
     assert latest.form is None
+
+
+def test_asking_reports_update_live_state_without_a_screen() -> None:
+    from thoth.conversations import NotSent, Opened, Queued, Sent, State
+
+    live = LiveConversations()
+    talk = Conversation()
+    turn = talk.asked("question")
+    live.opened(Opened(talk, "ses_1"))
+    live.opened(Sent(turn, "message"))
+    live.opened(Queued(talk, "next", "follow up"))
+    assert live.get("ses_1") is talk
+    assert turn.message == "message"
+    assert [item.message for item in talk.waiting] == ["next"]
+    live.opened(NotSent(turn, "refused"))
+    assert turn.state is State.FAILED
+    assert turn.error == "refused"

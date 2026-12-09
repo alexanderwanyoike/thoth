@@ -84,3 +84,69 @@ def test_no_form_asked_draws_an_empty_card() -> None:
     card = permission_cards.form_card(Turn("List /etc"))
     assert isinstance(card, Gtk.Box)
     assert card.get_first_child() is None
+
+
+def test_a_form_submission_that_loses_its_socket_keeps_its_answers():
+    from thoth.engine import FormAsked, FormField
+
+    from .conftest import find, now
+
+    form = FormAsked(
+        "ses_1", "form", (FormField("name", "Name", "Which?", custom=True),)
+    )
+
+    def refused(*_):
+        raise ConnectionError("Thoth is not reachable")
+
+    client = SimpleNamespace(answer_form=refused)
+    host = SimpleNamespace(background=now, load_history=lambda: None)
+    permission_cards = PermissionCards(client, host)
+    turn = Turn("Name", form=form)
+    card = permission_cards.form_card(turn)
+    entry = find(card, Gtk.Entry)
+    entry.set_text("My answer")
+    find(card, Gtk.Button, "Send").emit("clicked")
+    assert card.get_sensitive()
+    assert card.problem.get_text() == "Thoth is not reachable"
+    assert entry.get_text() == "My answer"
+    assert permission_cards.form_card(turn) is card
+    assert not permission_cards._sending_forms
+
+
+def test_a_form_answered_elsewhere_reports_the_conflict_after_it_closes():
+    from thoth.engine import FormAsked, FormField
+    from thoth.way_in import CardAnswerConflict
+
+    messages = []
+    waiting = []
+    host = SimpleNamespace(
+        background=lambda work, done: waiting.append((work, done)),
+        load_history=lambda: None,
+        show_card_problem=lambda session, message: messages.append((session, message)),
+    )
+
+    def answer(*_):
+        return CardAnswerConflict("answered on another screen")
+
+    cards = PermissionCards(SimpleNamespace(answer_form=answer), host)
+    form = FormAsked("ses_1", "form", (FormField("name", "Name", "Name?"),))
+    cards.answer_form(form, {"name": "Timer"})
+    work, done = waiting.pop()
+    done(work())
+    assert messages == [("ses_1", "answered on another screen")]
+
+
+def test_approval_answer_conflict_is_a_deliberate_screen_result():
+    from thoth.way_in import CardAnswerConflict
+
+    messages = []
+    host = SimpleNamespace(
+        background=lambda work, done: done(work()),
+        load_history=lambda: None,
+        show_card_problem=lambda session, message: messages.append((session, message)),
+    )
+    client = SimpleNamespace(
+        answer_approval=lambda *_: CardAnswerConflict("answered on another screen")
+    )
+    PermissionCards(client, host).answer_card(ASKING, Answer.ONCE, "")
+    assert messages == [("ses_1", "answered on another screen")]

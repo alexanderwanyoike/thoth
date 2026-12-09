@@ -7,12 +7,10 @@ from thoth.conversations import (
     AskingChange,
     Conversation,
     NotSent,
-    QuestionRun,
-    QuestionSequence,
-    Queued,
     Sent,
 )
 from thoth.picker import Reference
+from thoth.ui.question_sequence import QuestionRun, QuestionSequence
 from thoth.way_in import AskingClient
 
 
@@ -83,17 +81,22 @@ class AskingPresenter:
 
     def stop(self) -> None:
         conversation = self._on_screen()
+        if self._sequence.working(conversation) and not _sent(conversation):
+            # Its question is still on its way: stop once the Engine has it.
+            self._sequence.submit(
+                conversation, lambda: lambda: self._client.stop(conversation.session)
+            )
+            return
         self._run(lambda: self._client.stop(conversation.session), lambda _result: None)
 
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""
-        match change:
-            case Sent(turn, message):
-                turn.message = message
-                return True
-            case NotSent(turn, error):
-                turn.not_sent(error)
-                return True
-            case Queued(conversation, message, text):
-                conversation.queued(message, text)
-        return False
+        return isinstance(change, Sent | NotSent)
+
+
+def _sent(conversation: Conversation) -> bool:
+    return (
+        conversation.session is not None
+        and bool(conversation.turns)
+        and bool(conversation.turns[-1].message)
+    )

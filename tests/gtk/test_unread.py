@@ -139,7 +139,7 @@ def test_the_notification_reaches_the_harness_as_its_open_conversation_action() 
 
     from thoth.ui import app as main
 
-    application = main.Application(FakeConnection(), given())
+    application = main.Application(given(connection=FakeConnection()))
     opened: list[str] = []
     application.open_conversation = opened.append
     action = application.lookup_action("open-conversation")
@@ -189,7 +189,7 @@ def test_the_other_desktop_actions_reach_the_application_with_what_they_carry() 
 
     from thoth.ui import app as main
 
-    application = main.Application(FakeConnection(), given())
+    application = main.Application(given(connection=FakeConnection()))
     done: list[object] = []
     application.toggle = lambda: done.append("toggled")
     application.start_in = lambda folder, draft=None: done.append((folder, draft))

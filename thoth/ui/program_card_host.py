@@ -2,13 +2,13 @@ from typing import Protocol
 
 from gi.repository import Gtk
 
-from thoth.programs import ProgramCatalog
 from thoth.ui.launches import Launches
+from thoth.way_in import WorkspaceClient
 
 
 class ProgramCardHost(Protocol):
     launcher: Launches
 
-    def programs(self) -> ProgramCatalog: ...
+    def programs(self) -> WorkspaceClient: ...
 
     def window(self) -> Gtk.Widget: ...
