@@ -16,7 +16,6 @@ def test_trying_or_installing_waits_as_long_as_a_build_can_take() -> None:
 
     def call(method, _params, *, timeout):
         waited[method] = timeout
-        return None
 
     programs = SocketPrograms(SimpleNamespace(call=call))
     programs.try_program("timer")
