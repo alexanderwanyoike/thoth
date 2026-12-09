@@ -187,3 +187,19 @@ def test_only_the_matching_prepared_launch_can_finish_its_job() -> None:
     assert subject.state("timer").busy == "Building…"
     assert subject.launched("timer", second.launch_id, "failed")
     assert subject.state("timer") == ProgramState(problem="failed")
+
+
+def test_a_try_no_screen_reports_on_lets_the_program_go_after_a_while() -> None:
+    """A Screen that dies or cannot launch never says how the try went; the
+    card must not stay Building for good, nor hold every later upgrade."""
+    now = [100.0]
+    reports = Reports()
+    jobs = ProgramJobs(Builds(), reports, clock=lambda: now[0])
+    plan = jobs.prepare_try("timer")
+    assert plan is not None
+    assert jobs.any_busy()
+    now[0] += 121
+    assert not jobs.any_busy()
+    assert jobs.state("timer") == ProgramState()
+    assert reports.reported[-1] == ("timer", ProgramState())
+    assert not jobs.launched("timer", plan.launch_id, None)
