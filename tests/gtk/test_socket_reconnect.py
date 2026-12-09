@@ -105,6 +105,91 @@ def test_a_version_mismatch_reports_restart_and_tries_again(tmp_path, monkeypatc
         listener.join(timeout=3)
 
 
+def test_an_unexpected_error_does_not_end_the_screens_reconnecting(tmp_path):
+    """A bad reply once must not leave the window never reconnecting."""
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
+    failures = [ValueError("a reply the Screen could not read")]
+
+    def flaky():
+        if failures:
+            raise failures.pop()
+
+    client.engine._on_ready = flaky
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    try:
+        assert pump_until(lambda: client.engine.state().connected)
+        assert not failures
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)
+
+
+def test_an_error_that_keeps_coming_back_is_written_once(tmp_path, capsys, monkeypatch):
+    """Each attempt runs every second; the same traceback each time floods
+    the journal."""
+    from thoth.way_in import socket_engine
+
+    monkeypatch.setattr(socket_engine, "RETRY_SECONDS", 0.01)
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
+    failures = [ValueError("the same unreadable reply") for _ in range(3)]
+
+    def flaky():
+        if failures:
+            raise failures.pop()
+
+    client.engine._on_ready = flaky
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    try:
+        assert pump_until(lambda: client.engine.state().connected)
+        assert capsys.readouterr().err.count("the same unreadable reply") == 1
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)
+
+
+def test_an_error_after_a_good_connection_is_written_again(
+    tmp_path, capsys, monkeypatch
+):
+    from thoth.way_in import socket_engine
+
+    monkeypatch.setattr(socket_engine, "RETRY_SECONDS", 0.01)
+    path = tmp_path / "box.sock"
+    service, _ = fake_service()
+    server = serve(path, service)
+    client = SocketClient(path, on_main_loop, reconnect=True, home=tmp_path)
+    failures = [ValueError("an unreadable reply")]
+
+    def flaky():
+        if failures:
+            raise failures.pop()
+
+    client.engine._on_ready = flaky
+    listener = Thread(target=client.engine.start, daemon=True)
+    listener.start()
+    try:
+        assert pump_until(lambda: client.engine.state().connected)
+        failures.append(ValueError("an unreadable reply"))
+        server.close()
+        assert pump_until(lambda: not client.engine.state().service_reached)
+        server = serve(path, service)
+        assert pump_until(lambda: client.engine.state().connected)
+        assert capsys.readouterr().err.count("an unreadable reply") == 2
+    finally:
+        client.close()
+        server.close()
+        listener.join(timeout=3)
+
+
 def test_absent_service_has_safe_screen_reads_but_does_not_accept_actions(tmp_path):
     client = SocketClient(tmp_path / "absent.sock", on_main_loop, home=tmp_path)
     assert client.accounts.settings() == Models(None, None)
