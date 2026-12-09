@@ -22,7 +22,6 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
     app = SimpleNamespace(
         drawer_open=False,
         local_work_pending=False,
-        service_reached=False,
         conversation=Conversation(),
         backgrounded={},
         client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: False)),
@@ -45,14 +44,6 @@ def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
     assert restart.check() is False
     assert restart.restarting
     assert app.quits == 1
-
-
-def test_an_upgraded_screen_waits_while_the_old_service_still_takes_it() -> None:
-    """Restarted first, the Screen meets the old service with a new protocol
-    and cannot answer the card that keeps the old service from restarting."""
-    app = harness(upgraded=True, service_reached=True)
-    UpgradeRestart(app, app.upgrades).check()
-    assert app.quits == 0
 
 
 def test_an_upgraded_harness_waits_while_the_drawer_is_open() -> None:
@@ -153,13 +144,8 @@ def test_an_upgrade_waits_for_local_screen_work_to_finish():
     from tests.gtk.conftest import settle
     from tests.gtk.test_engine_link import FakeConnection, given
     from thoth.ui.app import Application
-    from thoth.way_in import EngineState
 
     app = Application(given(connection=FakeConnection()))
-    # The service has moved on to the new code, so only local work holds on.
-    app.client.engine.state = lambda: EngineState(
-        False, "Osiris is restarting", None, service_reached=False
-    )
     release = Event()
     quits = []
     app.quit = lambda: quits.append(True)
