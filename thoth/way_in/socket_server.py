@@ -76,6 +76,7 @@ class SocketServer:
                     RpcSession(
                         lambda method, params: self._dispatch(screen, method, params),
                         on_box=self._policy.on_box,
+                        in_order=self._policy.in_order,
                     ),
                     lambda _: self._closed(screen),
                     self._started,

@@ -18,9 +18,16 @@ type Dispatch = Callable[[str, Message], object]
 
 
 class RpcSession:
-    def __init__(self, dispatch: Dispatch, *, on_box: bool = True) -> None:
+    def __init__(
+        self,
+        dispatch: Dispatch,
+        *,
+        on_box: bool = True,
+        in_order: frozenset[str] = frozenset(),
+    ) -> None:
         self._dispatch = dispatch
         self._on_box = on_box
+        self.in_order = in_order
         self.ready = False
 
     def receive(self, line: bytes) -> Message | None:
