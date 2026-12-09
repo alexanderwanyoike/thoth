@@ -178,6 +178,26 @@ def test_a_password_card_drawn_in_the_drawer_takes_the_keys() -> None:
     assert focus is not None and focus.is_ancestor(shown.entry)
 
 
+def test_a_password_card_drawn_after_the_drawer_came_up_takes_the_keys() -> None:
+    """The service opens the window on the card's Conversation: the drawer
+    comes up first, with the keys in the composer, and the card is drawn
+    when that Conversation loads."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    window.set_child(composer)
+    window.present()
+    composer.grab_focus()
+    state.admin_object.asked(300, COMMAND, call)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+    window.set_child(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(card.entry)
+
+
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
