@@ -1,5 +1,4 @@
-"""The Harness quits onto upgraded code only when nothing is under way, so
-D-Bus starts the new code on the next Super+A."""
+"""The idle Screen replaces its interpreter when an upgrade is ready."""
 
 from __future__ import annotations
 
@@ -22,9 +21,10 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
     files = FakeFileSystem()
     app = SimpleNamespace(
         drawer_open=False,
+        local_work_pending=False,
         conversation=Conversation(),
         backgrounded={},
-        program_jobs=SimpleNamespace(any_busy=lambda: False),
+        client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: False)),
         upgrades=watched_upgrades(files),
         quits=0,
     )
@@ -40,7 +40,9 @@ def harness(upgraded: bool, marker: Path = OSIRIS, **state: object) -> SimpleNam
 def test_an_upgraded_harness_put_away_quits(marker: Path) -> None:
     app = harness(upgraded=True, marker=marker)
     # GLib.SOURCE_REMOVE: the timer stops once Thoth quits.
-    assert UpgradeRestart(app, app.upgrades).check() is False
+    restart = UpgradeRestart(app, app.upgrades)
+    assert restart.check() is False
+    assert restart.restarting
     assert app.quits == 1
 
 
@@ -58,20 +60,21 @@ def test_an_upgraded_harness_waits_while_an_answer_is_coming() -> None:
     assert app.quits == 0
 
 
-def test_an_upgraded_harness_waits_while_a_conversation_off_screen_is_answered() -> (
-    None
-):
+def test_an_idle_screen_restarts_while_the_service_keeps_an_answer() -> None:
     asking = Conversation()
     asking.asked("build me a timer")
     app = harness(upgraded=True, backgrounded={"ses_1": asking})
     UpgradeRestart(app, app.upgrades).check()
-    assert app.quits == 0
+    assert app.quits == 1
 
 
-def test_an_upgraded_harness_waits_while_a_program_builds() -> None:
-    app = harness(upgraded=True, program_jobs=SimpleNamespace(any_busy=lambda: True))
+def test_an_idle_screen_restarts_while_a_program_builds() -> None:
+    app = harness(
+        upgraded=True,
+        client=SimpleNamespace(programs=SimpleNamespace(any_busy=lambda: True)),
+    )
     UpgradeRestart(app, app.upgrades).check()
-    assert app.quits == 0
+    assert app.quits == 1
 
 
 def test_a_harness_not_upgraded_keeps_running() -> None:
@@ -98,10 +101,63 @@ def test_the_window_asks_to_fix_a_program_only_when_there_is_a_request(
 
     ProgramCards(
         app.program_jobs,
-        programs=app.programs,
+        host=SimpleNamespace(
+            programs=app.programs, window=lambda: None, launcher=SimpleNamespace()
+        ),
         background=lambda _work, _done: None,
         ask=app.ask,
-        parent=lambda: None,
     ).fix_program("timer")
 
     assert sent == asked
+
+
+def test_window_entrypoint_starts_service_before_running_and_reloads_after_upgrade(
+    monkeypatch,
+):
+    from osiris.platform import FakeRunner
+
+    from thoth.bootstrap import main
+
+    runner = FakeRunner()
+    seen = []
+
+    def build(*_):
+        assert runner.commands == ["systemctl --user start thoth.service"]
+        return SimpleNamespace(
+            run=lambda arguments: seen.append(arguments) or 0,
+            upgrade_restart=SimpleNamespace(restarting=True),
+        )
+
+    monkeypatch.setattr(main, "build", build)
+    monkeypatch.setattr(main, "SubprocessRunner", lambda *_args, **_kwargs: runner)
+    monkeypatch.setattr(main, "restart_screen", seen.append)
+    monkeypatch.setattr(
+        main.sys, "argv", ["screen.py", "--login", "--gapplication-service"]
+    )
+    assert main.main() == 0
+    assert seen == [["screen.py", "--gapplication-service"], "screen.py"]
+
+
+def test_an_upgrade_waits_for_local_screen_work_to_finish():
+    from threading import Event
+
+    from tests.gtk.conftest import settle
+    from tests.gtk.test_engine_link import FakeConnection, given
+    from thoth.ui.app import Application
+
+    app = Application(given(connection=FakeConnection()))
+    release = Event()
+    quits = []
+    app.quit = lambda: quits.append(True)
+    restart = UpgradeRestart(
+        app, [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
+    )
+    app.background(release.wait, lambda _: None)
+    try:
+        assert restart.check()
+        assert quits == []
+    finally:
+        release.set()
+    assert settle(lambda: not app.local_work_pending)
+    assert not restart.check()
+    assert quits == [True]

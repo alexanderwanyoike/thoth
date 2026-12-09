@@ -36,7 +36,7 @@ def changes(session: str | None) -> tuple[QuestionChanges, list[str], Conversati
                 window=lambda: None,
                 background=queued,
                 ask=lambda _question: None,
-                back_to=lambda _session, _past: None,
+                back_to=lambda _session: None,
             ),
         ),
         gone_back,

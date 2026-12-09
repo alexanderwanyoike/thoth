@@ -62,3 +62,25 @@ def test_an_answer_the_engine_refuses_brings_the_same_card_back() -> None:
     assert turn.form == MOOD
     assert turn.note == "Your answer was not sent: HTTP 500: busy"
     assert stand_in.permission_cards.form_card(turn) is card
+
+
+def test_a_form_waiting_for_the_worker_cannot_be_submitted_twice() -> None:
+    stand_in, engine = app()
+    asked(stand_in, "make it lavender at dusk")
+    heard(stand_in, MOOD)
+    card = stand_in.permission_cards.form_card(stand_in.conversation.turns[-1])
+    queued = []
+    stand_in.background = lambda work, done: queued.append((work, done))
+    choice(card, "Deep dusk").set_active(True)
+
+    send(card)
+    send(card)
+    assert len(queued) == 1
+    assert not card.get_sensitive()
+
+    engine.form_refused = HttpError(500, "busy")
+    work, done = queued.pop()
+    done(work())
+    assert card.get_sensitive()
+    send(card)
+    assert len(queued) == 1

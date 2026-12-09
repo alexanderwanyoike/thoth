@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change
+from thoth.conversations.domain import AskingChange, Change, Notice
 from thoth.engine import Event, Past, PastTurn
 from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
@@ -26,6 +26,8 @@ class Handles(Protocol):
         """What the event means for the Conversations; None for another
         program's session."""
         ...
+
+    def restore_waiting(self, event: Event) -> Change | None: ...
 
 
 class Reports(Protocol):
@@ -131,3 +133,25 @@ class AnswerFolders(Protocol):
 
 class Work(Protocol):
     def __call__[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None: ...
+
+
+class Notices(Protocol):
+    def send(self, session: str, notice: Notice) -> None: ...
+
+    def withdraw(self, session: str) -> None: ...
+
+
+class Reads(Protocol):
+    def read(self, session: str) -> None: ...
+
+
+class HistoryRecords(Protocol):
+    def tokens_spent(self, session: str) -> int: ...
+
+    def changes_by_question(self, session: str) -> list[list[ProgramChange]]: ...
+
+    def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
+
+
+class MainLoopCall(Protocol):
+    def __call__[T](self, work: Callable[[], T]) -> T: ...

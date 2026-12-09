@@ -35,11 +35,25 @@ class Placement:
     """``window`` gives the drawer, or nothing until GTK has built it."""
 
     def __init__(
-        self, window: Callable[[], DrawerWindow | None], extension: Extension
+        self,
+        window: Callable[[], DrawerWindow | None],
+        extension: Extension,
+        visibility: Callable[[bool], None] | None = None,
     ) -> None:
         self._window = window
         self._extension = extension
-        self.open = False
+        self._open = False
+        self._visibility = visibility
+
+    @property
+    def open(self) -> bool:
+        return self._open
+
+    @open.setter
+    def open(self, visible: bool) -> None:
+        self._open = visible
+        if self._visibility is not None:
+            self._visibility(visible)
 
     def summon(self) -> None:
         window = self._window()

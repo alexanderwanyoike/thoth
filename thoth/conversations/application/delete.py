@@ -1,9 +1,8 @@
-from thoth.conversations.application.unread import Unread
-from thoth.conversations.ports import Deletes
+from thoth.conversations.ports import Deletes, Reads
 
 
 class Delete:
-    def __init__(self, pasts: Deletes, unread: Unread) -> None:
+    def __init__(self, pasts: Deletes, unread: Reads) -> None:
         self._pasts = pasts
         self._unread = unread
 
