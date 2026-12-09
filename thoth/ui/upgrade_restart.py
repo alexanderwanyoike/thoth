@@ -1,37 +1,23 @@
-"""Quitting onto upgraded code once nothing is under way, so D-Bus starts
-the new code on the next Super+A."""
+"""Release an idle Screen so its entry point can load the upgraded code."""
 
 from collections.abc import Iterable
 from typing import Protocol
 
-from gi.repository import GLib
-
 from thoth.conversations import Conversation
-from thoth.way_in import Client
-
-#: Seconds between looks at whether Osiris or Thoth was upgraded under the window.
-UPGRADE_POLL = 10
-
-
-class Upgraded(Protocol):
-    """An upgrade of Osiris or Thoth that may have landed under the window."""
-
-    def restart_due(self, *, in_use: bool) -> bool: ...
+from thoth.restart import UPGRADE_POLL as UPGRADE_POLL, RestartWhenIdle
+from thoth.upgraded import Upgraded as Upgraded
 
 
 class RestartHost(Protocol):
-    """What the restart reads of the application to tell whether it is in
-    use, each time it looks."""
+    """The local Screen state that would be lost in a restart."""
 
     conversation: Conversation
 
     @property
-    def backgrounded(self) -> dict[str, Conversation]: ...
-
-    client: Client
+    def drawer_open(self) -> bool: ...
 
     @property
-    def drawer_open(self) -> bool: ...
+    def local_work_pending(self) -> bool: ...
 
     def quit(self) -> None: ...
 
@@ -39,19 +25,20 @@ class RestartHost(Protocol):
 class UpgradeRestart:
     def __init__(self, host: RestartHost, upgrades: Iterable[Upgraded]) -> None:
         self._host = host
-        self._upgrades = tuple(upgrades)
+        self.restarting = False
+        self._restart = RestartWhenIdle(upgrades, self._in_use, self._quit)
+
+    def _quit(self) -> None:
+        self.restarting = True
+        self._host.quit()
 
     def check(self) -> bool:
-        """Quit once Osiris or Thoth is upgraded under the window and nothing
-        is under way."""
+        return self._restart.check()
+
+    def _in_use(self) -> bool:
         host = self._host
-        in_use = (
+        return (
             host.drawer_open
-            or host.conversation.busy
-            or bool(host.backgrounded)
-            or host.client.programs.any_busy()
+            or host.local_work_pending
+            or (host.conversation.session is None and host.conversation.busy)
         )
-        if not any(each.restart_due(in_use=in_use) for each in self._upgrades):
-            return GLib.SOURCE_CONTINUE
-        host.quit()
-        return GLib.SOURCE_REMOVE

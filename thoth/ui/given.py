@@ -1,10 +1,7 @@
 """The Screen client and the parts local to the window."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-
-from gi.repository import Gio, GLib
 
 from thoth.ui.launches import Launches
 from thoth.ui.look_parts import LookParts
@@ -16,19 +13,6 @@ from thoth.way_in import Client
 @dataclass(frozen=True)
 class Given:
     home: Path
-    #: Local bus registration until the service owns the object.
-    admin_method: Callable[
-        [
-            Gio.DBusConnection,
-            str,
-            str,
-            str,
-            str,
-            GLib.Variant,
-            Gio.DBusMethodInvocation,
-        ],
-        None,
-    ]
     #: What the window restarts after (see thoth/upgrade.py).
     upgrades: tuple[Upgraded, ...]
     #: Osiris's user sheet, kept loaded while the window runs.

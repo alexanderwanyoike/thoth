@@ -6,6 +6,7 @@ from thoth.conversations.domain.answer_recorded import AnswerRecorded
 from thoth.conversations.domain.answer_state import State
 from thoth.conversations.domain.change import Change
 from thoth.conversations.domain.conversation import Conversation
+from thoth.conversations.domain.conversation_refreshed import ConversationRefreshed
 from thoth.conversations.domain.form_resolved import FormResolved
 from thoth.conversations.domain.form_submitting import FormSubmitting
 from thoth.conversations.domain.history_read import HistoryRead
@@ -31,6 +32,7 @@ __all__ = [
     "AskingChange",
     "Change",
     "Conversation",
+    "ConversationRefreshed",
     "FormResolved",
     "FormSubmitting",
     "HistoryRead",

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.unread import Unread
-from thoth.conversations.domain import Conversation
+from thoth.conversations.domain import Conversation, State
 from thoth.conversations.ports import HistoryRecords
 from thoth.engine import PastTurn
 from thoth.status import Status, status_of
@@ -58,6 +58,23 @@ class HistoryDetails:
         conversation = self.restored(session, past)
         self._live.keep(session, conversation)
         return conversation
+
+    def restore_running(
+        self, active: frozenset[str], *, restarted: bool = False
+    ) -> tuple[str, ...]:
+        for session in active:
+            talk = self._live.get(session)
+            if talk is not None and talk.turns and not talk.busy:
+                turn = talk.turns[-1]
+                turn.move(State.ANSWERING)
+                turn.finished = None
+        if not restarted:
+            return ()
+        return tuple(
+            session
+            for session, talk in self._live.all().items()
+            if session not in active and talk.busy and talk.turns[-1].message
+        )
 
     def refresh_records(self, session: str) -> None:
         live = self._live.get(session)

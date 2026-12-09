@@ -5,7 +5,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import suppress
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 
 from thoth.way_in.remote_error import RemoteError as RemoteError
 from thoth.way_in.rpc_message import VERSION, Message, line_of
@@ -20,14 +20,20 @@ class RpcClient:
         self,
         path: Path,
         notify: Callable[[str, Message], None],
+        *,
+        deliver: Callable[[Callable[[], None]], None] = lambda work: work(),
     ) -> None:
         self._path = path
         self._notify = notify
+        self._deliver = deliver
         self._lock = Lock()
         self._write_lock = Lock()
         self._socket: socket.socket | None = None
         self._pending: dict[int, Future[object]] = {}
         self._next = 0
+        self._ready = False
+        self._closed = Event()
+        self._closed.set()
 
     def start(self) -> None:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -38,18 +44,29 @@ class RpcClient:
             raise
         with self._lock:
             self._socket = connection
+            self._ready = False
+            self._closed.clear()
         Thread(target=self._read, args=(connection,), daemon=True).start()
         try:
             self.call("Hello", {"version": VERSION, "on_box": True})
+            with self._lock:
+                if self._socket is not connection:
+                    raise ConnectionError("Thoth is not reachable")
+                self._ready = True
         except Exception:
             self.close()
             raise
 
-    def call(self, method: str, params: Message) -> object:
-        deadline = time.monotonic() + CALL_TIMEOUT
+    def wait_lost(self, timeout: float | None = None) -> bool:
+        return self._closed.wait(timeout)
+
+    def call(
+        self, method: str, params: Message, *, timeout: float = CALL_TIMEOUT
+    ) -> object:
+        deadline = time.monotonic() + timeout
         with self._lock:
             connection = self._socket
-            if connection is None:
+            if connection is None or (method != "Hello" and not self._ready):
                 raise ConnectionError("Thoth is not reachable")
             self._next += 1
             request_id = self._next
@@ -85,13 +102,13 @@ class RpcClient:
                 while line := stream.readline(MAX_REPLY + 1):
                     if len(line) > MAX_REPLY:
                         break
-                    self._received(json.loads(line))
+                    self._received(connection, json.loads(line))
         except OSError, ValueError, RecursionError:
             pass
         finally:
             self._lost(connection)
 
-    def _received(self, value: object) -> None:
+    def _received(self, connection: socket.socket, value: object) -> None:
         if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
             return
         if type(request_id := value.get("id")) is int:
@@ -102,7 +119,15 @@ class RpcClient:
         elif isinstance(method := value.get("method"), str):
             params = value.get("params")
             if isinstance(params, dict):
-                self._notify(method, params)
+                self._deliver(lambda: self._notify_current(connection, method, params))
+
+    def _notify_current(
+        self, connection: socket.socket, method: str, params: Message
+    ) -> None:
+        with self._lock:
+            current = self._socket is connection
+        if current:
+            self._notify(method, params)
 
     @staticmethod
     def _complete(pending: Future[object], value: Message) -> None:
@@ -120,6 +145,8 @@ class RpcClient:
         with self._lock:
             if self._socket is connection:
                 self._socket = None
+                self._ready = False
+                self._closed.set()
                 pending, self._pending = self._pending, {}
             else:
                 pending = {}

@@ -4,7 +4,7 @@ window uses. What opencode reports is recorded in the note on ADR 0015."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,7 @@ from thoth.engine.adapters.opencode.messages import (
     past_turns,
     tokens_in_use,
 )
+from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import Service, in_folder
 from thoth.picker import Entry, Reference
 from thoth.saved_rules import SavedRule
@@ -58,6 +59,7 @@ class OpencodeEngine:
     def __init__(self, http: HttpClient, service: Service) -> None:
         self._http = http
         self._service = service
+        self._recovery: RecoveryBoundary | None = None
 
     def _request(self, method: str, path: str, body: object | None = None) -> Any:
         return self._http.request(
@@ -269,6 +271,28 @@ class OpencodeEngine:
     def move(self, session: str, directory: Path) -> None:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
+    def active_sessions(self) -> frozenset[str]:
+        return frozenset(
+            session
+            for session in self._get("/api/session/active")["data"]
+            if self._owned_active(session)
+        )
+
+    def _owned_active(self, session: str) -> bool:
+        try:
+            record = self._get(f"/api/session/{session}")["data"]
+        except HttpError as error:
+            if error.status == 404:
+                return False
+            raise
+        return not record.get("parentID") and (
+            (record.get("metadata") or {}).get("osiris") == MINE["osiris"]
+            or (
+                record.get("title") == UNMARKED_TITLE
+                and self._adopt(session) is not None
+            )
+        )
+
     def conversations(self) -> list[Past]:
         sessions = self._get(f"/api/session?limit={HISTORY_LIMIT}")["data"]
         found = []
@@ -320,19 +344,33 @@ class OpencodeEngine:
         return messages
 
     def history(self, session: str) -> list[PastTurn]:
-        return past_turns(self._messages(session))
+        messages = self._messages(session)
+        if self._recovery is not None:
+            self._recovery.remember(session, messages)
+        return past_turns(messages)
 
     def action(self, server: str, tool: str) -> str:
         return f"{server}_{tool}"
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         reader = EventReader()
+        boundary = RecoveryBoundary()
         lines = self._http.lines(
             self._service.url + "/api/event", headers=self._service.headers()
         )
         for line in lines:
             if not line.startswith("data:"):
                 continue
-            event = reader.read(json.loads(line.removeprefix("data:")))
+            if on_ready is not None:
+                self._recovery = boundary
+                try:
+                    on_ready()
+                finally:
+                    self._recovery = None
+                on_ready = None
+            packet = json.loads(line.removeprefix("data:"))
+            if boundary.includes(packet):
+                continue
+            event = reader.read(packet)
             if event is not None:
                 yield event

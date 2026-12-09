@@ -5,8 +5,8 @@ from gi.repository import Gio, GLib
 from thoth.conversations import Notice
 
 
-class WindowNotices:
-    """The notice port's adapter while the window and service are one process."""
+class DesktopNotices:
+    """The notice port's Gio notification adapter."""
 
     def __init__(
         self,
