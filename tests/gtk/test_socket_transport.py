@@ -10,6 +10,7 @@ import pytest
 from gi.repository import GLib
 
 from thoth.way_in.rpc_message import VERSION, RpcFailure
+from thoth.way_in.socket_policy import SocketPolicy
 from thoth.way_in.socket_server import SocketServer
 
 
@@ -372,5 +373,48 @@ def test_an_existing_socket_folder_is_made_private(tmp_path) -> None:
     server = SocketServer(folder / "box.sock", os.getuid(), lambda *_: None)
     try:
         assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    finally:
+        server.close()
+
+
+def test_calls_that_run_on_the_main_loop_run_in_the_order_sent(tmp_path) -> None:
+    """screen.show(s, False) then screen.show(s, True) must not swap, or the
+    service thinks the person cannot see the Conversation they read."""
+    path = tmp_path / "harness" / "box.sock"
+    seen: list[object] = []
+
+    def dispatch(_screen, method, params):
+        if params.get("visible") is False:
+            time.sleep(0.05)
+        seen.append(params.get("visible"))
+        return True
+
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch,
+        policy=SocketPolicy(in_order=frozenset({"screen.show"})),
+    )
+    try:
+        with connect(path) as peer:
+            call(peer, "Hello", {"version": VERSION, "on_box": True})
+            peer.sendall(
+                b"".join(
+                    (
+                        json.dumps(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": n,
+                                "method": "screen.show",
+                                "params": {"visible": visible},
+                            }
+                        )
+                        + "\n"
+                    ).encode()
+                    for n, visible in ((2, False), (3, True))
+                )
+            )
+            assert pump_until(lambda: len(seen) == 2)
+            assert seen == [False, True]
     finally:
         server.close()
