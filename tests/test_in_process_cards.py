@@ -1,0 +1,30 @@
+"""Answering a form card in the service."""
+
+from types import SimpleNamespace
+
+from thoth.conversations import FormResolved, FormSubmitting
+from thoth.engine import FormAsked
+from thoth.way_in.in_process_cards import InProcessCards
+
+FORM = FormAsked("ses_1", "que_1", ())
+
+
+def test_a_form_answer_that_fails_on_its_way_brings_the_card_back() -> None:
+    """A read time-out is not an HTTP error: the card was marked submitting
+    and never resolved, so it went and did not come back, and the Engine
+    waited on the form until Stop."""
+    reported: list[object] = []
+
+    def times_out(_form, _answers):
+        raise TimeoutError("the Engine took too long")
+
+    cards = InProcessCards(
+        SimpleNamespace(),
+        SimpleNamespace(answer=times_out),
+        SimpleNamespace(),
+        lambda _session: None,
+        reported.append,
+    )
+    why = cards.answer_form(FORM, {})
+    assert why == "the Engine took too long"
+    assert reported == [FormSubmitting("ses_1", "que_1"), FormResolved(FORM, why)]
