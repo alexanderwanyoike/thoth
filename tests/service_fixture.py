@@ -42,6 +42,9 @@ class FixtureEngine(FakeEngine):
     def active_sessions(self):
         return frozenset({"ses_prior"})
 
+    def waiting(self, _session):
+        return []
+
     def stop(self, session):
         self.pending.put(Stopped(session))
 
@@ -88,7 +91,13 @@ def main():
             root / "box.sock",
             os.getuid(),
             (Upgrade(files, marker),),
-            options=ServiceOptions(poll=1, background_busy=runtime.work.busy),
+            options=ServiceOptions(
+                poll=1,
+                background_busy=runtime.work.busy,
+                presence=lambda screen, session, visible: runtime.notices.show(
+                    screen, session, visible=visible
+                ),
+            ),
         )
     finally:
         fallback.cancel()

@@ -1,5 +1,9 @@
+import sys
+import traceback
 from collections.abc import Callable
+from time import monotonic
 
+from thoth.way_in.remote_report import remote_notification, remote_result
 from thoth.way_in.rpc_message import (
     VERSION,
     VERSION_MISMATCH,
@@ -9,21 +13,29 @@ from thoth.way_in.rpc_message import (
     reply,
     request_from,
 )
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 type Dispatch = Callable[[str, Message], object]
 
 
 class RpcSession:
-    def __init__(self, dispatch: Dispatch) -> None:
+    def __init__(self, dispatch: Dispatch, *, policy: SocketPolicy = BOX) -> None:
         self._dispatch = dispatch
+        self._on_box = policy.on_box
+        self.in_order = policy.in_order
+        self._on_newer_screen = policy.on_newer_screen
         self.ready = False
 
-    def receive(self, line: bytes) -> Message:
+    def receive(self, line: bytes) -> Message | None:
         step = self.prepare(line)
-        return self.execute(step) if isinstance(step, Request) else step
+        if step is None:
+            return None
+        return self.outgoing(self.execute(step) if isinstance(step, Request) else step)
 
-    def prepare(self, line: bytes) -> Request | Message:
+    def prepare(self, line: bytes) -> Request | Message | None:
         request = request_from(line)
+        if request is None:
+            return None
         if isinstance(request, RpcFailure):
             return reply(request.request_id, request)
         if request.method == "Hello":
@@ -35,13 +47,25 @@ class RpcSession:
     def _hello(self, request: Request) -> object:
         version = request.params.get("version")
         if type(version) is not int or version != VERSION:
+            if type(version) is int and version > VERSION:
+                self._on_newer_screen()
             return RpcFailure(VERSION_MISMATCH, "Protocol version mismatch")
         self.ready = True
-        return {"type": "hello", "version": VERSION, "on_box": True}
+        return {"type": "hello", "version": VERSION, "on_box": self._on_box}
+
+    def outgoing(self, message: Message) -> Message:
+        return message if self._on_box else remote_notification(message, monotonic())
 
     def execute(self, request: Request) -> Message:
+        if not self._on_box and request.method == "cards.answer_admin":
+            return reply(request.id, RpcFailure(-32006, "Approve on the box"))
         try:
             result = self._dispatch(request.method, request.params)
+            if not self._on_box and not isinstance(result, RpcFailure):
+                result = remote_result(request.method, result, monotonic())
         except Exception:
+            # The Screen gets no details; the service's stderr is the journal.
+            print(f"Thoth: {request.method} failed", file=sys.stderr)
+            traceback.print_exc()
             result = RpcFailure(-32603, "Internal error")
         return reply(request.id, result)

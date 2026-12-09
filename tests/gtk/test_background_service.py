@@ -39,17 +39,29 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
             )
             assert restored.turns[0].answer == "Earlier answer"
             assert restored.busy
+            rpc.call("screen.show", arguments("ses_prior", True))
             rpc.call("conversation.stop", arguments("ses_prior"))
-            rpc.call("conversation.ask", arguments(None, None, "hello", (), "request"))
+            assert wait_for(
+                lambda: (
+                    not decode_value(
+                        rpc.call("history.conversation", arguments("ses_prior"))
+                    ).busy
+                )
+            )
+            rpc.call(
+                "conversation.ask", arguments("ses_prior", None, "hello", (), "request")
+            )
             assert wait_for(
                 lambda: any(
                     method == "Changed"
+                    and params["snapshot"] is not None
                     and params["snapshot"]["turns"][-1]["state"] == "done"
                     for method, params in reports
                 )
             )
             assert any(
                 method == "Changed"
+                and params["snapshot"] is not None
                 and params["snapshot"]["turns"][-1]["answer"]
                 == "The fake Engine answered."
                 for method, params in reports
@@ -119,7 +131,13 @@ def test_service_quits_the_glib_loop_to_restart_when_the_marker_changes(tmp_path
     path = tmp_path / "box.sock"
     upgrades = [SimpleNamespace(restart_due=lambda *, in_use: not in_use)]
     assert (
-        run_service(client, path, os.getuid(), upgrades, options=ServiceOptions(poll=1))
+        run_service(
+            client,
+            path,
+            os.getuid(),
+            upgrades,
+            options=ServiceOptions(presence=lambda *_: False, poll=1),
+        )
         == os.EX_TEMPFAIL
     )
     assert started.is_set()
@@ -143,6 +161,27 @@ def test_service_watches_busy_conversations_and_programs() -> None:
     client.screen.live = dict
     client.programs.any_busy = lambda: True
     assert service_in_use(client)
+
+
+def test_a_newer_screen_lets_a_card_stop_holding_the_service() -> None:
+    """The newer Screen cannot answer the old service's card, and the card
+    comes back from the Engine after the restart."""
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+    from thoth.engine import FormAsked
+
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(FormAsked("ses_1", "que_1", ()))
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert talk.waits_for_person
+    assert service_in_use(client)
+    assert not service_in_use(client, newer_screen=True)
 
 
 def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypatch):
@@ -175,7 +214,7 @@ def test_the_service_entrypoint_uses_the_named_runtime_socket(tmp_path, monkeypa
     )
     assert service.main() == 0
     assert calls[0][1] == tmp_path / "osiris" / "harness" / "box.sock"
-    assert desktops[0][0] == "dev.osiris.Harness"
+    assert desktops[0][0] == "dev.osiris.Harness.Service"
     assert isinstance(sinks[0], DesktopNotices)
 
 
@@ -213,10 +252,32 @@ def test_upgrade_waits_for_answer_finalization(tmp_path):
             tmp_path / "box.sock",
             os.getuid(),
             [SimpleNamespace(restart_due=due)],
-            options=ServiceOptions(poll=1, background_busy=work.busy),
+            options=ServiceOptions(
+                presence=lambda *_: False, poll=1, background_busy=work.busy
+            ),
         )
     finally:
         fallback.cancel()
     assert result == os.EX_TEMPFAIL
     assert busy_checks[0]
     assert ended == [True]
+
+
+def test_a_newer_screen_does_not_end_a_waiting_sudo() -> None:
+    """The askpass helper waits on the service itself, so a restart kills the
+    sudo; the admin card does not come back from the Engine, and it lapses
+    within minutes anyway."""
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+    from thoth.permissions import AdminRequest
+
+    talk = Conversation()
+    talk.asked("install cowsay")
+    talk.needs_password(AdminRequest(("pacman", "-S", "cowsay"), "root", False))
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert service_in_use(client, newer_screen=True)

@@ -144,14 +144,18 @@ def restore_live(
     details: HistoryDetails,
     connected: Connected,
     report: Callable[[Change], None],
-) -> None:
-    recovery.restore()
-    active = harness.restore_running()
+) -> frozenset[str]:
+    # A card waits only in a running answer; the rest load when a Screen
+    # shows them.
+    active = harness.active_sessions()
+    recovery.restore_sessions(active)
+    active = harness.restore_running(active)
     lost = call_on_main_loop(
         lambda: details.restore_running(active, restarted=connected.restarted)
     )
     for session in lost:
         report(Stopped(session))
+    return active
 
 
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
@@ -167,6 +171,8 @@ def build_runtime(
     connect: Callable[[], Connected] | None = None,
     recover: bool = False,
 ) -> Runtime:
+    # Before any thread runs: the Engine and the commands it starts inherit it.
+    os.environ.update(agent_environment(os.environ))
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connector = connect or ENGINES[ENGINE](files, identity, runner, UrllibClient())
@@ -186,9 +192,11 @@ def build_runtime(
     def on_connected(connected: Connected) -> None:
         access.use(connected)
         if recover:
-            restore_live(
+            active = restore_live(
                 recovery, the_harness, history_details, connected, events.changes.report
             )
+            for session in active:
+                restore_waiting(session)
 
     connection = EngineConnection(
         connector,
@@ -205,7 +213,6 @@ def build_runtime(
     events = RuntimeReports()
 
     def listen() -> None:
-        os.environ.update(agent_environment(os.environ))
         connection.run(
             EngineServiceEvents(
                 engine_client,
@@ -232,7 +239,6 @@ def build_runtime(
         live, unread, log, lambda: the_harness.running, the_harness.known_folder
     )
     recovery = RecoverConversations(
-        the_harness.conversations,
         the_harness.resume,
         history_details.conversation,
         history_details.opened,
@@ -252,6 +258,9 @@ def build_runtime(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
     hearing = Hearing(the_harness, events.changes)
+    restore_waiting = RestoreWaiting(
+        lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
+    )
 
     def card_report(change: Change) -> None:
         on_main_loop(lambda: events.changes.deliver(change))
@@ -260,7 +269,7 @@ def build_runtime(
         permission_jobs.approval,
         permission_jobs.form,
         admin_requests,
-        RestoreWaiting(lambda: access.current.engine, hearing.heard),
+        restore_waiting,
         card_report,
     )
     events.changes.subscribe(cards.ended)

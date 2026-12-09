@@ -16,6 +16,8 @@ class ConversationForm(TypedForm[Literal["conversation"]]):
     model: ModelForm | None
     tokens_spent: int
     waiting: list[WaitingForm]
+    step_ended: bool
+    inputs: dict[str, dict[str, object]]
 
 
 def encode_conversation(conversation: Conversation, sequence: int) -> ConversationForm:
@@ -33,6 +35,8 @@ def encode_conversation(conversation: Conversation, sequence: int) -> Conversati
             {"type": "waiting", "message": item.message, "text": item.text}
             for item in conversation.waiting
         ],
+        "step_ended": conversation.step_ended,
+        "inputs": {call: dict(given) for call, given in conversation.inputs.items()},
     }
 
 
@@ -49,4 +53,6 @@ def decode_conversation(form: ConversationForm) -> tuple[Conversation, int]:
     conversation.waiting = [
         Waiting(item["message"], item["text"]) for item in form["waiting"]
     ]
+    conversation.step_ended = form["step_ended"]
+    conversation.inputs = dict(form["inputs"])
     return conversation, form["sequence"]

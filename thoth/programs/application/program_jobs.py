@@ -1,6 +1,7 @@
 """Trying, installing and fixing a Program."""
 
 import threading
+import time
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -9,25 +10,53 @@ from thoth.programs.domain.prepared_program import PreparedProgram
 from thoth.programs.domain.state import ProgramState
 from thoth.programs.ports import Builds, ProgramReports
 
+#: How long a try waits for its Screen to say how the launch went.
+LAUNCH_WAIT = 120.0
+
 
 class ProgramJobs:
     """Trying, installing and fixing a Program. Each job runs on the caller's
     thread and reports its card's status as it moves."""
 
-    def __init__(self, builds: Builds, reports: ProgramReports) -> None:
+    def __init__(
+        self,
+        builds: Builds,
+        reports: ProgramReports,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._builds = builds
         self._reports = reports
+        self._clock = clock
         self._states: dict[str, ProgramState] = {}
-        self._pending_launches: dict[str, str] = {}
+        #: Each try waiting on its Screen: its launch id and when it gives up.
+        self._pending_launches: dict[str, tuple[str, float]] = {}
         self._lock = threading.Lock()
 
     def state(self, name: str) -> ProgramState:
+        self._let_go()
         with self._lock:
             return self._states.get(name, ProgramState())
 
     def any_busy(self) -> bool:
+        self._let_go()
         with self._lock:
             return any(state.busy is not None for state in self._states.values())
+
+    def _let_go(self) -> None:
+        """Release the Programs whose Screen never said how the launch went."""
+        now = self._clock()
+        with self._lock:
+            lapsed = [
+                name
+                for name, (_, until) in self._pending_launches.items()
+                if until <= now
+            ]
+            for name in lapsed:
+                del self._pending_launches[name]
+                self._states[name] = self._states[name].finished()
+        for name in lapsed:
+            self._reports.report(ProgramChange(name, ProgramState()))
 
     def prepare_try(self, name: str) -> PreparedProgram | None:
         self._move(name, lambda state: state.started("Building…"))
@@ -39,12 +68,16 @@ class ProgramJobs:
             return None
         plan = PreparedProgram(tuple(argv), folder, uuid4().hex)
         with self._lock:
-            self._pending_launches[name] = plan.launch_id
+            self._pending_launches[name] = (
+                plan.launch_id,
+                self._clock() + LAUNCH_WAIT,
+            )
         return plan
 
     def launched(self, name: str, launch_id: str, problem: str | None) -> bool:
         with self._lock:
-            if self._pending_launches.get(name) != launch_id:
+            pending = self._pending_launches.get(name)
+            if pending is None or pending[0] != launch_id:
                 return False
             del self._pending_launches[name]
             state = self._states[name]

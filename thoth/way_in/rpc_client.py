@@ -20,9 +20,12 @@ class RpcClient:
         self,
         path: Path,
         notify: Callable[[str, Message], None],
+        *,
+        deliver: Callable[[Callable[[], None]], None] = lambda work: work(),
     ) -> None:
         self._path = path
         self._notify = notify
+        self._deliver = deliver
         self._lock = Lock()
         self._write_lock = Lock()
         self._socket: socket.socket | None = None
@@ -99,13 +102,13 @@ class RpcClient:
                 while line := stream.readline(MAX_REPLY + 1):
                     if len(line) > MAX_REPLY:
                         break
-                    self._received(json.loads(line))
+                    self._received(connection, json.loads(line))
         except OSError, ValueError, RecursionError:
             pass
         finally:
             self._lost(connection)
 
-    def _received(self, value: object) -> None:
+    def _received(self, connection: socket.socket, value: object) -> None:
         if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
             return
         if type(request_id := value.get("id")) is int:
@@ -116,7 +119,15 @@ class RpcClient:
         elif isinstance(method := value.get("method"), str):
             params = value.get("params")
             if isinstance(params, dict):
-                self._notify(method, params)
+                self._deliver(lambda: self._notify_current(connection, method, params))
+
+    def _notify_current(
+        self, connection: socket.socket, method: str, params: Message
+    ) -> None:
+        with self._lock:
+            current = self._socket is connection
+        if current:
+            self._notify(method, params)
 
     @staticmethod
     def _complete(pending: Future[object], value: Message) -> None:
