@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 from thoth.way_in import Client
@@ -11,7 +12,15 @@ from thoth.way_in.socket_server import SocketServer
 
 
 class SocketListeners:
-    def __init__(self, client: Client, box: Path, uid: int, presence: Presence) -> None:
+    def __init__(
+        self,
+        client: Client,
+        box: Path,
+        uid: int,
+        presence: Presence,
+        *,
+        on_newer_screen: Callable[[], None] = lambda: None,
+    ) -> None:
         self._listeners: list[SocketServer] = []
         dispatch = SocketDispatch(client, self._emit, presence=presence)
         lifecycle = PeerLifecycle(dispatch.connected, dispatch.disconnected)
@@ -24,7 +33,11 @@ class SocketListeners:
                         uid,
                         dispatch.call,
                         lifecycle=lifecycle,
-                        policy=SocketPolicy(on_box=on_box, in_order=OWNER_CALLS),
+                        policy=SocketPolicy(
+                            on_box=on_box,
+                            in_order=OWNER_CALLS,
+                            on_newer_screen=on_newer_screen,
+                        ),
                     )
                 )
         except OSError:

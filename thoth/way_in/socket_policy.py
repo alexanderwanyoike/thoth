@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -14,6 +15,8 @@ class SocketPolicy:
 
     on_box: bool = True
     in_order: frozenset[str] = frozenset()
+    #: Told when a Screen newer than the service says Hello and is refused.
+    on_newer_screen: Callable[[], None] = lambda: None
 
 
 BOX = SocketPolicy()

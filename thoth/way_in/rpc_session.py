@@ -23,6 +23,7 @@ class RpcSession:
         self._dispatch = dispatch
         self._on_box = policy.on_box
         self.in_order = policy.in_order
+        self._on_newer_screen = policy.on_newer_screen
         self.ready = False
 
     def receive(self, line: bytes) -> Message | None:
@@ -46,6 +47,8 @@ class RpcSession:
     def _hello(self, request: Request) -> object:
         version = request.params.get("version")
         if type(version) is not int or version != VERSION:
+            if type(version) is int and version > VERSION:
+                self._on_newer_screen()
             return RpcFailure(VERSION_MISMATCH, "Protocol version mismatch")
         self.ready = True
         return {"type": "hello", "version": VERSION, "on_box": self._on_box}

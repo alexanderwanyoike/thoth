@@ -24,9 +24,14 @@ from thoth.way_in import Client
 from thoth.way_in.screen_subscriptions import Presence
 
 
-def service_in_use(client: Client) -> bool:
+def service_in_use(client: Client, *, newer_screen: bool = False) -> bool:
+    """Whether work holds the service from restarting onto upgraded code.
+    Once a newer Screen waits, a card no longer does: only that Screen could
+    answer it, and the card comes back from the Engine after the restart."""
     return client.programs.any_busy() or any(
-        talk.busy or talk.waits_for_person for talk in client.screen.live().values()
+        (talk.busy or talk.waits_for_person)
+        and not (newer_screen and talk.waits_for_person)
+        for talk in client.screen.live().values()
     )
 
 
@@ -46,7 +51,15 @@ def run_service(
     options: ServiceOptions,
 ) -> int:
     loop = GLib.MainLoop()
-    listeners = SocketListeners(client, path, uid, options.presence)
+    newer_screen = False
+
+    def newer_screen_waits() -> None:
+        nonlocal newer_screen
+        newer_screen = True
+
+    listeners = SocketListeners(
+        client, path, uid, options.presence, on_newer_screen=newer_screen_waits
+    )
     restarting = False
 
     def restart_now() -> None:
@@ -57,7 +70,9 @@ def run_service(
     restart = RestartWhenIdle(
         upgrades,
         lambda: (
-            listeners.pending() or service_in_use(client) or options.background_busy()
+            listeners.pending()
+            or service_in_use(client, newer_screen=newer_screen)
+            or options.background_busy()
         ),
         restart_now,
     )
