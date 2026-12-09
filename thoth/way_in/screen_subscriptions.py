@@ -7,7 +7,7 @@ class ScreenSubscriptions:
     def __init__(
         self,
         presence: Presence,
-        snapshot: Callable[[str, str], None],
+        snapshot: Callable[[str, str, bool], None],
         history_changed: Callable[[str], None],
     ) -> None:
         self._presence = presence
@@ -33,7 +33,7 @@ class ScreenSubscriptions:
             self._shown[screen] = session
         changed = self._presence(screen, session, visible)
         if session is not None:
-            self._snapshot(screen, session)
+            self._snapshot(screen, session, visible)
             if changed:
                 self._history_changed(session)
         return changed

@@ -39,3 +39,10 @@ def test_a_notification_of_any_kind_hides_the_admin_card() -> None:
             "minutes_left": 5,
         }
     }
+
+
+def test_an_admin_card_with_a_field_added_is_still_hidden() -> None:
+    """Matching the exact fields failed open: one more field let the card,
+    command and user through to a linked device."""
+    card = {**encode_admin(REQUEST), "session": "ses_1"}
+    assert "command" not in str(remote_result("history.conversation", card, 100.0))

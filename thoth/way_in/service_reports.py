@@ -1,6 +1,10 @@
+import sys
 from collections.abc import Callable
 from typing import cast
 
+from osiris.platform import HttpError
+
+from thoth.background import off_main_loop
 from thoth.conversations import (
     AdminClosed,
     AdminOpened,
@@ -10,6 +14,7 @@ from thoth.conversations import (
     FormResolved,
 )
 from thoth.engine import Failed, Finished, FormAsked, Stopped, Text
+from thoth.glib_loop import on_main_loop
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
 from thoth.way_in.change import encode_change
@@ -57,16 +62,37 @@ class ServiceReports:
     def _snapshot(self, session: str) -> ConversationForm | None:
         return self.encode_talk(self._client.conversation(session))
 
-    def show(self, screen: str, session: str) -> None:
+    def show(self, screen: str, session: str, *, visible: bool = True) -> None:
         scope = frozenset({screen})
         snapshot = self._snapshot(session)
         if snapshot is None and self._client.engine.state().connected:
-            self._removed(session, scope)
+            # Loading reads it; a hidden Screen loads it once it is shown.
+            if visible:
+                self._load(session, scope)
             return
+        self._sent(snapshot, scope)
+
+    def _sent(self, snapshot: ConversationForm | None, scope: frozenset[str]) -> None:
         self._emit(
             "Snapshot",
             {"type": "conversation_snapshot", "snapshot": snapshot},
             scope,
+        )
+
+    def _load(self, session: str, scope: frozenset[str]) -> None:
+        """Read a Conversation the service does not hold, off the main loop:
+        only the running ones are live after a restart."""
+
+        def failed(error: Exception) -> None:
+            if isinstance(error, HttpError) and error.status == 404:
+                on_main_loop(lambda: self._removed(session, scope))
+            else:
+                print(f"Thoth: could not load {session}: {error}", file=sys.stderr)
+
+        off_main_loop(
+            lambda: self._client.open_past(session),
+            lambda talk: self._sent(self.encode_talk(talk), scope),
+            failed,
         )
 
     def refreshed(self, session: str) -> None:

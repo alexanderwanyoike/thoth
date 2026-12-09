@@ -27,6 +27,7 @@ class SocketEvents:
     ) -> None:
         self._view = view
         self._refetch = refetch
+        self._refetching: set[str] = set()
         self._asking = asking
         self._engine = engine
         self._programs = programs
@@ -71,7 +72,9 @@ class SocketEvents:
         elif isinstance(change, Text) and (
             self._view.follow_on(change, sequence) is None
         ):
-            self._refetch(change.session)
+            if change.session not in self._refetching:
+                self._refetching.add(change.session)
+                self._refetch(change.session)
             return
         self._publish(change)
 
@@ -85,6 +88,7 @@ class SocketEvents:
         return snapshot.session if accepted else None
 
     def refreshed(self, session: str) -> None:
+        self._refetching.discard(session)
         self._publish(ConversationRefreshed(session))
 
     def _publish(self, change: Change) -> None:
