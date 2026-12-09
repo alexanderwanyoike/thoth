@@ -52,6 +52,7 @@ def test_a_card_waits_without_a_screen_and_survives_service_restart(
             assert wait_for(
                 lambda: any(
                     method == "Changed"
+                    and data["snapshot"] is not None
                     and data["snapshot"]["turns"][-1]["state"] == "done"
                     and "Continued after the card."
                     in data["snapshot"]["turns"][-1]["answer"]

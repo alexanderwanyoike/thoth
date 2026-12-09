@@ -128,7 +128,7 @@ def test_the_user_unit_and_both_desktop_activation_names_are_installed(tmp_path)
     assert unit["Service"]["Type"] == "dbus"
     assert unit["Service"]["BusName"] == "dev.osiris.Harness.Service"
     assert unit["Service"]["ExecStart"] == "/usr/bin/thoth-service"
-    assert unit["Service"]["Restart"] == "on-failure"
+    assert unit["Service"]["Restart"] == "always"
     assert unit["Service"]["KillMode"] == "process"
     assert (
         "graphical-session.target"

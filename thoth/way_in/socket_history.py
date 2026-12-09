@@ -26,6 +26,10 @@ class SocketHistory(SocketArea):
     def conversation(self, session: str) -> Conversation | None:
         return self._view.get(session) or self._read(session)
 
+    def refresh(self, session: str) -> Conversation | None:
+        """Read the whole Conversation again, past the copy kept."""
+        return self._read(session)
+
     def _read(self, session: str) -> Conversation | None:
         try:
             raw = self._raw("history.conversation", session, timeout=2)
