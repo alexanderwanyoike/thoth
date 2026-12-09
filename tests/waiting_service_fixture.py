@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Timer
 
 from gi.repository import GLib
-from osiris.platform import FakeIdentity, HttpError, RealFileSystem
+from osiris.platform import FakeIdentity, FakeRunner, HttpError, RealFileSystem
 
 from tests.fake_notices import SilentNotices
 from tests.service_fixture import FixtureEngine
@@ -24,6 +24,7 @@ from thoth.engine import (
     Text,
     ToolRequested,
 )
+from thoth.engine.adapters.opencode.service import SERVICE_FILE, locate
 
 
 class WaitingEngine(FixtureEngine):
@@ -94,11 +95,21 @@ def main():
     home = root / "home"
     home.mkdir(exist_ok=True)
     engine = WaitingEngine(root, sys.argv[2], sys.argv[3] == "raise")
+    files = RealFileSystem()
+    identity = FakeIdentity(uid=os.getuid(), home=home)
+
+    def connect():
+        if files.exists(home / SERVICE_FILE):
+            engine.credential = locate(files, identity, FakeRunner())
+            assert engine.credential.password == "synthetic-test-only"
+            (root / "credential-reader").write_text(str(os.getpid()))
+        return Connected(engine, NotConnected().accounts, 1)
+
     runtime = build_runtime(
-        RealFileSystem(),
-        FakeIdentity(uid=os.getuid(), home=home),
+        files,
+        identity,
         SilentNotices(),
-        connect=lambda: Connected(engine, NotConnected().accounts, 1),
+        connect=connect,
         recover=True,
     )
 
@@ -109,7 +120,7 @@ def main():
         return False
 
     GLib.timeout_add(25, stop)
-    fallback = Timer(15, lambda: os.kill(os.getpid(), signal.SIGTERM))
+    fallback = Timer(25, lambda: os.kill(os.getpid(), signal.SIGTERM))
     fallback.daemon = True
     fallback.start()
     try:

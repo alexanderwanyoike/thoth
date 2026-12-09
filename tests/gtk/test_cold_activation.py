@@ -12,8 +12,8 @@ def test_public_action_starts_an_absent_gtk_screen(tmp_path):
     data = tmp_path / "data"
     services = data / "dbus-1" / "services"
     services.mkdir(parents=True)
-    path = services / "dev.osiris.Harness.Screen.service"
-    activation = setup.SCREEN_SERVICE.replace(
+    path = services / "dev.osiris.Harness.service"
+    activation = setup.WINDOW_SERVICE.replace(
         "Exec=/usr/bin/osiris-harness --gapplication-service",
         f"Exec={sys.executable} -m tests.activated_screen_fixture {tmp_path}",
     )
