@@ -866,7 +866,9 @@ def test_an_admin_request_belongs_to_the_session_whose_last_command_ran_sudo() -
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -936,7 +938,9 @@ def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert subject.running_sudo() is None
 
@@ -945,7 +949,9 @@ def test_a_session_that_has_finished_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     subject.handle(Finished("ses_1"))
     assert subject.running_sudo() is None
@@ -956,10 +962,14 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
     subject.ask(None, "install cowsay")
     subject.ask(None, "restart sshd")
     subject.handle(
-        ToolRequested("ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",))
+        ToolRequested(
+            "ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",), "call_1"
+        )
     )
     subject.handle(
-        ToolRequested("ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",), "call_2"
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -972,7 +982,9 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     seen: list[str | None] = []
     engine.reply = lambda *_args, **_kwargs: seen.append(subject.running_sudo())
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert seen == ["ses_1"]
 
