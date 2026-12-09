@@ -353,6 +353,11 @@ class Harness:
             self._engine.answer_form(session, form, answers)
         except HttpError as error:
             return str(error)
+        except Exception:
+            # Lost on its way: only the Engine knows whether it took it.
+            with self._request_lock:
+                self._failed_replies.setdefault(session, set()).add(form)
+            raise
         return None
 
     def _called(self, event: ToolCalled) -> None:
@@ -415,16 +420,19 @@ class Harness:
             return request in self._failed_replies.get(session, set())
 
     def restore_waiting(self, event: Event) -> Event | Decision | None:
+        # A failed reply is not evidence that the Engine consumed the request.
         if isinstance(event, ToolRequested):
-            # A failed reply is not evidence that the Engine consumed the request.
-            with self._request_lock:
-                failed = self._failed_replies.get(event.session, set())
-                if event.request in failed:
-                    failed.discard(event.request)
-                    self._seen_requests.get(event.session, set()).discard(
-                        ("approval", event.request)
-                    )
+            self._forget_failed(event.session, event.request, "approval")
+        elif isinstance(event, FormAsked):
+            self._forget_failed(event.session, event.form, "form")
         return self.handle(event)
+
+    def _forget_failed(self, session: str, request: str, kind: str) -> None:
+        with self._request_lock:
+            failed = self._failed_replies.get(session, set())
+            if request in failed:
+                failed.discard(request)
+                self._seen_requests.get(session, set()).discard((kind, request))
 
     def handle(self, event: Event) -> Event | Decision | None:
         """Apply policy to what the Engine reports; the event is passed on.

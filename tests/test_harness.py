@@ -1405,3 +1405,19 @@ def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
     assert isinstance(subject.restore_waiting(request), Asking)
     assert isinstance(subject.answer("ses_1", "request", Answer.ONCE), Allowed)
     assert engine.replies == [("ses_1", "request", Reply.ONCE, "")]
+
+
+def test_a_form_whose_answer_failed_on_its_way_can_be_reopened_by_restoration():
+    """A failed reply is not proof the Engine took the answer: if the Engine
+    still waits on the form, restoring it must show the card again."""
+    import pytest
+
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    form = FormAsked("ses_1", "que_1", ())
+    assert subject.handle(form) == form
+    engine.form_refused = TimeoutError("the Engine took too long")
+    with pytest.raises(TimeoutError):
+        subject.answer_form("ses_1", "que_1", {})
+    assert subject.handle(form) is None
+    assert subject.restore_waiting(form) == form

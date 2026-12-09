@@ -13,21 +13,17 @@ from thoth.way_in.rpc_message import (
     reply,
     request_from,
 )
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 type Dispatch = Callable[[str, Message], object]
 
 
 class RpcSession:
-    def __init__(
-        self,
-        dispatch: Dispatch,
-        *,
-        on_box: bool = True,
-        in_order: frozenset[str] = frozenset(),
-    ) -> None:
+    def __init__(self, dispatch: Dispatch, *, policy: SocketPolicy = BOX) -> None:
         self._dispatch = dispatch
-        self._on_box = on_box
-        self.in_order = in_order
+        self._on_box = policy.on_box
+        self.in_order = policy.in_order
+        self._on_newer_screen = policy.on_newer_screen
         self.ready = False
 
     def receive(self, line: bytes) -> Message | None:
@@ -51,6 +47,8 @@ class RpcSession:
     def _hello(self, request: Request) -> object:
         version = request.params.get("version")
         if type(version) is not int or version != VERSION:
+            if type(version) is int and version > VERSION:
+                self._on_newer_screen()
             return RpcFailure(VERSION_MISMATCH, "Protocol version mismatch")
         self.ready = True
         return {"type": "hello", "version": VERSION, "on_box": self._on_box}
