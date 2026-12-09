@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 
 from thoth.conversations import (
     AskingChange,
@@ -15,13 +16,20 @@ from thoth.picker import Reference
 from thoth.way_in.client import Client
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_message import Message
+from thoth.way_in.service_reports import ScopedEmit
+
+type Origin = tuple[str, str]
 
 
 class ServiceQuestions:
-    def __init__(self, client: Client, emit: Callable[[str, Message], None]) -> None:
+    def __init__(
+        self, client: Client, emit: ScopedEmit, refresh: Callable[[str], None]
+    ) -> None:
         self._client = client
         self._emit = emit
-        self._pending: dict[str, PendingQuestion] = {}
+        self._refresh = refresh
+        self._pending: dict[Origin, PendingQuestion] = {}
+        self._queue_locks: dict[str, Lock] = {}
 
     def ask(
         self,
@@ -29,7 +37,7 @@ class ServiceQuestions:
         folder: Path | None,
         text: str,
         references: tuple[Reference, ...],
-        token: str,
+        token: Origin,
     ) -> None:
         talk = self._conversation(session, folder)
         turn = call_on_main_loop(lambda: self._prepare(talk, text, token))
@@ -44,7 +52,7 @@ class ServiceQuestions:
         session: str,
         text: str,
         references: tuple[Reference, ...],
-        token: str,
+        token: Origin,
     ) -> None:
         self._send(self._client.queue, session, text, references, token)
 
@@ -53,7 +61,7 @@ class ServiceQuestions:
         session: str,
         text: str,
         references: tuple[Reference, ...],
-        token: str,
+        token: Origin,
     ) -> None:
         self._send(self._client.send_now, session, text, references, token)
 
@@ -65,14 +73,18 @@ class ServiceQuestions:
             talk = self._client.open_past(session)
         return talk
 
-    def _prepare(self, talk: Conversation, text: str, token: str) -> Turn:
+    def _prepare(self, talk: Conversation, text: str, token: Origin) -> Turn:
         if token in self._pending:
             raise ValueError("Duplicate request token")
+        if talk.busy:
+            raise ValueError("Conversation is already working")
         turn = talk.asked(text)
         self._remember(token, PendingQuestion(talk, turn))
+        if talk.session is not None:
+            self._refresh(talk.session)
         return turn
 
-    def _remember(self, token: str, pending: PendingQuestion) -> None:
+    def _remember(self, token: Origin, pending: PendingQuestion) -> None:
         if token in self._pending:
             raise ValueError("Duplicate request token")
         self._pending[token] = pending
@@ -83,20 +95,28 @@ class ServiceQuestions:
         session: str,
         text: str,
         references: tuple[Reference, ...],
-        token: str,
+        token: Origin,
     ) -> None:
-        talk = self._conversation(session, None)
-        call_on_main_loop(lambda: self._remember(token, PendingQuestion(talk, None)))
-        try:
-            send(talk, text, references)
-        except Exception:
-            call_on_main_loop(lambda: self._pending.pop(token, None))
-            raise
+        lock = call_on_main_loop(lambda: self._queue_locks.setdefault(session, Lock()))
+        with lock:
+            talk = self._conversation(session, None)
+            call_on_main_loop(
+                lambda: self._remember(token, PendingQuestion(talk, None))
+            )
+            try:
+                send(talk, text, references)
+                # Wait for the report before another queue uses this Conversation.
+                call_on_main_loop(lambda: None)
+            except Exception:
+                call_on_main_loop(lambda: self._pending.pop(token, None))
+                raise
 
     def changed(self, change: AskingChange) -> None:
         for token, pending in tuple(self._pending.items()):
             if self._matches(change, pending):
                 self._report(token, change)
+                if pending.conversation.session is not None:
+                    self._refresh(pending.conversation.session)
                 return
 
     @staticmethod
@@ -109,8 +129,8 @@ class ServiceQuestions:
             return change.conversation is pending.conversation and pending.turn is None
         return change.turn is pending.turn
 
-    def _report(self, token: str, change: AskingChange) -> None:
-        report: Message = {"type": "asking_report", "token": token}
+    def _report(self, token: Origin, change: AskingChange) -> None:
+        report: Message = {"type": "asking_report", "token": token[1]}
         match change:
             case Opened(_, session):
                 report |= {"event": "opened", "session": session}
@@ -122,4 +142,4 @@ class ServiceQuestions:
                 report |= {"event": "queued", "message": message, "text": text}
         if not isinstance(change, Opened):
             self._pending.pop(token)
-        self._emit("Asking", report)
+        self._emit("Asking", report, frozenset({token[0]}))

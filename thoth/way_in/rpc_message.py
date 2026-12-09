@@ -1,7 +1,7 @@
 import json
 from dataclasses import dataclass
 
-VERSION = 2
+VERSION = 6
 VERSION_MISMATCH = -32001
 
 type RpcId = int | str | None
@@ -26,7 +26,8 @@ def _invalid_constant(word: str) -> None:
     raise ValueError(f"Invalid JSON constant: {word}")
 
 
-def request_from(line: bytes) -> Request | RpcFailure:
+def request_from(line: bytes) -> Request | RpcFailure | None:
+    """The request in ``line``; None for a notification, which gets no reply."""
     try:
         value: object = json.loads(line, parse_constant=_invalid_constant)
     except ValueError, RecursionError:
@@ -34,6 +35,8 @@ def request_from(line: bytes) -> Request | RpcFailure:
     if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
         return RpcFailure(-32600, "Invalid Request")
     id_, method = value.get("id"), value.get("method")
+    if "id" not in value and isinstance(method, str):
+        return None
     if (
         "id" not in value
         or not isinstance(id_, (int, str, type(None)))

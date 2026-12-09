@@ -20,7 +20,7 @@ def test_bootstrap_gives_the_window_only_the_socket_client(tmp_path, monkeypatch
     app = build(FakeFileSystem(), FakeIdentity(home=tmp_path / "home"))
     assert isinstance(app.client, SocketClient)
     assert app.client._rpc._path == tmp_path / "osiris" / "harness" / "box.sock"
-    assert app.get_application_id() == "dev.osiris.Harness.Screen"
+    assert app.get_application_id() == "dev.osiris.Harness"
     assert not hasattr(app, "_admin_method")
     assert app.directory == tmp_path / "home"
 
@@ -60,12 +60,14 @@ def test_cold_screen_draws_an_admin_card_from_a_snapshot_and_reuses_it():
     clock = [100.0]
     answered = []
     client = SimpleNamespace(
-        answer_admin=lambda session, password: answered.append((session, password)),
+        answer_admin=lambda session, password, _request: answered.append(
+            (session, password)
+        ),
         expire_admin=lambda _session: False,
     )
     host = SimpleNamespace(background=now, refresh=lambda: None, service_reached=True)
     cards = AdminCards(host, client, clock=lambda: clock[0])
-    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="fixture")
     try:
         card = cards.card(request, session="ses_1")
         assert "Expires in 5 min" in texts(card)
@@ -191,7 +193,7 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
         raise ConnectionError("Service unavailable")
 
     cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
-    request = replace(request_of(SUDO_LINE), expires_at=390.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="fixture")
     try:
         card = cards.card(request, session="ses_1")
         find(card, Gtk.PasswordEntry).set_text("synthetic")
@@ -206,3 +208,28 @@ def test_admin_answer_stays_pending_through_redraw_and_retries_after_failure():
         assert find(card, Gtk.PasswordEntry).get_text() == ""
     finally:
         cards.clear()
+
+
+def test_an_admin_answered_elsewhere_reports_the_conflict_after_it_closes():
+    from thoth.way_in import CardAnswerConflict
+
+    waiting = []
+    messages = []
+    host = SimpleNamespace(
+        background=lambda work, done: waiting.append((work, done)),
+        refresh=lambda: None,
+        service_reached=True,
+        show_card_problem=lambda session, message: messages.append((session, message)),
+    )
+
+    def refused(*_):
+        return CardAnswerConflict("answered on another screen")
+
+    cards = AdminCards(host, SimpleNamespace(answer_admin=refused), clock=lambda: 100.0)
+    request = replace(request_of(SUDO_LINE), expires_at=390.0, request_id="id")
+    cards.card(request, session="ses_1")
+    cards.answer("ses_1", None)
+    cards.clear()
+    work, done = waiting.pop()
+    done(work())
+    assert messages == [("ses_1", "answered on another screen")]

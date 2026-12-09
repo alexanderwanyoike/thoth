@@ -2,9 +2,16 @@
 
 import sys
 
-from osiris.platform import FileSystem, Identity, RealFileSystem, SystemIdentity
+from osiris.platform import (
+    FileSystem,
+    Identity,
+    RealFileSystem,
+    SubprocessRunner,
+    SystemIdentity,
+)
 from osiris.themes.terminal import palette
 
+from thoth.bootstrap.login import login_arguments, restart_screen
 from thoth.bootstrap.socket_location import runtime_socket
 from thoth.bootstrap.upgrade_watch import watched_upgrades as watched_upgrades
 from thoth.glib_loop import on_main_loop
@@ -50,4 +57,9 @@ def build(files: FileSystem, identity: Identity) -> Application:
 
 
 def main() -> int:
-    return int(build(RealFileSystem(), SystemIdentity()).run(sys.argv))
+    arguments = login_arguments(sys.argv, SubprocessRunner(sink=lambda _: None))
+    application = build(RealFileSystem(), SystemIdentity())
+    result = int(application.run(arguments))
+    if application.upgrade_restart.restarting:
+        restart_screen(arguments[0])
+    return result

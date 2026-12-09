@@ -26,10 +26,10 @@ from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk
 
-from thoth.background import off_main_loop
 from thoth.conversations import AskingChange, Conversation, Opened
-from thoth.desktop import SCREEN_BUS
+from thoth.desktop import WINDOW_BUS
 from thoth.engine import ModelRef
+from thoth.loop_work import LoopWork
 from thoth.picker import Entry, Reference
 from thoth.programs import ProgramChange
 from thoth.settings import Models
@@ -63,7 +63,7 @@ from thoth.way_in import (
     WorkspaceClient,
 )
 
-APP_ID = SCREEN_BUS
+APP_ID = WINDOW_BUS
 
 
 class Application(Adw.Application):
@@ -76,6 +76,7 @@ class Application(Adw.Application):
     def __init__(self, given: Given):
         super().__init__(application_id=APP_ID)
         self.drawer: Drawer | None = None
+        self._work = LoopWork(lambda error: self._failed(error))
         self.client = given.client
         self.model_choices = ModelChoices(
             self.client.accounts,
@@ -131,6 +132,8 @@ class Application(Adw.Application):
         self.client.subscribe_asking(self._asking_changed)
         self.client.programs.subscribe(self._program_changed)
         self._problem: str | None = None
+        self._card_problem: tuple[str | None, str] | None = None
+        self._card_problem_timer = 0
         self.placement = Placement(
             lambda: self.drawer, given.extension, self.screen.visible
         )
@@ -215,15 +218,44 @@ class Application(Adw.Application):
 
     def clear_problem(self) -> None:
         self._problem = None
+        self._dismiss_card_problem()
+
+    def _dismiss_card_problem(self) -> None:
+        self._card_problem = None
+        if self._card_problem_timer:
+            GLib.source_remove(self._card_problem_timer)
+            self._card_problem_timer = 0
+
+    def _expire_card_problem(self) -> bool:
+        self._card_problem_timer = 0
+        self._card_problem = None
+        if self.drawer is not None:
+            self.refresh()
+        return False
+
+    def show_card_problem(self, session: str | None, message: str) -> None:
+        self._dismiss_card_problem()
+        self._card_problem = (session, message)
+        self.refresh()
+        self._card_problem_timer = GLib.timeout_add_seconds(
+            5, self._expire_card_problem
+        )
 
     def footer_line(self) -> str:
         if not self.engine_reached:
             return self.problem
         spent = self.conversation.tokens_spent
-        return f"{spent:,} tokens  ·  allowance not reported"
+        usage = f"{spent:,} tokens  ·  allowance not reported"
+        if self._card_problem is not None and self._card_problem[0] == self.session:
+            return f"{self._card_problem[1]}  ·  {usage}"
+        return usage
+
+    @property
+    def local_work_pending(self) -> bool:
+        return self._work.busy()
 
     def background[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
-        off_main_loop(work, done, self._failed)
+        self._work.run(work, done)
 
     def _failed(self, error: Exception) -> None:
         self.problem = str(error)
@@ -296,9 +328,6 @@ class Application(Adw.Application):
 
     def open_past(self, session: str) -> None:
         self.history.open_past(session)
-
-    def restore_waiting(self, session: str) -> None:
-        self.history.restore_waiting(session)
 
     @property
     def skill_jobs(self) -> SkillsClient:

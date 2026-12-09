@@ -45,7 +45,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
-from thoth.glib_loop import MainLoopReports
+from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -156,7 +156,7 @@ def given(**fakes: object) -> Given:
         permissions.form,
         admin,
         lambda _: None,
-        lambda change: reports.deliver(change),
+        lambda change: on_main_loop(lambda: reports.deliver(change)),
     )
     reports.subscribe(cards.ended)
     accounts = InProcessAccounts(
@@ -253,7 +253,7 @@ def given(**fakes: object) -> Given:
                         harness,
                         Policies(setting, AutoMode(harness, log), AskThePerson(log)),
                     ),
-                    lambda change: reports.deliver(change),
+                    lambda change: on_main_loop(lambda: reports.deliver(change)),
                     lambda work: work(),
                 ),
                 workspace,
@@ -591,7 +591,6 @@ def history_window(client: object) -> main.Application:
     app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
     app.update_canvas = lambda: None
-    app.restore_waiting = lambda _session: None
     return app
 
 
@@ -923,3 +922,35 @@ def test_a_local_problem_does_not_hide_why_the_engine_is_unreachable() -> None:
     app.problem = "the disk is full"
 
     assert app.footer_line() == "Engine refused connection"
+
+
+def test_a_card_conflict_is_visible_while_engine_is_connected():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7),
+        subscribe=lambda *_: None,
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.show_card_problem(app.session, "answered on another screen")
+    assert "answered on another screen" in app.footer_line()
+    assert "0 tokens" in app.footer_line()
+    app.clear_problem()
+    assert app.footer_line() == "0 tokens  ·  allowance not reported"
+
+
+def test_a_delayed_card_conflict_is_scoped_to_the_card_conversation():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.conversation.session = "ses_b"
+    app.show_card_problem("ses_a", "answered on another screen")
+    assert "answered" not in app.footer_line()
+    app.conversation.session = "ses_a"
+    assert "answered on another screen" in app.footer_line()
+    app.clear_problem()

@@ -1,4 +1,4 @@
-from thoth.permissions import BUS_NAME
-
-SCREEN_BUS = f"{BUS_NAME}.Screen"
-SCREEN_PATH = "/" + SCREEN_BUS.replace(".", "/")
+#: The window's name: Super+A, the applet, Appearance and the Cinnamon
+#: extension reach it whether or not the service runs.
+WINDOW_BUS = "dev.osiris.Harness"
+WINDOW_PATH = "/dev/osiris/Harness"
