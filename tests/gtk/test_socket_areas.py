@@ -34,6 +34,7 @@ from thoth.settings import Models
 from thoth.skill_rules import SkillInfo
 from thoth.status import Status
 from thoth.way_in.engine_state import EngineState
+from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
@@ -189,8 +190,7 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
@@ -277,8 +277,7 @@ def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) 
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:
@@ -319,8 +318,7 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
         path,
         os.getuid(),
         dispatch.call,
-        connected=dispatch.connected,
-        disconnected=dispatch.disconnected,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
     )
     client = SocketClient(path, on_main_loop, home=tmp_path)
     try:

@@ -6,9 +6,11 @@ from uuid import uuid4
 
 from gi.repository import GLib, GLibUnix
 
+from thoth.way_in.peer_lifecycle import NO_PEER_EVENTS, PeerLifecycle
 from thoth.way_in.rpc_message import Message, notification
 from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 
 def peer_uid(connection: socket.socket) -> int:
@@ -26,18 +28,21 @@ class SocketServer:
         uid: int,
         dispatch: Callable[[str, str, Message], object],
         *,
-        connected: Callable[[str], None] = lambda _: None,
-        disconnected: Callable[[str], None] = lambda _: None,
+        lifecycle: PeerLifecycle = NO_PEER_EVENTS,
+        policy: SocketPolicy = BOX,
     ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
-        self._connected = connected
-        self._disconnected = disconnected
+        self._policy = policy
+        self._connected = lifecycle.connected
+        self._disconnected = lifecycle.disconnected
         self._peers: dict[str, SocketPeer] = {}
         self._pending = 0
         self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # mkdir leaves an existing folder's mode as it was.
+        path.parent.chmod(0o700)
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self._listener.bind(str(path))
@@ -69,7 +74,8 @@ class SocketServer:
                 peer = SocketPeer(
                     connection,
                     RpcSession(
-                        lambda method, params: self._dispatch(screen, method, params)
+                        lambda method, params: self._dispatch(screen, method, params),
+                        policy=self._policy,
                     ),
                     lambda _: self._closed(screen),
                     self._started,

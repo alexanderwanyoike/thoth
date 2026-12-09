@@ -299,7 +299,8 @@ The Harness puts `agent-bin` first on PATH and sets `SUDO_ASKPASS` before it
 starts the Engine, which inherits both. The helper refuses unless a root sudo
 started it, reads the command from that sudo's arguments, and calls
 `Ask(command, prompt)` on `dev.osiris.Harness.Admin` at
-`/dev/osiris/Harness/Admin`. The Harness checks the caller from the bus's own
+`/dev/osiris/Harness/Admin`, on the Thoth service's bus name
+`dev.osiris.Harness.Service`. The Harness checks the caller from the bus's own
 record of its pid, finds the sudo descending from the Engine's process (the
 `pid` opencode records in `service.json`) and the running Conversation whose
 latest allowed command runs sudo, and shows the card there. Allow answers

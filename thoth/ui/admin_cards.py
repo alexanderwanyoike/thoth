@@ -43,6 +43,7 @@ class AdminCards:
     def changed(self, change: Change) -> None:
         if isinstance(change, AdminOpened):
             self._host.refresh()
+            self.focus(change.session)
         elif isinstance(change, AdminClosed):
             self._close(change.session)
 
@@ -63,6 +64,17 @@ class AdminCards:
             card.set_expiry(expiry)
             return True
 
+        # The first time it is drawn on screen, however late, the card takes
+        # the keys: in the composer, a typed password would be sent to the
+        # model. Redraws leave them where the person put them.
+        first: list[int] = []
+
+        def take(_card: Gtk.Widget) -> None:
+            # A greyed out card cannot take them yet; a usable draw will.
+            if card.entry.grab_focus():
+                card.disconnect(first.pop())
+
+        first.append(card.connect("map", take))
         lapse = GLib.timeout_add_seconds(1, tick)
         self.shown[session] = AdminShown(request, card, lapse)
         return card
@@ -79,6 +91,11 @@ class AdminCards:
             shown = self.shown[session]
         shown.card.set_sensitive(self._can_answer(shown))
         return shown.card
+
+    def focus(self, session: str | None) -> bool:
+        """Put the keys in the card's password field; whether a card took them."""
+        shown = self.shown.get(session) if session is not None else None
+        return shown is not None and shown.card.entry.grab_focus()
 
     def _can_answer(self, shown: AdminShown) -> bool:
         deadline = shown.request.expires_at
