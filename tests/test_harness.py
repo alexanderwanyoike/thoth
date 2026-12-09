@@ -34,6 +34,7 @@ from thoth.engine import (
     Text,
     Tokens,
     ToolCalled,
+    ToolFinished,
     ToolRequested,
 )
 from thoth.harness import DENIED, REFUSED, Harness
@@ -888,6 +889,16 @@ def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
     subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(ToolCalled("ses_1", "call_2", {"command": 'echo "$?"'}, False))
     assert subject.running_sudo() == "ses_1"
+
+
+def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
+    """Two Conversations can run at once: a sudo the other one starts, from a
+    script with no sudo in its command, must not show its card here."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolFinished("ses_1", "call_1", ""))
+    assert subject.running_sudo() is None
 
 
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
