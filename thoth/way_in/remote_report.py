@@ -13,7 +13,7 @@ def _hidden(value: object, now: float) -> object:
     """``value`` with every admin card in it, at any depth, as "Approve on
     the box": by the card's type, so a method added later cannot leak one."""
     if isinstance(value, dict):
-        if value.get("type") == "admin" and ADMIN_FIELDS <= value.keys():
+        if value.get("type") == "admin" and value.keys() >= ADMIN_FIELDS:
             return remote_admin_form(cast(AdminForm, value)["expires_at"], now)
         return {key: _hidden(item, now) for key, item in value.items()}
     if isinstance(value, list):
