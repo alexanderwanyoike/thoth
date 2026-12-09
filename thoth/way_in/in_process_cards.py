@@ -43,7 +43,11 @@ class InProcessCards:
         self, form: FormAsked, answers: Mapping[str, FormAnswer]
     ) -> str | None:
         self._report(FormSubmitting(form.session, form.form))
-        why = self._form.answer(form, answers)
+        try:
+            why = self._form.answer(form, answers)
+        # Whatever stopped it, the card comes back with the reason.
+        except Exception as error:
+            why = str(error) or type(error).__name__
         self._report(FormResolved(form, why))
         return why
 
