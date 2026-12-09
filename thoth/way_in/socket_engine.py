@@ -1,3 +1,4 @@
+import traceback
 from collections.abc import Callable
 from threading import Event
 from typing import cast
@@ -55,6 +56,9 @@ class SocketEngine(SocketArea):
                 return "Osiris is restarting"
         except OSError:
             pass
+        except Exception:
+            # Whatever went wrong, the next attempt starts on a new connection.
+            traceback.print_exc()
         finally:
             self._rpc.close()
         return "Thoth is not reachable"
