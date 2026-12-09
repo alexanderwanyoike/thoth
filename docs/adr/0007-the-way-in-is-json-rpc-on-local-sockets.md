@@ -25,6 +25,13 @@ one copy per Screen.
   socket only.
 - The service command is `/usr/bin/thoth-service`. The systemd user unit is
   `thoth.service` and restarts the service if it fails.
+- The window keeps the D-Bus name `dev.osiris.Harness`, so Super+A, the
+  applet, Appearance and the Cinnamon extension open it whether or not the
+  service runs, and the window can say when Thoth cannot be reached. The
+  service owns `dev.osiris.Harness.Service`. The askpass helper asks the
+  admin password object there, so a sudo works with no window open. A notice
+  click reaches the service, which passes it on to the window's
+  `open-conversation` action.
 - The Way in is a package outside the domain modules. Before the process
   split, the window uses an in-process adapter of the same client port.
 
@@ -35,6 +42,9 @@ one copy per Screen.
   are.
 - A single socket with a flag from the caller: a remote Screen could claim
   to be on the box. The socket used decides which policy applies.
+- The service owning `dev.osiris.Harness` and passing the desktop actions on
+  to a window under another name: Super+A then opened nothing while the
+  service was down or restarting.
 
 ## Consequences
 
