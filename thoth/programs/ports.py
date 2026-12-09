@@ -1,6 +1,5 @@
-"""What the programs module needs from outside: Osiris's Programs, a way to
-start one, where its card's status is reported, and the log Go back writes
-to."""
+"""What the programs module needs from outside: Osiris's Programs, where a
+card's status is reported, and the log Go back writes to."""
 
 from pathlib import Path
 from typing import Protocol
@@ -33,12 +32,6 @@ class ProgramCatalog(Protocol):
     def label_of(self, name: str) -> str:
         """Its label, from its own manifest; NoSuchProgram if it is none, or
         its manifest cannot be read."""
-        ...
-
-
-class Launcher(Protocol):
-    def launch(self, argv: list[str], folder: Path) -> None:
-        """Start a Program and leave it running; LaunchFailed if it cannot."""
         ...
 
 

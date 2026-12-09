@@ -37,10 +37,11 @@ def cards() -> tuple[ProgramCards, SimpleNamespace]:
     programs = SimpleNamespace(programs=lambda: [program()], label_of=label_of)
     return ProgramCards(
         jobs,
-        programs=lambda: programs,
+        host=SimpleNamespace(
+            programs=lambda: programs, window=Gtk.Box, launcher=SimpleNamespace()
+        ),
         background=at_once,
         ask=lambda _request: None,
-        parent=Gtk.Box,
     ), jobs
 
 
@@ -118,10 +119,11 @@ def test_install_and_fix_read_only_their_own_program(
     catalog = SimpleNamespace(programs=broken, label_of=lambda _name: "Pomodoro")
     program_cards = ProgramCards(
         jobs,
-        programs=lambda: catalog,
+        host=SimpleNamespace(
+            programs=lambda: catalog, window=Gtk.Box, launcher=SimpleNamespace()
+        ),
         background=lambda work, done: done(work()),
         ask=lambda _request: None,
-        parent=Gtk.Box,
     )
     program_cards.install_program("pomodoro")
     program_cards.fix_program("pomodoro")
@@ -135,3 +137,33 @@ def test_a_long_name_no_longer_in_code_fits_the_narrow_drawer() -> None:
         "countdownforfocussessionswithbreaksbetweenlongstretchesofworkandrest"
     )
     assert long.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < WIDTH
+
+
+@pytest.mark.parametrize("problem", [None, "not found"])
+def test_try_launches_in_the_window_and_reports_its_result(problem: str | None) -> None:
+    from pathlib import Path
+
+    from thoth.programs import LaunchFailed, PreparedProgram
+
+    folder = Path("/tmp/timer")
+    plan = PreparedProgram(("./timer",), folder, "launch_1")
+    launched, results = [], []
+
+    def launch(argv, directory) -> None:
+        launched.append((argv, directory))
+        if problem is not None:
+            raise LaunchFailed(problem)
+
+    client = SimpleNamespace(
+        try_program=lambda _: plan,
+        launched=lambda name, launch_id, why: results.append((name, launch_id, why)),
+    )
+    cards = ProgramCards(
+        client,
+        host=SimpleNamespace(launcher=SimpleNamespace(launch=launch)),
+        background=lambda work, done: done(work()),
+        ask=lambda _: None,
+    )
+    cards.try_program("timer")
+    assert launched == [(["./timer"], folder)]
+    assert results == [("timer", "launch_1", problem)]

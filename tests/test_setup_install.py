@@ -56,8 +56,12 @@ def test_the_launcher_and_its_service_files_are_written_under_the_root(
     launcher = tmp_path / "usr/bin/osiris-harness"
     assert launcher.read_text() == setup.LAUNCHER
     assert launcher.stat().st_mode & 0o777 == 0o755
+    service_launcher = tmp_path / "usr/bin/thoth-service"
+    assert service_launcher.stat().st_mode & 0o777 == 0o755
+    assert "service.py" in service_launcher.read_text()
+    assert (tmp_path / "usr/share/osiris/harness/service.py").is_file()
     service = tmp_path / "usr/share/dbus-1/services/dev.osiris.Harness.service"
-    assert service.read_text() == setup.SERVICE
+    assert service.read_text() == setup.WINDOW_SERVICE
     autostart = tmp_path / "etc/xdg/autostart/osiris-harness.desktop"
     assert autostart.read_text() == setup.AUTOSTART
     assert autostart.stat().st_mode & 0o777 == 0o644
@@ -112,3 +116,44 @@ def test_a_tree_that_cannot_be_removed_stops_the_install(
 
     with pytest.raises(PermissionError):
         setup.install(ROOT, tmp_path)
+
+
+def test_the_user_unit_and_both_desktop_activation_names_are_installed(tmp_path):
+    from configparser import ConfigParser
+
+    setup = harness_setup()
+    setup.install(ROOT, tmp_path)
+    unit = ConfigParser()
+    unit.read(tmp_path / "usr/lib/systemd/user/thoth.service")
+    assert unit["Service"]["Type"] == "dbus"
+    assert unit["Service"]["BusName"] == "dev.osiris.Harness.Service"
+    assert unit["Service"]["ExecStart"] == "/usr/bin/thoth-service"
+    assert unit["Service"]["Restart"] == "always"
+    assert unit["Service"]["KillMode"] == "process"
+    assert (
+        "graphical-session.target"
+        not in (tmp_path / "usr/lib/systemd/user/thoth.service").read_text()
+    )
+    service = tmp_path / "usr/share/dbus-1/services"
+    background = ConfigParser()
+    background.read(service / "dev.osiris.Harness.Service.service")
+    assert background["D-BUS Service"]["SystemdService"] == "thoth.service"
+    assert background["D-BUS Service"]["Name"] == "dev.osiris.Harness.Service"
+    window = ConfigParser()
+    window.read(service / "dev.osiris.Harness.service")
+    assert window["D-BUS Service"]["Name"] == "dev.osiris.Harness"
+    assert (
+        window["D-BUS Service"]["Exec"]
+        == "/usr/bin/osiris-harness --gapplication-service"
+    )
+    assert not (service / "dev.osiris.Harness.Screen.service").exists()
+    autostart = ConfigParser()
+    autostart.read(tmp_path / "etc/xdg/autostart/osiris-harness.desktop")
+    assert (
+        autostart["Desktop Entry"]["Exec"]
+        == "/usr/bin/osiris-harness --login --gapplication-service"
+    )
+    extension = (
+        tmp_path / "usr/share/cinnamon/extensions/harness-drawer@osiris/extension.js"
+    )
+    assert "dev.osiris.Harness.Screen" not in extension.read_text()
