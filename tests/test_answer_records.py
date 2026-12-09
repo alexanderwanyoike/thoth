@@ -222,6 +222,5 @@ def test_an_answer_whose_records_fail_says_so_and_still_reports() -> None:
 
     assert reports == [AnswerRecorded("ses_1")]
     assert conversation.turns[-1].note == (
-        "Osiris could not record what this answer changed: "
-        "the log could not be written"
+        "Osiris could not record what this answer changed: the log could not be written"
     )
