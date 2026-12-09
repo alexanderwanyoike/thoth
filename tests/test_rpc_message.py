@@ -76,3 +76,28 @@ def test_old_engine_state_schema_is_refused_during_hello():
     )
     assert response["error"]["code"] == -32001
     assert not session.ready
+
+
+def test_an_internal_error_is_written_where_the_box_keeps_it(capsys) -> None:
+    """The Screen gets only "Internal error"; under systemd, stderr goes to
+    the journal, so the box keeps why."""
+
+    def dispatch(*_args):
+        raise KeyError("the private reason")
+
+    session = RpcSession(dispatch)
+    session.receive(
+        line_of(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "Hello",
+                "params": {"version": VERSION},
+            }
+        )
+    )
+    session.receive(b'{"jsonrpc":"2.0","id":2,"method":"history.list"}')
+    logged = capsys.readouterr().err
+    assert "history.list" in logged
+    assert "KeyError" in logged
+    assert "the private reason" in logged
