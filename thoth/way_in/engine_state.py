@@ -7,3 +7,4 @@ class EngineState:
     problem: str
     pid: int | None
     starting: bool = False
+    service_reached: bool = True

@@ -1,12 +1,16 @@
 import socket
 import struct
+from collections.abc import Callable
 from pathlib import Path
+from uuid import uuid4
 
 from gi.repository import GLib, GLibUnix
 
+from thoth.way_in.peer_lifecycle import NO_PEER_EVENTS, PeerLifecycle
 from thoth.way_in.rpc_message import Message, notification
-from thoth.way_in.rpc_session import Dispatch, RpcSession
+from thoth.way_in.rpc_session import RpcSession
 from thoth.way_in.socket_peer import SocketPeer
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 
 def peer_uid(connection: socket.socket) -> int:
@@ -18,14 +22,27 @@ def peer_uid(connection: socket.socket) -> int:
 
 
 class SocketServer:
-    def __init__(self, path: Path, uid: int, dispatch: Dispatch) -> None:
+    def __init__(
+        self,
+        path: Path,
+        uid: int,
+        dispatch: Callable[[str, str, Message], object],
+        *,
+        lifecycle: PeerLifecycle = NO_PEER_EVENTS,
+        policy: SocketPolicy = BOX,
+    ) -> None:
         self._path = path
         self._uid = uid
         self._dispatch = dispatch
-        self._peers: set[SocketPeer] = set()
+        self._policy = policy
+        self._connected = lifecycle.connected
+        self._disconnected = lifecycle.disconnected
+        self._peers: dict[str, SocketPeer] = {}
         self._pending = 0
         self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # mkdir leaves an existing folder's mode as it was.
+        path.parent.chmod(0o700)
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self._listener.bind(str(path))
@@ -53,19 +70,28 @@ class SocketServer:
         try:
             if peer_uid(connection) == self._uid:
                 connection.setblocking(False)
+                screen = uuid4().hex
                 peer = SocketPeer(
                     connection,
-                    RpcSession(self._dispatch),
-                    self._peers.discard,
+                    RpcSession(
+                        lambda method, params: self._dispatch(screen, method, params),
+                        policy=self._policy,
+                    ),
+                    lambda _: self._closed(screen),
                     self._started,
                     self._finished,
                 )
-                self._peers.add(peer)
+                self._peers[screen] = peer
+                self._connected(screen)
                 return True
         except OSError:
             pass
         connection.close()
         return True
+
+    def _closed(self, screen: str) -> None:
+        self._peers.pop(screen, None)
+        self._disconnected(screen)
 
     def _started(self) -> None:
         self._pending += 1
@@ -76,13 +102,15 @@ class SocketServer:
     def pending(self) -> bool:
         return self._pending > 0
 
-    def notify(self, method: str, params: Message) -> None:
-        for peer in tuple(self._peers):
-            if peer.session.ready:
+    def notify(
+        self, method: str, params: Message, *, scope: frozenset[str] | None = None
+    ) -> None:
+        for screen, peer in tuple(self._peers.items()):
+            if peer.session.ready and (scope is None or screen in scope):
                 peer.send(notification(method, params))
 
     def close(self) -> None:
-        for peer in tuple(self._peers):
+        for peer in tuple(self._peers.values()):
             peer.close()
         if self._source:
             GLib.source_remove(self._source)

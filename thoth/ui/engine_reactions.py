@@ -9,6 +9,7 @@ from thoth.conversations import (
     AnswerRecorded,
     Change,
     Conversation,
+    ConversationRefreshed,
 )
 from thoth.engine import (
     Action,
@@ -49,6 +50,14 @@ class EngineReactions:
         )
 
     def draw(self, change: Change) -> None:
+        if isinstance(change, ConversationRefreshed) and change.history:
+            if change.removed and self._host.conversation.session == change.session:
+                self._host.conversation = Conversation()
+                self._host.window().clear()
+                self._host.window().refresh()
+                self._host.update_canvas()
+            self._host.load_history()
+            return
         conversation = self._host.conversation_of(change.session)
         if isinstance(change, AnswerRecorded):
             if conversation is self._host.conversation:
@@ -60,11 +69,10 @@ class EngineReactions:
             self._host.window().refresh()
 
     def open_web_page(self, change: Change) -> None:
-        conversation = self._host.conversation_of(change.session)
         if (
             isinstance(change, ToolCalled)
             and change.name == Action.FETCH
-            and conversation is self._host.conversation
+            and self._host.conversation_of(change.session) is self._host.conversation
             and isinstance(url := change.input.get("url"), str)
         ):
             self._host.window().open_page(url)

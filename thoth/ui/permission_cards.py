@@ -13,7 +13,7 @@ from thoth.permissions import Answer, Asking
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
 from thoth.ui.form_card import FormCard
-from thoth.way_in import CardsClient
+from thoth.way_in import CardAnswerConflict, CardsClient
 
 
 class PermissionHost(Protocol):
@@ -24,6 +24,8 @@ class PermissionHost(Protocol):
     ) -> None: ...
 
     def load_history(self) -> None: ...
+
+    def show_card_problem(self, session: str | None, message: str) -> None: ...
 
 
 class PermissionCards:
@@ -51,9 +53,15 @@ class PermissionCards:
         """The Engine is answered off the main loop; the decision comes back
         to the Conversation like any other."""
         self._approvals.pop((asking.session, asking.request), None)
+
+        def answered(result: CardAnswerConflict | None) -> None:
+            if result is not None:
+                self._host.show_card_problem(asking.session, result.message)
+            self._host.load_history()
+
         self._host.background(
             lambda: self._client.answer_approval(asking, answer, reply),
-            lambda _: self._host.load_history(),
+            answered,
         )
 
     def form_card(self, turn: Turn) -> Gtk.Widget:
@@ -76,14 +84,26 @@ class PermissionCards:
         self._sending_forms.add(form.form)
         card = self._forms.get(form.form)
         if card is not None:
+            card.problem.show_message(None)
             card.set_sensitive(False)
 
-        def sent(why: str | None) -> None:
+        def submit() -> str | CardAnswerConflict | Exception | None:
+            try:
+                return self._client.answer_form(form, answers)
+            except Exception as error:
+                return error
+
+        def sent(why: str | CardAnswerConflict | Exception | None) -> None:
             self._sending_forms.discard(form.form)
-            if why is None:
+            if isinstance(why, CardAnswerConflict):
+                self._forms.pop(form.form, None)
+                self._host.show_card_problem(form.session, why.message)
+            elif why is None:
                 self._forms.pop(form.form, None)
             elif card is not None:
                 card.set_sensitive(True)
+                if isinstance(why, Exception):
+                    card.problem.show_message(str(why))
             self._host.load_history()
 
-        self._host.background(lambda: self._client.answer_form(form, answers), sent)
+        self._host.background(submit, sent)

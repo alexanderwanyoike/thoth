@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from typing import cast
 
-from thoth.conversations import Change
+from thoth.conversations import Change, ConversationRefreshed
+from thoth.engine import Text
 from thoth.programs import ProgramChange
 from thoth.way_in.change import ChangeForm, decode_change
 from thoth.way_in.conversation import ConversationForm, decode_conversation
@@ -21,8 +22,12 @@ class SocketEvents:
         asking: SocketAsking,
         engine: SocketEngine,
         programs: SocketPrograms,
+        *,
+        refetch: Callable[[str], None] = lambda _session: None,
     ) -> None:
         self._view = view
+        self._refetch = refetch
+        self._refetching: set[str] = set()
         self._asking = asking
         self._engine = engine
         self._programs = programs
@@ -35,6 +40,22 @@ class SocketEvents:
         match method:
             case "Asking":
                 self._asking.changed(params)
+            case "Snapshot":
+                if (session := self._snapshot(params)) is not None:
+                    self._publish(ConversationRefreshed(session))
+            case "HistoryChanged" if isinstance(
+                changed_session := params.get("session"), str
+            ):
+                self._publish(ConversationRefreshed(changed_session, history=True))
+            case "Removed" if isinstance(removed_session := params.get("session"), str):
+                if type(
+                    sequence := params.get("sequence")
+                ) is int and self._view.forget(removed_session, sequence):
+                    self._publish(
+                        ConversationRefreshed(
+                            removed_session, history=True, removed=True
+                        )
+                    )
             case "Changed":
                 self._changed(params)
             case "ProgramChanged":
@@ -42,14 +63,34 @@ class SocketEvents:
                     cast(ProgramChange, decode_value(params["value"]))
                 )
             case "EngineChanged":
-                self._engine.changed(cast(EngineState, decode_value(params["value"])))
+                self._engine.received(cast(EngineState, decode_value(params["value"])))
 
     def _changed(self, params: Message) -> None:
-        change, _sequence = decode_change(cast(ChangeForm, params["change"]))
+        change, sequence = decode_change(cast(ChangeForm, params["change"]))
         if params["snapshot"] is not None:
-            snapshot, _ = decode_conversation(
-                cast(ConversationForm, params["snapshot"])
-            )
-            self._view.keep(snapshot)
+            self._snapshot(params)
+        elif isinstance(change, Text) and (
+            self._view.follow_on(change, sequence) is None
+        ):
+            if change.session not in self._refetching:
+                self._refetching.add(change.session)
+                self._refetch(change.session)
+            return
+        self._publish(change)
+
+    def _snapshot(self, params: Message) -> str | None:
+        if params["snapshot"] is None:
+            return None
+        snapshot, sequence = decode_conversation(
+            cast(ConversationForm, params["snapshot"])
+        )
+        _, accepted = self._view.snapshot(snapshot, sequence)
+        return snapshot.session if accepted else None
+
+    def refreshed(self, session: str) -> None:
+        self._refetching.discard(session)
+        self._publish(ConversationRefreshed(session))
+
+    def _publish(self, change: Change) -> None:
         for subscriber in self._subscribers:
             subscriber(change)

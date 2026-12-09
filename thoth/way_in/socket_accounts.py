@@ -37,7 +37,7 @@ class SocketAccounts(SocketArea):
         return cast(list[ModelInfo], self._call("accounts.models"))
 
     def settings(self) -> Models:
-        return cast(Models, self._call("accounts.settings"))
+        return self._read_or("accounts.settings", Models(None, None))
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
         return cast(Models, self._call("accounts.choose_model", session, model))

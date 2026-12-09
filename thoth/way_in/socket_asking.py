@@ -74,9 +74,22 @@ class SocketAsking(SocketArea):
         try:
             self._call(method, *args, token)
         except Exception:
-            with self._lock:
-                self._pending.pop(token, None)
+            self._view.on_owner(lambda: self._unconfirmed(token))
             raise
+
+    def _unconfirmed(self, token: str) -> None:
+        with self._lock:
+            pending = self._pending.pop(token, None)
+        if pending is None or pending.turn is None:
+            return
+        problem = "Delivery was not confirmed. Check history before trying again."
+        turns = pending.turns()
+        if any(turn.message for turn in turns):
+            return
+        for turn in turns:
+            turn.not_sent(problem)
+        for subscriber in self._subscribers:
+            subscriber(NotSent(pending.turn, problem))
 
     def changed(self, report: Message) -> None:
         token = report.get("token")

@@ -5,6 +5,7 @@ from thoth.conversations.domain import (
     AskingChange,
     Change,
     Conversation,
+    ConversationRefreshed,
     FormResolved,
     FormSubmitting,
     NotSent,
@@ -29,7 +30,9 @@ class LiveConversations:
 
     def apply(self, change: Change) -> None:
         conversation = self.get(change.session)
-        if conversation is None or isinstance(change, AnswerRecorded):
+        if conversation is None or isinstance(
+            change, AnswerRecorded | ConversationRefreshed
+        ):
             return
         if isinstance(change, AdminOpened | AdminClosed):
             self._admin_change(conversation, change)

@@ -10,12 +10,12 @@ from threading import Timer
 from osiris.platform import FakeIdentity, RealFileSystem
 from osiris.provision.upgrade import Upgrade
 
+from tests.fake_notices import SilentNotices
 from tests.test_harness import FakeEngine
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.service import ServiceOptions, run_service
-from thoth.bootstrap.silent_notices import SilentNotices
 from thoth.engine import Finished, Past, PastTurn, Stopped, Text
 from thoth.permissions import AGENT_SUDO, HELPER
 
@@ -41,6 +41,9 @@ class FixtureEngine(FakeEngine):
 
     def active_sessions(self):
         return frozenset({"ses_prior"})
+
+    def waiting(self, _session):
+        return []
 
     def stop(self, session):
         self.pending.put(Stopped(session))
@@ -88,7 +91,13 @@ def main():
             root / "box.sock",
             os.getuid(),
             (Upgrade(files, marker),),
-            options=ServiceOptions(poll=1, background_busy=runtime.work.busy),
+            options=ServiceOptions(
+                poll=1,
+                background_busy=runtime.work.busy,
+                presence=lambda screen, session, visible: runtime.notices.show(
+                    screen, session, visible=visible
+                ),
+            ),
         )
     finally:
         fallback.cancel()
