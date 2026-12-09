@@ -5,7 +5,7 @@ from thoth.background import off_main_loop
 from thoth.glib_loop import on_main_loop
 
 
-class RuntimeWork:
+class LoopWork:
     def __init__(self, failed: Callable[[Exception], None]) -> None:
         self._failed = failed
         self._lock = Lock()

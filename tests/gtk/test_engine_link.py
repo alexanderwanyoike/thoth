@@ -15,7 +15,6 @@ from osiris.programs.programs import Programs
 
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
-from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected
 from thoth.bootstrap.main import build
 from thoth.bootstrap.not_connected import NotConnected
@@ -46,7 +45,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Action, FormAsked, PastTurn
-from thoth.glib_loop import MainLoopReports
+from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.media import MediaSettings
@@ -66,7 +65,6 @@ from thoth.permissions import (
     TurnAutoMode,
 )
 from thoth.permissions.adapters.auto_mode_file import AutoModeFile
-from thoth.permissions.adapters.dbus_admin import DBusAdminCall
 from thoth.programs import BackOutcome, GoBack, ShowChanges, WentBack
 from thoth.programs.adapters.osiris_programs import OsirisPrograms
 from thoth.proposals import Proposal
@@ -80,7 +78,6 @@ from thoth.ui import app as main, conversation_history
 from thoth.ui.cinnamon_extension import CinnamonExtension
 from thoth.ui.given import Given
 from thoth.way_in import EngineState, WorkspaceLocation
-from thoth.way_in.admin_ingress import AdminIngress
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_accounts import InProcessAccounts
 from thoth.way_in.in_process_auto_mode import InProcessAutoMode
@@ -159,7 +156,7 @@ def given(**fakes: object) -> Given:
         permissions.form,
         admin,
         lambda _: None,
-        lambda change: reports.deliver(change),
+        lambda change: on_main_loop(lambda: reports.deliver(change)),
     )
     reports.subscribe(cards.ended)
     accounts = InProcessAccounts(
@@ -197,12 +194,6 @@ def given(**fakes: object) -> Given:
     )
     return Given(
         home=HOME,
-        admin_method=AdminObject(
-            AdminIngress(admin, lambda change: reports.deliver(change)),
-            DBusAdminCall,
-            lambda: engine_client.state().pid,
-            lambda session: live.get(session) is not None,
-        ).method_call,
         upgrades=(),
         user_css=UserCss(HOME / "gtk.css"),
         look_parts=look_parts(),
@@ -262,7 +253,7 @@ def given(**fakes: object) -> Given:
                         harness,
                         Policies(setting, AutoMode(harness, log), AskThePerson(log)),
                     ),
-                    lambda change: reports.deliver(change),
+                    lambda change: on_main_loop(lambda: reports.deliver(change)),
                     lambda work: work(),
                 ),
                 workspace,
@@ -427,7 +418,10 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
     ]
 
 
-def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
+def test_the_composition_root_gives_the_window_an_engine_connection(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     app = build(FakeFileSystem(), FakeIdentity(home=Path("/home/tester")))
 
     assert callable(app.client.engine.start)
@@ -435,18 +429,20 @@ def test_the_composition_root_gives_the_window_an_engine_connection() -> None:
 
 
 def test_admin_requests_are_checked_against_the_user_the_identity_names() -> None:
-    """The uid comes through the Identity port like the home folder."""
-    app = build(FakeFileSystem(), FakeIdentity(uid=4321, home=HOME))
+    from tests.fake_notices import SilentNotices
+    from thoth.bootstrap.runtime import build_runtime
 
-    assert (
-        vars(vars(vars(app._admin_method.__self__)["_ingress"])["_requests"])["_uid"]
-        == 4321
+    runtime = build_runtime(
+        FakeFileSystem(), FakeIdentity(uid=4321, home=HOME), SilentNotices()
     )
+    assert runtime.admin._ingress._requests._uid == 4321
 
 
-def test_the_harness_the_composition_root_makes_starts_in_the_home_folder() -> None:
+def test_the_screen_defaults_its_draft_folder_to_the_home(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     app = build(FakeFileSystem(), FakeIdentity(home=HOME))
-
     assert app.directory == HOME
 
 
@@ -595,7 +591,6 @@ def history_window(client: object) -> main.Application:
     app.drawer = QuietDrawer()
     app.withdraw_notification = lambda _session: None
     app.update_canvas = lambda: None
-    app.restore_waiting = lambda _session: None
     return app
 
 
@@ -688,11 +683,20 @@ def test_the_window_sets_auto_mode_with_one_client_command() -> None:
 
     client = SimpleNamespace(set=lambda *, on: done.append(f"set {on}"))
     app = main.Application(given(connection=FakeConnection(), auto_mode_client=client))
-    app.background = lambda *_: pytest.fail("The service schedules Auto mode work")
+    pending = []
+    app.background = lambda work, finished: pending.append((work, finished))
     app.drawer = Redrawn()
 
     app.set_auto_mode(True)
+    app.set_auto_mode(False)
+    assert done == []
+    assert len(pending) == 1
+    work, finished = pending.pop(0)
+    finished(work())
     assert done == ["set True", "redrawn"]
+    work, finished = pending.pop(0)
+    finished(work())
+    assert done == ["set True", "redrawn", "set False", "redrawn"]
 
 
 def test_the_admin_cards_read_the_application_itself() -> None:
@@ -918,3 +922,35 @@ def test_a_local_problem_does_not_hide_why_the_engine_is_unreachable() -> None:
     app.problem = "the disk is full"
 
     assert app.footer_line() == "Engine refused connection"
+
+
+def test_a_card_conflict_is_visible_while_engine_is_connected():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7),
+        subscribe=lambda *_: None,
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.show_card_problem(app.session, "answered on another screen")
+    assert "answered on another screen" in app.footer_line()
+    assert "0 tokens" in app.footer_line()
+    app.clear_problem()
+    assert app.footer_line() == "0 tokens  ·  allowance not reported"
+
+
+def test_a_delayed_card_conflict_is_scoped_to_the_card_conversation():
+    engine = SimpleNamespace(
+        state=lambda: EngineState(True, "", 7), subscribe=lambda *_: None
+    )
+    app = main.Application(
+        given(connection=FakeConnection(), client=fake_client(engine=engine))
+    )
+    recording(app, "refresh")
+    app.conversation.session = "ses_b"
+    app.show_card_problem("ses_a", "answered on another screen")
+    assert "answered" not in app.footer_line()
+    app.conversation.session = "ses_a"
+    assert "answered on another screen" in app.footer_line()
+    app.clear_problem()

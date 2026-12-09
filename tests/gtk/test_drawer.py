@@ -51,6 +51,7 @@ class FakeApp(Adw.Application):
             choice=lambda _skill: "on", choose=lambda _skill, _choice: True
         )
         self.in_auto_mode = False
+        self.service_reached = True
 
         class Look:
             style = None
@@ -173,7 +174,12 @@ class FakeApp(Adw.Application):
     def admin_cards(self) -> object:
         from gi.repository import Gtk
 
-        return SimpleNamespace(card=lambda _request: Gtk.Box())
+        return SimpleNamespace(
+            card=lambda _request, **_: Gtk.Box(), focus=self.admin_focus
+        )
+
+    def admin_focus(self, _session: str | None) -> bool:
+        return False
 
     @property
     def permission_cards(self) -> object:
@@ -233,6 +239,17 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     first.note = "This answer cannot be undone."
     window.redraw(first)
     assert "This answer cannot be undone." in texts(window)
+
+
+def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
+    """Typed into the composer, the password would be sent to the model."""
+    window, _ = drawer()
+    window.app.conversation.session = "ses_1"
+    focused: list[str | None] = []
+    window.app.admin_focus = lambda session: focused.append(session) or True
+    window.summon()
+    assert focused == ["ses_1"]
+    assert not window.entry.has_focus()
 
 
 def test_the_expand_button_asks_to_fill_the_screen_and_to_come_back() -> None:

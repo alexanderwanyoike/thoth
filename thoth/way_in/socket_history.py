@@ -4,6 +4,7 @@ from typing import cast
 from thoth.conversations import Conversation, HistoryRead
 from thoth.programs import WentBack
 from thoth.status import Status
+from thoth.way_in.conversation import ConversationForm, decode_conversation
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
@@ -25,27 +26,32 @@ class SocketHistory(SocketArea):
     def conversation(self, session: str) -> Conversation | None:
         return self._view.get(session) or self._read(session)
 
+    def refresh(self, session: str) -> Conversation | None:
+        """Read the whole Conversation again, past the copy kept."""
+        return self._read(session)
+
     def _read(self, session: str) -> Conversation | None:
         try:
-            talk = cast(
-                Conversation | None,
-                self._call("history.conversation", session, timeout=2),
-            )
+            raw = self._raw("history.conversation", session, timeout=2)
         except OSError:
             return None
-        return self._view.keep(talk) if talk is not None else None
+        return self._snapshot(raw) if raw is not None else None
 
     def open_past(self, session: str) -> Conversation:
-        return self._view.keep(
-            cast(Conversation, self._call("history.open_past", session))
-        )
+        talk = self._snapshot(self._raw("history.open_past", session))
+        if talk is None:
+            raise ValueError("Conversation was deleted")
+        return talk
+
+    def _snapshot(self, raw: object) -> Conversation | None:
+        talk, sequence = decode_conversation(cast(ConversationForm, raw))
+        return self._view.snapshot(talk, sequence)[0]
 
     def archive(self, session: str) -> None:
         self._call("history.archive", session)
 
     def delete(self, session: str) -> None:
         self._call("history.delete", session)
-        self._view.forget(session)
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         result = cast(
@@ -88,8 +94,12 @@ class SocketHistory(SocketArea):
             return self._view.all()
 
     def _live_read(self) -> dict[str, Conversation]:
-        talks = cast(dict[str, Conversation], self._call("screen.live", timeout=2))
-        return {session: self._view.keep(talk) for session, talk in talks.items()}
+        raw = cast(dict[str, dict[str, object]], self._raw("screen.live", timeout=2))
+        return {
+            session: talk
+            for session, encoded in raw["items"].items()
+            if (talk := self._snapshot(encoded)) is not None
+        }
 
     def unread(self) -> frozenset[str]:
         return self._read_or("screen.unread", frozenset())

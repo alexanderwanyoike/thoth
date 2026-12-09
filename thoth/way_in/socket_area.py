@@ -23,10 +23,11 @@ class SocketArea:
     def _call(
         self, method: str, *args: object, timeout: float = CALL_TIMEOUT
     ) -> object:
+        return decode_value(self._raw(method, *args, timeout=timeout))
+
+    def _raw(self, method: str, *args: object, timeout: float = CALL_TIMEOUT) -> object:
         try:
-            return decode_value(
-                self._rpc.call(method, arguments(*args), timeout=timeout)
-            )
+            return self._rpc.call(method, arguments(*args), timeout=timeout)
         except RemoteError as error:
             if error.code == NO_SUCH_PROGRAM:
                 raise NoSuchProgram(str(error)) from error

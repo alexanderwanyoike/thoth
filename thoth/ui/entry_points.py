@@ -22,6 +22,9 @@ class EntryHost(Protocol):
     @property
     def drawer_open(self) -> bool: ...
 
+    @property
+    def service_reached(self) -> bool: ...
+
     def toggle(self) -> None: ...
 
     def summon(self) -> None: ...
@@ -42,6 +45,7 @@ class EntryPoints:
         self._host = host
         #: An Entry point's folder and draft, until it can be started.
         self._waiting: tuple[Path, str | None] | None = None
+        self._opening: str | None = None
 
     def actions(self) -> list[Gio.SimpleAction]:
         """The actions `gapplication action` and notifications activate."""
@@ -72,7 +76,8 @@ class EntryPoints:
         Conversation."""
         if not self._host.drawer_open:
             self._host.summon()
-        self._host.open_past(session)
+        self._opening = session
+        self.start_waiting()
 
     def start_in(self, folder: Path, draft: str | None = None) -> None:
         """An Entry point: the drawer, on a new Conversation in folder's Project,
@@ -87,6 +92,11 @@ class EntryPoints:
     def start_waiting(self) -> bool:
         """Start the Entry point given, once the Conversation on screen can be
         left."""
+        if self._opening is not None:
+            if self._host.service_reached:
+                session, self._opening = self._opening, None
+                self._host.open_past(session)
+            return False
         if self._waiting is None:
             return False
         folder, draft = self._waiting

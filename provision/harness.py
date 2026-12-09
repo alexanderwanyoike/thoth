@@ -7,6 +7,7 @@ Lays down:
     /usr/share/osiris/harness/              the drawer (Super+A) and its Skins
     /usr/bin/osiris-harness                 launcher
     /usr/bin/thoth-service                  headless service command
+    /usr/lib/systemd/user/thoth.service      user service unit
     /usr/share/dbus-1/services/             D-Bus activation
     /etc/xdg/autostart/osiris-harness.desktop
     /usr/share/cinnamon/extensions/harness-drawer@osiris   placement and slide
@@ -34,9 +35,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from osiris.platform import RealFileSystem
 
+from thoth.desktop import WINDOW_BUS
 from thoth.permissions import (
     AGENT_SUDO,
     AGENT_SUDO_SCRIPT,
+    BUS_NAME,
     HELPER,
     HELPER_SCRIPT,
 )
@@ -47,6 +50,7 @@ HARNESS_DIR = "/usr/share/osiris/harness"
 LIB_DIR = "/usr/share/thoth/lib"
 LAUNCHER_PATH = "/usr/bin/osiris-harness"
 THOTH_SERVICE = "/usr/bin/thoth-service"
+THOTH_UNIT = "/usr/lib/systemd/user/thoth.service"
 # Enabled by Osiris's Cinnamon setup, under these names.
 DRAWER_EXTENSION = "harness-drawer@osiris"
 PANEL_BUTTON = "harness@osiris"
@@ -68,20 +72,39 @@ sys.argv[0] = "thoth-service"
 runpy.run_path("/usr/share/osiris/harness/service.py", run_name="__main__")
 """
 
-# Resident, like the theme switcher, so Super+A only has to signal it and the
-# Engine connection is already open. D-Bus starts it if it is not running.
+# Cinnamon starts this entry, not graphical-session.target.
 AUTOSTART = """[Desktop Entry]
 Type=Application
 Name=Osiris
 Comment=Keep Osiris ready for Super+A
-Exec=/usr/bin/osiris-harness --gapplication-service
+Exec=/usr/bin/osiris-harness --login --gapplication-service
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
 """
 
-SERVICE = """[D-BUS Service]
-Name=dev.osiris.Harness
-Exec=/usr/bin/osiris-harness --gapplication-service
+UNIT = f"""[Unit]
+Description=Thoth background service
+
+[Service]
+Type=dbus
+BusName={BUS_NAME}
+ExecStart={THOTH_SERVICE}
+Restart=always
+RestartSec=3
+TimeoutStartSec=15
+# The independent Engine must survive a restart of its Thoth client.
+KillMode=process
+"""
+
+SERVICE = f"""[D-BUS Service]
+Name={BUS_NAME}
+Exec=/usr/bin/systemctl --user start thoth.service
+SystemdService=thoth.service
+"""
+
+WINDOW_SERVICE = f"""[D-BUS Service]
+Name={WINDOW_BUS}
+Exec={LAUNCHER_PATH} --gapplication-service
 """
 
 
@@ -154,7 +177,11 @@ def install(repo: Path, root: Path) -> None:
     copy_tree(source / "skins", harness / "skins")
     write(under(root, LAUNCHER_PATH), LAUNCHER, 0o755)
     write(under(root, THOTH_SERVICE), THOTH_SERVICE_LAUNCHER, 0o755)
-    write(under(root, "/usr/share/dbus-1/services/dev.osiris.Harness.service"), SERVICE)
+    write(under(root, THOTH_UNIT), UNIT)
+    write(under(root, f"/usr/share/dbus-1/services/{BUS_NAME}.service"), SERVICE)
+    write(
+        under(root, f"/usr/share/dbus-1/services/{WINDOW_BUS}.service"), WINDOW_SERVICE
+    )
     write(under(root, "/etc/xdg/autostart/osiris-harness.desktop"), AUTOSTART)
     for name, kind in ((DRAWER_EXTENSION, "extensions"), (PANEL_BUTTON, "applets")):
         copy_tree(source / name, under(root, f"/usr/share/cinnamon/{kind}/{name}"))

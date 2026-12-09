@@ -1,3 +1,4 @@
+import traceback
 from collections.abc import Callable
 from threading import Event
 from typing import cast
@@ -19,12 +20,16 @@ class SocketEngine(SocketArea):
         *,
         reconnect: bool = False,
         on_ready: Callable[[], None] = lambda: None,
+        before_connect: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__(rpc)
         self._deliver = deliver
         self._reconnect = reconnect
         self._on_ready = on_ready
+        self._before_connect = before_connect
         self._stop = Event()
+        #: The last error written, so one that keeps coming back is written once.
+        self._last_error = ""
         self._reported_change = Event()
         self._state = EngineState(
             False, "Connecting to Thoth", None, starting=True, service_reached=False
@@ -53,11 +58,18 @@ class SocketEngine(SocketArea):
                 return "Osiris is restarting"
         except OSError:
             pass
+        except Exception as error:
+            # Whatever went wrong, the next attempt starts on a new connection.
+            said = repr(error)
+            if said != self._last_error:
+                self._last_error = said
+                traceback.print_exc()
         finally:
             self._rpc.close()
         return "Thoth is not reachable"
 
     def _connect(self) -> None:
+        self._before_connect()
         self._rpc.start()
         self._sync()
 
@@ -65,6 +77,7 @@ class SocketEngine(SocketArea):
         state = cast(EngineState, self._call("engine.state", timeout=2))
         if self._reconnect:
             self._on_ready()
+            self._last_error = ""
         self._report(state)
 
     def received(self, state: EngineState) -> None:
