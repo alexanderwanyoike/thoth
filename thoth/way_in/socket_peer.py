@@ -32,11 +32,12 @@ class SocketPeer:
         self._output = bytearray()
         self._write_source = 0
         self._pending_calls = 0
+        self._ended = False
         self._read_source = GLibUnix.fd_add_full(
             GLib.PRIORITY_DEFAULT, connection.fileno(), READ_CONDITIONS, self._read
         )
 
-    def _read(self, _fd: int, _condition: object) -> bool:
+    def _read(self, _fd: int, condition: GLib.IOCondition) -> bool:
         try:
             chunk = self._connection.recv(65536)
         except BlockingIOError:
@@ -45,7 +46,12 @@ class SocketPeer:
             chunk = b""
         if not chunk:
             self._read_source = 0
-            self.close()
+            if condition & GLib.IOCondition.HUP:
+                self.close()
+                return False
+            # The peer only shut its writing side: answer first.
+            self._ended = True
+            self._close_when_answered()
             return False
         self._input.extend(chunk)
         while (end := self._input.find(b"\n")) >= 0:
@@ -86,6 +92,11 @@ class SocketPeer:
         self._pending_calls -= 1
         self._finished()
         self.send(message)
+        self._close_when_answered()
+
+    def _close_when_answered(self) -> None:
+        if self._ended and not self._pending_calls and not self._output:
+            self.close()
 
     def send(self, message: Message) -> None:
         if self._connection.fileno() == -1:
@@ -119,6 +130,7 @@ class SocketPeer:
         if self._output:
             return True
         self._write_source = 0
+        self._close_when_answered()
         return False
 
     def close(self) -> None:
