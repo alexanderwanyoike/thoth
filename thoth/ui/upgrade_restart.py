@@ -19,6 +19,9 @@ class RestartHost(Protocol):
     @property
     def local_work_pending(self) -> bool: ...
 
+    @property
+    def service_reached(self) -> bool: ...
+
     def quit(self) -> None: ...
 
 
@@ -37,8 +40,11 @@ class UpgradeRestart:
 
     def _in_use(self) -> bool:
         host = self._host
+        # The service restarts onto the new code once its work ends; the
+        # Screen follows when the old service no longer takes it.
         return (
             host.drawer_open
             or host.local_work_pending
+            or host.service_reached
             or (host.conversation.session is None and host.conversation.busy)
         )
