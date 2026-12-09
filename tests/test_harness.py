@@ -901,6 +901,16 @@ def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     assert subject.running_sudo() is None
 
 
+def test_a_sudo_from_an_answer_that_ended_is_not_the_next_answers() -> None:
+    """Stopped mid-call, the Engine may never say the call finished."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(Stopped("ses_1"))
+    subject.ask("ses_1", "say hello")
+    assert subject.running_sudo() is None
+
+
 def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, "install cowsay")
