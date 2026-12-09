@@ -84,6 +84,8 @@ def test_screens_get_a_snapshot_then_ordered_changes_until_they_leave(tmp_path):
                 record["change"]["sequence"] for record in events(1, "Changed")
             ] == [1, 2, 3]
             assert events(2, "Changed") == []
+            # A streamed word does not carry the whole Conversation again.
+            assert all(record["snapshot"] is None for record in events(0, "Changed"))
             assert received[0][0][0] == "Snapshot"
 
             rpc(first.call, "screen.show", arguments(None, False))

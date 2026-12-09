@@ -16,6 +16,7 @@ from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.socket_listeners import SocketListeners
 from thoth.bootstrap.socket_location import runtime_socket
 from thoth.bootstrap.upgrade_watch import watched_upgrades
+from thoth.conversations import Conversation
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.permissions import BUS_NAME
 from thoth.restart import UPGRADE_POLL, RestartWhenIdle
@@ -24,10 +25,21 @@ from thoth.way_in import Client
 from thoth.way_in.screen_subscriptions import Presence
 
 
-def service_in_use(client: Client) -> bool:
+def service_in_use(client: Client, *, newer_screen: bool = False) -> bool:
+    """Whether work holds the service from restarting onto upgraded code.
+    Once a newer Screen waits, an approval or form card no longer does: only
+    that Screen could answer it, and the Engine asks it again after the
+    restart. An admin password card still does, as sudo's helper waits on
+    the service itself; it lapses within minutes."""
     return client.programs.any_busy() or any(
-        talk.busy or talk.waits_for_person for talk in client.screen.live().values()
+        (talk.busy or talk.waits_for_person)
+        and not (newer_screen and _only_engine_cards(talk))
+        for talk in client.screen.live().values()
     )
+
+
+def _only_engine_cards(talk: Conversation) -> bool:
+    return talk.waits_for_person and talk.turns[-1].admin is None
 
 
 @dataclass(frozen=True)
@@ -46,7 +58,15 @@ def run_service(
     options: ServiceOptions,
 ) -> int:
     loop = GLib.MainLoop()
-    listeners = SocketListeners(client, path, uid, options.presence)
+    newer_screen = False
+
+    def newer_screen_waits() -> None:
+        nonlocal newer_screen
+        newer_screen = True
+
+    listeners = SocketListeners(
+        client, path, uid, options.presence, on_newer_screen=newer_screen_waits
+    )
     restarting = False
 
     def restart_now() -> None:
@@ -57,7 +77,9 @@ def run_service(
     restart = RestartWhenIdle(
         upgrades,
         lambda: (
-            listeners.pending() or service_in_use(client) or options.background_busy()
+            listeners.pending()
+            or service_in_use(client, newer_screen=newer_screen)
+            or options.background_busy()
         ),
         restart_now,
     )
