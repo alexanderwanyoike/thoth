@@ -45,15 +45,7 @@ class SocketPeer:
         except OSError:
             chunk = b""
         if not chunk:
-            self._read_source = 0
-            if isinstance(condition, GLib.IOCondition) and (
-                condition & GLib.IOCondition.HUP
-            ):
-                self.close()
-                return False
-            # The peer only shut its writing side: answer first.
-            self._ended = True
-            self._close_when_answered()
+            self._input_ended(condition)
             return False
         self._input.extend(chunk)
         while (end := self._input.find(b"\n")) >= 0:
@@ -69,6 +61,17 @@ class SocketPeer:
             self.close()
             return False
         return True
+
+    def _input_ended(self, condition: object) -> None:
+        self._read_source = 0
+        if isinstance(condition, GLib.IOCondition) and (
+            condition & GLib.IOCondition.HUP
+        ):
+            self.close()
+            return
+        # The peer only shut its writing side: answer first.
+        self._ended = True
+        self._close_when_answered()
 
     def _request(self, line: bytes) -> None:
         step = self.session.prepare(line)
