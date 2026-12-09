@@ -92,7 +92,7 @@ class Harness:
         #: Sudo commands called and not yet finished, by session and call:
         #: when each was noted, counted across sessions.
         self._sudo_calls: dict[tuple[str, str], int] = {}
-        self._commands_noted = 0
+        self._sudo_noted = 0
         #: Sessions cut in on: the stop that follows resumes at once.
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
@@ -303,13 +303,11 @@ class Harness:
         ]
         return max(asking)[1] if asking else None
 
-    def _noted_command(
-        self, session: str, call: str, resources: tuple[str, ...]
-    ) -> None:
+    def _noted_sudo(self, session: str, call: str, resources: tuple[str, ...]) -> None:
         if not any(_SUDO.search(resource) for resource in resources):
             return
-        self._commands_noted += 1
-        self._sudo_calls[(session, call)] = self._commands_noted
+        self._sudo_noted += 1
+        self._sudo_calls[(session, call)] = self._sudo_noted
 
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
@@ -366,7 +364,7 @@ class Harness:
         """A command is noted even if the Engine's rules ran it without
         asking, so its sudo finds its session."""
         if isinstance(command := event.input.get("command"), str):
-            self._noted_command(event.session, event.call, (command,))
+            self._noted_sudo(event.session, event.call, (command,))
 
     def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
@@ -396,7 +394,7 @@ class Harness:
         """Tell the Engine to run it once; a command is noted first, so its
         sudo finds its session as soon as it starts."""
         if requested.action == Action.COMMAND:
-            self._noted_command(requested.session, requested.call, requested.resources)
+            self._noted_sudo(requested.session, requested.call, requested.resources)
         self._reply(requested.session, requested.request, Reply.ONCE, "")
 
     def _ended(self, event: Event) -> None:
