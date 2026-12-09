@@ -331,6 +331,18 @@ def test_a_card_stays_after_its_answer_ends_while_its_sudo_waits() -> None:
     assert state.conversation.turns[-1].admin is not None
 
 
+def test_a_card_kept_past_its_answer_still_expires() -> None:
+    now = [100.0]
+    state, call = app(clock=lambda: now[0]), Call()
+    state.admin_object.asked(300, COMMAND, call)
+    state.card_calls.ended(Finished("ses_1"))
+    now[0] = 390.0
+
+    assert state.card_calls.expire_admin("ses_1")
+    assert (call.allowed, call.denied, call.refused) == ([], 0, [EXPIRED])
+    assert state.conversation.turns[-1].admin is None
+
+
 def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> None:
     """Checked again when the person allows: the helper waits for minutes, and
     the agent's shell, its ancestor, may attach to it meanwhile."""
