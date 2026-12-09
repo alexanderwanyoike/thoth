@@ -238,7 +238,6 @@ def build_runtime(
         live, unread, log, lambda: the_harness.running, the_harness.known_folder
     )
     recovery = RecoverConversations(
-        the_harness.conversations,
         the_harness.resume,
         history_details.conversation,
         history_details.opened,
