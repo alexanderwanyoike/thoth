@@ -28,6 +28,8 @@ class SocketEngine(SocketArea):
         self._on_ready = on_ready
         self._before_connect = before_connect
         self._stop = Event()
+        #: The last error written, so one that keeps coming back is written once.
+        self._last_error = ""
         self._reported_change = Event()
         self._state = EngineState(
             False, "Connecting to Thoth", None, starting=True, service_reached=False
@@ -56,9 +58,12 @@ class SocketEngine(SocketArea):
                 return "Osiris is restarting"
         except OSError:
             pass
-        except Exception:
+        except Exception as error:
             # Whatever went wrong, the next attempt starts on a new connection.
-            traceback.print_exc()
+            said = repr(error)
+            if said != self._last_error:
+                self._last_error = said
+                traceback.print_exc()
         finally:
             self._rpc.close()
         return "Thoth is not reachable"
@@ -72,6 +77,7 @@ class SocketEngine(SocketArea):
         state = cast(EngineState, self._call("engine.state", timeout=2))
         if self._reconnect:
             self._on_ready()
+            self._last_error = ""
         self._report(state)
 
     def received(self, state: EngineState) -> None:

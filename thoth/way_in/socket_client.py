@@ -1,3 +1,4 @@
+import traceback
 from collections.abc import Callable
 from pathlib import Path
 from threading import Thread
@@ -64,7 +65,12 @@ class SocketClient:
         """After a gap in the streamed words, off the loop that delivered them."""
 
         def read() -> None:
-            if self._history.refresh(session) is not None:
+            try:
+                self._history.refresh(session)
+            # The next gap reads it again; say why this one failed.
+            except Exception:
+                traceback.print_exc()
+            finally:
                 self._deliver(lambda: self._events.refreshed(session))
 
         Thread(target=read, daemon=True).start()
