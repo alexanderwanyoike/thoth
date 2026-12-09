@@ -13,21 +13,16 @@ from thoth.way_in.rpc_message import (
     reply,
     request_from,
 )
+from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 type Dispatch = Callable[[str, Message], object]
 
 
 class RpcSession:
-    def __init__(
-        self,
-        dispatch: Dispatch,
-        *,
-        on_box: bool = True,
-        in_order: frozenset[str] = frozenset(),
-    ) -> None:
+    def __init__(self, dispatch: Dispatch, *, policy: SocketPolicy = BOX) -> None:
         self._dispatch = dispatch
-        self._on_box = on_box
-        self.in_order = in_order
+        self._on_box = policy.on_box
+        self.in_order = policy.in_order
         self.ready = False
 
     def receive(self, line: bytes) -> Message | None:
