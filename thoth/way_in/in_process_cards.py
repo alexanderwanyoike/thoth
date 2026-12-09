@@ -45,11 +45,11 @@ class InProcessCards:
         self._report(FormSubmitting(form.session, form.form))
         try:
             why = self._form.answer(form, answers)
-        # The Engine may have taken it before the reply failed, and says so
-        # itself; until then the card can be answered again.
+        # The Engine may have taken it before the reply failed: the card
+        # comes back only if the Engine still waits on it.
         except Exception as error:
             self._report(FormResolved(form, None))
-            self._report(form)
+            self._restore(form.session)
             return str(error) or type(error).__name__
         self._report(FormResolved(form, why))
         return why
