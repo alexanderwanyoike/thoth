@@ -145,7 +145,8 @@ def restore_live(
     connected: Connected,
     report: Callable[[Change], None],
 ) -> frozenset[str]:
-    recovery.restore()
+    # A card waits only in a running answer; the rest load when a Screen
+    # shows them.
     active = harness.active_sessions()
     recovery.restore_sessions(active)
     active = harness.restore_running(active)
@@ -170,6 +171,8 @@ def build_runtime(
     connect: Callable[[], Connected] | None = None,
     recover: bool = False,
 ) -> Runtime:
+    # Before any thread runs: the Engine and the commands it starts inherit it.
+    os.environ.update(agent_environment(os.environ))
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
     connector = connect or ENGINES[ENGINE](files, identity, runner, UrllibClient())
@@ -210,7 +213,6 @@ def build_runtime(
     events = RuntimeReports()
 
     def listen() -> None:
-        os.environ.update(agent_environment(os.environ))
         connection.run(
             EngineServiceEvents(
                 engine_client,
@@ -237,7 +239,6 @@ def build_runtime(
         live, unread, log, lambda: the_harness.running, the_harness.known_folder
     )
     recovery = RecoverConversations(
-        the_harness.conversations,
         the_harness.resume,
         history_details.conversation,
         history_details.opened,
