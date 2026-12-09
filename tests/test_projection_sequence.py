@@ -75,3 +75,58 @@ def test_two_screens_cannot_append_two_active_turns_to_one_conversation():
     with pytest.raises(ValueError, match="Conversation is already working"):
         questions._prepare(conversation, "second", ("screen2", "token"))
     assert [turn.question for turn in conversation.turns] == ["first"]
+
+
+def test_a_streamed_word_that_follows_on_is_applied_to_the_screens_copy():
+    from thoth.engine import Text
+    from thoth.way_in.change import encode_change
+    from thoth.way_in.socket_events import SocketEvents
+
+    view = ConversationsView(lambda work: work())
+    view.snapshot(talk("one"), 5)
+    refetched = []
+    events = SocketEvents(view, None, None, None, refetch=refetched.append)
+    received = []
+    events.subscribe(received.append)
+    word = Text("ses_1", " two")
+    events.receive("Changed", {"change": encode_change(word, 6), "snapshot": None})
+    assert view.get("ses_1").turns[-1].answer == "one two"
+    assert received == [word]
+    assert refetched == []
+
+
+def test_a_gap_in_the_streamed_words_fetches_the_whole_conversation_again():
+    from thoth.engine import Text
+    from thoth.way_in.change import encode_change
+    from thoth.way_in.socket_events import SocketEvents
+
+    view = ConversationsView(lambda work: work())
+    view.snapshot(talk("one"), 5)
+    refetched = []
+    events = SocketEvents(view, None, None, None, refetch=refetched.append)
+    received = []
+    events.subscribe(received.append)
+    words = encode_change(Text("ses_1", " three"), 7)
+    events.receive("Changed", {"change": words, "snapshot": None})
+    assert view.get("ses_1").turns[-1].answer == "one"
+    assert received == []
+    assert refetched == ["ses_1"]
+
+
+def test_words_after_a_gap_fetch_the_conversation_once_until_it_comes():
+    from thoth.engine import Text
+    from thoth.way_in.change import encode_change
+    from thoth.way_in.socket_events import SocketEvents
+
+    view = ConversationsView(lambda work: work())
+    view.snapshot(talk("one"), 5)
+    refetched = []
+    events = SocketEvents(view, None, None, None, refetch=refetched.append)
+    for sequence in (7, 8, 9):
+        word = encode_change(Text("ses_1", " more"), sequence)
+        events.receive("Changed", {"change": word, "snapshot": None})
+    assert refetched == ["ses_1"]
+    events.refreshed("ses_1")
+    word = encode_change(Text("ses_1", " later"), 12)
+    events.receive("Changed", {"change": word, "snapshot": None})
+    assert refetched == ["ses_1", "ses_1"]
