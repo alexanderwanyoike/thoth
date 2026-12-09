@@ -81,8 +81,8 @@ class AskingPresenter:
 
     def stop(self) -> None:
         conversation = self._on_screen()
-        if conversation.session is None and self._sequence.working(conversation):
-            # Its first question is opening it: stop once it has its id.
+        if self._sequence.working(conversation) and not _sent(conversation):
+            # Its question is still on its way: stop once the Engine has it.
             self._sequence.submit(
                 conversation, lambda: lambda: self._client.stop(conversation.session)
             )
@@ -92,3 +92,11 @@ class AskingPresenter:
     def shown(self, change: AskingChange) -> bool:
         """Show the change; whether it settled a question, sent or refused."""
         return isinstance(change, Sent | NotSent)
+
+
+def _sent(conversation: Conversation) -> bool:
+    return (
+        conversation.session is not None
+        and bool(conversation.turns)
+        and bool(conversation.turns[-1].message)
+    )

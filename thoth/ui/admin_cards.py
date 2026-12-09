@@ -64,9 +64,17 @@ class AdminCards:
             card.set_expiry(expiry)
             return True
 
-        # Drawn on screen, however late, the card takes the keys: in the
-        # composer, a typed password would be sent to the model.
-        card.connect("map", lambda _card: card.entry.grab_focus())
+        # The first time it is drawn on screen, however late, the card takes
+        # the keys: in the composer, a typed password would be sent to the
+        # model. Redraws leave them where the person put them.
+        first: list[int] = []
+
+        def take(_card: Gtk.Widget) -> None:
+            # A greyed out card cannot take them yet; a usable draw will.
+            if card.entry.grab_focus():
+                card.disconnect(first.pop())
+
+        first.append(card.connect("map", take))
         lapse = GLib.timeout_add_seconds(1, tick)
         self.shown[session] = AdminShown(request, card, lapse)
         return card

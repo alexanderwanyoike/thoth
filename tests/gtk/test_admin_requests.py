@@ -198,6 +198,60 @@ def test_a_password_card_drawn_after_the_drawer_came_up_takes_the_keys() -> None
     assert focus is not None and focus.is_ancestor(card.entry)
 
 
+def test_a_password_card_redrawn_does_not_take_the_keys_again() -> None:
+    """The transcript redraws the card on every refresh. Taking the keys each
+    time moved them out of the composer mid-sentence, and selected what the
+    person had typed in the password field."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    box = Gtk.Box()
+    box.append(composer)
+    window.set_child(box)
+    window.present()
+    state.admin_object.asked(300, COMMAND, call)
+    card = state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+    box.append(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    composer.grab_focus()
+    box.remove(card)
+    box.append(card)
+    while context.pending():
+        context.iteration(False)
+    assert composer.has_focus() or composer.get_focus_child() is not None
+
+
+def test_a_password_card_first_drawn_greyed_out_takes_the_keys_once_usable() -> None:
+    """Drawn before the service is reached, the card cannot take the keys;
+    it must still take them once it can be answered."""
+    state, call = app(), Call()
+    host = SimpleNamespace(refresh=lambda: None, service_reached=False, background=now)
+    state.cards = AdminCards(host, state.card_calls)
+    window = Gtk.Window()
+    composer = Gtk.Entry()
+    box = Gtk.Box()
+    box.append(composer)
+    window.set_child(box)
+    window.present()
+    composer.grab_focus()
+    state.admin_object.asked(300, COMMAND, call)
+    request = state.conversation.turns[-1].admin
+    card = state.cards.card(request, session="ses_1")
+    box.append(card)
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    host.service_reached = True
+    box.remove(card)
+    box.append(state.cards.card(request, session="ses_1"))
+    while context.pending():
+        context.iteration(False)
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(card.entry)
+
+
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)

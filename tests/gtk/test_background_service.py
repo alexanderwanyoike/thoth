@@ -261,3 +261,23 @@ def test_upgrade_waits_for_answer_finalization(tmp_path):
     assert result == os.EX_TEMPFAIL
     assert busy_checks[0]
     assert ended == [True]
+
+
+def test_a_newer_screen_does_not_end_a_waiting_sudo() -> None:
+    """The askpass helper waits on the service itself, so a restart kills the
+    sudo; the admin card does not come back from the Engine, and it lapses
+    within minutes anyway."""
+    from types import SimpleNamespace
+
+    from thoth.bootstrap.service import service_in_use
+    from thoth.conversations import Conversation
+    from thoth.permissions import AdminRequest
+
+    talk = Conversation()
+    talk.asked("install cowsay")
+    talk.needs_password(AdminRequest(("pacman", "-S", "cowsay"), "root", False))
+    client = SimpleNamespace(
+        screen=SimpleNamespace(live=lambda: {"ses_1": talk}),
+        programs=SimpleNamespace(any_busy=lambda: False),
+    )
+    assert service_in_use(client, newer_screen=True)
