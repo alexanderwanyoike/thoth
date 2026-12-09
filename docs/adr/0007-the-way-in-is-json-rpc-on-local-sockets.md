@@ -51,5 +51,6 @@ one copy per Screen.
 
 Closing a Screen does not stop a Conversation. The service owns each card,
 which one Screen can answer once. Screens get the current Conversation with
-its sequence number, then changes in order. A Screen that reconnects gets a
-fresh copy. Only the service holds the Engine's credentials.
+its sequence number, then changes in order. A streamed word carries only
+itself; a Screen adds it to its copy and reads the whole Conversation again
+after a gap. A Screen that reconnects gets a fresh copy. Only the service holds the Engine's credentials.
