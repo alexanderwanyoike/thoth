@@ -105,7 +105,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
     details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
     client = InProcessClient(
         InProcessParts(
-            SimpleNamespace(),
+            SimpleNamespace(take_back=SimpleNamespace(take_back=lambda *_: None)),
             HistoryJobs(
                 LoadHistory(engine, log, lambda _: True, home),
                 OpenPast(engine, unread),
@@ -135,6 +135,9 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
 
     opened = client.open_past("ses_1")
     assert client.conversation("ses_1") is opened
+    opened.queued("queued", "next question")
+    client.take_back("ses_1", "queued")
+    assert not opened.waiting
     client.go_back("ses_1", "msg_1", 1)
     restored = client.conversation("ses_1")
     assert restored is not None and restored.turns[0].question == "prior"

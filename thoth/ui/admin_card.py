@@ -11,6 +11,7 @@ from collections.abc import Callable
 from gi.repository import Gtk, Pango
 
 from thoth.ui.admin_presenter import AdminView, password_given
+from thoth.ui.problem_label import ProblemLabel
 
 
 class AdminCard(Gtk.Box):
@@ -59,6 +60,8 @@ class AdminCard(Gtk.Box):
         actions.append(deny)
         actions.append(allow)
         self.append(actions)
+        self.problem = ProblemLabel()
+        self.append(self.problem)
 
     def set_expiry(self, expiry: str | None) -> None:
         self._expiry.set_visible(expiry is not None)
