@@ -142,6 +142,7 @@ def app(
         state.brought_up.append,
     )
     reports.subscribe(state.cards.changed)
+    state.reports = reports
     return state
 
 
@@ -153,6 +154,28 @@ def test_the_agents_sudo_shows_a_card_in_its_conversation() -> None:
     assert replace(request, expires_at=None, request_id=None) == request_of(SUDO_LINE)
     assert (call.allowed, call.denied, call.refused) == ([], 0, [])
     assert (state.brought_up, state.redrawn) == (["ses_1"], [True])
+
+
+def test_a_password_card_drawn_in_the_drawer_takes_the_keys() -> None:
+    """Typed into the composer, the password would be sent to the model."""
+    state, call = app(), Call()
+    window = Gtk.Window()
+    state.cards = AdminCards(
+        SimpleNamespace(
+            refresh=lambda: window.set_child(
+                state.cards.card(state.conversation.turns[-1].admin, session="ses_1")
+            ),
+            service_reached=True,
+            background=now,
+        ),
+        state.card_calls,
+    )
+    state.reports.subscribe(state.cards.changed)
+    window.present()
+    state.admin_object.asked(300, COMMAND, call)
+    shown = state.cards.shown["ses_1"].card
+    focus = window.get_focus()
+    assert focus is not None and focus.is_ancestor(shown.entry)
 
 
 def test_allow_hands_the_password_to_the_helper_once_and_clears_the_card() -> None:
