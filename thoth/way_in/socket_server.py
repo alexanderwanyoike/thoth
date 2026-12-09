@@ -40,6 +40,8 @@ class SocketServer:
         self._pending = 0
         self._identity: tuple[int, int] | None = None
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # mkdir leaves an existing folder's mode as it was.
+        path.parent.chmod(0o700)
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self._listener.bind(str(path))
