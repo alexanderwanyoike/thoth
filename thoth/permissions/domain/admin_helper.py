@@ -37,8 +37,9 @@ import runpy
 runpy.run_path("/usr/share/osiris/harness/askpass.py", run_name="__main__")
 """
 
-#: Where the helper asks: an object on the Harness's own bus name.
-BUS_NAME = "dev.osiris.Harness"
+#: Where the helper asks: an object on the Thoth service's own bus name, so a
+#: sudo works with no window open.
+BUS_NAME = "dev.osiris.Harness.Service"
 OBJECT_PATH = "/dev/osiris/Harness/Admin"
 INTERFACE = "dev.osiris.Harness.Admin"
 INTERFACE_XML = f"""<node>

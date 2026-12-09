@@ -3,7 +3,6 @@ drawn, and follows the Canvas while it is on screen."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 from thoth.conversations import Conversation
@@ -16,11 +15,8 @@ def host(drawer: object | None) -> SimpleNamespace:
     side = SimpleNamespace(
         drawer=drawer,
         conversation=Conversation(),
-        directory=Path("/home/tester"),
-        home=Path("/home/tester"),
-        log=SimpleNamespace(programs_of=lambda _session: []),
         session=None,
-        programs=lambda: None,
+        client=SimpleNamespace(workspace=SimpleNamespace(canvas=lambda *_: [])),
         refresh_offers=lambda: None,
         background=lambda _work, _done: None,
         panels=0,

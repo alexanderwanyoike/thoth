@@ -6,11 +6,9 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.connectors import State as ConnectorState
-from thoth.permissions import PermissionJobs, SavedRules
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
-from thoth.tools import Servers, SkillDetails
-from thoth.ui.tool_work import ConnectorWork, SkillWork
+from thoth.way_in import Client
 
 
 class SettingsHost(Protocol):
@@ -20,12 +18,7 @@ class SettingsHost(Protocol):
     @property
     def directory(self) -> Path: ...
 
-    skill_jobs: SkillWork
-    connector_jobs: ConnectorWork
-    permission_jobs: PermissionJobs
-    skill_details: SkillDetails
-    servers: Servers
-    saved: SavedRules
+    client: Client
 
 
 class SettingsData:
@@ -33,20 +26,20 @@ class SettingsData:
         self._host = host
 
     def read_saved_rules(self) -> list[SavedRule]:
-        return self._host.permission_jobs.saved_rules.rules(self._host.saved)
+        return self._host.client.rules.rules()
 
     def remove_saved_rule(self, rule: SavedRule) -> None:
-        self._host.permission_jobs.saved_rules.remove(self._host.saved, rule)
+        self._host.client.rules.remove(rule)
 
     def read_skills(self) -> list[SkillInfo]:
         """The skills a session where the Conversation runs can load."""
         host = self._host
-        return host.skill_jobs.skills(host.skill_details, host.directory)
+        return host.client.skills.skills(host.directory)
 
     def skill_origin(self, path: str) -> str:
-        return self._host.skill_jobs.origin(path, self._host.directory)
+        return self._host.client.skills.origin(path, self._host.directory)
 
     def connector_states(self) -> dict[str, ConnectorState]:
         """As the Engine finds each server for the Conversation on screen."""
         host = self._host
-        return host.connector_jobs.states(host.servers, host.directory)
+        return host.client.connectors.states(host.directory)

@@ -139,7 +139,7 @@ def test_the_notification_reaches_the_harness_as_its_open_conversation_action() 
 
     from thoth.ui import app as main
 
-    application = main.Application(FakeConnection(), given())
+    application = main.Application(given(connection=FakeConnection()))
     opened: list[str] = []
     application.open_conversation = opened.append
     action = application.lookup_action("open-conversation")
@@ -165,7 +165,7 @@ def test_clicking_the_notification_of_the_conversation_on_screen_marks_it_read()
 
 def test_deleting_an_unread_conversation_forgets_it_and_its_notification() -> None:
     stand_in = answered_off_screen()
-    stand_in.history_jobs.delete.delete("ses_1")
+    stand_in.client.delete("ses_1")
     stand_in.history.deleted("ses_1", on_screen=False)
     assert stand_in.unread.sessions() == frozenset()
     assert stand_in.withdrawn == ["ses_1"]
@@ -189,7 +189,7 @@ def test_the_other_desktop_actions_reach_the_application_with_what_they_carry() 
 
     from thoth.ui import app as main
 
-    application = main.Application(FakeConnection(), given())
+    application = main.Application(given(connection=FakeConnection()))
     done: list[object] = []
     application.toggle = lambda: done.append("toggled")
     application.start_in = lambda folder, draft=None: done.append((folder, draft))
