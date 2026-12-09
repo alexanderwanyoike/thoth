@@ -1,3 +1,5 @@
+import sys
+import traceback
 from collections.abc import Callable
 from time import monotonic
 
@@ -57,5 +59,8 @@ class RpcSession:
             if not self._on_box and not isinstance(result, RpcFailure):
                 result = remote_result(request.method, result, monotonic())
         except Exception:
+            # The Screen gets no details; the service's stderr is the journal.
+            print(f"Thoth: {request.method} failed", file=sys.stderr)
+            traceback.print_exc()
             result = RpcFailure(-32603, "Internal error")
         return reply(request.id, result)
