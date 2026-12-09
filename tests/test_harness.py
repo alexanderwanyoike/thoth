@@ -862,7 +862,7 @@ def in_auto_mode() -> tuple[Harness, FakeEngine, FakeFileSystem]:
     return harness(allowed=[True])
 
 
-def test_an_admin_request_belongs_to_the_session_whose_last_command_ran_sudo() -> None:
+def test_an_admin_request_belongs_to_the_session_running_sudo() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
