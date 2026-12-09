@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Thread
 
 import pytest
+from osiris.platform import HttpError
 
 from tests.gtk.test_socket_areas import SETTINGS, fake_service
 from tests.gtk.test_socket_transport import pump_until
@@ -194,6 +195,11 @@ def test_reconnecting_screen_removes_its_deleted_conversation(tmp_path):
         new, _ = fake_service()
         new.conversation = lambda _: None
         new.screen.live = dict
+
+        def gone(_session):
+            raise HttpError(404, "deleted while the Screen was away")
+
+        new.open_past = gone
         server = serve(path, new)
         assert pump_until(lambda: client.engine.state().connected)
         assert pump_until(lambda: bool(removed))
