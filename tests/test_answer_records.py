@@ -187,3 +187,41 @@ def test_ended_answer_keeps_its_records_when_another_question_starts() -> None:
     assert following.changes == []
     assert log.changes_by_question(session) == [first.changes, []]
     assert moved == [(session, home / "Code" / "timer")]
+
+
+def test_an_answer_whose_records_fail_says_so_and_still_reports() -> None:
+    """The error went only to stderr: the person saw nothing, and no Screen
+    refreshed the Canvas or the sidebar."""
+    from thoth.conversations import AnswerRecorded, AnswerWork, LiveConversations
+    from thoth.engine import Finished
+
+    live = LiveConversations()
+    conversation = Conversation()
+    conversation.asked("make timer")
+    live.keep("ses_1", conversation)
+    reports = []
+
+    def fails(*_args):
+        raise OSError("the log could not be written")
+
+    def run(job, done):
+        try:
+            result = job()
+        except OSError:
+            return
+        done(result)
+
+    records = SimpleNamespace(
+        capture=lambda _session: None,
+        credit=fails,
+        apply=lambda *_: None,
+        move=lambda *_: None,
+    )
+    work = AnswerWork(live, records, run, SimpleNamespace(report=reports.append))
+    work.ended(Finished("ses_1"))
+
+    assert reports == [AnswerRecorded("ses_1")]
+    assert conversation.turns[-1].note == (
+        "Osiris could not record what this answer changed: "
+        "the log could not be written"
+    )
