@@ -45,8 +45,6 @@ DATA = {
         "AdminRequest",
         "Answer",
         "Asking",
-        "INTERFACE_XML",
-        "OBJECT_PATH",
         "minutes_left",
     },
     "programs": {
@@ -63,6 +61,8 @@ DATA = {
     },
     "tools": set(),
     "harness": set(),
+    "settings": {"Models"},
+    "where": {"project_name"},
     "bootstrap": set(),
     "way_in": {
         "AccountsClient",
@@ -88,14 +88,51 @@ DATA = {
 }
 
 
+#: Thoth's pure helpers, which hold no Engine state and run nothing, taken
+#: whole; any other package is allowed only for the names DATA lists. A
+#: test, not an import-linter contract, as the line runs between names in
+#: one package.
+PURE = {
+    "ui",
+    "activity",
+    "background",
+    "connectors",
+    "context",
+    "desktop",
+    "detail",
+    "file_tree",
+    "history",
+    "loop_work",
+    "markdown",
+    "model_menu",
+    "panels",
+    "picker",
+    "proposals",
+    "rail",
+    "restart",
+    "review",
+    "saved_rules",
+    "skill_rules",
+    "status",
+    "style",
+    "tasks",
+    "titles",
+    "upgraded",
+    "web",
+    "widgets_place",
+}
+
+
 def forbidden(module: str, name: str | None = None) -> bool:
     bits = module.split(".")
     if bits[0] != "thoth":
         return False
     if len(bits) == 1:
         return name is None or name == "*" or name in DATA
-    if bits[1] not in DATA:
+    if bits[1] in PURE:
         return False
+    if bits[1] not in DATA:
+        return True
     return len(bits) != 2 or name not in DATA[bits[1]]
 
 
