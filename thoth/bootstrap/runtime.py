@@ -272,7 +272,6 @@ def build_runtime(
         restore_waiting,
         card_report,
     )
-    events.changes.subscribe(cards.ended)
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
         ModelSelection(files, home, models, the_harness.use_model),

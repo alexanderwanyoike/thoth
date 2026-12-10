@@ -121,7 +121,6 @@ def app(
     state.card_calls = InProcessCards(
         SimpleNamespace(), SimpleNamespace(), requests, lambda _: None, reports.deliver
     )
-    reports.subscribe(state.card_calls.ended)
     state.admin_object = AdminObject(
         AdminIngress(requests, reports.deliver),
         lambda _invocation: Call(),
@@ -309,12 +308,44 @@ def test_a_second_request_while_one_waits_is_refused() -> None:
     assert (first.allowed, first.denied) == ([], 0)
 
 
-def test_an_answer_that_ends_lets_its_card_lapse() -> None:
+def test_a_card_stays_after_its_answer_ends_while_its_sudo_waits() -> None:
+    """opencode moves a slow command to the background and ends the answer;
+    the sudo keeps running and waits on the helper for the password."""
     state, call = app(), Call()
     state.admin_object.asked(300, COMMAND, call)
-    state.card_calls.ended(Finished("ses_1"))
+    state.reports.deliver(Finished("ses_1"))
 
-    assert (call.allowed, call.denied) == ([], 1)
+    assert (call.allowed, call.denied) == ([], 0)
+    assert state.conversation.turns[-1].admin is not None
+
+
+def test_a_card_closes_on_the_next_tick_once_its_sudo_has_gone() -> None:
+    """Stop, or a killed background command, ends the sudo with no answer
+    ending after it; a card left behind would refuse the next sudo."""
+    processes = FakeProcesses(dict(PROCESSES.table))
+    state, call = app(processes=processes), Call()
+    state.admin_object.asked(300, COMMAND, call)
+    del processes.table[300], processes.table[200]
+
+    assert state.card_calls.expire_admin("ses_1")
+    assert state.conversation.turns[-1].admin is None
+    assert state.conversation.turns[-1].note != EXPIRED_REASON
+    again = Call()
+    processes.table.update(PROCESSES.table)
+    state.admin_object.asked(300, COMMAND, again)
+    assert state.conversation.turns[-1].admin is not None
+
+
+def test_a_card_kept_past_its_answer_still_expires() -> None:
+    now = [100.0]
+    state, call = app(clock=lambda: now[0]), Call()
+    state.admin_object.asked(300, COMMAND, call)
+    state.reports.deliver(Finished("ses_1"))
+    now[0] = 390.0
+
+    assert state.card_calls.expire_admin("ses_1")
+    assert (call.allowed, call.denied, call.refused) == ([], 0, [EXPIRED])
+    assert state.conversation.turns[-1].admin is None
 
 
 def test_attack_a_debugger_attached_while_the_card_waits_gets_no_password() -> None:

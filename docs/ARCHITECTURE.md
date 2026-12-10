@@ -167,8 +167,11 @@ to look again.
   The local admin helper asks the admin object on the service's own D-Bus
   name, `dev.osiris.Harness.Service`. The window keeps `dev.osiris.Harness`,
   whose activation entry starts it on demand; the service passes a notice
-  click on to it. The service expires
-  admin cards. Approval and form replies are claimed on the owner loop, and
+  click on to it. Each second the service closes an admin card that has
+  expired or whose sudo has gone. The end of an answer does not close it,
+  because the Engine can move a slow command to the background and end
+  the answer while the sudo still waits.
+  Approval and form replies are claimed on the owner loop, and
   an admin reply names its individual request. A competing Screen gets
   "answered on another screen"; successful replies close the card on all
   subscribed Screens. After recovering live history, the service asks the

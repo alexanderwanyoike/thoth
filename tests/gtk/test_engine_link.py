@@ -158,7 +158,6 @@ def given(**fakes: object) -> Given:
         lambda _: None,
         lambda change: on_main_loop(lambda: reports.deliver(change)),
     )
-    reports.subscribe(cards.ended)
     accounts = InProcessAccounts(
         lambda: not_connected.accounts,
         ModelSelection(files, HOME, Models(None, None), harness.use_model),
@@ -411,7 +410,6 @@ def test_the_window_subscribes_each_job_and_ends_the_answer_last() -> None:
         "changed",
     ]
     assert reports.subscribers[4:] == [
-        app.client.cards.ended,
         app.reactions.draw,
         app.reactions.open_web_page,
         app.admin_cards.changed,

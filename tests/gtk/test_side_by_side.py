@@ -348,7 +348,6 @@ def app() -> tuple[App, FakeEngine]:
         ),
         stand_in.reports.deliver,
     )
-    stand_in.reports.subscribe(cards.ended)
     stand_in.admin_cards = AdminCards(
         SimpleNamespace(
             refresh=lambda: stand_in.drawer.refresh(),

@@ -92,7 +92,9 @@ def test_expiring_an_admin_card_through_the_client_reports_the_close() -> None:
     cards = InProcessCards(
         SimpleNamespace(),
         SimpleNamespace(),
-        SimpleNamespace(expire=lambda _: next(outcomes)),
+        SimpleNamespace(
+            expire=lambda _: next(outcomes), sudo_waits=lambda _session: True
+        ),
         lambda _: None,
         reports.append,
     )
@@ -127,31 +129,6 @@ def test_the_local_admin_ingress_reports_an_open_card() -> None:
     )
     ingress.ask(1, ["test"], SimpleNamespace(), engine=2, known=lambda _: True)
     assert reports == [AdminOpened("ses_1", request)]
-
-
-def test_ending_an_answer_closes_its_admin_card_independent_of_the_window() -> None:
-    from thoth.conversations import AdminClosed
-    from thoth.engine import Finished, Text
-    from thoth.permissions import AdminOutcome
-
-    answers, reports = [], []
-
-    def answer(session, password, request_id):
-        answers.append((session, password, request_id))
-        return AdminOutcome.ANSWERED
-
-    cards = InProcessCards(
-        SimpleNamespace(),
-        SimpleNamespace(),
-        SimpleNamespace(answer=answer),
-        lambda _: None,
-        reports.append,
-    )
-    cards.ended(Text("ses_1", "answer"))
-    assert answers == []
-    cards.ended(Finished("ses_1"))
-    assert answers == [("ses_1", None, None)]
-    assert reports == [AdminClosed("ses_1", False)]
 
 
 def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connection():

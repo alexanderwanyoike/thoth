@@ -306,7 +306,8 @@ record of its pid, finds the sudo descending from the Engine's process (the
 latest allowed command runs sudo, and shows the card there. Allow answers
 with the password and empties the entry. Deny answers refused, and so does a
 card left unanswered, just before the helper's five-minute wait ends, or one
-whose answer ends first. The Harness
+whose sudo has gone. The end of an answer leaves the card, as the Engine can
+move a slow command to the background while its sudo still waits. The Harness
 log records the command and the decision, never the password.
 
 A genuine sudo that is not the agent's, or any sudo when the Harness is not

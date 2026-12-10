@@ -116,6 +116,15 @@ class AdminRequests:
         )
         return AdminOutcome.ANSWERED
 
+    def sudo_waits(self, session: str) -> bool:
+        """Whether the sudo behind the session's request still waits on its
+        helper, which can outlive the answer that ran it."""
+        waiting = self._waiting.get(session)
+        return (
+            waiting is not None
+            and caller_sudo(self._processes, waiting.caller, uid=self._uid) is not None
+        )
+
     def expire(self, session: str) -> bool:
         waiting = self._waiting.get(session)
         if waiting is None or waiting.request.expires_at is None:
