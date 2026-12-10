@@ -25,6 +25,7 @@ from thoth.engine import (
     Revert,
     Stopped,
     ToolCalled,
+    ToolFinished,
     ToolRequested,
 )
 from thoth.permissions import (
@@ -88,10 +89,10 @@ class Harness:
         self._running: set[str] = set()
         #: How a request is answered now: Auto mode or asking the person.
         self._policy = policy
-        #: Each session's latest command: when it was noted, counted across
-        #: sessions, and whether it runs sudo.
-        self._last_command: dict[str, tuple[int, bool]] = {}
-        self._commands_noted = 0
+        #: Sudo commands called and not yet finished, by session and call:
+        #: when each was noted, counted across sessions.
+        self._sudo_calls: dict[tuple[str, str], int] = {}
+        self._sudo_noted = 0
         #: Sessions cut in on: the stop that follows resumes at once.
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
@@ -213,7 +214,7 @@ class Harness:
                 self._seen_requests.clear()
                 self._failed_replies.clear()
             self._cutting_in.clear()
-            self._last_command.clear()
+            self._sudo_calls.clear()
             self._restart_when_idle = False
         # Only now, so a question held until the first connect is not cleared.
         self._connected.set()
@@ -291,23 +292,22 @@ class Harness:
 
     def running_sudo(self) -> str | None:
         """The session an admin request is for: of those running, the one
-        whose latest command runs sudo, the latest to run it first."""
+        with a sudo command still running, the latest to run it first."""
         # Asked on the main loop while handle() runs on the Engine's thread:
         # copied first, so neither changes under the loop.
-        commands, running = dict(self._last_command), set(self._running)
+        calls, running = dict(self._sudo_calls), set(self._running)
         asking = [
-            (allowed, session)
-            for session, (allowed, sudo) in commands.items()
-            if sudo and session in running
+            (noted, session)
+            for (session, _call), noted in calls.items()
+            if session in running
         ]
         return max(asking)[1] if asking else None
 
-    def _noted_command(self, session: str, resources: tuple[str, ...]) -> None:
-        self._commands_noted += 1
-        self._last_command[session] = (
-            self._commands_noted,
-            any(_SUDO.search(resource) for resource in resources),
-        )
+    def _noted_sudo(self, session: str, call: str, resources: tuple[str, ...]) -> None:
+        if not any(_SUDO.search(resource) for resource in resources):
+            return
+        self._sudo_noted += 1
+        self._sudo_calls[(session, call)] = self._sudo_noted
 
     def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
@@ -364,7 +364,7 @@ class Harness:
         """A command is noted even if the Engine's rules ran it without
         asking, so its sudo finds its session."""
         if isinstance(command := event.input.get("command"), str):
-            self._noted_command(event.session, (command,))
+            self._noted_sudo(event.session, event.call, (command,))
 
     def _requested(self, requested: ToolRequested) -> Decision | None:
         """Answered by the policy in force; one held for the person waits for
@@ -393,8 +393,8 @@ class Harness:
     def allow_once(self, requested: ToolRequested) -> None:
         """Tell the Engine to run it once; a command is noted first, so its
         sudo finds its session as soon as it starts."""
-        if requested.action == Action.COMMAND:
-            self._noted_command(requested.session, requested.resources)
+        if requested.action == Action.COMMAND and requested.call:
+            self._noted_sudo(requested.session, requested.call, requested.resources)
         self._reply(requested.session, requested.request, Reply.ONCE, "")
 
     def _ended(self, event: Event) -> None:
@@ -407,6 +407,8 @@ class Harness:
             self._failed_replies.pop(event.session, None)
         for held in [key for key in self._waiting if key[0] == event.session]:
             del self._waiting[held]
+        for call in [key for key in self._sudo_calls if key[0] == event.session]:
+            del self._sudo_calls[call]
         cut_in = event.session in self._cutting_in
         self._cutting_in.discard(event.session)
         if not (cut_in and isinstance(event, Stopped)):
@@ -445,6 +447,8 @@ class Harness:
         match event:
             case ToolCalled():
                 self._called(event)
+            case ToolFinished():
+                self._sudo_calls.pop((event.session, event.call), None)
             case ToolRequested():
                 return self._requested(event)
             case FormAsked() if not self._first_card(

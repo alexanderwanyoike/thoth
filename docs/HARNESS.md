@@ -302,8 +302,10 @@ started it, reads the command from that sudo's arguments, and calls
 `/dev/osiris/Harness/Admin`, on the Thoth service's bus name
 `dev.osiris.Harness.Service`. The Harness checks the caller from the bus's own
 record of its pid, finds the sudo descending from the Engine's process (the
-`pid` opencode records in `service.json`) and the running Conversation whose
-latest allowed command runs sudo, and shows the card there. Allow answers
+`pid` opencode records in `service.json`) and the running Conversation with
+a sudo command still running, the latest to start one, and shows the card
+there. A sudo command counts from when the model calls it or it is allowed
+until the Engine says its call ended, or the answer ends. Allow answers
 with the password and empties the entry. Deny answers refused, and so does a
 card left unanswered, just before the helper's five-minute wait ends, or one
 whose sudo has gone. The end of an answer leaves the card, as the Engine can

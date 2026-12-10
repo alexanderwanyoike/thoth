@@ -34,6 +34,7 @@ from thoth.engine import (
     Text,
     Tokens,
     ToolCalled,
+    ToolFinished,
     ToolRequested,
 )
 from thoth.harness import DENIED, REFUSED, Harness
@@ -861,11 +862,13 @@ def in_auto_mode() -> tuple[Harness, FakeEngine, FakeFileSystem]:
     return harness(allowed=[True])
 
 
-def test_an_admin_request_belongs_to_the_session_whose_last_command_ran_sudo() -> None:
+def test_an_admin_request_belongs_to_the_session_running_sudo() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -880,15 +883,63 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     assert subject.running_sudo() == "ses_1"
 
 
-def test_a_session_whose_last_command_did_not_run_sudo_has_no_admin_request() -> None:
+def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
+    """Seen on the Osiris VM: the model called sudo and a second command in
+    one step, so the second was noted after the sudo."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolCalled("ses_1", "call_2", {"command": 'echo "$?"'}, False))
+    assert subject.running_sudo() == "ses_1"
+
+
+def test_in_auto_mode_a_sudo_allowed_beside_another_command_finds_its_session() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S x",), "c1")
     )
+    subject.handle(ToolRequested("ses_1", "per_2", Action.COMMAND, ("ls /",), "c2"))
+    assert subject.running_sudo() == "ses_1"
+
+
+def test_a_sudo_allowed_with_no_call_is_left_to_its_tool_call() -> None:
+    """No end ever names an empty call, so noting one would keep the sudo
+    until the answer ends; its tool call is noted with its id anyway."""
+    subject, _, _ = in_auto_mode()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo true",)))
+    subject.handle(ToolFinished("ses_1", "call_1", ""))
+    assert subject.running_sudo() is None
+
+
+def test_a_command_with_sudo_only_inside_a_word_is_no_admin_request() -> None:
+    subject, _, _ = harness()
+    subject.ask(None, "who may use sudo")
     subject.handle(
-        ToolRequested("ses_1", "per_2", Action.COMMAND, ("pseudocode --help",))
+        ToolCalled("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
     )
+    assert subject.running_sudo() is None
+
+
+def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
+    """Two Conversations can run at once: a sudo the other one starts, from a
+    script with no sudo in its command, must not show its card here."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(ToolFinished("ses_1", "call_1", ""))
+    assert subject.running_sudo() is None
+
+
+def test_a_sudo_from_an_answer_that_ended_is_not_the_next_answers() -> None:
+    """Stopped mid-call, the Engine may never say the call finished."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(Stopped("ses_1"))
+    subject.ask("ses_1", "say hello")
     assert subject.running_sudo() is None
 
 
@@ -896,7 +947,9 @@ def test_a_refused_sudo_is_no_sessions_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert subject.running_sudo() is None
 
@@ -905,7 +958,9 @@ def test_a_session_that_has_finished_has_no_admin_request() -> None:
     subject, _, _ = in_auto_mode()
     subject.ask(None, "install cowsay")
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     subject.handle(Finished("ses_1"))
     assert subject.running_sudo() is None
@@ -916,10 +971,14 @@ def test_of_two_sessions_running_sudo_the_latest_to_start_it_asks() -> None:
     subject.ask(None, "install cowsay")
     subject.ask(None, "restart sshd")
     subject.handle(
-        ToolRequested("ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",))
+        ToolRequested(
+            "ses_2", "per_1", Action.COMMAND, ("sudo systemctl stop x",), "call_1"
+        )
     )
     subject.handle(
-        ToolRequested("ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_2", Action.COMMAND, ("sudo pacman -S cowsay",), "call_2"
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -932,7 +991,9 @@ def test_a_sudo_command_is_known_before_the_engine_is_told_to_run_it() -> None:
     seen: list[str | None] = []
     engine.reply = lambda *_args, **_kwargs: seen.append(subject.running_sudo())
     subject.handle(
-        ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",))
+        ToolRequested(
+            "ses_1", "per_1", Action.COMMAND, ("sudo pacman -S cowsay",), "call_1"
+        )
     )
     assert seen == ["ses_1"]
 
