@@ -6,7 +6,6 @@ from __future__ import annotations
 import threading
 
 from tests.test_harness import asking_the_person
-from thoth.bootstrap.not_connected import NotConnected
 from thoth.picker import Entry, Reference
 
 from .test_side_by_side import app, asked
@@ -54,12 +53,13 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
     stand_in.harness = Harness(
         engine, directory=project, policy=asking_the_person(stand_in.log)
     )
-    stand_in.harness.use_model(GPT)
+    stand_in.harness.use_model(stand_in.session, GPT)
+    stand_in.conversation.folder = project
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     review = Entry("skill", "review", "review", "Review the changes")
     asked_in: list[Path] = []
-    stand_in.skills = SimpleNamespace(
-        skills=lambda directory: asked_in.append(directory) or [review]
+    stand_in.client.skills = SimpleNamespace(
+        offered=lambda directory: asked_in.append(directory) or [review]
     )
     stand_in.refresh_offers()
     readme = Entry("file", str(project / "README.md"), "README.md", "")
@@ -84,9 +84,10 @@ def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
-    stand_in.harness.use_model(GPT)
+    stand_in.harness.use_model(stand_in.session, GPT)
+    stand_in.conversation.folder = HOME / "Code" / "notes"
     stand_in.programs = lambda: SimpleNamespace(files=no_program)
-    stand_in.skills = NotConnected().engine
+    stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
     stand_in.refresh_offers()
     assert stand_in.offered("@") == []
     assert stand_in.problem is None
@@ -97,7 +98,7 @@ def test_fresh_offers_reach_a_picker_already_open() -> None:
 
     stand_in, _engine = app()
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [])
-    stand_in.skills = SimpleNamespace(skills=lambda _directory: [])
+    stand_in.client.skills = SimpleNamespace(offered=lambda _directory: [])
     stand_in.refresh_offers()
     assert stand_in.drawer.picker_refreshes == 1
 
@@ -107,7 +108,6 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     from types import SimpleNamespace
 
     from tests.test_harness import GPT, HOME
-    from thoth.connectors import State
     from thoth.harness import Harness
 
     project = HOME / "Code" / "timer"
@@ -115,14 +115,13 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     stand_in.harness = Harness(
         engine, directory=project, policy=asking_the_person(stand_in.log)
     )
-    stand_in.harness.use_model(GPT)
+    stand_in.harness.use_model(stand_in.session, GPT)
+    stand_in.conversation.folder = project
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
-    stand_in.skills = NotConnected().engine
+    stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
     home = Entry("resource", "wiki://home", "Home", "wiki")
-    stand_in.servers = SimpleNamespace(
-        connector_states=lambda _d: {"wiki": State("connected")},
-        resources=lambda _d: [home],
-    )
+    wiki = Entry("connector", "wiki", "wiki", "")
+    stand_in.client.connectors = SimpleNamespace(offered=lambda _: [wiki, home])
     stand_in.refresh_offers()
     assert [entry.label for entry in stand_in.offered("@")] == [
         "README.md",
@@ -131,44 +130,13 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     ]
 
 
-def test_the_app_keeps_connectors_in_the_engines_config_and_asks_their_state() -> None:
+def test_the_picker_uses_the_skills_the_client_offers() -> None:
     from types import SimpleNamespace
-
-    from tests.test_harness import GPT, HOME
-    from thoth.connectors import Connector, State
-    from thoth.harness import Harness
-
-    project = HOME / "Code" / "timer"
-    stand_in, engine = app()
-    stand_in.harness = Harness(
-        engine, directory=project, policy=asking_the_person(stand_in.log)
-    )
-    stand_in.harness.use_model(GPT)
-    asked_in: list[object] = []
-    stand_in.servers = SimpleNamespace(
-        connector_states=lambda d: asked_in.append(d) or {"wiki": State("connected")}
-    )
-    wiki = Connector("wiki", url="https://w.example/mcp")
-    assert stand_in.connector_jobs.save(wiki)
-    assert stand_in.connector_jobs.read() == [wiki]
-    assert stand_in.settings_data.connector_states() == {"wiki": State("connected")}
-    assert asked_in == [project]
-    assert stand_in.connector_jobs.remove("wiki")
-    assert stand_in.connector_jobs.read() == []
-
-
-def test_a_skill_turned_off_is_not_offered_under_the_slash() -> None:
-    from types import SimpleNamespace
-
-    from osiris.platform import FakeFileSystem
 
     stand_in, _engine = app()
-    stand_in.files = FakeFileSystem()
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [])
     review = Entry("skill", "review", "review", "Review a change")
-    report = Entry("skill", "report", "report", "Report a bug")
-    stand_in.skills = SimpleNamespace(skills=lambda _d: [review, report])
-    assert stand_in.skill_jobs.choose("report", "off")
+    stand_in.client.skills = SimpleNamespace(offered=lambda _: [review])
     stand_in.refresh_offers()
     assert stand_in.offered("/") == [review]
 
@@ -185,14 +153,15 @@ def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
     stand_in.background = lambda work, done: later.append((work, done))
     review = Entry("skill", "review", "review", "")
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [])
-    stand_in.skills = SimpleNamespace(skills=lambda _directory: [review])
+    stand_in.client.skills = SimpleNamespace(offered=lambda _directory: [review])
     stand_in.refresh_offers()
     stand_in.harness = Harness(
         engine,
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
-    stand_in.harness.use_model(GPT)
+    stand_in.harness.use_model(stand_in.session, GPT)
+    stand_in.conversation.folder = HOME / "Code" / "notes"
     ((work, done),) = later
     done(work())
     assert stand_in.offered("/") == []

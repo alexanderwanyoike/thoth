@@ -7,6 +7,7 @@ from thoth.conversations import (
     Ask,
     Conversation,
     NotSent,
+    Opened,
     Queue,
     Queued,
     Sent,
@@ -23,20 +24,34 @@ class Harness:
         self.withdrawn: list[str] = []
         self.stopped = 0
 
-    def ask(self, text: str, references: tuple[object, ...] = ()) -> str:
+    def ask(
+        self,
+        session: str | None,
+        text: str,
+        references: tuple[object, ...] = (),
+        *,
+        directory=None,
+        opened=None,
+    ) -> tuple[str, str]:
         if self.fails is not None:
             raise self.fails
+        if session is None:
+            session = "ses_1"
+            if opened is not None:
+                opened(session)
         self.asked.append(text)
-        return f"msg_{len(self.asked)}"
+        return session, f"msg_{len(self.asked)}"
 
-    def send_now(self, text: str, references: tuple[object, ...] = ()) -> str:
+    def send_now(
+        self, session: str, text: str, references: tuple[object, ...] = ()
+    ) -> str:
         self.cut_in.append(text)
         return "msg_now"
 
-    def withdraw(self, message: str) -> None:
+    def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append(message)
 
-    def stop(self) -> None:
+    def stop(self, session: str | None) -> None:
         self.stopped += 1
 
 
@@ -50,26 +65,28 @@ class Reports:
 
 def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     harness, reports = Harness(), Reports()
-    turn = Conversation().asked("make it calm")
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(turn, "make it calm", ())
+    Ask(harness, reports).ask(conversation, turn, ())
 
     assert harness.asked == ["make it calm"]
-    assert reports.reported == [Sent(turn, "msg_1")]
+    assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
 
 
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     reports = Reports()
-    turn = Conversation().asked("make it calm")
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(turn, "make it calm", ())
+    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(conversation, turn, ())
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     harness, reports = Harness(), Reports()
-    conversation = Conversation()
+    conversation = Conversation(session="ses_1")
 
     Queue(harness, reports).queue(conversation, "and darker", ())
 
@@ -79,7 +96,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
 
 def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
-    conversation = Conversation()
+    conversation = Conversation(session="ses_1")
 
     Queue(harness, reports).send_now(conversation, "count to ten", ())
 
@@ -90,7 +107,7 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
 def test_a_queued_question_taken_back_is_withdrawn() -> None:
     harness = Harness()
 
-    TakeBack(harness).take_back("msg_2")
+    TakeBack(harness).take_back("ses_1", "msg_2")
 
     assert harness.withdrawn == ["msg_2"]
 
@@ -98,6 +115,6 @@ def test_a_queued_question_taken_back_is_withdrawn() -> None:
 def test_stop_ends_the_answer() -> None:
     harness = Harness()
 
-    Stop(harness).stop()
+    Stop(harness).stop("ses_1")
 
     assert harness.stopped == 1

@@ -28,3 +28,16 @@ def test_a_script_says_its_contents_are_not_shown() -> None:
 
 def test_an_empty_password_is_no_answer() -> None:
     assert (password_given(""), password_given("hunter2")) == (None, "hunter2")
+
+
+def test_the_expiry_counts_down_and_has_no_time_left_at_the_deadline() -> None:
+    from thoth.ui.admin_presenter import expiry_text
+
+    now = [50.0]
+
+    def clock() -> float:
+        return now[0]
+
+    assert expiry_text(280.0, clock) == "Expires in 4 min"
+    now[0] = 280.0
+    assert expiry_text(280.0, clock) is None

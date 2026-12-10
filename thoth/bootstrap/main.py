@@ -1,125 +1,26 @@
-"""Builds Thoth and starts it. The launcher in apps/harness calls main()."""
+"""Builds the Screen and starts it. The launcher in apps/harness calls main()."""
 
 import sys
-import time
-from collections.abc import Callable
-from pathlib import Path
 
-from osiris.apps import tools_command
 from osiris.platform import (
     FileSystem,
     Identity,
-    ProcFs,
     RealFileSystem,
     SubprocessRunner,
     SystemIdentity,
-    UrllibClient,
 )
-from osiris.programs.programs import Programs
-from osiris.provision.upgrade import Upgrade
-from osiris.records.tools import RECORD_FILE, ToolRecord
 from osiris.themes.terminal import palette
 
-from thoth.bootstrap.connection import EngineConnection
-from thoth.bootstrap.engines import ENGINES
-from thoth.bootstrap.not_connected import NotConnected
-from thoth.connectors import HARNESS_TOOLS, OWN_TOOLS as TOOLS
-from thoth.conversations import (
-    Archive,
-    Ask,
-    AskingChange,
-    AskingJobs,
-    Change,
-    Delete,
-    Hearing,
-    HistoryJobs,
-    LoadHistory,
-    OpenPast,
-    Queue,
-    Stop,
-    TakeBack,
-    Unread,
-)
-from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Engine, ModelRef
-from thoth.harness import Harness
-from thoth.log import LOG_FILE, HarnessLog
-from thoth.media import MediaSettings
-from thoth.media.adapters.fal_key_file import FileFalKey
-from thoth.media.adapters.limit_setting_file import FileLimitSetting
-from thoth.permissions import (
-    AdminRequests,
-    AnswerApproval,
-    AnswerForm,
-    AskThePerson,
-    AutoMode,
-    PermissionJobs,
-    Policies,
-    RequestPolicy,
-    SavedRuleJobs,
-    TurnAutoMode,
-)
-from thoth.permissions.adapters.auto_mode_file import AutoModeFile
-from thoth.permissions.adapters.dbus_admin import DBusAdminCall
-from thoth.programs import GoBack, ProgramChange, ProgramJobs, ShowChanges
-from thoth.programs.adapters.osiris_programs import OsirisPrograms
-from thoth.settings import load_models
-from thoth.tools import ConnectorJobs, SkillJobs
-from thoth.tools.adapters.config_file import EngineConfigFile
-from thoth.tools.adapters.log_decisions import LogDecisions
-from thoth.tools.adapters.skill_shelf import FileSkillShelf
+from thoth.bootstrap.login import login_arguments, restart_screen
+from thoth.bootstrap.socket_location import runtime_socket
+from thoth.bootstrap.upgrade_watch import watched_upgrades as watched_upgrades
+from thoth.glib_loop import on_main_loop
 from thoth.ui.app import Application
 from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
-from thoth.ui.main_loop import MainLoopReports
-from thoth.upgrade import MARKER as THOTH_MARKER
-
-RECONNECT_SECONDS = 3
-#: The Engine Thoth rents, by its name in ENGINES (Thoth ADR 0003).
-ENGINE = "opencode"
-
-# The repository, or /usr/share/thoth/lib on a machine.
-REPO = Path(__file__).resolve().parents[2]
-# Thoth's own tool server is a script beside the window's launcher, in the
-# repository's apps/harness or in /usr/share/osiris/harness on a machine.
-_TOOL_SERVER_IN_REPO = REPO / "apps" / "harness" / "harness_tools.py"
-#: Run by the Engine for every session; it acts through the theme engine.
-HARNESS_TOOL_SERVER = str(
-    _TOOL_SERVER_IN_REPO
-    if _TOOL_SERVER_IN_REPO.exists()
-    else Path("/usr/share/osiris/harness/harness_tools.py")
-)
-
-
-def watched_upgrades(files: FileSystem) -> tuple[Upgrade, ...]:
-    """What the window restarts after: Osiris's setup and Thoth's (see
-    thoth/upgrade.py)."""
-    return Upgrade(files), Upgrade(files, THOTH_MARKER)
-
-
-def harness(
-    files: FileSystem,
-    home: Path,
-    engine: Engine,
-    model: ModelRef | None,
-    policy: Callable[[], RequestPolicy],
-) -> Harness:
-    """The Harness, built on the stand-in before the Engine connects."""
-    built = Harness(
-        engine,
-        directory=home,
-        tools=(
-            (TOOLS, tools_command.command(files, sys.executable, REPO)),
-            (HARNESS_TOOLS, [sys.executable, HARNESS_TOOL_SERVER]),
-        ),
-        policy=policy,
-        connected=False,
-    )
-    if model is not None:
-        built.use_model(model)
-    return built
+from thoth.way_in.socket_client import SocketClient
 
 
 def osiris_look_parts() -> LookParts:
@@ -137,93 +38,28 @@ def osiris_look_parts() -> LookParts:
 
 
 def build(files: FileSystem, identity: Identity) -> Application:
-    # Imported here for the same reason as in osiris_look_parts.
     from osiris.apps.user_css import UserCss
 
     home = identity.home
-    runner = SubprocessRunner(sink=lambda _line: None)
-    connect = ENGINES[ENGINE](files, identity, runner, UrllibClient())
-    log = HarnessLog(
-        files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
-    )
-    models = load_models(files, home)
-    not_connected = NotConnected()
-
-    # Auto mode allows through the Harness, so the policies are built after
-    # it; the Harness reaches them only once a request comes.
-    def policy() -> RequestPolicy:
-        return policies.current()
-
-    the_harness = harness(files, home, not_connected.engine, models.default, policy)
-    connection = EngineConnection(
-        connect,
-        wait=lambda: time.sleep(RECONNECT_SECONDS),
-        harness=the_harness,
-        log=log,
-    )
-    auto_mode = AutoModeFile(files, home)
-    policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
-    engine_config = EngineConfigFile(files, home)
-    programs = Programs(files, runner, home)
-    catalog = OsirisPrograms(programs)
-    reports = MainLoopReports[Change]()
-    program_reports = MainLoopReports[ProgramChange]()
-    asking_reports = MainLoopReports[AskingChange]()
-    unread = Unread(UnreadFile(files, home))
-    processes = ProcFs()
+    client = SocketClient(runtime_socket(), on_main_loop, reconnect=True, home=home)
     given = Given(
-        files=files,
         home=home,
-        runner=runner,
-        models=models,
-        unread=unread,
-        auto_mode_setting=auto_mode,
-        turn_auto_mode=TurnAutoMode(auto_mode, the_harness, policies),
-        admin_requests=AdminRequests(processes, the_harness, log, uid=identity.uid),
-        admin_call_of=DBusAdminCall,
-        permission_jobs=PermissionJobs(
-            approval=AnswerApproval(the_harness, log),
-            form=AnswerForm(the_harness),
-            saved_rules=SavedRuleJobs(log),
-        ),
         upgrades=watched_upgrades(files),
-        log=log,
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),
-        harness=the_harness,
-        not_connected=not_connected,
-        reports=reports,
-        hearing=Hearing(the_harness, reports),
-        skill_jobs=SkillJobs(
-            engine_config, FileSkillShelf(files, home), LogDecisions(log), home
-        ),
-        connector_jobs=ConnectorJobs(engine_config),
-        program_jobs=ProgramJobs(programs, GioLauncher(), program_reports),
-        programs=catalog,
-        program_history=catalog,
-        changes=ShowChanges(programs),
-        going_back=GoBack(the_harness, log),
-        program_reports=program_reports,
-        media_settings=MediaSettings(
-            FileFalKey(files, home), FileLimitSetting(files, home)
-        ),
+        launcher=GioLauncher(),
         extension=CinnamonExtension(session_bus),
-        asking_jobs=AskingJobs(
-            ask=Ask(the_harness, asking_reports),
-            queue=Queue(the_harness, asking_reports),
-            take_back=TakeBack(the_harness),
-            stop=Stop(the_harness),
-        ),
-        history_jobs=HistoryJobs(
-            load=LoadHistory(the_harness, log, files.exists, home),
-            open=OpenPast(the_harness, unread),
-            archive=Archive(the_harness, unread),
-            delete=Delete(the_harness, unread),
-        ),
-        asking_reports=asking_reports,
+        client=client,
     )
-    return Application(connection, given)
+    application = Application(given)
+    application.connect("shutdown", lambda _: client.close())
+    return application
 
 
 def main() -> int:
-    return int(build(RealFileSystem(), SystemIdentity()).run(sys.argv))
+    arguments = login_arguments(sys.argv, SubprocessRunner(sink=lambda _: None))
+    application = build(RealFileSystem(), SystemIdentity())
+    result = int(application.run(arguments))
+    if application.upgrade_restart.restarting:
+        restart_screen(arguments[0])
+    return result

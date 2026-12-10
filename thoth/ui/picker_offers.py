@@ -7,12 +7,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from thoth.harness import Harness
 from thoth.history import project_program
 from thoth.picker import Entry, project_files
-from thoth.programs import NoSuchProgram, ProgramCatalog
-from thoth.tools import Servers, Skills
-from thoth.ui.tool_work import ConnectorWork, SkillWork
+from thoth.programs import NoSuchProgram
+from thoth.way_in import Client, WorkspaceClient
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
@@ -25,18 +23,18 @@ class OffersHost(Protocol):
 
     def window(self) -> Drawer: ...
 
-    harness: Harness
+    @property
+    def directory(self) -> Path: ...
+
     home: Path
-    skills: Skills
-    servers: Servers
-    skill_jobs: SkillWork
-    connector_jobs: ConnectorWork
+
+    client: Client
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
     ) -> None: ...
 
-    def programs(self) -> ProgramCatalog: ...
+    def programs(self) -> WorkspaceClient: ...
 
 
 class PickerOffers:
@@ -53,10 +51,10 @@ class PickerOffers:
         Project's files and connectors, and the skills a session there can
         load."""
         host = self._host
-        directory = host.harness.directory
+        directory = host.directory
         here = project_program(directory, host.home)
-        programs, skills, servers = host.programs(), host.skills, host.servers
-        skill_jobs, connector_jobs = host.skill_jobs, host.connector_jobs
+        programs = host.programs()
+        skill_jobs, connector_jobs = host.client.skills, host.client.connectors
 
         def gather() -> dict[str, list[Entry]]:
             try:
@@ -66,12 +64,12 @@ class PickerOffers:
                 files = []
             return {
                 "@": project_files(directory, files)
-                + connector_jobs.offered(servers, directory),
-                "/": skill_jobs.offered(skills, directory),
+                + connector_jobs.offered(directory),
+                "/": skill_jobs.offered(directory),
             }
 
         def found(offers: dict[str, list[Entry]]) -> None:
-            if host.harness.directory == directory:
+            if host.directory == directory:
                 self._offers = offers
                 host.window().picker.refresh()
 

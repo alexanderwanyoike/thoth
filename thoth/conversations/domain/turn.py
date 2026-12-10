@@ -45,6 +45,7 @@ class Turn:
     queued: list[tuple[Asking, Step]] = field(default_factory=list)
     #: What the model asked the person, waiting for their answer.
     form: FormAsked | None = None
+    submitting_form: str | None = None
     #: The Engine's plan for this answer, as it last reported it.
     tasks: list[Task] = field(default_factory=list)
     #: The question's message at the Engine, once it has been sent.
@@ -104,3 +105,4 @@ class Turn:
         self.finished = clock()
         self.asking = self.held = self.form = None
         self.queued = []
+        self.submitting_form = None

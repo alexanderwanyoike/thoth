@@ -1,0 +1,45 @@
+from typing import Literal
+
+from thoth.activity import Step
+from thoth.way_in.typed_form import TypedForm
+
+
+class StepForm(TypedForm[Literal["step"]]):
+    action: str
+    resources: list[str]
+    allowed: bool
+    call: str
+    input: dict[str, object] | None
+    output: str
+    error: str
+    exit: int | None
+    refused_by: str
+
+
+def encode_step(step: Step) -> StepForm:
+    return {
+        "type": "step",
+        "action": step.action,
+        "resources": list(step.resources),
+        "allowed": step.allowed,
+        "call": step.call,
+        "input": dict(step.input) if step.input is not None else None,
+        "output": step.output,
+        "error": step.error,
+        "exit": step.exit,
+        "refused_by": step.refused_by,
+    }
+
+
+def decode_step(form: StepForm) -> Step:
+    return Step(
+        action=form["action"],
+        resources=tuple(form["resources"]),
+        allowed=form["allowed"],
+        call=form["call"],
+        input=form["input"],
+        output=form["output"],
+        error=form["error"],
+        exit=form["exit"],
+        refused_by=form["refused_by"],
+    )

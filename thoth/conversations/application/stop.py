@@ -7,5 +7,5 @@ class Stop:
     def __init__(self, harness: Asks) -> None:
         self._harness = harness
 
-    def stop(self) -> None:
-        self._harness.stop()
+    def stop(self, session: str | None) -> None:
+        self._harness.stop(session)

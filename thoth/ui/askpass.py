@@ -20,6 +20,8 @@ from osiris.platform.processes import Processes
 from thoth.permissions import (
     ASK_TIMEOUT,
     BUS_NAME,
+    EXPIRED,
+    EXPIRED_REASON,
     INTERFACE,
     OBJECT_PATH,
     AdminRequest,
@@ -82,9 +84,10 @@ def ask_harness(request: AdminRequest, prompt: str) -> HarnessAnswer:
             None,
         )
     except GLib.Error as error:
-        return HarnessAnswer(
-            error=Gio.DBusError.get_remote_error(error) or error.message
-        )
+        code = Gio.DBusError.get_remote_error(error) or error.message
+        if code == EXPIRED:
+            print(EXPIRED_REASON, file=sys.stderr)
+        return HarnessAnswer(error=code)
     approved, password = reply.unpack()
     return HarnessAnswer(password=password if approved else None)
 

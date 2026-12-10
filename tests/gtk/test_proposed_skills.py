@@ -25,7 +25,7 @@ def test_an_answer_that_proposed_a_skill_carries_the_proposal() -> None:
     stand_in, _engine = app()
     conversation = asked(stand_in, "tidy my imports")
     proposed(stand_in)
-    heard(stand_in, Finished(stand_in.harness.session or ""))
+    heard(stand_in, Finished(stand_in.session or ""))
     assert conversation.turns[-1].proposals == [TIDY]
 
 

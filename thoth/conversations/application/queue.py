@@ -18,12 +18,16 @@ class Queue:
     def queue(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
-        self._waiting(conversation, text, self._harness.ask(text, references))
+        if conversation.session is not None:
+            _, message = self._harness.ask(conversation.session, text, references)
+            self._waiting(conversation, text, message)
 
     def send_now(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
-        self._waiting(conversation, text, self._harness.send_now(text, references))
+        if conversation.session is not None:
+            message = self._harness.send_now(conversation.session, text, references)
+            self._waiting(conversation, text, message)
 
     def _waiting(self, conversation: Conversation, text: str, message: str) -> None:
         self._reports.report(Queued(conversation, message, text))

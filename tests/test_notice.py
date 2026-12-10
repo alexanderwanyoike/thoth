@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, Notice, notice_of
 from thoth.engine import (
     Action,
     Choice,
@@ -13,7 +13,6 @@ from thoth.engine import (
     FormField,
     Text,
 )
-from thoth.notice import Notice, notice_of
 
 
 def answered(question: str, *events: Event) -> Conversation:
