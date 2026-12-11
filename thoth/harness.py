@@ -199,26 +199,38 @@ class Harness:
                 self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
 
-    def reconnect(self, engine: EngineCalls, *, restarted: bool) -> None:
+    def reconnect(
+        self,
+        engine: EngineCalls,
+        *,
+        restarted: bool,
+        ours: Callable[[str], bool] = lambda _session: True,
+    ) -> None:
         """Go on with a new connection to the Engine: the service keeps
         its sessions. A restarted service took with it the
         answers it was running, the actions held for the person and its tool
-        servers; one that ran on still holds them."""
+        servers; one that ran on still holds them. Only the Conversations
+        ``ours`` names were on the Engine that connected."""
         with self._attaching:
             self._engine = engine
             if restarted:
                 self._tools_in.clear()
         if restarted:
-            self._running.clear()
-            self._waiting.clear()
-            with self._request_lock:
-                self._seen_requests.clear()
-                self._failed_replies.clear()
-            self._cutting_in.clear()
-            self._sudo_calls.clear()
+            self._forget(ours)
             self._restart_when_idle = False
         # Only now, so a question held until the first connect is not cleared.
         self._connected.set()
+
+    def _forget(self, ours: Callable[[str], bool]) -> None:
+        self._running -= {session for session in self._running if ours(session)}
+        self._cutting_in -= {session for session in self._cutting_in if ours(session)}
+        for keyed in (self._waiting, self._sudo_calls):
+            for key in [key for key in keyed if ours(key[0])]:
+                del keyed[key]
+        with self._request_lock:
+            for by_session in (self._seen_requests, self._failed_replies):
+                for session in [session for session in by_session if ours(session)]:
+                    del by_session[session]
 
     def restart_tools(self) -> None:
         """Attach every tool server again in the folders in use."""
