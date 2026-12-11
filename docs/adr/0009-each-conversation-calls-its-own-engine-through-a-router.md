@@ -1,6 +1,6 @@
-# 8. Each Conversation calls its own Engine through a router
+# 9. Each Conversation calls its own Engine through a router
 
-**Status:** Accepted; adds to [0006](0006-the-engine-connection-gives-the-harness-its-engine.md)
+**Status:** Accepted; adds to [0006](0006-the-engine-connection-gives-the-harness-its-engine.md); the Engines it routes to are in [0008](0008-claude-and-gemini-are-engines-through-acp.md)
 
 ## Context
 
