@@ -861,6 +861,23 @@ def test_model_choice_and_media_settings_use_the_fake_client() -> None:
     assert app.media_settings is media
 
 
+def test_a_draft_keeps_its_model_and_leaves_the_default_model() -> None:
+    from thoth.engine import ModelRef
+
+    chosen = ModelRef("provider", "chosen")
+    calls = []
+    account_client = SimpleNamespace(
+        settings=lambda: Models(None, None),
+        choose_model=lambda session, model: calls.append((session, model)),
+        media=SimpleNamespace(),
+    )
+    app = history_window(fake_client(accounts=account_client))
+    app.conversation = Conversation()
+    app.choose_model(chosen)
+
+    assert (calls, app.conversation.model) == ([], chosen)
+
+
 def test_the_default_model_is_chosen_for_no_conversation() -> None:
     """Settings chooses the model new Conversations open on, and leaves the
     Conversation on screen as it is."""

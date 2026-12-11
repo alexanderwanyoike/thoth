@@ -80,3 +80,24 @@ def test_received_sent_report_wins_over_a_lost_rpc_reply():
     assert turn.message == "msg_1"
     assert turn.state == State.WAITING
     assert turn.error == ""
+
+
+def test_a_draft_sends_the_model_chosen_for_it():
+    from thoth.engine import ModelRef
+    from thoth.way_in.model import encode_model
+
+    sent = []
+
+    def call(method, *args, **_):
+        sent.append((method, args))
+        raise ConnectionError("stop after the call")
+
+    chosen = ModelRef("anthropic", "claude-opus-5-5")
+    client = SocketAsking(SimpleNamespace(call=call), ConversationsView(lambda w: w()))
+    talk = Conversation()
+    talk.model = chosen
+    with pytest.raises(ConnectionError):
+        client.ask(talk, talk.asked("hello"), ())
+    method, (arguments,) = sent[0]
+    assert method == "conversation.ask"
+    assert encode_model(chosen) in arguments["items"]

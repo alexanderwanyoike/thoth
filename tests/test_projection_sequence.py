@@ -150,3 +150,19 @@ def test_a_newer_projection_brings_the_conversation_engine():
     on_claude.engine = "claude"
     view.snapshot(on_claude, 2)
     assert first.engine == "claude"
+
+
+def test_a_new_conversation_from_a_screen_takes_the_model_chosen_in_its_draft():
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import pytest
+
+    pytest.importorskip("gi")
+    from thoth.engine import ModelRef
+    from thoth.way_in.service_questions import ServiceQuestions
+
+    chosen = ModelRef("anthropic", "claude-opus-5-5")
+    questions = ServiceQuestions(SimpleNamespace(), lambda *_: None, lambda _: None)
+    talk = questions._conversation(None, Path("/home/tester"), chosen)
+    assert (talk.folder, talk.model) == (Path("/home/tester"), chosen)
