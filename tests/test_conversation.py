@@ -8,6 +8,7 @@ from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
+    Abilities,
     Action,
     ActionFields,
     Answered,
@@ -756,6 +757,13 @@ def test_a_question_can_be_gone_back_to_once_nothing_is_answering() -> None:
     talk.asked("make y.txt")
     assert not talk.can_go_back(first)
     assert not talk.can_go_back(talk.turns[-1])
+
+
+def test_a_conversation_whose_engine_cannot_go_back_offers_neither_choice() -> None:
+    talk = Conversation.restored([PastTurn("make x.txt", "Made it.", None, "msg_1")])
+    talk.abilities = Abilities(go_back=False)
+    assert not talk.can_go_back(talk.turns[0])
+    assert not talk.can_try_again(talk.turns[0])
 
 
 def test_only_the_latest_answer_can_be_tried_again() -> None:
