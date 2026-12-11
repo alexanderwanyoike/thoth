@@ -159,8 +159,8 @@ class Composer(Gtk.Box):
         busy: bool,
         model: str,
         auto_mode: bool,
-        available: bool = True,
-        model_can_change: bool = True,
+        available: bool,
+        model_can_change: bool,
     ) -> None:
         """Send is Stop while Osiris works, when Send now shows too; the model
         in use and Allow everything as they are now."""
@@ -171,7 +171,6 @@ class Composer(Gtk.Box):
         for control in (
             self.send,
             self.send_now,
-            self.model_menu,
             self.allow_everything,
         ):
             control.set_sensitive(available)
