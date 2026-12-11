@@ -77,6 +77,7 @@ def test_a_task_list_carries_its_tasks_in_osiris_words() -> None:
             {"content": "c", "status": "completed"},
             {"content": "d", "status": "cancelled"},
             {"content": "e"},
+            {"content": "f", "status": "blocked"},
             "not a task",
         ]
     }
@@ -86,6 +87,7 @@ def test_a_task_list_carries_its_tasks_in_osiris_words() -> None:
         Task("c", Progress.DONE),
         Task("d", Progress.DROPPED),
         Task("e", Progress.TO_DO),
+        Task("f", Progress.TO_DO),
     )
 
 
