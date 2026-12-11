@@ -1426,7 +1426,7 @@ def test_active_ownership_read_retries_an_engine_error_other_than_deletion():
             ("GET", f"{URL}/api/session/{SESSION}"): HttpError(500, "unavailable"),
         }
     )
-    with pytest.raises(HttpError, match="HTTP 500"):
+    with pytest.raises(EngineError, match="HTTP 500"):
         engine(http).active_sessions()
 
 
