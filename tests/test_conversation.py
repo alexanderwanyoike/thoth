@@ -132,8 +132,11 @@ def test_a_tool_the_engine_ran_without_asking_is_a_step(
     (ADR 0020); it is shown as the action it is."""
     talk = Conversation()
     talk.asked("go on")
-    talk.apply(opencode_call(S, "c1", given, False, name))
-    assert talk.turns[-1].steps == [Step(action, resources, True, "c1", given)]
+    called = opencode_call(S, "c1", given, False, name)
+    talk.apply(called)
+    assert talk.turns[-1].steps == [
+        Step(action, resources, True, "c1", given, fields=called.fields)
+    ]
 
 
 @pytest.mark.parametrize(
