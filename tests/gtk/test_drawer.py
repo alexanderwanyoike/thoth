@@ -1151,8 +1151,6 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
 def test_an_answer_offers_going_back_only_when_the_engine_can_and_says_why(
     can: bool,
 ) -> None:
-    from gi.repository import Gtk
-
     from thoth.conversations import State
     from thoth.engine import Abilities
     from thoth.ui.engine_limits import GO_BACK
