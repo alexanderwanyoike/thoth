@@ -11,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    Abilities,
     ActionFields,
     Answered,
     Delivered,
@@ -89,6 +90,8 @@ class Conversation:
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
+        #: What its Engine can do, set when Thoth keeps it.
+        self.abilities = Abilities()
 
     @property
     def title(self) -> str | None:

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from thoth.engine.domain import (
+    Abilities as Abilities,
     Action as Action,
     ActionFields as ActionFields,
     EngineBusy as EngineBusy,

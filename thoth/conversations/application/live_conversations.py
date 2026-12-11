@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from thoth.conversations.domain import (
     AdminClosed,
     AdminOpened,
@@ -13,16 +15,19 @@ from thoth.conversations.domain import (
     Queued,
     Sent,
 )
+from thoth.engine import Abilities
 
 
 class LiveConversations:
     """Conversations Thoth follows, independent of what any Screen shows."""
 
-    def __init__(self) -> None:
+    def __init__(self, abilities: Callable[[], Abilities] = Abilities) -> None:
+        self._abilities = abilities
         self._conversations: dict[str, Conversation] = {}
 
     def keep(self, session: str, conversation: Conversation) -> None:
         conversation.session = session
+        conversation.abilities = self._abilities()
         self._conversations[session] = conversation
 
     def get(self, session: str) -> Conversation | None:
