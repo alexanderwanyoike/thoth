@@ -27,3 +27,41 @@ def test_a_connect_of_one_engine_names_only_its_own_conversations() -> None:
     assert (engine, restarted) == (router, True)
     assert (ours(on_claude), ours(on_opencode)) == (True, False)
     assert claude.started == [CLAUDE]
+
+
+def test_events_from_two_engines_reach_one_listener() -> None:
+    """Each Engine has its own connection and reader thread; all of them
+    hand their events to the one main loop."""
+    import threading
+
+    from tests.test_engine_connection import FakeEngine as Streaming, FakeLog, Listener
+    from thoth.bootstrap.connection import Connected, EngineConnection
+    from thoth.engine import Stopped
+
+    router, harness, listener = EngineRouter(), Harness(), Listener()
+    connections = [
+        EngineConnection(
+            lambda engine=engine, pid=pid: Connected(
+                engine=engine, accounts=object(), pid=pid
+            ),
+            wait=lambda: None,
+            harness=EngineSlot(name, router, harness),
+            log=FakeLog(),
+        )
+        for name, engine, pid in (
+            ("opencode", Streaming(Stopped("ses_1")), 1),
+            ("claude", Streaming(Stopped("claude_1")), 2),
+        )
+    ]
+    readers = [
+        threading.Thread(target=connection.run_once, args=(listener,))
+        for connection in connections
+    ]
+    for reader in readers:
+        reader.start()
+    for reader in readers:
+        reader.join(timeout=5)
+
+    events = {seen for kind, seen in listener.seen if kind == "event"}
+    assert events == {Stopped("ses_1"), Stopped("claude_1")}
+    assert len(harness.given) == 2
