@@ -13,12 +13,12 @@ class AdminObject:
         self,
         ingress: LocalAdmin,
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
-        engine: Callable[[], frozenset[int]],
+        engines: Callable[[], frozenset[int]],
         known: Callable[[str], bool],
     ) -> None:
         self._ingress = ingress
         self._call_of = call_of
-        self._engine = engine
+        self._engines = engines
         self._known = known
 
     def method_call(
@@ -63,6 +63,6 @@ class AdminObject:
             caller,
             command,
             call,
-            engine=self._engine(),
+            engines=self._engines(),
             known=self._known,
         )

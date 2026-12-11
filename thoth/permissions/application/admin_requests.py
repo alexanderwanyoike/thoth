@@ -56,7 +56,7 @@ class AdminRequests:
         command: Sequence[str],
         call: AdminCall,
         *,
-        engine: frozenset[int],
+        engines: frozenset[int],
         known: Callable[[str], bool],
     ) -> Show | None:
         """Judge a request from the process ``caller``: the card to show in a
@@ -66,7 +66,7 @@ class AdminRequests:
             caller,
             command,
             uid=self._uid,
-            running=Running(engine, self._harness.running_sudo()),
+            running=Running(engines, self._harness.running_sudo()),
         )
         if isinstance(verdict, CallerRefused):
             call.refuse(REFUSED, verdict.reason)

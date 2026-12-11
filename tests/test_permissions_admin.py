@@ -89,7 +89,7 @@ def test_the_password_reaches_the_helper_only_never_the_log_or_a_file() -> None:
     )
     requests, call = AdminRequests(PROCESSES, harness, log, uid=ME), Call()
     requests.ask(
-        300, COMMAND, call, engine=frozenset({50}), known=lambda _session: True
+        300, COMMAND, call, engines=frozenset({50}), known=lambda _session: True
     )
 
     requests.answer("ses_1", "hunter2")
@@ -118,14 +118,14 @@ class Log:
 def asked(
     caller: int = 300,
     *,
-    engine: frozenset[int] = frozenset({50}),
+    engines: frozenset[int] = frozenset({50}),
     known: bool = True,
     processes: FakeProcesses = PROCESSES,
 ) -> tuple[AdminRequests, Call, Log, Show | None]:
     log, call = Log(), Call()
     requests = AdminRequests(processes, Sessions(), log, uid=ME)
     shown = requests.ask(
-        caller, COMMAND, call, engine=engine, known=lambda _session: known
+        caller, COMMAND, call, engines=engines, known=lambda _session: known
     )
     return requests, call, log, shown
 
@@ -153,7 +153,7 @@ def test_attack_a_caller_that_is_not_the_helper_is_refused() -> None:
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
-    _, call, _, shown = asked(engine=frozenset({999}))
+    _, call, _, shown = asked(engines=frozenset({999}))
 
     assert (shown, call.refused) == (None, [NOT_THE_AGENTS])
 
@@ -169,7 +169,7 @@ def test_a_second_request_while_one_waits_is_denied() -> None:
     second = Call()
 
     shown = requests.ask(
-        300, COMMAND, second, engine=frozenset({50}), known=lambda _s: True
+        300, COMMAND, second, engines=frozenset({50}), known=lambda _s: True
     )
 
     assert (shown, second.denied, first.denied) == (None, 1, 0)
@@ -191,7 +191,7 @@ def test_an_answer_is_logged_without_the_password(
     sessions, log = Sessions(), Log()
     requests = AdminRequests(PROCESSES, sessions, log, uid=ME)
     requests.ask(
-        300, COMMAND, Call(), engine=frozenset({50}), known=lambda _session: True
+        300, COMMAND, Call(), engines=frozenset({50}), known=lambda _session: True
     )
 
     requests.answer("ses_1", password)
@@ -237,7 +237,7 @@ def test_expiry_is_distinct_from_deny_and_rejects_a_late_password() -> None:
     log, call = Log(), Call()
     requests = AdminRequests(PROCESSES, Sessions(), log, uid=ME, clock=lambda: now[0])
     shown = requests.ask(
-        300, COMMAND, call, engine=frozenset({50}), known=lambda _session: True
+        300, COMMAND, call, engines=frozenset({50}), known=lambda _session: True
     )
     assert shown is not None
     assert shown.request.expires_at == 390.0

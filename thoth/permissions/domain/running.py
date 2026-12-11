@@ -11,5 +11,5 @@ class Running:
     Conversation whose command runs sudo. Both are read when a request comes
     in, and either may not be known then."""
 
-    engine: frozenset[int]
+    engines: frozenset[int]
     session: str | None

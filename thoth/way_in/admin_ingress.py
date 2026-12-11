@@ -19,9 +19,9 @@ class AdminIngress:
         command: Sequence[str],
         call: AdminCall,
         *,
-        engine: frozenset[int],
+        engines: frozenset[int],
         known: Callable[[str], bool],
     ) -> None:
-        shown = self._requests.ask(caller, command, call, engine=engine, known=known)
+        shown = self._requests.ask(caller, command, call, engines=engines, known=known)
         if shown is not None:
             self._report(AdminOpened(shown.session, shown.request))
