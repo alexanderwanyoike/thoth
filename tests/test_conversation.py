@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
@@ -21,7 +22,6 @@ from thoth.engine import (
     Stopped,
     Text,
     Tokens,
-    ToolCalled,
     ToolFinished,
     ToolRequested,
 )
@@ -102,7 +102,7 @@ def test_tokens_spent_add_up_across_the_conversation() -> None:
 def test_a_refused_action_is_shown_on_its_turn() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls /etc"}, executed=False))
     talk.apply(Refused(S, Action.COMMAND, ("ls /etc",)))
     assert talk.turns[-1].steps == [Step(Action.COMMAND, ("ls /etc",), allowed=False)]
 
@@ -130,7 +130,7 @@ def test_a_tool_the_engine_ran_without_asking_is_a_step(
     (ADR 0020); it is shown as the action it is."""
     talk = Conversation()
     talk.asked("go on")
-    talk.apply(ToolCalled(S, "c1", given, False, name))
+    talk.apply(opencode_call(S, "c1", given, False, name))
     assert talk.turns[-1].steps == [Step(action, resources, True, "c1", given)]
 
 
@@ -138,7 +138,7 @@ def test_a_tool_that_then_asks_is_held_and_shown_once_answered() -> None:
     """The call is reported before the Engine asks about it."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].steps == []
     assert talk.turns[-1].held is not None
@@ -150,7 +150,7 @@ def test_while_a_card_waits_the_answer_says_it_waits_for_the_person() -> None:
     """Not that it runs the action: nothing runs until the person answers."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].doing == "Waiting for you"
 
@@ -158,7 +158,7 @@ def test_while_a_card_waits_the_answer_says_it_waits_for_the_person() -> None:
 def test_what_auto_mode_allows_is_shown_once() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
     assert [step.call for step in talk.turns[-1].steps] == ["c1"]
 
@@ -169,7 +169,7 @@ def test_the_catalogues_code_is_not_read_for_steps() -> None:
     talk = Conversation()
     talk.asked("make it calm")
     code = "await tools.osiris.create_theme(i); await tools.osiris.apply_theme(t)"
-    talk.apply(ToolCalled(S, "c1", {"code": code}, False, "execute"))
+    talk.apply(opencode_call(S, "c1", {"code": code}, False, "execute"))
     assert talk.turns[-1].steps == []
 
 
@@ -193,9 +193,9 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
     talk = Conversation()
     talk.asked("make two files")
     first = todos(("Create c.txt", "in_progress"), ("Edit a.txt", "pending"))
-    talk.apply(ToolCalled(S, "c1", first, False, Action.TASKS))
+    talk.apply(opencode_call(S, "c1", first, False, Action.TASKS))
     later = todos(("Create c.txt", "completed"), ("Edit a.txt", "in_progress"))
-    talk.apply(ToolCalled(S, "c2", later, False, Action.TASKS))
+    talk.apply(opencode_call(S, "c2", later, False, Action.TASKS))
     turn = talk.turns[-1]
     assert turn.tasks == [
         Task("Create c.txt", Progress.DONE),
@@ -207,7 +207,7 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
 def test_a_step_carries_the_input_of_its_tool_call() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls /etc"}, executed=False))
     talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.turns[-1].steps[0].input == {"command": "ls /etc"}
 
@@ -265,7 +265,7 @@ def test_two_actions_asked_at_once_each_get_their_card_in_turn() -> None:
 def test_an_action_held_for_the_person_shows_as_the_step_it_would_be() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls -la /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls -la /etc"}, executed=False))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     held = talk.turns[-1].held
     assert held is not None

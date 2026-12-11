@@ -12,6 +12,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.opencode_call import opencode_call
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -828,13 +829,14 @@ def test_changes_all_replaced_say_so_on_their_question() -> None:
 
 def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
     """So the person can follow its sources (#197)."""
-    from thoth.engine import ToolCalled
 
     stand_in, _ = app()
     asked(stand_in, "what is a GtkLabel?")
     page = "https://docs.gtk.org/gtk4/class.Label.html"
-    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, Action.FETCH))
-    heard(stand_in, ToolCalled("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
+    heard(
+        stand_in, opencode_call("ses_1", "call_1", {"url": page}, False, Action.FETCH)
+    )
+    heard(stand_in, opencode_call("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
     assert stand_in.drawer.pages == [page]
 
 
