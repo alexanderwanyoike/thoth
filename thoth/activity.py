@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from thoth.connectors import OWN_SERVERS
-from thoth.engine import Action
+from thoth.engine import Action, ActionFields
 
 
 def _path(resource: str) -> str:
@@ -112,6 +112,8 @@ class Step:
     exit: int | None = None
     #: The Harness's rule that refused it.
     refused_by: str = ""
+    #: What it works on, as the Engine's adapter filled it.
+    fields: ActionFields = field(default_factory=ActionFields)
 
     @property
     def doing(self) -> str:
