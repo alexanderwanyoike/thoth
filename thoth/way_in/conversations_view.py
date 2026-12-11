@@ -40,6 +40,7 @@ class ConversationsView:
         current.waiting = talk.waiting
         current.step_ended = talk.step_ended
         current.calls = talk.calls
+        current.abilities = talk.abilities
         return current
 
     def snapshot(
