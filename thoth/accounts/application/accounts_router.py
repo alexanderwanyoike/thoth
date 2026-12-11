@@ -31,13 +31,20 @@ class AccountsRouter:
         return self._accounts[self._owners.get(provider, self._default)]
 
     def providers(self) -> list[Provider]:
-        """Every Engine's Providers; each is remembered with its Engine."""
-        return self._each(self._listed)
+        """Every Engine's Providers. An id two Engines list stays with the
+        first, so the row shown is the one its calls reach."""
+        owners: dict[str, str] = {}
 
-    def _listed(self, name: str, accounts: Accounts) -> list[Provider]:
-        listed = accounts.providers()
-        self._owners.update(dict.fromkeys((p.id for p in listed), name))
-        return listed
+        def listed(name: str, accounts: Accounts) -> list[Provider]:
+            return [
+                provider
+                for provider in accounts.providers()
+                if owners.setdefault(provider.id, name) == name
+            ]
+
+        found = self._each(listed)
+        self._owners.update(owners)
+        return found
 
     def connect_key(self, provider: str, key: str) -> None:
         self._of(provider).connect_key(provider, key)
