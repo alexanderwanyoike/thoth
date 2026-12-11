@@ -15,7 +15,7 @@ from thoth.accounts import (
 )
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.engine import EngineError, ModelRef
-from thoth.engine.adapters.opencode import Service
+from thoth.engine.adapters.opencode import Service, ServiceClient
 
 URL = "http://127.0.0.1:49374"
 
@@ -42,7 +42,7 @@ OPENAI = {
 
 
 def accounts(http: FakeHttpClient) -> OpencodeAccounts:
-    return OpencodeAccounts(http, Service(URL, "secret"))
+    return OpencodeAccounts(ServiceClient(http, Service(URL, "secret")))
 
 
 def test_a_provider_lists_the_ways_a_person_can_sign_in() -> None:

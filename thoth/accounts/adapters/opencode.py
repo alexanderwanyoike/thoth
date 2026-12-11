@@ -4,39 +4,22 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from osiris.platform import HttpClient, HttpError
-
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
-from thoth.engine import EngineError, ModelRef
+from thoth.engine import ModelRef
 
 
-class ServiceAddress(Protocol):
-    """Where the opencode service listens, and how to sign each request."""
+class ServiceRequests(Protocol):
+    """Calls to opencode's service, which fail with Engine errors."""
 
-    @property
-    def url(self) -> str: ...
-
-    def headers(self) -> dict[str, str]: ...
+    def request(self, method: str, path: str, body: object | None = None) -> Any: ...
 
 
 class OpencodeAccounts:
-    def __init__(self, http: HttpClient, service: ServiceAddress) -> None:
-        self._http = http
+    def __init__(self, service: ServiceRequests) -> None:
         self._service = service
 
-    def _request(self, method: str, path: str, body: object | None = None) -> Any:
-        try:
-            return self._http.request(
-                method,
-                self._service.url + path,
-                body=body,
-                headers=self._service.headers(),
-            )
-        except HttpError as error:
-            raise EngineError(str(error)) from error
-
     def providers(self) -> list[Provider]:
-        reply: Any = self._request("GET", "/api/integration")
+        reply: Any = self._service.request("GET", "/api/integration")
         # An MCP server's sign-in is listed too; it belongs to its connector.
         return [
             _provider(entry)
@@ -45,10 +28,12 @@ class OpencodeAccounts:
         ]
 
     def connect_key(self, provider: str, key: str) -> None:
-        self._request("POST", f"/api/integration/{provider}/connect/key", {"key": key})
+        self._service.request(
+            "POST", f"/api/integration/{provider}/connect/key", {"key": key}
+        )
 
     def start_sign_in(self, provider: str, method: str) -> SignIn:
-        reply: Any = self._request(
+        reply: Any = self._service.request(
             "POST", f"/api/integration/{provider}/connect/oauth", {"methodID": method}
         )
         attempt = reply["data"]
@@ -62,26 +47,26 @@ class OpencodeAccounts:
 
     def connector_sign_in(self, integration: str) -> SignIn:
         """Start signing in to an MCP server, by the sign-in page it offers."""
-        reply: Any = self._request("GET", f"/api/integration/{integration}")
+        reply: Any = self._service.request("GET", f"/api/integration/{integration}")
         method = next(m for m in reply["data"]["methods"] if m["type"] == "oauth")
         return self.start_sign_in(integration, method["id"])
 
     def sign_in_state(self, provider: str, attempt: str) -> SignInState:
-        reply: Any = self._request(
+        reply: Any = self._service.request(
             "GET", f"/api/integration/{provider}/connect/oauth/{attempt}"
         )
         data = reply["data"]
         return SignInState(data["status"], data.get("message", ""))
 
     def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
-        self._request(
+        self._service.request(
             "POST",
             f"/api/integration/{provider}/connect/oauth/{attempt}/complete",
             {"code": code},
         )
 
     def models(self) -> list[ModelInfo]:
-        reply: Any = self._request("GET", "/api/model")
+        reply: Any = self._service.request("GET", "/api/model")
         return [
             ModelInfo(
                 ModelRef(entry["providerID"], entry["id"]),
