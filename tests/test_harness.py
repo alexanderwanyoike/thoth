@@ -18,6 +18,7 @@ from tests.opencode_call import opencode_call
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Event,
     Failed,
@@ -34,6 +35,7 @@ from thoth.engine import (
     Stopped,
     Text,
     Tokens,
+    ToolCalled,
     ToolFinished,
     ToolRequested,
 )
@@ -879,6 +881,19 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     subject.ask(None, "install cowsay")
     subject.handle(
         opencode_call("ses_1", "call_1", {"command": "sudo pacman -S cowsay"}, False)
+    )
+    assert subject.running_sudo() == "ses_1"
+
+
+def test_the_sudo_check_reads_the_command_from_the_osiris_fields() -> None:
+    """Another Engine names its input keys its own way; the adapter fills the
+    fields, so the check reads only them."""
+    subject, _, _ = harness()
+    subject.ask(None, "install cowsay")
+    subject.handle(
+        ToolCalled(
+            "ses_1", "call_1", {}, False, fields=ActionFields(command="sudo true")
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
