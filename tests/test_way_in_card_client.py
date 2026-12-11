@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from thoth.engine import EngineError, EngineNotFound
 from thoth.permissions import Allowed, Answer, Asking
 from thoth.way_in.in_process_cards import InProcessCards
 
@@ -132,14 +133,12 @@ def test_the_local_admin_ingress_reports_an_open_card() -> None:
 
 
 def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connection():
-    from osiris.platform import HttpError
-
     from thoth.conversations import RestoreWaiting
 
     heard = []
 
     def gone(_session):
-        raise HttpError(404, "gone")
+        raise EngineNotFound("HTTP 404: gone")
 
     RestoreWaiting(lambda: SimpleNamespace(waiting=gone), heard.append)("ses")
     assert heard == []
@@ -147,14 +146,13 @@ def test_restoring_a_session_deleted_after_the_active_read_does_not_abort_connec
 
 def test_a_failed_waiting_read_other_than_deletion_is_retried_by_connection():
     import pytest
-    from osiris.platform import HttpError
 
     from thoth.conversations import RestoreWaiting
 
     def broken(_session):
-        raise HttpError(500, "unavailable")
+        raise EngineError("HTTP 500: unavailable")
 
-    with pytest.raises(HttpError, match="HTTP 500"):
+    with pytest.raises(EngineError, match="HTTP 500"):
         RestoreWaiting(lambda: SimpleNamespace(waiting=broken), lambda _: None)("ses")
 
 

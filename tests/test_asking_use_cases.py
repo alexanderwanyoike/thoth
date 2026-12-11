@@ -1,8 +1,6 @@
 """Asking is five use cases in the conversations module, each a command with
 one method. Each reports what happened, for the window to show."""
 
-from osiris.platform import HttpError
-
 from thoth.conversations import (
     Ask,
     Conversation,
@@ -14,10 +12,11 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
+from thoth.engine import EngineError
 
 
 class Harness:
-    def __init__(self, fails: HttpError | None = None) -> None:
+    def __init__(self, fails: EngineError | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
         self.cut_in: list[str] = []
@@ -79,9 +78,11 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(conversation, turn, ())
+    Ask(Harness(fails=EngineError("HTTP 500: busy")), reports).ask(
+        conversation, turn, ()
+    )
 
-    assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
+    assert reports.reported == [NotSent(turn, str(EngineError("HTTP 500: busy")))]
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:

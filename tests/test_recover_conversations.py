@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from thoth.conversations import Conversation, RecoverConversations
-from thoth.engine import Past, PastTurn
+from thoth.engine import EngineError, EngineNotFound, Past, PastTurn
 from thoth.loop_call import direct
 
 
@@ -72,12 +72,13 @@ def test_recovery_does_not_overwrite_a_new_turn_with_old_history() -> None:
 
 def test_a_session_deleted_during_recovery_is_skipped_but_other_errors_are_not():
     import pytest
-    from osiris.platform import HttpError
 
     def resume(session):
-        raise HttpError(404 if session == "gone" else 500, "failed")
+        if session == "gone":
+            raise EngineNotFound("HTTP 404: failed")
+        raise EngineError("HTTP 500: failed")
 
     recovery = RecoverConversations(resume, lambda _: None, lambda *_: None, direct)
     recovery.restore_sessions(["gone"])
-    with pytest.raises(HttpError, match="HTTP 500"):
+    with pytest.raises(EngineError, match="HTTP 500"):
         recovery.restore_sessions(["broken"])

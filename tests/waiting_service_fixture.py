@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Timer
 
 from gi.repository import GLib
-from osiris.platform import FakeIdentity, FakeRunner, HttpError, RealFileSystem
+from osiris.platform import FakeIdentity, FakeRunner, RealFileSystem
 
 from tests.fake_notices import SilentNotices
 from tests.service_fixture import FixtureEngine
@@ -17,6 +17,7 @@ from thoth.bootstrap.runtime import build_runtime
 from thoth.bootstrap.service import ServiceOptions, run_service
 from thoth.engine import (
     Action,
+    EngineError,
     Finished,
     FormAsked,
     FormField,
@@ -74,7 +75,7 @@ class WaitingEngine(FixtureEngine):
         fail = self.root / "fail-reply"
         if fail.exists():
             fail.unlink()
-            raise HttpError(500, "busy")
+            raise EngineError("HTTP 500: busy")
         super().reply(session, request, answer, message)
         self._continue(session, request)
 
