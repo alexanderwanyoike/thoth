@@ -17,7 +17,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from thoth.engine.domain import Action as Action
+from thoth.engine.domain import Action as Action, Progress as Progress, Task as Task
 from thoth.picker import Reference
 
 
