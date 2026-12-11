@@ -299,7 +299,11 @@ def build_runtime(
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
+                ask=Ask(
+                    the_harness,
+                    events.asking,
+                    lambda: account_client.settings().default,
+                ),
                 queue=Queue(the_harness, events.asking),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
