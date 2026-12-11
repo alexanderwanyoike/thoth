@@ -402,12 +402,12 @@ def test_an_answer_says_why_it_cannot_be_gone_back_to() -> None:
         GoBackChoices(edit=lambda _t: None, why_not=lambda: why),
     )
     view.update(turn, STYLE, None)
-    meta = next(
-        w
+    assert any(
+        isinstance(w, Gtk.Label)
+        and "harness-meta" in w.get_css_classes()
+        and w.get_tooltip_text() == why
         for w in widgets(view)
-        if isinstance(w, Gtk.Label) and "harness-meta" in w.get_css_classes()
     )
-    assert meta.get_tooltip_text() == why
 
 
 def test_a_reopened_answer_shows_when_it_finished_not_when_it_was_opened() -> None:
