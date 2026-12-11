@@ -144,6 +144,7 @@ def test_a_tool_the_engine_ran_without_asking_is_a_step(
     [
         (ActionFields(path="/etc/hostname"), ("/etc/hostname",)),
         (ActionFields(command="uname -r"), ("uname -r",)),
+        (ActionFields(path="src", pattern="TODO"), ("src",)),
         (ActionFields(agent="reviewer"), ("reviewer",)),
         (
             ActionFields(patch="*** Begin Patch\n*** Update File: /c/main.py\n+x"),
