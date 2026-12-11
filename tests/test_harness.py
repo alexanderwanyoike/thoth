@@ -478,6 +478,15 @@ def test_a_new_model_before_any_question_opens_the_session_on_it() -> None:
     assert engine.switched == []
 
 
+def test_two_conversations_open_on_their_own_models() -> None:
+    """Conversations side by side each keep the model they were asked with."""
+    other = ModelRef("anthropic", "claude-sonnet-5-5")
+    subject, engine, _ = harness(model=None)
+    subject.ask(None, "hello", model=GPT)
+    subject.ask(None, "hi", model=other)
+    assert engine.started == [GPT, other]
+
+
 def test_a_new_model_mid_conversation_switches_the_open_session() -> None:
     subject, engine, _ = harness(model=None)
     subject.ask(None, "hello")
