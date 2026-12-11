@@ -45,7 +45,7 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
     from pathlib import Path
     from types import SimpleNamespace
 
-    from tests.test_harness import GPT, HOME
+    from tests.test_harness import HOME
     from thoth.harness import Harness
 
     project = HOME / "Code" / "timer"
@@ -53,7 +53,6 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
     stand_in.harness = Harness(
         engine, directory=project, policy=asking_the_person(stand_in.log)
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
     stand_in.conversation.folder = project
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     review = Entry("skill", "review", "review", "Review the changes")
@@ -71,7 +70,7 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
 def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
     from types import SimpleNamespace
 
-    from tests.test_harness import GPT, HOME
+    from tests.test_harness import HOME
     from thoth.harness import Harness
     from thoth.programs import NoSuchProgram
 
@@ -84,7 +83,6 @@ def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
     stand_in.conversation.folder = HOME / "Code" / "notes"
     stand_in.programs = lambda: SimpleNamespace(files=no_program)
     stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
@@ -107,7 +105,7 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     from pathlib import Path
     from types import SimpleNamespace
 
-    from tests.test_harness import GPT, HOME
+    from tests.test_harness import HOME
     from thoth.harness import Harness
 
     project = HOME / "Code" / "timer"
@@ -115,7 +113,6 @@ def test_at_offers_the_projects_files_then_its_servers_and_their_resources() -> 
     stand_in.harness = Harness(
         engine, directory=project, policy=asking_the_person(stand_in.log)
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
     stand_in.conversation.folder = project
     stand_in.programs = lambda: SimpleNamespace(files=lambda _name: [Path("README.md")])
     stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
@@ -145,7 +142,7 @@ def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
     """The person moved to another Conversation while they were gathered."""
     from types import SimpleNamespace
 
-    from tests.test_harness import GPT, HOME
+    from tests.test_harness import HOME
     from thoth.harness import Harness
 
     stand_in, engine = app()
@@ -160,7 +157,6 @@ def test_offers_gathered_for_a_folder_left_meanwhile_are_dropped() -> None:
         directory=HOME / "Code" / "notes",
         policy=asking_the_person(stand_in.log),
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
     stand_in.conversation.folder = HOME / "Code" / "notes"
     ((work, done),) = later
     done(work())

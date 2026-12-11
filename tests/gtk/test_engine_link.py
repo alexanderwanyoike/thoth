@@ -160,7 +160,7 @@ def given(**fakes: object) -> Given:
     )
     accounts = InProcessAccounts(
         lambda: not_connected.accounts,
-        ModelSelection(files, HOME, Models(None, None), harness.use_model),
+        ModelSelection(files, HOME, Models(None, None), harness.switch_model),
         InProcessMedia(
             MediaSettings(FileFalKey(files, HOME), FileLimitSetting(files, HOME))
         ),

@@ -54,7 +54,7 @@ from thoth.conversations import (
     WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Engine, ModelRef, Stopped
+from thoth.engine import Engine, Stopped
 from thoth.glib_loop import call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -119,11 +119,10 @@ def harness(
     files: FileSystem,
     home: Path,
     engine: Engine,
-    model: ModelRef | None,
     policy: Callable[[], RequestPolicy],
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
-    built = Harness(
+    return Harness(
         engine,
         directory=home,
         tools=(
@@ -133,9 +132,6 @@ def harness(
         policy=policy,
         connected=False,
     )
-    if model is not None:
-        built.use_model(None, model)
-    return built
 
 
 def restore_live(
@@ -187,7 +183,7 @@ def build_runtime(
     def policy() -> RequestPolicy:
         return policies.current()
 
-    the_harness = harness(files, home, access.current.engine, models.default, policy)
+    the_harness = harness(files, home, access.current.engine, policy)
 
     def on_connected(connected: Connected) -> None:
         access.use(connected)
@@ -274,7 +270,7 @@ def build_runtime(
     )
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
-        ModelSelection(files, home, models, the_harness.use_model),
+        ModelSelection(files, home, models, the_harness.switch_model),
         InProcessMedia(
             MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
         ),

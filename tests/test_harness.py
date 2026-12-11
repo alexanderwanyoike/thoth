@@ -191,7 +191,6 @@ POMODORO = HOME / "Code" / "pomodoro"
 
 
 def harness(
-    model: ModelRef | None = GPT,
     allowed: list[bool] | None = None,
 ) -> tuple[Harness, FakeEngine, FakeFileSystem]:
     engine, files = FakeEngine(), FakeFileSystem()
@@ -202,8 +201,6 @@ def harness(
         tools=(("osiris", ["python3", "tool_server.py"]),),
         policy=lambda: policies.current(),
     )
-    if model is not None:
-        subject.use_model(None, model)
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
     policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
     return subject, engine, files
@@ -221,7 +218,7 @@ def entries(files: FakeFileSystem) -> list[dict[str, object]]:
 
 def test_the_first_question_opens_a_session_with_the_chosen_model() -> None:
     subject, engine, _ = harness()
-    subject.ask(None, "hello")
+    subject.ask(None, "hello", opening=Opening(model=GPT))
     assert engine.started == [GPT]
     assert engine.sent == [("ses_1", "hello")]
 
@@ -230,7 +227,7 @@ def test_later_questions_continue_the_same_conversation() -> None:
     subject, engine, _ = harness()
     subject.ask(None, "hello")
     subject.ask("ses_1", "and again")
-    assert engine.started == [GPT]
+    assert engine.started == [None]
     assert engine.sent == [("ses_1", "hello"), ("ses_1", "and again")]
 
 
@@ -257,7 +254,7 @@ def test_the_session_starts_in_the_harnesss_folder() -> None:
 
 
 def test_without_a_chosen_model_the_engine_default_is_used() -> None:
-    subject, engine, _ = harness(model=None)
+    subject, engine, _ = harness()
     subject.ask(None, "hello")
     assert engine.started == [None]
 
@@ -471,27 +468,19 @@ def test_before_anything_is_asked_no_session_is_the_harnesss() -> None:
     assert not files.exists(HOME / LOG_FILE)
 
 
-def test_a_new_model_before_any_question_opens_the_session_on_it() -> None:
-    subject, engine, _ = harness(model=None)
-    subject.use_model(None, GPT)
-    subject.ask(None, "hello")
-    assert engine.started == [GPT]
-    assert engine.switched == []
-
-
 def test_two_conversations_open_on_their_own_models() -> None:
     """Conversations side by side each keep the model they were asked with."""
     other = ModelRef("anthropic", "claude-sonnet-5-5")
-    subject, engine, _ = harness(model=None)
+    subject, engine, _ = harness()
     subject.ask(None, "hello", opening=Opening(model=GPT))
     subject.ask(None, "hi", opening=Opening(model=other))
     assert engine.started == [GPT, other]
 
 
 def test_a_new_model_mid_conversation_switches_the_open_session() -> None:
-    subject, engine, _ = harness(model=None)
+    subject, engine, _ = harness()
     subject.ask(None, "hello")
-    subject.use_model("ses_1", GPT)
+    subject.switch_model("ses_1", GPT)
     assert engine.switched == [("ses_1", GPT)]
 
 
@@ -521,7 +510,7 @@ def test_a_new_conversation_opens_a_new_session_on_its_first_question() -> None:
     subject, engine, _ = harness()
     subject.ask(None, "hello")
     subject.ask(None, "something else")
-    assert engine.started == [GPT, GPT]
+    assert len(engine.started) == 2
     assert engine.sent == [("ses_1", "hello"), ("ses_2", "something else")]
 
 
@@ -751,7 +740,6 @@ def with_both_servers() -> tuple[Harness, FakeEngine]:
         ),
         tools=(("osiris", ["serve"]), ("osiris_harness", ["serve-own"])),
     )
-    subject.use_model(None, GPT)
     return subject, engine
 
 
@@ -1184,7 +1172,6 @@ def test_a_question_asked_before_the_engine_connects_waits_until_it_does() -> No
         policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
-    subject.use_model(None, GPT)
     asking = threading.Thread(target=subject.ask, args=(None, "hello"), daemon=True)
 
     asking.start()
@@ -1250,14 +1237,12 @@ def test_questions_held_until_the_engine_connects_go_in_the_order_asked() -> Non
 
 def not_yet_connected() -> Harness:
     """A Harness built before the Engine connects, on a stand-in Engine."""
-    subject = Harness(
+    return Harness(
         FakeEngine(),
         directory=HOME,
         policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
         connected=False,
     )
-    subject.use_model(None, GPT)
-    return subject
 
 
 def test_a_request_is_answered_by_the_policy_in_force() -> None:
@@ -1275,7 +1260,6 @@ def test_a_request_is_answered_by_the_policy_in_force() -> None:
 
     policy = Policy()
     subject = Harness(engine, directory=HOME, policy=lambda: policy)
-    subject.use_model(None, GPT)
     subject.ask(None, "hello")
     requested = ToolRequested("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
 
@@ -1288,7 +1272,6 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(engine, directory=HOME, policy=asking_the_person(log))
-    subject.use_model(None, GPT)
 
     subject.ask(None, "count to sixty")
     subject.send_now("ses_1", "stop at ten")
@@ -1314,7 +1297,6 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     engine, files = FakeEngine(), FakeFileSystem()
     log = HarnessLog(files, HOME / LOG_FILE, clock=lambda: NOON)
     subject = Harness(engine, directory=HOME, policy=asking_the_person(log))
-    subject.use_model(None, GPT)
     subject.ask(None, "what is in /etc")
 
     def busy(*_args: object) -> None:
@@ -1367,7 +1349,7 @@ def test_asking_sending_now_withdrawing_and_model_choice_name_their_conversation
     _, queued = subject.ask(first, "follow up")
     subject.withdraw(first, queued)
     subject.send_now(first, "change of plan")
-    subject.use_model(first, GPT)
+    subject.switch_model(first, GPT)
 
     assert engine.sent[-2:] == [(first, "follow up"), (first, "change of plan")]
     assert engine.withdrawn == [(first, queued)]

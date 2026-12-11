@@ -212,7 +212,6 @@ def app() -> tuple[App, FakeEngine]:
         directory=HOME,
         policy=asking_the_person(log),
     )
-    harness.use_model(None, GPT)
     live = LiveConversations()
     screens = ScreenPresence()
 
@@ -390,7 +389,7 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once),
+                ask=Ask(harness_now, at_once, lambda: GPT),
                 queue=Queue(harness_now, at_once),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
@@ -407,7 +406,9 @@ def app() -> tuple[App, FakeEngine]:
                     files,
                     HOME,
                     Models(GPT, None),
-                    lambda session, model: stand_in.harness.use_model(session, model),
+                    lambda session, model: stand_in.harness.switch_model(
+                        session, model
+                    ),
                 ),
                 InProcessMedia(
                     MediaSettings(
@@ -1041,7 +1042,6 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
         policy=asking_the_person(stand_in.log),
         tools=(("osiris", ["serve"]),),
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
     asked(stand_in, "build me a timer")
     attached = len(engine.attached)
     stand_in.set_auto_mode(True)

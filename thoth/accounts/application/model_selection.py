@@ -14,7 +14,7 @@ class ModelSelection:
         files: FileSystem,
         home: Path,
         models: Models,
-        use: Callable[[str | None, ModelRef], None],
+        use: Callable[[str, ModelRef], None],
     ) -> None:
         self._files = files
         self._home = home
