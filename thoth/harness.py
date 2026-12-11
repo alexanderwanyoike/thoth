@@ -119,8 +119,7 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                directory = opening.directory if opening is not None else None
-                session = self._start(text, directory or self._home, opened)
+                session = self._start(text, opening or Opening(), opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
@@ -129,10 +128,11 @@ class Harness:
             return session, self._engine.send(session, text, references)
 
     def _start(
-        self, text: str, directory: Path, opened: Callable[[str], None] | None
+        self, text: str, opening: Opening, opened: Callable[[str], None] | None
     ) -> str:
+        directory = opening.directory or self._home
         self._ready(directory)
-        session = self._engine.start(self._model, directory)
+        session = self._engine.start(opening.model or self._model, directory)
         self._folders[session] = directory
         if opened is not None:
             opened(session)
