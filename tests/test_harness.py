@@ -1127,6 +1127,19 @@ def test_a_reconnect_forgets_the_answers_the_old_service_was_running() -> None:
     assert subject.running == frozenset()
 
 
+def test_a_restart_of_one_engine_forgets_only_its_own_answers() -> None:
+    """Conversations on other Engines run on when one Engine restarts."""
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    subject.ask(None, "hi")
+    subject.handle(ToolRequested("ses_2", "per_1", "read", (".ssh/id_ed25519",)))
+
+    subject.reconnect(engine, restarted=True, ours=lambda session: session == "ses_2")
+
+    assert subject.running == {"ses_1"}
+    assert subject.allow_waiting() == []
+
+
 def test_a_reconnect_attaches_the_tool_servers_to_the_new_service() -> None:
     subject, _, _ = harness()
     subject.ask(None, "hello")
