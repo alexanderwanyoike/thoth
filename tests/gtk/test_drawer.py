@@ -456,10 +456,7 @@ def test_a_message_the_engine_cannot_take_back_says_why_and_offers_nothing() -> 
     assert "stop at ten" in texts(window)
     labels = [w.get_label() for w in widgets(window) if isinstance(w, Gtk.Button)]
     assert "Edit" not in labels and "Remove" not in labels
-    assert any(
-        "harness-waiting" in w.get_css_classes() and w.get_tooltip_text() == TAKE_BACK
-        for w in widgets(window)
-    )
+    assert TAKE_BACK in texts(window)
 
 
 def test_stop_leaves_a_message_the_engine_cannot_take_back_waiting() -> None:
