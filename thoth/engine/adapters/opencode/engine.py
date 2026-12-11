@@ -347,10 +347,7 @@ class OpencodeEngine:
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         reader = EventReader()
         boundary = RecoveryBoundary()
-        lines = self._http.lines(
-            self._service.url + "/api/event", headers=self._service.headers()
-        )
-        for line in lines:
+        for line in self._client.lines("/api/event"):
             if not line.startswith("data:"):
                 continue
             if on_ready is not None:

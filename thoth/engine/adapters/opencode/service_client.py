@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Any
 
 from osiris.platform import HttpClient, HttpError
@@ -21,6 +22,14 @@ class ServiceClient:
                 self._service.url + path,
                 body=body,
                 headers=self._service.headers(),
+            )
+        except HttpError as error:
+            raise engine_error(error) from error
+
+    def lines(self, path: str) -> Iterator[str]:
+        try:
+            yield from self._http.lines(
+                self._service.url + path, headers=self._service.headers()
             )
         except HttpError as error:
             raise engine_error(error) from error
