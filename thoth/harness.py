@@ -363,7 +363,7 @@ class Harness:
     def _called(self, event: ToolCalled) -> None:
         """A command is noted even if the Engine's rules ran it without
         asking, so its sudo finds its session."""
-        if isinstance(command := event.input.get("command"), str):
+        if command := event.fields.command:
             self._noted_sudo(event.session, event.call, (command,))
 
     def _requested(self, requested: ToolRequested) -> Decision | None:
