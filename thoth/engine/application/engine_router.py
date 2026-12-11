@@ -6,7 +6,8 @@ from pathlib import Path
 
 from thoth.engine import (
     OPENCODE,
-    EngineCalls,
+    Abilities,
+    Engine,
     EngineError,
     FormAnswer,
     ModelRef,
@@ -23,12 +24,12 @@ class EngineRouter:
     know how many there are."""
 
     def __init__(self, default: str = OPENCODE) -> None:
-        self._engines: dict[str, EngineCalls] = {}
+        self._engines: dict[str, Engine] = {}
         #: Which Engine holds each Conversation it has seen.
         self._owners: dict[str, str] = {}
         self._default = default
 
-    def use(self, name: str, engine: EngineCalls) -> None:
+    def use(self, name: str, engine: Engine) -> None:
         """The Engine ``name`` connected, or connected again."""
         self._engines[name] = engine
 
@@ -37,14 +38,17 @@ class EngineRouter:
         as every Conversation from before was."""
         return self._owners.get(session, self._default)
 
-    def _named(self, name: str) -> EngineCalls:
+    def _named(self, name: str) -> Engine:
         engine = self._engines.get(name)
         if engine is None:
             raise EngineError(f"The {name} Engine is not connected")
         return engine
 
-    def _of(self, session: str) -> EngineCalls:
+    def _of(self, session: str) -> Engine:
         return self._named(self.engine_of(session))
+
+    def abilities_of(self, session: str) -> Abilities:
+        return self._of(session).abilities()
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None

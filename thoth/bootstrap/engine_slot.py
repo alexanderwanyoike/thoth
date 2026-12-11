@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Protocol
 
-from thoth.engine import EngineCalls
+from thoth.engine import Engine, EngineCalls
 from thoth.engine.application.engine_router import EngineRouter
 
 
@@ -30,7 +30,7 @@ class EngineSlot:
         self._router = router
         self._harness = harness
 
-    def reconnect(self, engine: EngineCalls, *, restarted: bool) -> None:
+    def reconnect(self, engine: Engine, *, restarted: bool) -> None:
         self._router.use(self._name, engine)
         self._harness.reconnect(
             self._router,
