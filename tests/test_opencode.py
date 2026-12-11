@@ -1456,7 +1456,7 @@ def test_an_event_stream_opencode_refuses_comes_out_as_an_engine_error() -> None
         next(engine(FakeHttpClient()).events())
 
 
-def test_opencode_can_go_back_show_changes_and_take_back() -> None:
+def test_opencode_can_go_back_and_take_back() -> None:
     assert engine(FakeHttpClient()).abilities() == Abilities(
-        go_back=True, show_changes=True, take_back=True
+        go_back=True, take_back=True
     )

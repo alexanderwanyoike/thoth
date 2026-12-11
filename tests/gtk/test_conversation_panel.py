@@ -142,15 +142,6 @@ def test_with_nothing_changed_it_says_so() -> None:
     assert "Nothing changed yet." in texts(shown)
 
 
-def test_changes_an_engine_cannot_show_say_why() -> None:
-    shown = panel()
-    shown.show_changes([(1, "make it calm", 2)], lambda _i: None)
-    shown.changes_not_shown("This Engine does not say which files it changed.")
-    words = texts(shown)
-    assert "This Engine does not say which files it changed." in words
-    assert "make it calm" not in words
-
-
 def test_a_kind_present_but_under_one_percent_says_so_rather_than_none() -> None:
     from thoth.context import Slice
 

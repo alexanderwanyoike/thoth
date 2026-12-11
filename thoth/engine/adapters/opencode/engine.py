@@ -96,7 +96,7 @@ class OpencodeEngine:
         return str((item or {}).get("data", {}).get("id", ""))
 
     def abilities(self) -> Abilities:
-        return Abilities(go_back=True, show_changes=True, take_back=True)
+        return Abilities(go_back=True, take_back=True)
 
     def withdraw(self, session: str, message: str) -> None:
         self._request("DELETE", f"/api/session/{session}/inbox/{message}")

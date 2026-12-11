@@ -91,7 +91,7 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
     conversation.model = ModelRef("provider", "model")
     conversation.tokens_spent = 512
     conversation.queued("message_4", "fourth")
-    conversation.abilities = Abilities(go_back=False, show_changes=False)
+    conversation.abilities = Abilities(go_back=False, take_back=False)
 
     form = encode_conversation(conversation, 17)
     assert form["type"] == "conversation"

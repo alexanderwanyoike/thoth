@@ -88,7 +88,7 @@ def test_asking_reports_update_live_state_without_a_screen() -> None:
 
 def test_a_kept_conversation_says_what_its_engine_can_do() -> None:
     """So the window hides what the Engine cannot do in it."""
-    cannot = Abilities(go_back=False, show_changes=False, take_back=False)
+    cannot = Abilities(go_back=False, take_back=False)
     live = LiveConversations(abilities=lambda: cannot)
     talk = Conversation()
     live.keep("ses_1", talk)
@@ -96,6 +96,4 @@ def test_a_kept_conversation_says_what_its_engine_can_do() -> None:
 
 
 def test_a_new_conversation_can_do_everything_until_kept() -> None:
-    assert Conversation().abilities == Abilities(
-        go_back=True, show_changes=True, take_back=True
-    )
+    assert Conversation().abilities == Abilities(go_back=True, take_back=True)
