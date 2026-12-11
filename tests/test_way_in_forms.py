@@ -6,7 +6,7 @@ import pytest
 from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import ActionFields, ModelRef, Past
+from thoth.engine import Abilities, ActionFields, ModelRef, Past
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
@@ -91,6 +91,7 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
     conversation.model = ModelRef("provider", "model")
     conversation.tokens_spent = 512
     conversation.queued("message_4", "fourth")
+    conversation.abilities = Abilities(go_back=False, show_changes=False)
 
     form = encode_conversation(conversation, 17)
     assert form["type"] == "conversation"
@@ -103,6 +104,7 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
     assert restored.model == conversation.model
     assert restored.tokens_spent == conversation.tokens_spent
     assert restored.waiting == conversation.waiting
+    assert restored.abilities == conversation.abilities
     assert restored.busy
     assert encode_conversation(restored, sequence) == form
 
