@@ -86,13 +86,28 @@ def test_asking_reports_update_live_state_without_a_screen() -> None:
     assert turn.error == "refused"
 
 
-def test_a_kept_conversation_says_what_its_engine_can_do() -> None:
-    """So the window hides what the Engine cannot do in it."""
-    cannot = Abilities(go_back=False, take_back=False)
-    live = LiveConversations(abilities=lambda: cannot)
-    talk = Conversation()
-    live.keep("ses_1", talk)
-    assert talk.abilities == cannot
+class TwoEngines:
+    """Claude Conversations cannot go back; opencode ones can."""
+
+    def engine_of(self, session: str) -> str:
+        return "claude" if session.startswith("claude") else "opencode"
+
+    def abilities_of(self, session: str) -> Abilities:
+        can = self.engine_of(session) == "opencode"
+        return Abilities(go_back=can, take_back=can)
+
+
+def test_a_kept_conversation_names_its_engine_and_what_it_can_do() -> None:
+    """So the window hides what that Engine cannot do in it."""
+    live = LiveConversations(TwoEngines())
+    on_claude, on_opencode = Conversation(), Conversation()
+    live.keep("claude_1", on_claude)
+    live.keep("ses_1", on_opencode)
+    assert (on_claude.engine, on_claude.abilities) == (
+        "claude",
+        Abilities(go_back=False, take_back=False),
+    )
+    assert (on_opencode.engine, on_opencode.abilities) == ("opencode", Abilities())
 
 
 def test_a_new_conversation_can_do_everything_until_kept() -> None:
