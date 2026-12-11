@@ -1,8 +1,6 @@
 from collections.abc import Callable
 
-from osiris.platform import HttpError
-
-from thoth.engine import Event
+from thoth.engine import EngineNotFound, Event
 from thoth.permissions import Requests
 
 
@@ -16,9 +14,7 @@ class RestoreWaiting:
     def __call__(self, session: str) -> None:
         try:
             waiting = self._requests().waiting(session)
-        except HttpError as error:
-            if error.status == 404:
-                return
-            raise
+        except EngineNotFound:
+            return
         for event in waiting:
             self._heard(event)

@@ -21,6 +21,9 @@ from thoth.engine import (
     Answered,
     Choice,
     Delivered,
+    EngineBusy,
+    EngineError,
+    EngineNotFound,
     Failed,
     FileChange,
     Finished,
@@ -38,7 +41,12 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
+from thoth.engine.adapters.opencode import (
+    OpencodeEngine,
+    Service,
+    ServiceClient,
+    locate,
+)
 from thoth.engine.adapters.opencode.service import SERVICE_FILE
 from thoth.picker import Entry, Reference
 
@@ -137,7 +145,7 @@ def stream(*events: dict[str, object]) -> list[str]:
 
 
 def engine(http: FakeHttpClient) -> OpencodeEngine:
-    return OpencodeEngine(http, Service(URL, "secret"))
+    return OpencodeEngine(ServiceClient(http, Service(URL, "secret")))
 
 
 class TestLocate:
@@ -1423,5 +1431,25 @@ def test_active_ownership_read_retries_an_engine_error_other_than_deletion():
             ("GET", f"{URL}/api/session/{SESSION}"): HttpError(500, "unavailable"),
         }
     )
-    with pytest.raises(HttpError, match="HTTP 500"):
+    with pytest.raises(EngineError, match="HTTP 500"):
         engine(http).active_sessions()
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(409, EngineBusy), (404, EngineNotFound), (500, EngineError)],
+)
+def test_an_http_error_from_opencode_comes_out_as_an_engine_error(
+    status: int, error: type[EngineError]
+) -> None:
+    """The ACP Engine speaks no HTTP, so nothing above the adapter may need to."""
+    path = f"{URL}/api/session/{SESSION}/interrupt"
+    http = FakeHttpClient(replies={("POST", path): HttpError(status, "no")})
+    with pytest.raises(error, match=f"HTTP {status}: no"):
+        engine(http).stop(SESSION)
+
+
+def test_an_event_stream_opencode_refuses_comes_out_as_an_engine_error() -> None:
+    """The Engine port fails only with Engine errors, the stream too."""
+    with pytest.raises(EngineNotFound, match="HTTP 404"):
+        next(engine(FakeHttpClient()).events())

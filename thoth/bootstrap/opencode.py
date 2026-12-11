@@ -6,7 +6,12 @@ from osiris.platform import CommandRunner, FileSystem, HttpClient, Identity
 
 from thoth.accounts.adapters.opencode import OpencodeAccounts
 from thoth.bootstrap.connection import Connected
-from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
+from thoth.engine.adapters.opencode import (
+    OpencodeEngine,
+    Service,
+    ServiceClient,
+    locate,
+)
 from thoth.engine.adapters.opencode.reviewer import write_reviewer
 from thoth.engine.adapters.opencode.rules import (
     switch_on_task_list,
@@ -32,9 +37,10 @@ def opencode_connector(
         service = locate(files, identity, runner)
         restarted = service != last
         last = service
+        client = ServiceClient(http, service)
         return Connected(
-            engine=OpencodeEngine(http, service),
-            accounts=OpencodeAccounts(http, service),
+            engine=OpencodeEngine(client),
+            accounts=OpencodeAccounts(client),
             pid=service.pid,
             restarted=restarted,
         )

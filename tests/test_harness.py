@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from osiris.platform import FakeFileSystem, HttpError
+from osiris.platform import FakeFileSystem
 
 from tests.opencode_call import opencode_call
 from thoth.conversations import LoggedEngine
@@ -20,6 +20,8 @@ from thoth.engine import (
     Action,
     ActionFields,
     Answered,
+    EngineBusy,
+    EngineError,
     Event,
     Failed,
     FileChange,
@@ -71,7 +73,7 @@ class FakeEngine:
         default_factory=list
     )
     #: Why the Engine refuses a form's answer, if it does.
-    form_refused: HttpError | None = None
+    form_refused: EngineError | None = None
     stopped: list[str] = field(default_factory=list)
     cut: list[str] = field(default_factory=list)
     reverted: list[tuple[str, str]] = field(default_factory=list)
@@ -388,7 +390,9 @@ def test_a_form_answer_the_engine_refuses_is_logged_and_says_why() -> None:
     """The form still waits at the Engine; the card must not be lost."""
     subject, engine, files = harness()
     subject.ask(None, "make it look like lavender at dusk")
-    engine.form_refused = HttpError(400, "Expected string array for form field: q1")
+    engine.form_refused = EngineError(
+        "HTTP 400: Expected string array for form field: q1"
+    )
     why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
     assert why == "HTTP 400: Expected string array for form field: q1"
     entry = entries(files)[-1]
@@ -783,13 +787,11 @@ def test_a_resumed_conversation_runs_in_its_own_folder() -> None:
 def test_a_reply_the_engine_cannot_take_is_logged_and_the_conversation_goes_on() -> (
     None
 ):
-    from osiris.platform import HttpError
-
     subject, engine, files = harness(allowed=[True])
     subject.ask(None, "hello")
 
     def broken(*_args: object, **_kwargs: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = broken
     decision = subject.handle(
@@ -1046,13 +1048,11 @@ def test_a_conversation_still_answering_does_not_go_back() -> None:
 def test_a_session_the_engine_says_is_busy_does_not_go_back() -> None:
     """One the Harness did not start may still be answering (opencode 2.2.4
     answers 409 then); it is told as still answering, not as a failure."""
-    from osiris.platform import HttpError
-
     subject, engine, _ = harness()
     subject.resume("ses_9")
 
     def busy(*_args: object) -> Revert:
-        raise HttpError(409, "Session is busy")
+        raise EngineBusy("HTTP 409: Session is busy")
 
     engine.revert = busy
     assert subject.go_back("ses_9", "msg_1") is None
@@ -1304,10 +1304,10 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     subject.ask(None, "what is in /etc")
 
     def busy(*_args: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = busy
-    engine.form_refused = HttpError(400, "Expected string array")
+    engine.form_refused = EngineError("HTTP 400: Expected string array")
     subject.allow_once(ToolRequested("ses_1", "per_1", Action.READ, ("/etc",)))
     why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
 
@@ -1471,7 +1471,7 @@ def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
     original = engine.reply
 
     def failed(*_):
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = failed
     subject.answer("ses_1", "request", Answer.ONCE)

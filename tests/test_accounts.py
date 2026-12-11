@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from osiris.platform import FakeHttpClient
+from osiris.platform import FakeHttpClient, HttpError
 
 from thoth.accounts import (
     Method,
@@ -14,8 +14,8 @@ from thoth.accounts import (
     SignInState,
 )
 from thoth.accounts.adapters.opencode import OpencodeAccounts
-from thoth.engine import ModelRef
-from thoth.engine.adapters.opencode import Service
+from thoth.engine import EngineError, ModelRef
+from thoth.engine.adapters.opencode import Service, ServiceClient
 
 URL = "http://127.0.0.1:49374"
 
@@ -42,7 +42,7 @@ OPENAI = {
 
 
 def accounts(http: FakeHttpClient) -> OpencodeAccounts:
-    return OpencodeAccounts(http, Service(URL, "secret"))
+    return OpencodeAccounts(ServiceClient(http, Service(URL, "secret")))
 
 
 def test_a_provider_lists_the_ways_a_person_can_sign_in() -> None:
@@ -288,3 +288,11 @@ def test_a_provider_names_each_sign_in_page_it_can_start() -> None:
     assert provider.sign_in_pages() == [
         SignInPage(label="Sign in with ChatGPT", method="chatgpt-token-sharing")
     ]
+
+
+def test_an_http_error_from_opencode_comes_out_as_an_engine_error() -> None:
+    """The routes tell the window an Engine error; opencode's HTTP is its own."""
+    path = f"{URL}/api/integration/openai/connect/key"
+    http = FakeHttpClient(replies={("POST", path): HttpError(400, "bad key")})
+    with pytest.raises(EngineError, match="HTTP 400: bad key"):
+        accounts(http).connect_key("openai", "sk-test")

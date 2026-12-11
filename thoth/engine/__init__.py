@@ -20,6 +20,9 @@ from typing import Protocol, runtime_checkable
 from thoth.engine.domain import (
     Action as Action,
     ActionFields as ActionFields,
+    EngineBusy as EngineBusy,
+    EngineError as EngineError,
+    EngineNotFound as EngineNotFound,
     Progress as Progress,
     Task as Task,
 )

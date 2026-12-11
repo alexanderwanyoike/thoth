@@ -3,6 +3,8 @@ answer runs, one sent now to cut in, a queued one taken back, and stop."""
 
 from __future__ import annotations
 
+from thoth.engine import EngineError
+
 from .conftest import settle
 from .test_side_by_side import app, asked
 
@@ -121,8 +123,6 @@ def test_a_later_question_cannot_overtake_one_waiting_for_the_first_id() -> None
 
 
 def test_a_first_creation_failure_does_not_discard_a_waiting_question() -> None:
-    from osiris.platform import HttpError
-
     from thoth.conversations import State
 
     stand_in, engine = app()
@@ -132,7 +132,7 @@ def test_a_first_creation_failure_does_not_discard_a_waiting_question() -> None:
 
     def fail_once(*args, **kwargs):
         engine.start = start
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.start = fail_once
     stand_in.ask("first")
@@ -148,8 +148,6 @@ def test_a_first_creation_failure_does_not_discard_a_waiting_question() -> None:
 
 
 def test_a_queue_failure_does_not_hold_up_a_later_question() -> None:
-    from osiris.platform import HttpError
-
     stand_in, engine = app()
     asked(stand_in, "first")
     work = []
@@ -158,7 +156,7 @@ def test_a_queue_failure_does_not_hold_up_a_later_question() -> None:
 
     def fail_once(*args, **kwargs):
         engine.send = send
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.send = fail_once
     stand_in.ask("second")

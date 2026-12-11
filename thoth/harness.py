@@ -8,11 +8,11 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from osiris.platform import HttpError
-
 from thoth.engine import (
     Action,
     Engine,
+    EngineBusy,
+    EngineError,
     Event,
     Failed,
     Finished,
@@ -270,10 +270,8 @@ class Harness:
             return None
         try:
             revert = self._engine.revert(session, message)
-        except HttpError as error:
-            if error.status == 409:
-                return None
-            raise
+        except EngineBusy:
+            return None
         if not revert.restorable:
             self._engine.cancel_revert(session)
             return revert
@@ -315,7 +313,7 @@ class Harness:
         # The logged Engine records a refused reply (Thoth ADR 0006).
         try:
             self._engine.reply(session, request, answer, message)
-        except HttpError:
+        except EngineError:
             with self._request_lock:
                 self._failed_replies.setdefault(session, set()).add(request)
 
@@ -351,7 +349,7 @@ class Harness:
         Why the Engine would not take it, or None when it did."""
         try:
             self._engine.answer_form(session, form, answers)
-        except HttpError as error:
+        except EngineError as error:
             return str(error)
         except Exception:
             # Lost on its way: only the Engine knows whether it took it.

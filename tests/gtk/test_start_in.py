@@ -9,6 +9,7 @@ from gi.repository import GLib
 
 from tests.test_harness import HOME
 from thoth.conversations import NotSent, Sent
+from thoth.engine import EngineError
 
 from .test_side_by_side import app, asked
 
@@ -105,8 +106,6 @@ def test_a_request_waiting_on_a_question_that_fails_to_send_starts(
 def test_an_entry_point_waits_for_the_next_question_after_creation_fails(
     tmp_path: Path,
 ) -> None:
-    from osiris.platform import HttpError
-
     stand_in, engine = app()
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
@@ -114,7 +113,7 @@ def test_an_entry_point_waits_for_the_next_question_after_creation_fails(
 
     def fail_once(*args, **kwargs):
         engine.start = start
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.start = fail_once
     stand_in.ask("first")

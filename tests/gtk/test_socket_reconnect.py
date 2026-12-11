@@ -3,11 +3,11 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Thread
 
 import pytest
-from osiris.platform import HttpError
 
 from tests.gtk.test_socket_areas import SETTINGS, fake_service
 from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import WorkspaceLocation
+from thoth.engine import EngineNotFound
 from thoth.glib_loop import on_main_loop
 from thoth.programs import ProgramState
 from thoth.settings import Models
@@ -282,7 +282,7 @@ def test_reconnecting_screen_removes_its_deleted_conversation(tmp_path):
         new.screen.live = dict
 
         def gone(_session):
-            raise HttpError(404, "deleted while the Screen was away")
+            raise EngineNotFound("HTTP 404: deleted while the Screen was away")
 
         new.open_past = gone
         server = serve(path, new)

@@ -1,8 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from osiris.platform import HttpError
-
+from thoth.engine import EngineError
 from thoth.loop_call import LoopCall, direct
 from thoth.programs import LaunchFailed, NoSuchProgram, ProgramBusy
 from thoth.way_in.remote_error import NO_SUCH_PROGRAM
@@ -38,7 +37,7 @@ class Route:
         except NoSuchProgram as error:
             return RpcFailure(NO_SUCH_PROGRAM, str(error))
         except (
-            HttpError,
+            EngineError,
             OSError,
             LaunchFailed,
             ProgramBusy,

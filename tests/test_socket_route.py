@@ -17,3 +17,15 @@ def test_an_expected_service_failure_is_not_an_invalid_parameter_error() -> None
 
     route = Route(refused, (str,))
     assert route.invoke(arguments("valid")) == RpcFailure(-32000, "Operation refused")
+
+
+def test_an_engine_error_is_told_to_the_window_with_its_own_text() -> None:
+    from thoth.engine import EngineBusy
+
+    def busy(_value: str) -> None:
+        raise EngineBusy("HTTP 409: Session is busy")
+
+    route = Route(busy, (str,))
+    assert route.invoke(arguments("ses_1")) == RpcFailure(
+        -32000, "HTTP 409: Session is busy"
+    )
