@@ -31,3 +31,8 @@ def test_only_adapters_import_http_errors() -> None:
 def test_the_check_finds_an_http_error_import_among_others() -> None:
     source = "import json\n\nfrom osiris.platform import HttpClient, HttpError\n"
     assert http_error_imports(source) == [3]
+
+
+def test_the_check_finds_an_http_error_named_through_its_module() -> None:
+    source = "import osiris.platform\n\nosiris.platform.HttpError\n"
+    assert http_error_imports(source) == [3]
