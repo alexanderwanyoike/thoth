@@ -10,8 +10,8 @@ from pathlib import Path
 
 from thoth.engine import (
     Action,
-    Engine,
     EngineBusy,
+    EngineCalls,
     EngineError,
     Event,
     Failed,
@@ -58,7 +58,7 @@ DENIED = "You said no"
 class Harness:
     def __init__(
         self,
-        engine: Engine,
+        engine: EngineCalls,
         *,
         directory: Path,
         policy: Callable[[], RequestPolicy],
@@ -199,7 +199,7 @@ class Harness:
                 self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
 
-    def reconnect(self, engine: Engine, *, restarted: bool) -> None:
+    def reconnect(self, engine: EngineCalls, *, restarted: bool) -> None:
         """Go on with a new connection to the Engine: the service keeps
         its sessions. A restarted service took with it the
         answers it was running, the actions held for the person and its tool
