@@ -19,6 +19,7 @@ from thoth.engine import (
     FormAnswer,
     FormAsked,
     ModelRef,
+    Opening,
     Past,
     PastTurn,
     Reply,
@@ -107,7 +108,7 @@ class Harness:
         text: str,
         references: tuple[Reference, ...] = (),
         *,
-        directory: Path | None = None,
+        opening: Opening | None = None,
         opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]:
         """Send a question, opening a Conversation if none is named.
@@ -118,6 +119,7 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
+                directory = opening.directory if opening is not None else None
                 session = self._start(text, directory or self._home, opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)

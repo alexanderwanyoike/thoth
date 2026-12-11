@@ -46,6 +46,13 @@ class ModelRef:
 
 
 @dataclass(frozen=True)
+class Opening:
+    """Where a new Conversation opens; None is the Harness's own folder."""
+
+    directory: Path | None = None
+
+
+@dataclass(frozen=True)
 class Tokens:
     input: int
     output: int

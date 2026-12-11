@@ -29,7 +29,7 @@ class Harness:
         text: str,
         references: tuple[object, ...] = (),
         *,
-        directory=None,
+        opening=None,
         opened=None,
     ) -> tuple[str, str]:
         if self.fails is not None:

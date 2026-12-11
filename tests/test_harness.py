@@ -31,6 +31,7 @@ from thoth.engine import (
     FormAsked,
     FormField,
     ModelRef,
+    Opening,
     Past,
     PastTurn,
     Reply,
@@ -690,7 +691,7 @@ def test_any_conversation_says_which_folder_it_runs_in() -> None:
 
 def test_a_new_conversation_can_start_in_a_project() -> None:
     subject, engine, _ = harness()
-    subject.ask(None, "add a pause button", directory=POMODORO)
+    subject.ask(None, "add a pause button", opening=Opening(POMODORO))
     assert engine.directories == [POMODORO]
 
 
@@ -871,7 +872,7 @@ def test_restarting_the_tools_attaches_them_again_where_they_run() -> None:
     subject, engine, _ = harness()
     subject.ask(None, "hello")
     subject.restart_tools()
-    subject.ask(None, "add a pause button", directory=POMODORO)
+    subject.ask(None, "add a pause button", opening=Opening(POMODORO))
     assert engine.attached == [("osiris", HOME), ("osiris", HOME), ("osiris", POMODORO)]
 
 
@@ -1349,7 +1350,7 @@ def test_stopping_one_conversation_leaves_another_running() -> None:
 def test_asking_without_a_conversation_returns_the_id_in_the_given_folder() -> None:
     subject, engine, _ = harness()
 
-    session, message = subject.ask(None, "hello", directory=POMODORO)
+    session, message = subject.ask(None, "hello", opening=Opening(POMODORO))
 
     assert (session, message) == ("ses_1", "msg_1")
     assert engine.directories == [POMODORO]
@@ -1360,8 +1361,8 @@ def test_asking_sending_now_withdrawing_and_model_choice_name_their_conversation
     None
 ):
     subject, engine, _ = harness()
-    first, _ = subject.ask(None, "first", directory=HOME)
-    second, _ = subject.ask(None, "second", directory=POMODORO)
+    first, _ = subject.ask(None, "first", opening=Opening(HOME))
+    second, _ = subject.ask(None, "second", opening=Opening(POMODORO))
 
     _, queued = subject.ask(first, "follow up")
     subject.withdraw(first, queued)

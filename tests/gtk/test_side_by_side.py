@@ -49,6 +49,7 @@ from thoth.engine import (
     EngineNotFound,
     Event,
     Finished,
+    Opening,
     PastTurn,
     Text,
 )
@@ -494,7 +495,7 @@ def asked(stand_in: App, text: str) -> Conversation:
     """A question sent on the Conversation on screen, as the drawer sends it."""
     stand_in.conversation.asked(text)
     stand_in.conversation.session, _ = stand_in.harness.ask(
-        stand_in.session, text, directory=stand_in.directory
+        stand_in.session, text, opening=Opening(stand_in.directory)
     )
     stand_in.conversation = stand_in.conversation
     return stand_in.conversation

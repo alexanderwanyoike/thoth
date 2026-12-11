@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
-from thoth.engine import EngineError
+from thoth.engine import EngineError, Opening
 from thoth.picker import Reference
 
 
@@ -21,7 +21,7 @@ class Ask:
                 conversation.session,
                 turn.question,
                 references,
-                directory=conversation.folder,
+                opening=Opening(conversation.folder),
                 opened=lambda session: self._reports.report(
                     Opened(conversation, session)
                 ),
