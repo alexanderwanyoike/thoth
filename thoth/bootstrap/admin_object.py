@@ -13,7 +13,7 @@ class AdminObject:
         self,
         ingress: LocalAdmin,
         call_of: Callable[[Gio.DBusMethodInvocation], AdminCall],
-        engine: Callable[[], int | None],
+        engine: Callable[[], frozenset[int]],
         known: Callable[[str], bool],
     ) -> None:
         self._ingress = ingress

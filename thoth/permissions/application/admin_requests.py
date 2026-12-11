@@ -56,7 +56,7 @@ class AdminRequests:
         command: Sequence[str],
         call: AdminCall,
         *,
-        engine: int | None,
+        engine: frozenset[int],
         known: Callable[[str], bool],
     ) -> Show | None:
         """Judge a request from the process ``caller``: the card to show in a

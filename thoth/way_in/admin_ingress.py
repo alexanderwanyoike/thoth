@@ -19,7 +19,7 @@ class AdminIngress:
         command: Sequence[str],
         call: AdminCall,
         *,
-        engine: int | None,
+        engine: frozenset[int],
         known: Callable[[str], bool],
     ) -> None:
         shown = self._requests.ask(caller, command, call, engine=engine, known=known)

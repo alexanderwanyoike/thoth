@@ -360,7 +360,7 @@ def build_runtime(
     admin = AdminObject(
         AdminIngress(admin_requests, card_report),
         DBusAdminCall,
-        lambda: engine_client.state().pid,
+        lambda: frozenset(filter(None, [engine_client.state().pid])),
         lambda session: live.get(session) is not None,
     )
     return Runtime(client, admin, live, notices, work)
