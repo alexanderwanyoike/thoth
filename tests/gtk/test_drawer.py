@@ -397,7 +397,6 @@ def waiting_drawer():
     window, _ = drawer()
     window.app.conversation.asked("count to sixty")
     window.app.conversation.queued("msg_2", "stop at ten")
-    window.app.conversation.queued("msg_3", "then count down")
     window.refresh()
     return window
 
