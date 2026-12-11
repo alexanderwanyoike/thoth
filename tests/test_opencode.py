@@ -1442,3 +1442,9 @@ def test_an_http_error_from_opencode_comes_out_as_an_engine_error(
     http = FakeHttpClient(replies={("POST", path): HttpError(status, "no")})
     with pytest.raises(error, match=f"HTTP {status}: no"):
         engine(http).stop(SESSION)
+
+
+def test_an_event_stream_opencode_refuses_comes_out_as_an_engine_error() -> None:
+    """The connection's retry sees an Engine error from every Engine."""
+    with pytest.raises(EngineNotFound, match="HTTP 404"):
+        next(engine(FakeHttpClient()).events())
