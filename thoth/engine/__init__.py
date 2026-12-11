@@ -251,6 +251,10 @@ class Engine(Protocol):
         """Take back a message that is still waiting."""
         ...
 
+    def abilities(self) -> Abilities:
+        """What it can do beyond answering."""
+        ...
+
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         """Every session's events, for as long as the Engine runs."""
         ...

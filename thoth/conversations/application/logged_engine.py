@@ -4,6 +4,7 @@ from pathlib import Path
 
 from thoth.conversations.ports import Logs
 from thoth.engine import (
+    Abilities,
     Answered,
     Engine,
     EngineError,
@@ -47,6 +48,9 @@ class LoggedEngine:
         self._ours.add(session)
         self._log.write("sent", session=session, text=text)
         return self._engine.send(session, text, references)
+
+    def abilities(self) -> Abilities:
+        return self._engine.abilities()
 
     def withdraw(self, session: str, message: str) -> None:
         self._engine.withdraw(session, message)
