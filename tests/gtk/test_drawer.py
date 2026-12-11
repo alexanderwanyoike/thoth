@@ -436,6 +436,41 @@ def test_stop_keeps_waiting_messages_in_the_composer_and_sends_none() -> None:
     assert text == "stop at ten"
 
 
+def untakeable_drawer():
+    from thoth.engine import Abilities
+
+    window, _ = drawer()
+    window.app.conversation.abilities = Abilities(take_back=False)
+    window.app.conversation.asked("count to sixty")
+    window.app.conversation.queued("msg_2", "stop at ten")
+    window.refresh()
+    return window
+
+
+def test_a_message_the_engine_cannot_take_back_says_why_and_offers_nothing() -> None:
+    from gi.repository import Gtk
+
+    from thoth.ui.engine_limits import TAKE_BACK
+
+    window = untakeable_drawer()
+    assert "stop at ten" in texts(window)
+    labels = [w.get_label() for w in widgets(window) if isinstance(w, Gtk.Button)]
+    assert "Edit" not in labels and "Remove" not in labels
+    assert any(
+        "harness-waiting" in w.get_css_classes() and w.get_tooltip_text() == TAKE_BACK
+        for w in widgets(window)
+    )
+
+
+def test_stop_leaves_a_message_the_engine_cannot_take_back_waiting() -> None:
+    window = untakeable_drawer()
+    window.composer.send.emit("clicked")
+    buffer = window.entry.get_buffer()
+    text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+    assert (window.app.stopped, window.app.unqueued) == (1, [])
+    assert text == ""
+
+
 def test_the_answer_a_delivered_message_steered_stops_working() -> None:
     from thoth.engine import Delivered
 
