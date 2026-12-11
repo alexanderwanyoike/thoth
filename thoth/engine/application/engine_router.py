@@ -1,6 +1,7 @@
 """The Engine router: each Conversation's calls go to the Engine it is on."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from thoth.engine import (
@@ -106,10 +107,21 @@ class EngineRouter:
         return self._of(session).history(session)
 
     def active_sessions(self) -> frozenset[str]:
-        return self._named(self._default).active_sessions()
+        found: set[str] = set()
+        for name, engine in list(self._engines.items()):
+            sessions = engine.active_sessions()
+            self._owners.update(dict.fromkeys(sessions, name))
+            found |= sessions
+        return frozenset(found)
 
     def conversations(self) -> list[Past]:
-        return self._named(self._default).conversations()
+        """Every Engine's Conversations, newest first, each naming its Engine."""
+        found: list[Past] = []
+        for name, engine in list(self._engines.items()):
+            for past in engine.conversations():
+                self._owners[past.session] = name
+                found.append(replace(past, engine=name))
+        return sorted(found, key=lambda past: past.updated, reverse=True)
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
         for engine in list(self._engines.values()):
