@@ -39,10 +39,16 @@ class Reply(Enum):
     REJECT = "reject"
 
 
+#: The Engine of every Conversation from before Claude and Gemini.
+OPENCODE = "opencode"
+
+
 @dataclass(frozen=True)
 class ModelRef:
     provider: str
     model: str
+    #: The Engine that offers it; a new Conversation on it goes there.
+    engine: str = OPENCODE
 
 
 @dataclass(frozen=True)
@@ -194,10 +200,6 @@ Event = (
     | Stopped
     | Failed
 )
-
-
-#: The Engine of every Conversation from before Claude and Gemini.
-OPENCODE = "opencode"
 
 
 @dataclass(frozen=True)
