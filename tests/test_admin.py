@@ -327,6 +327,17 @@ class TestWhatTheHarnessDoesWithARequest:
         )
         assert verdict == Show(request_of(SUDO.cmdline), "ses_1")
 
+    def test_a_sudo_under_any_engines_process_is_the_agents(self) -> None:
+        """Opencode and Claude each run in their own process."""
+        verdict = judge(
+            genuine(),
+            HELPER.pid,
+            COMMAND,
+            uid=ME,
+            running=Running(frozenset({999, ENGINE.pid}), "ses_1"),
+        )
+        assert verdict == Show(request_of(SUDO.cmdline), "ses_1")
+
     def test_a_caller_that_is_not_the_helper_is_refused(self) -> None:
         fake = replace(HELPER, parent=SHELL.pid)
         verdict = judge(
