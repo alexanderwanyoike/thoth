@@ -18,7 +18,7 @@ class Panel:
         self.where: list[tuple[str, str]] = []
         self.connectors: list[dict[str, State]] = []
         self.context: list[object] = []
-        self.changes: list[list[tuple[int, str, int]]] = []
+        self.changes: list[list[tuple[int, str, int]] | str] = []
 
     def show_where(self, project: str, branch: str) -> None:
         self.where.append((project, branch))
@@ -36,6 +36,9 @@ class Panel:
         self, changed: list[tuple[int, str, int]], _on_open: object
     ) -> None:
         self.changes.append(changed)
+
+    def changes_not_shown(self, why: str) -> None:
+        self.changes.append(why)
 
 
 def set_workspace(stand_in, read: PanelRead) -> None:
@@ -163,3 +166,15 @@ def test_the_changes_card_counts_what_the_changes_tab_shows() -> None:
     ]
     stand_in.update_panel()
     assert panel.changes == [[(0, "make it calm", 1)]]
+
+
+def test_the_panel_says_why_an_engine_shows_no_changes() -> None:
+    from thoth.engine import Abilities
+    from thoth.ui.engine_limits import SHOW_CHANGES
+
+    stand_in, _engine = app()
+    set_workspace(stand_in, empty_panel())
+    stand_in.drawer.conversation_panel = panel = Panel()
+    stand_in.conversation.abilities = Abilities(show_changes=False)
+    stand_in.update_panel()
+    assert panel.changes == [SHOW_CHANGES]
