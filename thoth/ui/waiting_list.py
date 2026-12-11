@@ -35,7 +35,9 @@ class WaitingList(Gtk.Box):
             row.append(label)
             self.append(row)
             if why_not:
-                row.set_tooltip_text(why_not)
+                note = Gtk.Label(label=why_not, xalign=1)
+                note.add_css_class("harness-meta")
+                row.append(note)
                 continue
             for name, act in (("Edit", self._on_edit), ("Remove", self._on_remove)):
                 button = Gtk.Button(label=name)

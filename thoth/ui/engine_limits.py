@@ -6,7 +6,7 @@ GO_BACK = (
     "This Engine cannot put files back, so a question cannot be edited or tried again."
 )
 
-TAKE_BACK = "This Engine cannot take back a message once it is sent."
+TAKE_BACK = "This Engine cannot take back a waiting message."
 
 
 def cannot_go_back(abilities: Abilities) -> str:
