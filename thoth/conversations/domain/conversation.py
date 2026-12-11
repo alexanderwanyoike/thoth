@@ -12,6 +12,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    ActionFields,
     Answered,
     Delivered,
     Event,
@@ -40,26 +41,25 @@ from thoth.status import Status
 from thoth.tasks import TASK_TOOL
 from thoth.titles import title_of
 
-#: The input naming what a tool works on, in the order looked for.
-_SUBJECT = (
-    "command",
-    "path",
-    "filePath",
-    "file_path",
-    "pattern",
-    "url",
-    "query",
-    "agent",
-)
+
+def _subject(fields: ActionFields) -> str:
+    """What a tool works on, as a step names it."""
+    named = (
+        fields.command
+        or fields.path
+        or fields.pattern
+        or fields.url
+        or fields.query
+        or fields.agent
+    )
+    return named or patched_file(fields.patch) or ""
 
 
-def _ran(name: str, call: str, arguments: Mapping[str, object]) -> Step:
+def _ran(name: str, event: ToolCalled) -> Step:
     """A tool the Engine ran without asking, as the step it would have been."""
-    subject = next((arguments[key] for key in _SUBJECT if key in arguments), None)
-    if subject is None and isinstance(patch := arguments.get("patchText"), str):
-        subject = patched_file(patch)
-    resources = (str(subject),) if subject is not None else ()
-    return Step(name, resources, True, call, arguments)
+    subject = _subject(event.fields)
+    resources = (subject,) if subject else ()
+    return Step(name, resources, True, event.call, event.input)
 
 
 class Conversation:
@@ -259,7 +259,7 @@ class Conversation:
         self.inputs[call] = arguments
         # The catalogue's code is no step: the tool servers report what they ran.
         if name and name != "execute":
-            turn.steps.append(_ran(name, call, arguments))
+            turn.steps.append(_ran(name, event))
             turn.doing = turn.steps[-1].doing
 
     def _step(
