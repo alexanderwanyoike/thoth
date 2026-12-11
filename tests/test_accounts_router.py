@@ -64,3 +64,43 @@ def test_each_account_call_reaches_the_engine_that_owns_the_provider() -> None:
     routed.start_sign_in("claude-code", "claude-ai")
     assert opencode.calls == [("connect_key", ("openai", "sk-test"))]
     assert claude.calls == [("start_sign_in", ("claude-code", "claude-ai"))]
+
+
+def test_the_models_of_every_engine_show_and_one_that_fails_hides_none() -> None:
+    from thoth.accounts import ModelInfo
+    from thoth.engine import ModelRef
+
+    gpt = ModelInfo(ModelRef("openai", "gpt-6.1"), "GPT 6.1")
+    opus = ModelInfo(ModelRef("anthropic", "claude-opus-5-5", "claude"), "Opus 5.5")
+    opencode, claude, gemini = FakeAccounts(), FakeAccounts(), FakeAccounts()
+    opencode.models = lambda: [gpt]
+    claude.models = lambda: [opus]
+
+    def down() -> list[ModelInfo]:
+        raise EngineError("not signed in")
+
+    gemini.models = down
+    routed = router(opencode, claude)
+    routed.use("gemini", gemini)
+    assert routed.models() == [gpt, opus]
+
+
+def test_signing_in_goes_on_with_the_engine_that_started_it() -> None:
+    opencode, claude = FakeAccounts(provider("openai")), FakeAccounts()
+    claude.providers = lambda: [provider("claude-code")]
+    claude.sign_in_state = lambda *args: claude.calls.append(("state", args))
+    claude.finish_sign_in = lambda *args: claude.calls.append(("finish", args))
+    routed = router(opencode, claude)
+    routed.providers()
+    routed.sign_in_state("claude-code", "att_1")
+    routed.finish_sign_in("claude-code", "att_1", None)
+    assert claude.calls == [
+        ("state", ("claude-code", "att_1")),
+        ("finish", ("claude-code", "att_1", None)),
+    ]
+
+
+def test_an_mcp_server_signs_in_through_opencode() -> None:
+    opencode = FakeAccounts()
+    opencode.connector_sign_in = lambda integration: integration
+    assert router(opencode, FakeAccounts()).connector_sign_in("github") == "github"
