@@ -136,6 +136,28 @@ def test_a_tool_the_engine_ran_without_asking_is_a_step(
     assert talk.turns[-1].steps == [Step(action, resources, True, "c1", given)]
 
 
+@pytest.mark.parametrize(
+    ("fields", "resources"),
+    [
+        (ActionFields(path="/etc/hostname"), ("/etc/hostname",)),
+        (ActionFields(command="uname -r"), ("uname -r",)),
+        (ActionFields(agent="reviewer"), ("reviewer",)),
+        (
+            ActionFields(patch="*** Begin Patch\n*** Update File: /c/main.py\n+x"),
+            ("/c/main.py",),
+        ),
+        (ActionFields(), ()),
+    ],
+)
+def test_a_step_the_engine_ran_names_its_subject_from_the_osiris_fields(
+    fields: ActionFields, resources: tuple[str, ...]
+) -> None:
+    talk = Conversation()
+    talk.asked("go on")
+    talk.apply(ToolCalled(S, "c1", {}, False, "read", fields))
+    assert talk.turns[-1].steps[0].resources == resources
+
+
 def test_a_tool_that_then_asks_is_held_and_shown_once_answered() -> None:
     """The call is reported before the Engine asks about it."""
     talk = Conversation()
