@@ -277,7 +277,7 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
-        self.model_choices.choose(self.session, model)
+        self.model_choices.for_conversation(self.conversation, model)
 
     def choose_default_model(self, model: ModelRef) -> None:
         self.model_choices.choose(None, model)

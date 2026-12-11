@@ -71,7 +71,7 @@ def request_for(args: argparse.Namespace) -> tuple[str, Message]:
             return method, arguments(args.session, *extra)
         case "ask":
             return "conversation.ask", arguments(
-                args.session, args.folder, args.text, (), uuid4().hex
+                args.session, args.folder, None, args.text, (), uuid4().hex
             )
         case "approve":
             return "cards.answer_approval", arguments(

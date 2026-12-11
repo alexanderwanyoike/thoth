@@ -11,6 +11,7 @@ from thoth.conversations import (
     Sent,
     Turn,
 )
+from thoth.engine import ModelRef, Opening
 from thoth.glib_loop import call_on_main_loop
 from thoth.picker import Reference
 from thoth.way_in.client import Client
@@ -34,12 +35,14 @@ class ServiceQuestions:
     def ask(
         self,
         session: str | None,
-        folder: Path | None,
+        opening: Opening,
         text: str,
         references: tuple[Reference, ...],
         token: Origin,
     ) -> None:
-        talk = self._conversation(session, folder)
+        """With no ``session``, a new Conversation opens where and on the
+        model its draft on the screen named."""
+        talk = self._conversation(session, opening.directory, opening.model)
         turn = call_on_main_loop(lambda: self._prepare(talk, text, token))
         try:
             self._client.ask(talk, turn, references)
@@ -65,9 +68,13 @@ class ServiceQuestions:
     ) -> None:
         self._send(self._client.send_now, session, text, references, token)
 
-    def _conversation(self, session: str | None, folder: Path | None) -> Conversation:
+    def _conversation(
+        self, session: str | None, folder: Path | None, model: ModelRef | None
+    ) -> Conversation:
         if session is None:
-            return Conversation(folder=folder)
+            draft = Conversation(folder=folder)
+            draft.model = model
+            return draft
         talk = call_on_main_loop(lambda: self._client.conversation(session))
         if talk is None:
             talk = self._client.open_past(session)
@@ -99,7 +106,7 @@ class ServiceQuestions:
     ) -> None:
         lock = call_on_main_loop(lambda: self._queue_locks.setdefault(session, Lock()))
         with lock:
-            talk = self._conversation(session, None)
+            talk = self._conversation(session, None, None)
             call_on_main_loop(
                 lambda: self._remember(token, PendingQuestion(talk, None))
             )

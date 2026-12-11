@@ -58,7 +58,7 @@ def test_first_screen_to_answer_a_card_wins(tmp_path, card):
             call(
                 peers[0].call,
                 "conversation.ask",
-                arguments(None, None, "question", (), "token"),
+                arguments(None, None, None, "question", (), "token"),
             )
             for peer in peers:
                 call(peer.call, "screen.show", arguments("ses_1", True))

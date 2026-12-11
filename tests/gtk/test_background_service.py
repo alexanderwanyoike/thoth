@@ -49,7 +49,7 @@ def test_headless_service_restores_history_answers_and_restarts_on_upgrade(tmp_p
                 )
             )
             rpc.call(
-                "conversation.ask", arguments("ses_prior", None, "hello", (), "request")
+                "conversation.ask", arguments("ses_prior", None, None, "hello", (), "request")
             )
             assert wait_for(
                 lambda: any(
