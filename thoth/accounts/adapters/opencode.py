@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from osiris.platform import HttpClient
+from osiris.platform import HttpClient, HttpError
 
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
-from thoth.engine import ModelRef
+from thoth.engine import EngineError, ModelRef
 
 
 class ServiceAddress(Protocol):
@@ -25,9 +25,15 @@ class OpencodeAccounts:
         self._service = service
 
     def _request(self, method: str, path: str, body: object | None = None) -> Any:
-        return self._http.request(
-            method, self._service.url + path, body=body, headers=self._service.headers()
-        )
+        try:
+            return self._http.request(
+                method,
+                self._service.url + path,
+                body=body,
+                headers=self._service.headers(),
+            )
+        except HttpError as error:
+            raise EngineError(str(error)) from error
 
     def providers(self) -> list[Provider]:
         reply: Any = self._request("GET", "/api/integration")
