@@ -392,6 +392,24 @@ def test_an_answer_that_may_not_be_tried_again_has_no_arrow() -> None:
     )
 
 
+def test_an_answer_says_why_it_cannot_be_gone_back_to() -> None:
+    """The Engine cannot put files back, so the pencil and arrow are gone."""
+    why = "This Engine cannot put files back."
+    turn = Turn("make y.txt", "Made it.", State.DONE, message="msg_2")
+    view = TurnView(
+        turn,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(edit=lambda _t: None, why_not=lambda: why),
+    )
+    view.update(turn, STYLE, None)
+    meta = next(
+        w
+        for w in widgets(view)
+        if isinstance(w, Gtk.Label) and "harness-meta" in w.get_css_classes()
+    )
+    assert meta.get_tooltip_text() == why
+
+
 def test_a_reopened_answer_shows_when_it_finished_not_when_it_was_opened() -> None:
     finished = datetime(2026, 11, 21, 3, 7).timestamp()
     view = drawn(Turn("make a theme", "Done.", State.DONE, finished=finished))
