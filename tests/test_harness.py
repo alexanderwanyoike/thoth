@@ -1140,6 +1140,23 @@ def test_a_restart_of_one_engine_forgets_only_its_own_answers() -> None:
     assert subject.allow_waiting() == []
 
 
+def test_a_question_asked_while_a_restart_is_forgotten_runs_on() -> None:
+    """An asking thread adds to the running answers while the Engine's
+    thread forgets the restarted Engine's ones."""
+    subject, engine, _ = harness()
+    subject.ask(None, "hello")
+    asked: list[object] = []
+
+    def ours(session: str) -> bool:
+        if not asked:
+            asked.append(subject.ask(None, "meanwhile"))
+        return session == "ses_1"
+
+    subject.reconnect(engine, restarted=True, ours=ours)
+
+    assert subject.running == {"ses_2"}
+
+
 def test_a_reconnect_attaches_the_tool_servers_to_the_new_service() -> None:
     subject, _, _ = harness()
     subject.ask(None, "hello")
