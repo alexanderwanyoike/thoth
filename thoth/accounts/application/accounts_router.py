@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, TypeVar
 
 from thoth.engine import OPENCODE, EngineError
 
 if TYPE_CHECKING:
     from thoth.accounts import Accounts, ModelInfo, Provider, SignIn, SignInState
+
+T = TypeVar("T")
 
 
 class AccountsRouter:
@@ -28,21 +31,13 @@ class AccountsRouter:
         return self._accounts[self._owners.get(provider, self._default)]
 
     def providers(self) -> list[Provider]:
-        """Every Engine's Providers; one that fails is left out, unless all
-        do, when its failure is the answer."""
-        found: list[Provider] = []
-        failures: list[EngineError] = []
-        for name, accounts in list(self._accounts.items()):
-            try:
-                listed = accounts.providers()
-            except EngineError as failure:
-                failures.append(failure)
-                continue
-            self._owners.update(dict.fromkeys((p.id for p in listed), name))
-            found.extend(listed)
-        if failures and len(failures) == len(self._accounts):
-            raise failures[0]
-        return found
+        """Every Engine's Providers; each is remembered with its Engine."""
+        return self._each(self._listed)
+
+    def _listed(self, name: str, accounts: Accounts) -> list[Provider]:
+        listed = accounts.providers()
+        self._owners.update(dict.fromkeys((p.id for p in listed), name))
+        return listed
 
     def connect_key(self, provider: str, key: str) -> None:
         self._of(provider).connect_key(provider, key)
@@ -62,11 +57,16 @@ class AccountsRouter:
 
     def models(self) -> list[ModelInfo]:
         """Every Engine's models, by the same rule as the Providers."""
-        found: list[ModelInfo] = []
+        return self._each(lambda _name, accounts: accounts.models())
+
+    def _each(self, read: Callable[[str, Accounts], list[T]]) -> list[T]:
+        """What each Engine gives; one that fails is left out, unless all
+        do, when its failure is the answer."""
+        found: list[T] = []
         failures: list[EngineError] = []
-        for accounts in list(self._accounts.values()):
+        for name, accounts in list(self._accounts.items()):
             try:
-                found.extend(accounts.models())
+                found.extend(read(name, accounts))
             except EngineError as failure:
                 failures.append(failure)
         if failures and len(failures) == len(self._accounts):
