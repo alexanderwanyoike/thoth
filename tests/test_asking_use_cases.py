@@ -69,7 +69,7 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(conversation, turn, ())
+    Ask(harness, reports, lambda: None).ask(conversation, turn, ())
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
@@ -93,7 +93,7 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=EngineError("HTTP 500: busy")), reports).ask(
+    Ask(Harness(fails=EngineError("HTTP 500: busy")), reports, lambda: None).ask(
         conversation, turn, ()
     )
 

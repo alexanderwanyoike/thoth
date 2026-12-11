@@ -14,7 +14,7 @@ class Ask:
     _harness: Asks
     _reports: AskingReports
     #: The Default model, read at each question, as the person may change it.
-    _default_model: Callable[[], ModelRef | None] = lambda: None
+    _default_model: Callable[[], ModelRef | None]
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]

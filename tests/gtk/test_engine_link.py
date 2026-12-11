@@ -202,7 +202,7 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
+                    ask=Ask(harness, asking, lambda: None),
                     queue=Queue(harness, asking),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
