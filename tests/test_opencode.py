@@ -1450,6 +1450,6 @@ def test_an_http_error_from_opencode_comes_out_as_an_engine_error(
 
 
 def test_an_event_stream_opencode_refuses_comes_out_as_an_engine_error() -> None:
-    """The connection's retry sees an Engine error from every Engine."""
+    """The Engine port fails only with Engine errors, the stream too."""
     with pytest.raises(EngineNotFound, match="HTTP 404"):
         next(engine(FakeHttpClient()).events())

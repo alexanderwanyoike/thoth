@@ -9,7 +9,7 @@ from thoth.engine.adapters.opencode.service import Service
 
 class ServiceClient:
     """Calls to opencode's service, signed, with its HTTP errors told as
-    Engine errors. The Engine and the Providers adapters share it."""
+    Engine errors."""
 
     def __init__(self, http: HttpClient, service: Service) -> None:
         self._http = http
