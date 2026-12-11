@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from typing import Protocol
 
 from thoth.conversations.domain import (
     AdminClosed,
@@ -15,19 +15,38 @@ from thoth.conversations.domain import (
     Queued,
     Sent,
 )
-from thoth.engine import Abilities
+from thoth.engine import OPENCODE, Abilities
+
+
+class SessionEngines(Protocol):
+    """Which Engine holds a Conversation, and what it can do there."""
+
+    def engine_of(self, session: str) -> str: ...
+
+    def abilities_of(self, session: str) -> Abilities: ...
+
+
+class OneEngine:
+    """Every Conversation on opencode, as before there was a choice."""
+
+    def engine_of(self, _session: str) -> str:
+        return OPENCODE
+
+    def abilities_of(self, _session: str) -> Abilities:
+        return Abilities()
 
 
 class LiveConversations:
     """Conversations Thoth follows, independent of what any Screen shows."""
 
-    def __init__(self, abilities: Callable[[], Abilities] = Abilities) -> None:
-        self._abilities = abilities
+    def __init__(self, engines: SessionEngines | None = None) -> None:
+        self._engines = engines or OneEngine()
         self._conversations: dict[str, Conversation] = {}
 
     def keep(self, session: str, conversation: Conversation) -> None:
         conversation.session = session
-        conversation.abilities = self._abilities()
+        conversation.engine = self._engines.engine_of(session)
+        conversation.abilities = self._engines.abilities_of(session)
         self._conversations[session] = conversation
 
     def get(self, session: str) -> Conversation | None:

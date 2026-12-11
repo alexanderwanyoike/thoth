@@ -224,7 +224,7 @@ def build_runtime(
         )
 
     engine_client = InProcessEngine(events.engine, events.engine.report, listen)
-    live = LiveConversations(lambda: access.current.engine.abilities())
+    live = LiveConversations(router)
 
     work = LoopWork(lambda error: report_work_failure(engine_client, error))
     answer_work = AnswerWork(
