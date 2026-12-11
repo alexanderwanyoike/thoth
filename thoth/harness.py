@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -225,18 +225,12 @@ class Harness:
         # Copied in one step first: asking threads and the main loop change
         # these while a restart is read on the Engine's thread.
         for sessions in (self._running, self._cutting_in):
-            for session in list(sessions):
-                if ours(session):
-                    sessions.discard(session)
-        for keyed in (self._waiting, self._sudo_calls):
-            for key in list(keyed):
-                if ours(key[0]):
-                    keyed.pop(key, None)
+            sessions.difference_update([s for s in list(sessions) if ours(s)])
+        _drop(self._waiting, lambda key: ours(key[0]))
+        _drop(self._sudo_calls, lambda key: ours(key[0]))
         with self._request_lock:
-            for by_session in (self._seen_requests, self._failed_replies):
-                for session in list(by_session):
-                    if ours(session):
-                        del by_session[session]
+            _drop(self._seen_requests, ours)
+            _drop(self._failed_replies, ours)
 
     def restart_tools(self) -> None:
         """Attach every tool server again in the folders in use."""
@@ -471,3 +465,8 @@ class Harness:
             ):
                 return None
         return event
+
+
+def _drop[K, V](keyed: MutableMapping[K, V], owned: Callable[[K], bool]) -> None:
+    for key in [key for key in list(keyed) if owned(key)]:
+        keyed.pop(key, None)
