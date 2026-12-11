@@ -9,8 +9,6 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from osiris.platform import HttpClient
-
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
@@ -40,7 +38,7 @@ from thoth.engine.adapters.opencode.messages import (
     tokens_in_use,
 )
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
-from thoth.engine.adapters.opencode.service import Service, in_folder
+from thoth.engine.adapters.opencode.service import in_folder
 from thoth.engine.adapters.opencode.service_client import ServiceClient
 from thoth.picker import Entry, Reference
 from thoth.saved_rules import SavedRule
@@ -60,10 +58,8 @@ MESSAGE_LIMIT = 200
 
 
 class OpencodeEngine:
-    def __init__(self, http: HttpClient, service: Service) -> None:
-        self._http = http
-        self._service = service
-        self._client = ServiceClient(http, service)
+    def __init__(self, client: ServiceClient) -> None:
+        self._client = client
         self._recovery: RecoveryBoundary | None = None
 
     def _request(self, method: str, path: str, body: object | None = None) -> Any:

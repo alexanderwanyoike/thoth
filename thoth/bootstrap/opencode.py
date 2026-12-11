@@ -37,9 +37,10 @@ def opencode_connector(
         service = locate(files, identity, runner)
         restarted = service != last
         last = service
+        client = ServiceClient(http, service)
         return Connected(
-            engine=OpencodeEngine(http, service),
-            accounts=OpencodeAccounts(ServiceClient(http, service)),
+            engine=OpencodeEngine(client),
+            accounts=OpencodeAccounts(client),
             pid=service.pid,
             restarted=restarted,
         )

@@ -41,7 +41,12 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
+from thoth.engine.adapters.opencode import (
+    OpencodeEngine,
+    Service,
+    ServiceClient,
+    locate,
+)
 from thoth.engine.adapters.opencode.service import SERVICE_FILE
 from thoth.picker import Entry, Reference
 
@@ -140,7 +145,7 @@ def stream(*events: dict[str, object]) -> list[str]:
 
 
 def engine(http: FakeHttpClient) -> OpencodeEngine:
-    return OpencodeEngine(http, Service(URL, "secret"))
+    return OpencodeEngine(ServiceClient(http, Service(URL, "secret")))
 
 
 class TestLocate:
