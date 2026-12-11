@@ -840,6 +840,17 @@ def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
     assert stand_in.drawer.pages == [page]
 
 
+def test_the_page_to_open_comes_from_the_osiris_fields() -> None:
+    from thoth.engine import ActionFields, ToolCalled
+
+    stand_in, _ = app()
+    asked(stand_in, "what is a GtkLabel?")
+    page = "https://docs.gtk.org/gtk4/class.Label.html"
+    fields = ActionFields(url=page)
+    heard(stand_in, ToolCalled("ses_1", "call_1", {}, False, Action.FETCH, fields))
+    assert stand_in.drawer.pages == [page]
+
+
 def test_a_message_sent_now_waits_shown_while_the_engine_cuts_in() -> None:
     stand_in, engine = app()
     asked(stand_in, "count to sixty")
