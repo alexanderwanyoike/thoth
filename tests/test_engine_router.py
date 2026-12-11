@@ -44,7 +44,7 @@ def test_each_call_goes_to_the_engine_of_its_conversation() -> None:
 def test_the_history_holds_every_engines_conversations_each_naming_its_engine() -> None:
     from thoth.engine import Past
 
-    routed, opencode, claude = router()
+    routed, _, claude = router()
     claude.conversations = lambda: [Past("claude_9", "a plan", Path("/home"), 2.0)]
     found = routed.conversations()
     assert [(past.session, past.engine) for past in found] == [
