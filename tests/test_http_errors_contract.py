@@ -9,12 +9,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / "thoth"
 
 
+def _names_http_error(node: ast.AST) -> bool:
+    if isinstance(node, ast.ImportFrom):
+        return any(alias.name == "HttpError" for alias in node.names)
+    return isinstance(node, ast.Attribute) and node.attr == "HttpError"
+
+
 def http_error_imports(source: str) -> list[int]:
     return [
         node.lineno
         for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.ImportFrom)
-        and any(alias.name == "HttpError" for alias in node.names)
+        if isinstance(node, ast.ImportFrom | ast.Attribute) and _names_http_error(node)
     ]
 
 
