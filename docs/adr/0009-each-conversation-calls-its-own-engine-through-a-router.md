@@ -37,8 +37,9 @@ Not chosen, checked on 2026-12-11:
 
 ## Consequences
 
-- A new Engine is a new adapter and a name in the router; nothing above the
-  router changes.
+- The calls of a new Engine need no change above the router. Its
+  connection, its process for sudo trust and its tool servers are still
+  wired in bootstrap and the Harness; the Claude card does that for Claude.
 - Only bootstrap knows the router; the Harness sees one set of Engine calls.
 - The window's other ports (skills, connectors, saved rules) are still
   opencode's alone. The cards that bring Claude and Gemini decide each one.
