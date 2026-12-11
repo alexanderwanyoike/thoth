@@ -60,6 +60,9 @@ words (Theme, Skin, Wallpaper and the rest) are in the
   Osiris tools' record, and asks first. What it did stays done.
 - The admin password goes to sudo only: never to a model, the log or a file.
   Every command asks again.
+- An Engine on a person's plan (Claude, Gemini) answers only a person:
+  their question, queued message, Send now or answer to a card. Any other
+  start or send to it is refused and written to the Thoth log.
 - The Default and Fallback models are settings, never code. Thoth falls
   back only when the default cannot answer, and says so. The Provider, model and
   Usage in play are always visible, and the Thoth log records which model
