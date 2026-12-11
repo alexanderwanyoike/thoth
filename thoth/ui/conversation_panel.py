@@ -215,9 +215,7 @@ class ConversationPanel(Gtk.Box):
             f"{asked} question{'' if asked == 1 else 's'}" if changed else "None"
         )
         if not changed:
-            none = Gtk.Label(label="Nothing changed yet.", xalign=0)
-            none.add_css_class("harness-meta")
-            self._changes.append(none)
+            self._changes_note("Nothing changed yet.")
             return
         rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         rows.add_css_class("harness-panel-changes")
@@ -232,6 +230,16 @@ class ConversationPanel(Gtk.Box):
             "row-activated", lambda _l, row: on_open(changed[row.get_index()][0])
         )
         self._changes.append(rows)
+
+    def changes_not_shown(self, why: str) -> None:
+        _clear(self._changes)
+        self.cards["Changes"].summary.set_text("Not shown")
+        self._changes_note(why)
+
+    def _changes_note(self, text: str) -> None:
+        note = Gtk.Label(label=text, xalign=0, wrap=True)
+        note.add_css_class("harness-meta")
+        self._changes.append(note)
 
 
 def _icon(name: str) -> Gtk.Image:
