@@ -1,8 +1,9 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
-from thoth.engine import EngineError, Opening
+from thoth.engine import EngineError, ModelRef, Opening
 from thoth.picker import Reference
 
 
@@ -12,6 +13,8 @@ class Ask:
 
     _harness: Asks
     _reports: AskingReports
+    #: The Default model, read at each question, as the person may change it.
+    _default_model: Callable[[], ModelRef | None] = lambda: None
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
@@ -21,7 +24,9 @@ class Ask:
                 conversation.session,
                 turn.question,
                 references,
-                opening=Opening(conversation.folder),
+                opening=Opening(
+                    conversation.folder, conversation.model or self._default_model()
+                ),
                 opened=lambda session: self._reports.report(
                     Opened(conversation, session)
                 ),
