@@ -122,9 +122,10 @@ class Conversation:
         return f"{model.provider} / {model.model}" if model else "default model"
 
     def can_go_back(self, turn: Turn) -> bool:
-        """Whether going back to before ``turn`` can be offered: it was sent,
-        and nothing is answering, which the Engine would refuse."""
-        return bool(turn.message) and not self.busy
+        """Whether going back to before ``turn`` can be offered: its Engine
+        can, it was sent, and nothing is answering, which the Engine would
+        refuse."""
+        return self.abilities.go_back and bool(turn.message) and not self.busy
 
     def can_try_again(self, turn: Turn) -> bool:
         """Only the latest: trying an earlier one again would drop every
