@@ -21,6 +21,9 @@ from thoth.engine import (
     Answered,
     Choice,
     Delivered,
+    EngineBusy,
+    EngineError,
+    EngineNotFound,
     Failed,
     FileChange,
     Finished,
@@ -1425,3 +1428,17 @@ def test_active_ownership_read_retries_an_engine_error_other_than_deletion():
     )
     with pytest.raises(HttpError, match="HTTP 500"):
         engine(http).active_sessions()
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(409, EngineBusy), (404, EngineNotFound), (500, EngineError)],
+)
+def test_an_http_error_from_opencode_comes_out_as_an_engine_error(
+    status: int, error: type[EngineError]
+) -> None:
+    """The ACP Engine speaks no HTTP, so nothing above the adapter may need to."""
+    path = f"{URL}/api/session/{SESSION}/interrupt"
+    http = FakeHttpClient(replies={("POST", path): HttpError(status, "no")})
+    with pytest.raises(error, match=f"HTTP {status}: no"):
+        engine(http).stop(SESSION)
