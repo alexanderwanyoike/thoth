@@ -26,7 +26,8 @@ def test_a_call_no_person_started_is_refused_and_logged() -> None:
         {
             "call": "start",
             "engine": "claude",
-            "caller": "test_plan_engine.py:test_a_call_no_person_started_is_refused_and_logged",
+            "caller": "test_plan_engine.py:"
+            + "test_a_call_no_person_started_is_refused_and_logged",
         }
     ]
 
