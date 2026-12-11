@@ -141,3 +141,12 @@ def test_a_newer_projection_brings_the_engine_abilities():
     cannot.abilities = Abilities(go_back=False, take_back=False)
     view.snapshot(cannot, 2)
     assert first.abilities == Abilities(go_back=False, take_back=False)
+
+
+def test_a_newer_projection_brings_the_conversation_engine():
+    view = ConversationsView(lambda work: work())
+    first, _ = view.snapshot(talk("new"), 1)
+    on_claude = talk("newer")
+    on_claude.engine = "claude"
+    view.snapshot(on_claude, 2)
+    assert first.engine == "claude"
