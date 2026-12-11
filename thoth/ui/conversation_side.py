@@ -8,6 +8,7 @@ from thoth.context import slices
 from thoth.conversations import Conversation
 from thoth.programs import Program
 from thoth.titles import title_of
+from thoth.ui.engine_limits import SHOW_CHANGES
 from thoth.ui.question_changes import QuestionChanges
 from thoth.way_in import Client, PanelRead
 
@@ -49,14 +50,17 @@ class ConversationSide:
         location = workspace.location(session, folder)
         turns = conversation.turns
         panel.show_where(location.project, "")
-        panel.show_changes(
-            [
-                (at, title_of(turn.question), len(turn.commits))
-                for at, turn in enumerate(turns)
-                if turn.commits
-            ],
-            lambda at: self._host.question_changes.show_changes(turns[at]),
-        )
+        if not conversation.abilities.show_changes:
+            panel.changes_not_shown(SHOW_CHANGES)
+        else:
+            panel.show_changes(
+                [
+                    (at, title_of(turn.question), len(turn.commits))
+                    for at, turn in enumerate(turns)
+                    if turn.commits
+                ],
+                lambda at: self._host.question_changes.show_changes(turns[at]),
+            )
 
         def found(read: PanelRead) -> None:
             if self._host.session != session:
