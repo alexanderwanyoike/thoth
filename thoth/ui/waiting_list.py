@@ -18,7 +18,9 @@ class WaitingList(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self._on_edit, self._on_remove = on_edit, on_remove
 
-    def show_messages(self, waiting: list[Waiting]) -> None:
+    def show_messages(self, waiting: list[Waiting], why_not: str = "") -> None:
+        """With ``why_not``, the Engine cannot take a message back, so each
+        row says so instead of offering Edit and Remove."""
         while (row := self.get_first_child()) is not None:
             self.remove(row)
         for message in waiting:
@@ -31,9 +33,12 @@ class WaitingList(Gtk.Box):
                 ellipsize=Pango.EllipsizeMode.END,
             )
             row.append(label)
+            self.append(row)
+            if why_not:
+                row.set_tooltip_text(why_not)
+                continue
             for name, act in (("Edit", self._on_edit), ("Remove", self._on_remove)):
                 button = Gtk.Button(label=name)
                 button.add_css_class("flat")
                 button.connect("clicked", lambda _b, m=message.message, a=act: a(m))
                 row.append(button)
-            self.append(row)
