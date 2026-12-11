@@ -9,6 +9,7 @@ from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Choice,
     Delivered,
@@ -22,6 +23,7 @@ from thoth.engine import (
     Stopped,
     Text,
     Tokens,
+    ToolCalled,
     ToolFinished,
     ToolRequested,
 )
@@ -202,6 +204,14 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
         Task("Edit a.txt", Progress.UNDER_WAY),
     ]
     assert turn.steps == []
+
+
+def test_the_task_list_comes_from_the_osiris_fields() -> None:
+    talk = Conversation()
+    talk.asked("make two files")
+    tasks = (Task("Create c.txt", Progress.UNDER_WAY),)
+    talk.apply(ToolCalled(S, "c1", {}, False, Action.TASKS, ActionFields(tasks=tasks)))
+    assert talk.turns[-1].tasks == list(tasks)
 
 
 def test_a_step_carries_the_input_of_its_tool_call() -> None:
