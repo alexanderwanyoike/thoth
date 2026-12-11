@@ -2,12 +2,11 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from osiris.platform import HttpError
-
 from thoth.conversations.ports import Logs
 from thoth.engine import (
     Answered,
     Engine,
+    EngineError,
     Event,
     Failed,
     FormAnswer,
@@ -82,7 +81,7 @@ class LoggedEngine:
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         try:
             self._engine.reply(session, request, answer, message)
-        except HttpError as error:
+        except EngineError as error:
             self._log.write(
                 "reply-failed", session=session, request=request, error=str(error)
             )
@@ -93,7 +92,7 @@ class LoggedEngine:
     ) -> None:
         try:
             self._engine.answer_form(session, form, answers)
-        except HttpError as error:
+        except EngineError as error:
             self._log.write(
                 "form-answer-failed", session=session, form=form, error=str(error)
             )
