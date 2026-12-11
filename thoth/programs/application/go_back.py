@@ -1,5 +1,4 @@
-from osiris.platform import HttpError
-
+from thoth.engine import EngineError
 from thoth.programs.domain.back_outcome import BackOutcome
 from thoth.programs.domain.went_back import WentBack
 from thoth.programs.ports import GoesBack, Logs
@@ -16,7 +15,7 @@ class GoBack:
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         try:
             revert = self._harness.go_back(session, message)
-        except HttpError as error:
+        except EngineError as error:
             return WentBack(BackOutcome.FAILED, error=str(error))
         if revert is None:
             return WentBack(BackOutcome.STILL_ANSWERING)
