@@ -236,6 +236,25 @@ def test_the_task_list_comes_from_the_osiris_fields() -> None:
     assert talk.turns[-1].tasks == list(tasks)
 
 
+def test_a_step_carries_the_osiris_fields_of_its_tool_call() -> None:
+    fields = ActionFields(command="ls /etc")
+    talk = Conversation()
+    talk.asked("list /etc")
+    talk.apply(ToolCalled(S, "c1", {}, False, fields=fields))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
+    assert talk.turns[-1].held is not None
+    assert talk.turns[-1].held.fields == fields
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
+    talk.apply(ToolCalled(S, "c2", {}, False, Action.READ, ActionFields(path="/a")))
+    talk.apply(ToolCalled(S, "c3", {}, False, fields=ActionFields(command="rm x")))
+    talk.apply(Refused(S, Action.COMMAND, ("rm x",), "c3"))
+    assert [step.fields for step in talk.turns[-1].steps] == [
+        fields,
+        ActionFields(path="/a"),
+        ActionFields(command="rm x"),
+    ]
+
+
 def test_a_step_carries_the_input_of_its_tool_call() -> None:
     talk = Conversation()
     talk.asked("list /etc")
