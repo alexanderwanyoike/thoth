@@ -18,7 +18,7 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | **Provider** | A company whose models the Engine reaches with the person's own account, such as ChatGPT. | subscription, backend |
 | **Media provider** | A service that makes pictures on the person's own key, apart from the Engine. FAL first. | |
 | **Image model** | A model a Media provider offers, read from its live catalog. | |
-| **Default model** / **Fallback model** | The model used unless told otherwise, and the one used when it cannot answer. | |
+| **Default model** / **Fallback model** | The model a new Conversation opens on unless told otherwise, and the one used when it cannot answer. Each Conversation then keeps its own model. | |
 | **Usage** | How much of a Provider's allowance is spent and when it resets. | quota, credits |
 | **Entry point** | A place that opens Thoth with what the person is looking at attached: a key, the panel button, a file, the terminal. | trigger |
 | **Compact** / **Expanded** | Thoth's one surface when narrow (the Conversation alone) and when wide (Conversations, the Conversation and the Canvas). | bar, drawer, panel (Cinnamon's word) |
