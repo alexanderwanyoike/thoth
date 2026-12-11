@@ -42,7 +42,7 @@ def judge(
     if tuple(sent) != request.command:
         return CallerRefused("the command named is not the one sudo runs")
     if running.session is None or not descends_from(
-        processes, sudo.pid, running.engine
+        processes, sudo.pid, running.engines
     ):
         return NotTheAgents(request)
     return Show(request, running.session)

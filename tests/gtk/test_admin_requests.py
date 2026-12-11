@@ -100,7 +100,7 @@ class Log:
 
 def app(
     sudo_session: str | None = "ses_1",
-    engine: int | None = 50,
+    engine: frozenset[int] = frozenset({50}),
     processes: FakeProcesses = PROCESSES,
     clock: Callable[[], float] = time.monotonic,
 ) -> SimpleNamespace:
@@ -294,7 +294,7 @@ def test_attack_a_caller_that_is_not_the_helper_is_refused_with_no_card() -> Non
 
 
 def test_a_sudo_that_is_not_the_agents_is_left_to_the_helper() -> None:
-    state, call = app(engine=999), Call()
+    state, call = app(engine=frozenset({999})), Call()
     state.admin_object.asked(300, COMMAND, call)
     assert call.refused == [NOT_THE_AGENTS]
     assert state.conversation.turns[-1].admin is None
@@ -397,7 +397,7 @@ def called(pid: int | None) -> tuple[list[Call], list[tuple[int, list[str], obje
     cards = AdminObject(
         AdminIngress(state.admin_requests, lambda _: None),
         wrapped,
-        lambda: 50,
+        lambda: frozenset({50}),
         lambda _session: False,
     )
     cards.asked = lambda caller, command, given: asked.append((caller, command, given))

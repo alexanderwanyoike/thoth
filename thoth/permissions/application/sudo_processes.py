@@ -57,15 +57,13 @@ def caller_sudo(processes: Processes, caller: int, *, uid: int) -> Process | Non
 _DEEPEST = 64
 
 
-def descends_from(processes: Processes, pid: int, ancestor: int | None) -> bool:
-    """Whether ``ancestor`` is among ``pid``'s parents."""
-    if ancestor is None:
-        return False
+def descends_from(processes: Processes, pid: int, ancestors: frozenset[int]) -> bool:
+    """Whether any of ``ancestors`` is among ``pid``'s parents."""
     found = processes.get(pid)
     for _ in range(_DEEPEST):
         if found is None or found.parent <= 1:
             return False
-        if found.parent == ancestor:
+        if found.parent in ancestors:
             return True
         found = processes.get(found.parent)
     return False

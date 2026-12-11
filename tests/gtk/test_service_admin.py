@@ -55,7 +55,7 @@ def admin_service(clock):
     admin = AdminObject(
         AdminIngress(requests, reports.deliver),
         lambda _: call,
-        lambda: 50,
+        lambda: frozenset({50}),
         lambda session: live.get(session) is not None,
     )
     return SimpleNamespace(

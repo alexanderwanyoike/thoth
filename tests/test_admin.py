@@ -289,7 +289,7 @@ class TestTheCallerTheHarnessAnswers:
 
 class TestWhetherTheSudoIsTheAgents:
     def test_a_sudo_the_engines_shell_started_is(self) -> None:
-        assert descends_from(genuine(), SUDO.pid, ENGINE.pid)
+        assert descends_from(genuine(), SUDO.pid, frozenset({ENGINE.pid}))
 
     def test_attack_a_sudo_outside_the_engines_process_tree(self) -> None:
         terminal = Process(
@@ -304,17 +304,19 @@ class TestWhetherTheSudoIsTheAgents:
         zsh = replace(SHELL, pid=90, parent=80, name="zsh", cmdline=("zsh",))
         theirs = replace(SUDO, parent=90)
         processes = table(ENGINE, terminal, zsh, theirs)
-        assert not descends_from(processes, SUDO.pid, ENGINE.pid)
+        assert not descends_from(processes, SUDO.pid, frozenset({ENGINE.pid}))
 
     def test_with_no_engine_none_is(self) -> None:
-        assert not descends_from(genuine(), SUDO.pid, None)
+        assert not descends_from(genuine(), SUDO.pid, frozenset())
 
     def test_a_broken_chain_of_parents_ends_the_search(self) -> None:
         orphan = replace(SUDO, parent=999)
-        assert not descends_from(table(ENGINE, orphan), SUDO.pid, ENGINE.pid)
+        assert not descends_from(
+            table(ENGINE, orphan), SUDO.pid, frozenset({ENGINE.pid})
+        )
 
     def test_a_process_is_not_its_own_descendant(self) -> None:
-        assert not descends_from(genuine(), ENGINE.pid, ENGINE.pid)
+        assert not descends_from(genuine(), ENGINE.pid, frozenset({ENGINE.pid}))
 
 
 COMMAND = ("pacman", "-S", "cowsay")
@@ -323,7 +325,22 @@ COMMAND = ("pacman", "-S", "cowsay")
 class TestWhatTheHarnessDoesWithARequest:
     def test_the_agents_sudo_is_shown_in_its_conversation(self) -> None:
         verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, running=Running(ENGINE.pid, "ses_1")
+            genuine(),
+            HELPER.pid,
+            COMMAND,
+            uid=ME,
+            running=Running(frozenset({ENGINE.pid}), "ses_1"),
+        )
+        assert verdict == Show(request_of(SUDO.cmdline), "ses_1")
+
+    def test_a_sudo_under_any_engines_process_is_the_agents(self) -> None:
+        """Opencode and Claude each run in their own process."""
+        verdict = judge(
+            genuine(),
+            HELPER.pid,
+            COMMAND,
+            uid=ME,
+            running=Running(frozenset({999, ENGINE.pid}), "ses_1"),
         )
         assert verdict == Show(request_of(SUDO.cmdline), "ses_1")
 
@@ -334,19 +351,27 @@ class TestWhatTheHarnessDoesWithARequest:
             HELPER.pid,
             COMMAND,
             uid=ME,
-            running=Running(ENGINE.pid, "ses_1"),
+            running=Running(frozenset({ENGINE.pid}), "ses_1"),
         )
         assert isinstance(verdict, CallerRefused)
 
     def test_attack_a_command_other_than_the_one_sudo_runs_is_refused(self) -> None:
         verdict = judge(
-            genuine(), HELPER.pid, ("ls",), uid=ME, running=Running(ENGINE.pid, "ses_1")
+            genuine(),
+            HELPER.pid,
+            ("ls",),
+            uid=ME,
+            running=Running(frozenset({ENGINE.pid}), "ses_1"),
         )
         assert isinstance(verdict, CallerRefused)
 
     def test_a_sudo_outside_the_engine_is_not_the_agents(self) -> None:
         verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, running=Running(999, "ses_1")
+            genuine(),
+            HELPER.pid,
+            COMMAND,
+            uid=ME,
+            running=Running(frozenset({999}), "ses_1"),
         )
         assert verdict == NotTheAgents(request_of(SUDO.cmdline))
 
@@ -354,7 +379,11 @@ class TestWhatTheHarnessDoesWithARequest:
         self,
     ) -> None:
         verdict = judge(
-            genuine(), HELPER.pid, COMMAND, uid=ME, running=Running(ENGINE.pid, None)
+            genuine(),
+            HELPER.pid,
+            COMMAND,
+            uid=ME,
+            running=Running(frozenset({ENGINE.pid}), None),
         )
         assert verdict == NotTheAgents(request_of(SUDO.cmdline))
 

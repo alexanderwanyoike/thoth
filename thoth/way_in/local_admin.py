@@ -11,6 +11,6 @@ class LocalAdmin(Protocol):
         command: Sequence[str],
         call: AdminCall,
         *,
-        engine: int | None,
+        engines: frozenset[int],
         known: Callable[[str], bool],
     ) -> None: ...

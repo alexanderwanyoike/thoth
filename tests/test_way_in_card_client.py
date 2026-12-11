@@ -128,7 +128,9 @@ def test_the_local_admin_ingress_reports_an_open_card() -> None:
         SimpleNamespace(ask=lambda *_args, **_kwargs: Show(request, "ses_1")),
         reports.append,
     )
-    ingress.ask(1, ["test"], SimpleNamespace(), engine=2, known=lambda _: True)
+    ingress.ask(
+        1, ["test"], SimpleNamespace(), engines=frozenset({2}), known=lambda _: True
+    )
     assert reports == [AdminOpened("ses_1", request)]
 
 

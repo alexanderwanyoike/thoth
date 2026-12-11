@@ -21,3 +21,5 @@ and 0015 to 0021. Thoth's own records start here, at 0001.
 | [0005](0005-the-harness-is-built-before-the-engine-connects.md) | The Harness is built before the Engine connects | Accepted |
 | [0006](0006-the-engine-connection-gives-the-harness-its-engine.md) | The Engine connection gives the Harness its Engine | Accepted |
 | [0007](0007-the-way-in-is-json-rpc-on-local-sockets.md) | The Way in is JSON-RPC on local sockets | Accepted |
+| [0008](0008-claude-and-gemini-are-engines-through-acp.md) | Claude and Gemini are Engines through ACP | Accepted |
+| [0009](0009-each-conversation-calls-its-own-engine-through-a-router.md) | Each Conversation calls its own Engine through a router | Accepted |

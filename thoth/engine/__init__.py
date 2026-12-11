@@ -39,10 +39,16 @@ class Reply(Enum):
     REJECT = "reject"
 
 
+#: The Engine of every Conversation from before Claude and Gemini.
+OPENCODE = "opencode"
+
+
 @dataclass(frozen=True)
 class ModelRef:
     provider: str
     model: str
+    #: The Engine that offers it; a new Conversation on it goes there.
+    engine: str = OPENCODE
 
 
 @dataclass(frozen=True)
@@ -196,10 +202,6 @@ Event = (
 )
 
 
-#: The Engine of every Conversation from before Claude and Gemini.
-OPENCODE = "opencode"
-
-
 @dataclass(frozen=True)
 class Past:
     """A Conversation the Harness had, as the Engine keeps it."""
@@ -245,7 +247,10 @@ class Revert:
 
 
 @runtime_checkable
-class Engine(Protocol):
+class EngineCalls(Protocol):
+    """What the Harness asks of an Engine: its Conversations. One Engine
+    gives it, or the router over several."""
+
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
     ) -> str:
@@ -263,14 +268,6 @@ class Engine(Protocol):
 
     def withdraw(self, session: str, message: str) -> None:
         """Take back a message that is still waiting."""
-        ...
-
-    def abilities(self) -> Abilities:
-        """What it can do beyond answering."""
-        ...
-
-    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
-        """Every session's events, for as long as the Engine runs."""
         ...
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
@@ -339,6 +336,18 @@ class Engine(Protocol):
     def has_tools(self, name: str, directory: Path) -> bool:
         """Whether the tool server attached there still runs, which the Engine
         may forget when the folder goes idle."""
+        ...
+
+
+class Engine(EngineCalls, Protocol):
+    """One Engine, as its connection gives it."""
+
+    def abilities(self) -> Abilities:
+        """What it can do beyond answering."""
+        ...
+
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        """Every session's events, for as long as the Engine runs."""
         ...
 
     def action(self, server: str, tool: str) -> str:

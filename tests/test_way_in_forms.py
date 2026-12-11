@@ -161,3 +161,11 @@ def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
     service, screen = _replayed(talk, Refused("ses_1", "command", ("rm",), "call_1"))
     assert screen.turns[-1].steps[-1].input == {"command": "rm -rf build"}
     assert screen.turns[-1].steps == service.turns[-1].steps
+
+
+def test_a_model_keeps_its_engine_through_the_way_in() -> None:
+    from thoth.way_in.model import decode_model, encode_model
+
+    on_claude = ModelRef("anthropic", "claude-opus-5-5", "claude")
+    form = json.loads(json.dumps(encode_model(on_claude)))
+    assert (decode_model(form), ModelRef("p", "m").engine) == (on_claude, "opencode")

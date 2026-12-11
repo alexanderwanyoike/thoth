@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
 from thoth.engine import (
     Action,
-    Engine,
     EngineBusy,
+    EngineCalls,
     EngineError,
     Event,
     Failed,
@@ -58,7 +58,7 @@ DENIED = "You said no"
 class Harness:
     def __init__(
         self,
-        engine: Engine,
+        engine: EngineCalls,
         *,
         directory: Path,
         policy: Callable[[], RequestPolicy],
@@ -199,26 +199,38 @@ class Harness:
                 self._engine.attach_tools(name, command, directory)
             self._tools_in.add(directory)
 
-    def reconnect(self, engine: Engine, *, restarted: bool) -> None:
+    def reconnect(
+        self,
+        engine: EngineCalls,
+        *,
+        restarted: bool,
+        ours: Callable[[str], bool] = lambda _session: True,
+    ) -> None:
         """Go on with a new connection to the Engine: the service keeps
         its sessions. A restarted service took with it the
         answers it was running, the actions held for the person and its tool
-        servers; one that ran on still holds them."""
+        servers; one that ran on still holds them. Only the Conversations
+        ``ours`` names were on the Engine that connected."""
         with self._attaching:
             self._engine = engine
             if restarted:
                 self._tools_in.clear()
         if restarted:
-            self._running.clear()
-            self._waiting.clear()
-            with self._request_lock:
-                self._seen_requests.clear()
-                self._failed_replies.clear()
-            self._cutting_in.clear()
-            self._sudo_calls.clear()
+            self._forget(ours)
             self._restart_when_idle = False
         # Only now, so a question held until the first connect is not cleared.
         self._connected.set()
+
+    def _forget(self, ours: Callable[[str], bool]) -> None:
+        # Copied in one step first: asking threads and the main loop change
+        # these while a restart is read on the Engine's thread.
+        for sessions in (self._running, self._cutting_in):
+            sessions.difference_update([s for s in list(sessions) if ours(s)])
+        _drop(self._waiting, lambda key: ours(key[0]))
+        _drop(self._sudo_calls, lambda key: ours(key[0]))
+        with self._request_lock:
+            _drop(self._seen_requests, ours)
+            _drop(self._failed_replies, ours)
 
     def restart_tools(self) -> None:
         """Attach every tool server again in the folders in use."""
@@ -453,3 +465,8 @@ class Harness:
             ):
                 return None
         return event
+
+
+def _drop[K, V](keyed: MutableMapping[K, V], owned: Callable[[K], bool]) -> None:
+    for key in [key for key in list(keyed) if owned(key)]:
+        keyed.pop(key, None)
