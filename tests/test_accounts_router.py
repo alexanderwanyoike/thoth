@@ -104,3 +104,16 @@ def test_an_mcp_server_signs_in_through_opencode() -> None:
     opencode = FakeAccounts()
     opencode.connector_sign_in = lambda integration: integration
     assert router(opencode, FakeAccounts()).connector_sign_in("github") == "github"
+
+
+def test_a_provider_two_engines_list_stays_with_the_first() -> None:
+    """The row shown and the Engine its calls reach must be the same."""
+    opencode = FakeAccounts(provider("anthropic"))
+    claude = FakeAccounts(provider("anthropic"), provider("claude-code"))
+    routed = router(opencode, claude)
+    assert [p.id for p in routed.providers()] == ["anthropic", "claude-code"]
+    routed.connect_key("anthropic", "sk-test")
+    assert (opencode.calls, claude.calls) == (
+        [("connect_key", ("anthropic", "sk-test"))],
+        [],
+    )
