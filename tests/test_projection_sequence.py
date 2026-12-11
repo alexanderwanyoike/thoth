@@ -130,3 +130,14 @@ def test_words_after_a_gap_fetch_the_conversation_once_until_it_comes():
     word = encode_change(Text("ses_1", " later"), 12)
     events.receive("Changed", {"change": word, "snapshot": None})
     assert refetched == ["ses_1", "ses_1"]
+
+
+def test_a_newer_projection_brings_the_engine_abilities():
+    from thoth.engine import Abilities
+
+    view = ConversationsView(lambda work: work())
+    first, _ = view.snapshot(talk("new"), 1)
+    cannot = talk("newer")
+    cannot.abilities = Abilities(go_back=False, take_back=False)
+    view.snapshot(cannot, 2)
+    assert first.abilities == Abilities(go_back=False, take_back=False)
