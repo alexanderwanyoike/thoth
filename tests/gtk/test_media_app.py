@@ -45,7 +45,7 @@ def test_settings_shows_the_media_section() -> None:
     settings.accounts = FakeAccounts()
     settings.background = now
     settings.open_page = lambda _url: None
-    settings.choose_model = lambda _model: None
+    settings.choose_default_model = lambda _model: None
     settings.set_auto_mode = lambda _on: None
 
     window.show_providers()

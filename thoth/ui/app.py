@@ -279,6 +279,9 @@ class Application(Adw.Application):
     def choose_model(self, model: ModelRef) -> None:
         self.model_choices.choose(self.session, model)
 
+    def choose_default_model(self, model: ModelRef) -> None:
+        self.model_choices.choose(None, model)
+
     def programs(self) -> WorkspaceClient:
         return self.client.workspace
 

@@ -116,6 +116,9 @@ class FakeApp(Adw.Application):
     def choose_model(self, model) -> None:
         self.client.accounts.choose_model(self.conversation.session, model)
 
+    def choose_default_model(self, model) -> None:
+        self.client.accounts.choose_model(None, model)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
