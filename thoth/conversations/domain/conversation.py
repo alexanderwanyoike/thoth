@@ -11,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    OPENCODE,
     Abilities,
     ActionFields,
     Answered,
@@ -83,6 +84,7 @@ class Conversation:
         self.folder = folder
         self.turns: list[Turn] = []
         self.model: ModelRef | None = None
+        self.engine = OPENCODE
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False

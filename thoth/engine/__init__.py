@@ -196,6 +196,10 @@ Event = (
 )
 
 
+#: The Engine of every Conversation from before Claude and Gemini.
+OPENCODE = "opencode"
+
+
 @dataclass(frozen=True)
 class Past:
     """A Conversation the Harness had, as the Engine keeps it."""
@@ -205,6 +209,7 @@ class Past:
     directory: Path
     #: Seconds since the epoch.
     updated: float
+    engine: str = OPENCODE
 
 
 @dataclass(frozen=True)
