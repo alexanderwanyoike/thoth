@@ -61,7 +61,14 @@ class AccountsRouter:
         return self._accounts[self._default].connector_sign_in(integration)
 
     def models(self) -> list[ModelInfo]:
+        """Every Engine's models, by the same rule as the Providers."""
         found: list[ModelInfo] = []
+        failures: list[EngineError] = []
         for accounts in list(self._accounts.values()):
-            found.extend(accounts.models())
+            try:
+                found.extend(accounts.models())
+            except EngineError as failure:
+                failures.append(failure)
+        if failures and len(failures) == len(self._accounts):
+            raise failures[0]
         return found
