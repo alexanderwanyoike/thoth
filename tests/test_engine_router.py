@@ -60,3 +60,15 @@ def test_running_conversations_route_to_the_engine_that_runs_them() -> None:
     claude.active_sessions = lambda: frozenset({"claude_3"})
     assert "claude_3" in routed.active_sessions()
     assert routed.engine_of("claude_3") == "claude"
+
+
+def test_a_conversation_can_do_what_its_own_engine_can() -> None:
+    from thoth.engine import Abilities
+
+    routed, _, claude = router()
+    cannot = Abilities(go_back=False, take_back=False)
+    claude.abilities = lambda: cannot
+    on_claude = routed.start(CLAUDE)
+    on_opencode = routed.start(None)
+    assert routed.abilities_of(on_claude) == cannot
+    assert routed.abilities_of(on_opencode) == Abilities()
