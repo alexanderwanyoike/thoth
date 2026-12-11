@@ -2,9 +2,9 @@
 
 import pytest
 
-from thoth.accounts import Provider, SignIn
+from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.accounts.application.accounts_router import AccountsRouter
-from thoth.engine import EngineError
+from thoth.engine import EngineError, ModelRef
 
 
 def provider(name: str) -> Provider:
@@ -28,6 +28,20 @@ class FakeAccounts:
     def start_sign_in(self, provider: str, method: str) -> SignIn:
         self.calls.append(("start_sign_in", (provider, method)))
         return SignIn(provider, "att_1", "https://example.test", "", False)
+
+    def sign_in_state(self, provider: str, attempt: str) -> SignInState:
+        self.calls.append(("sign_in_state", (provider, attempt)))
+        return SignInState("complete", "")
+
+    def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
+        self.calls.append(("finish_sign_in", (provider, attempt, code)))
+
+    def connector_sign_in(self, integration: str) -> SignIn:
+        self.calls.append(("connector_sign_in", (integration,)))
+        return SignIn(integration, "att_2", "https://example.test", "", False)
+
+    def models(self) -> list[ModelInfo]:
+        return []
 
 
 def router(opencode: FakeAccounts, claude: FakeAccounts) -> AccountsRouter:
@@ -67,9 +81,6 @@ def test_each_account_call_reaches_the_engine_that_owns_the_provider() -> None:
 
 
 def test_the_models_of_every_engine_show_and_one_that_fails_hides_none() -> None:
-    from thoth.accounts import ModelInfo
-    from thoth.engine import ModelRef
-
     gpt = ModelInfo(ModelRef("openai", "gpt-6.1"), "GPT 6.1")
     opus = ModelInfo(ModelRef("anthropic", "claude-opus-5-5", "claude"), "Opus 5.5")
     opencode, claude, gemini = FakeAccounts(), FakeAccounts(), FakeAccounts()
@@ -88,22 +99,20 @@ def test_the_models_of_every_engine_show_and_one_that_fails_hides_none() -> None
 def test_signing_in_goes_on_with_the_engine_that_started_it() -> None:
     opencode, claude = FakeAccounts(provider("openai")), FakeAccounts()
     claude.providers = lambda: [provider("claude-code")]
-    claude.sign_in_state = lambda *args: claude.calls.append(("state", args))
-    claude.finish_sign_in = lambda *args: claude.calls.append(("finish", args))
     routed = router(opencode, claude)
     routed.providers()
     routed.sign_in_state("claude-code", "att_1")
     routed.finish_sign_in("claude-code", "att_1", None)
     assert claude.calls == [
-        ("state", ("claude-code", "att_1")),
-        ("finish", ("claude-code", "att_1", None)),
+        ("sign_in_state", ("claude-code", "att_1")),
+        ("finish_sign_in", ("claude-code", "att_1", None)),
     ]
 
 
 def test_an_mcp_server_signs_in_through_opencode() -> None:
     opencode = FakeAccounts()
-    opencode.connector_sign_in = lambda integration: integration
-    assert router(opencode, FakeAccounts()).connector_sign_in("github") == "github"
+    router(opencode, FakeAccounts()).connector_sign_in("github")
+    assert opencode.calls == [("connector_sign_in", ("github",))]
 
 
 def test_a_provider_two_engines_list_stays_with_the_first() -> None:
