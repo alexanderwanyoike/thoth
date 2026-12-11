@@ -12,6 +12,7 @@ from thoth.conversations import (
     FormSubmitting,
 )
 from thoth.engine import (
+    ActionFields,
     Answered,
     Choice,
     Delivered,
@@ -20,7 +21,9 @@ from thoth.engine import (
     FormAsked,
     FormField,
     ModelRef,
+    Progress,
     Stopped,
+    Task,
     Text,
     Tokens,
     ToolCalled,
@@ -36,6 +39,14 @@ from thoth.way_in import decode_change, encode_change
     [
         Text("ses_1", "hello"),
         ToolCalled("ses_1", "call", {"paths": ["a", "b"]}, True, "read"),
+        ToolCalled(
+            "ses_1",
+            "call",
+            {},
+            False,
+            "todowrite",
+            ActionFields(url="https://a", tasks=(Task("b", Progress.DONE),)),
+        ),
         ToolRequested("ses_1", "request", "read", ("a", "b"), "call", ("*",)),
         ToolFinished("ses_1", "call", "output", "error", 1),
         FormAsked(
