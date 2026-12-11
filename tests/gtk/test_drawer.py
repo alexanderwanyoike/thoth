@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
@@ -1143,3 +1144,27 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+@pytest.mark.parametrize("can", [True, False])
+def test_an_answer_offers_going_back_only_when_the_engine_can_and_says_why(
+    can: bool,
+) -> None:
+    from gi.repository import Gtk
+
+    from thoth.conversations import State
+    from thoth.engine import Abilities
+    from thoth.ui.engine_limits import GO_BACK
+
+    window, _ = drawer()
+    window.app.conversation.session = "ses_1"
+    window.app.conversation.abilities = Abilities(go_back=can)
+    turn = window.app.conversation.asked("make a notes app")
+    turn.message = "msg_1"
+    turn.end(State.DONE)
+    window.refresh()
+    shown = [w for w in widgets(window) if w.get_visible()]
+    icons = {w.get_icon_name() for w in shown if isinstance(w, Gtk.Button)}
+    reasons = {w.get_tooltip_text() for w in shown if isinstance(w, Gtk.Label)}
+    offered = {"document-edit-symbolic", "view-refresh-symbolic"} <= icons
+    assert (offered, GO_BACK in reasons) == (can, not can)
