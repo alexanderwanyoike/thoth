@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
-from thoth.engine import EngineError, ModelRef, Opening
+from thoth.engine import EngineError, ModelRef, Opening, a_person_asks
 from thoth.picker import Reference
 
 
@@ -20,17 +20,18 @@ class Ask:
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
     ) -> None:
         try:
-            _, message = self._harness.ask(
-                conversation.session,
-                turn.question,
-                references,
-                opening=Opening(
-                    conversation.folder, conversation.model or self._default_model()
-                ),
-                opened=lambda session: self._reports.report(
-                    Opened(conversation, session)
-                ),
-            )
+            with a_person_asks():
+                _, message = self._harness.ask(
+                    conversation.session,
+                    turn.question,
+                    references,
+                    opening=Opening(
+                        conversation.folder, conversation.model or self._default_model()
+                    ),
+                    opened=lambda session: self._reports.report(
+                        Opened(conversation, session)
+                    ),
+                )
         except EngineError as error:
             self._reports.report(NotSent(turn, str(error)))
             return
