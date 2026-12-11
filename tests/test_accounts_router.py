@@ -117,3 +117,8 @@ def test_a_provider_two_engines_list_stays_with_the_first() -> None:
         [("connect_key", ("anthropic", "sk-test"))],
         [],
     )
+
+
+def test_an_engine_not_connected_says_so() -> None:
+    with pytest.raises(EngineError, match="opencode Engine is not connected"):
+        AccountsRouter().connect_key("openai", "sk-test")
