@@ -12,7 +12,7 @@ from gi.repository import GLib, Gtk
 from thoth.activity import Step
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import Action, FormAsked, FormField
+from thoth.engine import Action, ActionFields, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
@@ -128,7 +128,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
         Step(
             Action.COMMAND,
             ("ls /etc",),
-            input={"command": "ls /etc | head -2"},
+            fields=ActionFields(command="ls /etc | head -2"),
             output="NetworkManager\nUPower\n",
         )
     ]
@@ -143,7 +143,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
 
 def test_a_step_shows_its_output_once_it_arrives() -> None:
     turn = Turn("list /etc", "", State.ANSWERING)
-    running = Step(Action.COMMAND, ("ls /etc",), input={"command": "ls /etc"})
+    running = Step(Action.COMMAND, ("ls /etc",), fields=ActionFields(command="ls /etc"))
     turn.steps = [running]
     view = drawn(turn)
     turn.steps = [replace(running, output="NetworkManager\n")]
@@ -158,7 +158,7 @@ def test_an_edit_step_marks_the_lines_it_removed_and_added() -> None:
         Step(
             "edit",
             ("main.py",),
-            input={"path": "main.py", "oldString": "a = 1", "newString": "a = 2"},
+            fields=ActionFields(path="main.py", old_text="a = 1", new_text="a = 2"),
         )
     ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
