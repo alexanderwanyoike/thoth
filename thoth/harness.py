@@ -222,15 +222,21 @@ class Harness:
         self._connected.set()
 
     def _forget(self, ours: Callable[[str], bool]) -> None:
-        self._running -= {session for session in self._running if ours(session)}
-        self._cutting_in -= {session for session in self._cutting_in if ours(session)}
+        # Copied in one step first: asking threads and the main loop change
+        # these while a restart is read on the Engine's thread.
+        for sessions in (self._running, self._cutting_in):
+            for session in list(sessions):
+                if ours(session):
+                    sessions.discard(session)
         for keyed in (self._waiting, self._sudo_calls):
-            for key in [key for key in keyed if ours(key[0])]:
-                del keyed[key]
+            for key in list(keyed):
+                if ours(key[0]):
+                    keyed.pop(key, None)
         with self._request_lock:
             for by_session in (self._seen_requests, self._failed_replies):
-                for session in [session for session in by_session if ours(session)]:
-                    del by_session[session]
+                for session in list(by_session):
+                    if ours(session):
+                        del by_session[session]
 
     def restart_tools(self) -> None:
         """Attach every tool server again in the folders in use."""
