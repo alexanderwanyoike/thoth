@@ -84,7 +84,7 @@ def test_received_sent_report_wins_over_a_lost_rpc_reply():
 
 def test_a_draft_sends_the_model_chosen_for_it():
     from thoth.engine import ModelRef
-    from thoth.way_in.model import encode_model
+    from thoth.way_in.wire_value import decode_value
 
     sent = []
 
@@ -100,4 +100,4 @@ def test_a_draft_sends_the_model_chosen_for_it():
         client.ask(talk, talk.asked("hello"), ())
     method, (arguments,) = sent[0]
     assert method == "conversation.ask"
-    assert encode_model(chosen) in arguments["items"]
+    assert decode_value(arguments["items"][2]) == chosen
