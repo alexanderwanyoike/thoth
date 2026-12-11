@@ -4,12 +4,10 @@ from osiris.platform import FakeFileSystem
 
 from thoth.accounts import ModelSelection
 from thoth.engine import ModelRef
-from thoth.settings import Models, load_models
+from thoth.settings import MODELS_FILE, Models, load_models
 
 
-def test_model_selection_keeps_the_default_and_uses_it_in_the_named_conversation() -> (
-    None
-):
+def test_a_default_model_is_kept_and_used_by_no_conversation() -> None:
     files = FakeFileSystem()
     home = Path("/home/tester")
     fallback = ModelRef("provider", "fallback")
@@ -23,37 +21,55 @@ def test_model_selection_keeps_the_default_and_uses_it_in_the_named_conversation
     )
 
     assert selection.settings() == Models(None, fallback)
-    assert selection.choose_model("ses_1", chosen) == Models(chosen, fallback)
+    assert selection.choose_model(None, chosen) == Models(chosen, fallback)
     assert load_models(files, home) == Models(chosen, fallback)
+    assert used == []
+
+
+def test_a_model_chosen_in_a_conversation_leaves_the_default_model() -> None:
+    files = FakeFileSystem()
+    home = Path("/home/tester")
+    default = ModelRef("provider", "default")
+    chosen = ModelRef("provider", "chosen")
+    used = []
+    selection = ModelSelection(
+        files,
+        home,
+        Models(default, None),
+        lambda session, model: used.append((session, model)),
+    )
+
+    assert selection.choose_model("ses_1", chosen) == Models(default, None)
+    assert not files.exists(home / MODELS_FILE)
     assert used == [("ses_1", chosen)]
 
 
-def test_two_model_choices_keep_the_saved_and_harness_defaults_in_order() -> None:
+def test_two_default_model_choices_are_saved_in_order() -> None:
     from threading import Event, Thread
 
-    files = FakeFileSystem()
-    home = Path("/home/tester")
     first = ModelRef("provider", "first")
     second = ModelRef("provider", "second")
-    first_using, release, second_started = Event(), Event(), Event()
-    used = []
+    first_saving, release, second_started = Event(), Event(), Event()
 
-    def use(session, model):
-        used.append((session, model))
-        if model == first:
-            first_using.set()
-            assert release.wait(timeout=3)
+    class SlowFiles(FakeFileSystem):
+        def write(self, path: Path, text: str) -> None:
+            super().write(path, text)
+            if "first" in text:
+                first_saving.set()
+                assert release.wait(timeout=3)
 
-    selection = ModelSelection(files, home, Models(None, None), use)
+    files = SlowFiles()
+    home = Path("/home/tester")
+    selection = ModelSelection(files, home, Models(None, None), lambda *_: None)
 
     def choose_second() -> None:
         second_started.set()
-        selection.choose_model("ses_2", second)
+        selection.choose_model(None, second)
 
-    a = Thread(target=lambda: selection.choose_model("ses_1", first), daemon=True)
+    a = Thread(target=lambda: selection.choose_model(None, first), daemon=True)
     b = Thread(target=choose_second, daemon=True)
     a.start()
-    assert first_using.wait(timeout=3)
+    assert first_saving.wait(timeout=3)
     b.start()
     assert second_started.wait(timeout=3)
     assert load_models(files, home).default == first
@@ -61,5 +77,4 @@ def test_two_model_choices_keep_the_saved_and_harness_defaults_in_order() -> Non
     a.join(timeout=3)
     b.join(timeout=3)
 
-    assert used == [("ses_1", first), ("ses_2", second)]
     assert selection.settings() == load_models(files, home) == Models(second, None)

@@ -46,6 +46,15 @@ class ModelRef:
 
 
 @dataclass(frozen=True)
+class Opening:
+    """Where and on what model a new Conversation opens. None is the
+    Harness's own folder, and the Engine's own default model."""
+
+    directory: Path | None = None
+    model: ModelRef | None = None
+
+
+@dataclass(frozen=True)
 class Tokens:
     input: int
     output: int
@@ -187,6 +196,10 @@ Event = (
 )
 
 
+#: The Engine of every Conversation from before Claude and Gemini.
+OPENCODE = "opencode"
+
+
 @dataclass(frozen=True)
 class Past:
     """A Conversation the Harness had, as the Engine keeps it."""
@@ -196,6 +209,7 @@ class Past:
     directory: Path
     #: Seconds since the epoch.
     updated: float
+    engine: str = OPENCODE
 
 
 @dataclass(frozen=True)

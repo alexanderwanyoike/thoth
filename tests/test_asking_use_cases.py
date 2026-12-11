@@ -12,13 +12,14 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import EngineError
+from thoth.engine import EngineError, ModelRef, Opening
 
 
 class Harness:
     def __init__(self, fails: EngineError | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
+        self.openings: list[object] = []
         self.cut_in: list[str] = []
         self.withdrawn: list[str] = []
         self.stopped = 0
@@ -29,11 +30,12 @@ class Harness:
         text: str,
         references: tuple[object, ...] = (),
         *,
-        directory=None,
+        opening=None,
         opened=None,
     ) -> tuple[str, str]:
         if self.fails is not None:
             raise self.fails
+        self.openings.append(opening)
         if session is None:
             session = "ses_1"
             if opened is not None:
@@ -67,10 +69,23 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(conversation, turn, ())
+    Ask(harness, reports, lambda: None).ask(conversation, turn, ())
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
+
+
+def test_a_new_conversation_opens_on_its_own_model_or_the_default() -> None:
+    default, chosen = ModelRef("openai", "gpt-5.5"), ModelRef("anthropic", "opus")
+    harness = Harness()
+    plain, picked = Conversation(), Conversation()
+    picked.model = chosen
+    ask = Ask(harness, Reports(), lambda: default)
+
+    ask.ask(plain, plain.asked("hello"), ())
+    ask.ask(picked, picked.asked("hi"), ())
+
+    assert harness.openings == [Opening(None, default), Opening(None, chosen)]
 
 
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
@@ -78,7 +93,7 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=EngineError("HTTP 500: busy")), reports).ask(
+    Ask(Harness(fails=EngineError("HTTP 500: busy")), reports, lambda: None).ask(
         conversation, turn, ()
     )
 

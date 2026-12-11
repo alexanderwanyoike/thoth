@@ -11,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    OPENCODE,
     Abilities,
     ActionFields,
     Answered,
@@ -83,6 +84,7 @@ class Conversation:
         self.folder = folder
         self.turns: list[Turn] = []
         self.model: ModelRef | None = None
+        self.engine = OPENCODE
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
@@ -120,6 +122,12 @@ class Conversation:
         """The model in play: the last that answered, else the one chosen."""
         model = self.model or default
         return f"{model.provider} / {model.model}" if model else "default model"
+
+    @property
+    def model_can_change(self) -> bool:
+        """Not while a draft's first question is on its way: it went with a
+        model already, and there is no Conversation yet to switch."""
+        return self.session is not None or not self.busy
 
     def to_take_back(self) -> list[Waiting]:
         """What Stop puts back in the composer: nothing when the Engine

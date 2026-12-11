@@ -160,7 +160,7 @@ def given(**fakes: object) -> Given:
     )
     accounts = InProcessAccounts(
         lambda: not_connected.accounts,
-        ModelSelection(files, HOME, Models(None, None), harness.use_model),
+        ModelSelection(files, HOME, Models(None, None), harness.switch_model),
         InProcessMedia(
             MediaSettings(FileFalKey(files, HOME), FileLimitSetting(files, HOME))
         ),
@@ -202,7 +202,7 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
+                    ask=Ask(harness, asking, lambda: None),
                     queue=Queue(harness, asking),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
@@ -859,6 +859,42 @@ def test_model_choice_and_media_settings_use_the_fake_client() -> None:
     assert calls == [("ses_1", chosen)]
     assert app.models == Models(chosen, None)
     assert app.media_settings is media
+
+
+def test_a_draft_keeps_its_model_and_leaves_the_default_model() -> None:
+    from thoth.engine import ModelRef
+
+    chosen = ModelRef("provider", "chosen")
+    calls = []
+    account_client = SimpleNamespace(
+        settings=lambda: Models(None, None),
+        choose_model=lambda session, model: calls.append((session, model)),
+        media=SimpleNamespace(),
+    )
+    app = history_window(fake_client(accounts=account_client))
+    app.conversation = Conversation()
+    app.choose_model(chosen)
+
+    assert (calls, app.conversation.model) == ([], chosen)
+
+
+def test_the_default_model_is_chosen_for_no_conversation() -> None:
+    """Settings chooses the model new Conversations open on, and leaves the
+    Conversation on screen as it is."""
+    from thoth.engine import ModelRef
+
+    chosen = ModelRef("provider", "chosen")
+    calls = []
+    account_client = SimpleNamespace(
+        settings=lambda: Models(None, None),
+        choose_model=lambda session, model: calls.append((session, model)),
+        media=SimpleNamespace(),
+    )
+    app = history_window(fake_client(accounts=account_client))
+    app.conversation = Conversation(session="ses_1")
+    app.choose_default_model(chosen)
+
+    assert calls == [(None, chosen)]
 
 
 def test_model_choices_reach_the_client_in_click_order() -> None:

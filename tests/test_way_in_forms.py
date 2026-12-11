@@ -90,6 +90,7 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
     conversation.asked("third").move(State.ANSWERING)
     conversation.model = ModelRef("provider", "model")
     conversation.tokens_spent = 512
+    conversation.engine = "claude"
     conversation.queued("message_4", "fourth")
     conversation.abilities = Abilities(go_back=False, take_back=False)
 
@@ -102,6 +103,7 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
     assert restored.folder == conversation.folder
     assert restored.turns == conversation.turns
     assert restored.model == conversation.model
+    assert restored.engine == "claude"
     assert restored.tokens_spent == conversation.tokens_spent
     assert restored.waiting == conversation.waiting
     assert restored.abilities == conversation.abilities
@@ -117,10 +119,18 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
 
 @pytest.mark.parametrize("status", [Status.WORKING, Status.WAITING, Status.DONE, None])
 def test_history_entry_survives_a_json_round_trip(status: Status | None) -> None:
-    past = Past("ses_1", "First Conversation", Path("/home/test/project"), 100.5)
+    past = Past(
+        "ses_1", "First Conversation", Path("/home/test/project"), 100.5, "claude"
+    )
     form = encode_history(past, status)
     assert form["type"] == "history_entry"
     assert decode_history(json.loads(json.dumps(form))) == (past, status)
+
+
+def test_a_conversation_without_an_engine_is_an_opencode_conversation() -> None:
+    """Every Conversation before Claude and Gemini was on opencode."""
+    past = Past("ses_1", "First Conversation", Path("/home/test/project"), 100.5)
+    assert (past.engine, Conversation().engine) == ("opencode", "opencode")
 
 
 def _replayed(talk: Conversation, then: object) -> tuple[Conversation, Conversation]:

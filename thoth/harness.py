@@ -19,6 +19,7 @@ from thoth.engine import (
     FormAnswer,
     FormAsked,
     ModelRef,
+    Opening,
     Past,
     PastTurn,
     Reply,
@@ -75,7 +76,6 @@ class Harness:
         self._serving = 0
         if connected:
             self._connected.set()
-        self._model: ModelRef | None = None
         #: Where a Conversation with no Project runs.
         self._home = directory
         #: The tool servers, by name and command, which the Engine keeps per folder.
@@ -107,7 +107,7 @@ class Harness:
         text: str,
         references: tuple[Reference, ...] = (),
         *,
-        directory: Path | None = None,
+        opening: Opening | None = None,
         opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]:
         """Send a question, opening a Conversation if none is named.
@@ -118,7 +118,7 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                session = self._start(text, directory or self._home, opened)
+                session = self._start(text, opening or Opening(), opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
@@ -127,10 +127,11 @@ class Harness:
             return session, self._engine.send(session, text, references)
 
     def _start(
-        self, text: str, directory: Path, opened: Callable[[str], None] | None
+        self, text: str, opening: Opening, opened: Callable[[str], None] | None
     ) -> str:
+        directory = opening.directory or self._home
         self._ready(directory)
-        session = self._engine.start(self._model, directory)
+        session = self._engine.start(opening.model, directory)
         self._folders[session] = directory
         if opened is not None:
             opened(session)
@@ -278,11 +279,9 @@ class Harness:
         self._engine.keep_revert(session)
         return revert
 
-    def use_model(self, session: str | None, model: ModelRef) -> None:
-        """Set the default model and switch the named Conversation, if any."""
-        self._model = model
-        if session is not None:
-            self._engine.switch_model(session, model)
+    def switch_model(self, session: str, model: ModelRef) -> None:
+        """Answer the named Conversation on ``model`` from its next question."""
+        self._engine.switch_model(session, model)
 
     def stop(self, session: str | None) -> None:
         if session is not None:

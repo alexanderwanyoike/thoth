@@ -41,6 +41,7 @@ class SocketAsking(SocketArea):
             PendingQuestion(conversation, turn, position),
             conversation.session,
             conversation.folder,
+            conversation.model,
             turn.question,
             references,
         )

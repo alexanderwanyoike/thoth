@@ -9,7 +9,7 @@ from typing import Protocol
 
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change, Notice
-from thoth.engine import Event, Past, PastTurn
+from thoth.engine import Event, Opening, Past, PastTurn
 from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
 from thoth.proposals import Proposal
@@ -43,7 +43,7 @@ class Asks(Protocol):
         text: str,
         references: tuple[Reference, ...] = (),
         *,
-        directory: Path | None = None,
+        opening: Opening | None = None,
         opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]: ...
 

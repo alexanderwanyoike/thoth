@@ -14,7 +14,7 @@ class ModelSelection:
         files: FileSystem,
         home: Path,
         models: Models,
-        use: Callable[[str | None, ModelRef], None],
+        use: Callable[[str, ModelRef], None],
     ) -> None:
         self._files = files
         self._home = home
@@ -26,9 +26,13 @@ class ModelSelection:
         return self._models
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
+        """The model of the named Conversation, or with none the Default
+        model that new Conversations open on."""
         with self._choosing:
+            if session is not None:
+                self._use(session, model)
+                return self._models
             chosen = Models(model, self._models.fallback)
             save_models(self._files, self._home, chosen)
             self._models = chosen
-            self._use(session, model)
             return chosen

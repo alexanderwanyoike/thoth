@@ -36,6 +36,7 @@ class ConversationsView:
         current.folder = talk.folder
         current.turns = talk.turns
         current.model = talk.model
+        current.engine = talk.engine
         current.tokens_spent = talk.tokens_spent
         current.waiting = talk.waiting
         current.step_ended = talk.step_ended

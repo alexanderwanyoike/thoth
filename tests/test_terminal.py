@@ -95,7 +95,7 @@ def test_terminal_asks_with_a_unique_token(clients, capsys):
     )
     method, values = clients[0].calls[0]
     assert method == "conversation.ask"
-    assert values[:4] == ["ses", Path("/tmp/project"), "hello", ()]
+    assert values[:5] == ["ses", Path("/tmp/project"), None, "hello", ()]
     assert len(values[-1]) == 32
     assert json.loads(capsys.readouterr().out) == {"type": "test"}
 

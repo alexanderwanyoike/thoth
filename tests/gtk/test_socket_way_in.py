@@ -156,7 +156,7 @@ def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path)
             ask = worker.submit(
                 first.call,
                 "conversation.ask",
-                arguments(None, None, "hello", (), "token"),
+                arguments(None, None, None, "hello", (), "token"),
             )
             assert pump_until(
                 lambda: any(peer._pending_calls for peer in server._peers.values())

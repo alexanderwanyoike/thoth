@@ -24,6 +24,7 @@ class ConversationForm(TypedForm[Literal["conversation"]]):
     folder: str | None
     turns: list[TurnForm]
     model: ModelForm | None
+    engine: str
     tokens_spent: int
     waiting: list[WaitingForm]
     step_ended: bool
@@ -41,6 +42,7 @@ def encode_conversation(conversation: Conversation, sequence: int) -> Conversati
         "model": encode_model(conversation.model)
         if conversation.model is not None
         else None,
+        "engine": conversation.engine,
         "tokens_spent": conversation.tokens_spent,
         "waiting": [
             {"type": "waiting", "message": item.message, "text": item.text}
@@ -64,6 +66,7 @@ def decode_conversation(form: ConversationForm) -> tuple[Conversation, int]:
     conversation.model = (
         decode_model(form["model"]) if form["model"] is not None else None
     )
+    conversation.engine = form["engine"]
     conversation.tokens_spent = form["tokens_spent"]
     conversation.waiting = [
         Waiting(item["message"], item["text"]) for item in form["waiting"]

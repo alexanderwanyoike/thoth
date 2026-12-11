@@ -42,7 +42,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking),
+                Ask(subject, asking, lambda: None),
                 Queue(subject, asking),
                 TakeBack(subject),
                 Stop(subject),

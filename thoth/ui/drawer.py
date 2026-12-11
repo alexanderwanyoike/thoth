@@ -374,6 +374,7 @@ class Drawer(Gtk.ApplicationWindow):
             model=conversation.model_label(self.app.models.default),
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
+            model_can_change=conversation.model_can_change,
         )
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(

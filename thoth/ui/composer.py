@@ -154,7 +154,13 @@ class Composer(Gtk.Box):
         )
 
     def show_state(
-        self, *, busy: bool, model: str, auto_mode: bool, available: bool = True
+        self,
+        *,
+        busy: bool,
+        model: str,
+        auto_mode: bool,
+        available: bool,
+        model_can_change: bool,
     ) -> None:
         """Send is Stop while Osiris works, when Send now shows too; the model
         in use and Allow everything as they are now."""
@@ -165,10 +171,10 @@ class Composer(Gtk.Box):
         for control in (
             self.send,
             self.send_now,
-            self.model_menu,
             self.allow_everything,
         ):
             control.set_sensitive(available)
+        self.model_menu.set_sensitive(available and model_can_change)
         self.send.set_icon_name(
             "media-playback-stop-symbolic" if busy else "go-up-symbolic"
         )

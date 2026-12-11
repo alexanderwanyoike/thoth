@@ -116,6 +116,9 @@ class FakeApp(Adw.Application):
     def choose_model(self, model) -> None:
         self.client.accounts.choose_model(self.conversation.session, model)
 
+    def choose_default_model(self, model) -> None:
+        self.client.accounts.choose_model(None, model)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
@@ -1167,3 +1170,15 @@ def test_an_answer_offers_going_back_only_when_the_engine_can_and_says_why(
     reasons = {w.get_tooltip_text() for w in shown if isinstance(w, Gtk.Label)}
     offered = {"document-edit-symbolic", "view-refresh-symbolic"} <= icons
     assert (offered, GO_BACK in reasons) == (can, not can)
+
+
+def test_the_model_waits_while_a_drafts_first_question_is_on_its_way() -> None:
+    """A model chosen then would be lost: the question already went with
+    another, and the Conversation it opens has none to switch yet."""
+    window, _ = drawer()
+    window.app.conversation.asked("hello")
+    window.refresh()
+    waiting = window.composer.model_menu.get_sensitive()
+    window.app.conversation.session = "ses_1"
+    window.refresh()
+    assert (waiting, window.composer.model_menu.get_sensitive()) == (False, True)
