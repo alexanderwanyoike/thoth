@@ -121,6 +121,11 @@ class Conversation:
         model = self.model or default
         return f"{model.provider} / {model.model}" if model else "default model"
 
+    def to_take_back(self) -> list[Waiting]:
+        """What Stop puts back in the composer: nothing when the Engine
+        cannot take a waiting message back."""
+        return list(self.waiting) if self.abilities.take_back else []
+
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: its Engine
         can, it was sent, and nothing is answering, which the Engine would
