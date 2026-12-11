@@ -2,10 +2,9 @@
 
 from types import SimpleNamespace
 
-from osiris.platform import HttpError
-
 from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import Conversation
+from thoth.engine import EngineNotFound
 from thoth.way_in.service_reports import ServiceReports
 
 
@@ -42,7 +41,7 @@ def test_a_past_conversation_not_loaded_is_loaded_and_sent() -> None:
 
 def test_a_conversation_the_engine_no_longer_has_is_removed() -> None:
     def open_past(_session):
-        raise HttpError(404, "no such session")
+        raise EngineNotFound("HTTP 404: no such session")
 
     subject, sent = reports(open_past)
     subject.show("screen_1", "ses_gone")
