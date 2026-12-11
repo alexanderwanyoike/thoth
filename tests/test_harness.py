@@ -17,6 +17,7 @@ from osiris.platform import FakeFileSystem
 from tests.opencode_call import opencode_call
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
+    Abilities,
     Action,
     ActionFields,
     Answered,
@@ -106,6 +107,9 @@ class FakeEngine:
         if references:
             self.referenced.append((session, references))
         return f"msg_{len(self.sent)}"
+
+    def abilities(self) -> Abilities:
+        return Abilities()
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
