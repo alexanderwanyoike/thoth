@@ -39,3 +39,24 @@ def test_each_call_goes_to_the_engine_of_its_conversation() -> None:
     routed.stop(on_claude)
     assert (claude.sent, opencode.sent) == ([(on_claude, "hello")], [])
     assert routed.engine_of(on_claude) == "claude"
+
+
+def test_the_history_holds_every_engines_conversations_each_naming_its_engine() -> None:
+    from thoth.engine import Past
+
+    routed, opencode, claude = router()
+    claude.conversations = lambda: [Past("claude_9", "a plan", Path("/home"), 2.0)]
+    found = routed.conversations()
+    assert [(past.session, past.engine) for past in found] == [
+        ("claude_9", "claude"),
+        ("ses_1", "opencode"),
+    ]
+    routed.send("claude_9", "go on")
+    assert claude.sent == [("claude_9", "go on")]
+
+
+def test_running_conversations_route_to_the_engine_that_runs_them() -> None:
+    routed, _, claude = router()
+    claude.active_sessions = lambda: frozenset({"claude_3"})
+    assert "claude_3" in routed.active_sessions()
+    assert routed.engine_of("claude_3") == "claude"
