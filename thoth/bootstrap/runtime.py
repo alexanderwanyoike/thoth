@@ -21,6 +21,7 @@ from thoth.accounts import ModelSelection
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
+from thoth.bootstrap.engine_slot import EngineSlot
 from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.bootstrap.runtime_parts import Runtime
@@ -54,7 +55,8 @@ from thoth.conversations import (
     WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Engine, Stopped
+from thoth.engine import EngineCalls, Stopped
+from thoth.engine.application.engine_router import EngineRouter
 from thoth.glib_loop import call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -118,7 +120,7 @@ HARNESS_TOOL_SERVER = str(
 def harness(
     files: FileSystem,
     home: Path,
-    engine: Engine,
+    engine: EngineCalls,
     policy: Callable[[], RequestPolicy],
 ) -> Harness:
     """The Harness, built on the stand-in before the Engine connects."""
@@ -183,7 +185,10 @@ def build_runtime(
     def policy() -> RequestPolicy:
         return policies.current()
 
-    the_harness = harness(files, home, access.current.engine, policy)
+    router = EngineRouter()
+    # The stand-in answers for opencode until opencode connects.
+    router.use(ENGINE, access.current.engine)
+    the_harness = harness(files, home, router, policy)
 
     def on_connected(connected: Connected) -> None:
         access.use(connected)
@@ -197,7 +202,7 @@ def build_runtime(
     connection = EngineConnection(
         connector,
         wait=lambda: time.sleep(RECONNECT_SECONDS),
-        harness=the_harness,
+        harness=EngineSlot(ENGINE, router, the_harness),
         log=log,
         on_connected=on_connected,
     )
