@@ -397,6 +397,7 @@ def waiting_drawer():
     window, _ = drawer()
     window.app.conversation.asked("count to sixty")
     window.app.conversation.queued("msg_2", "stop at ten")
+    window.app.conversation.queued("msg_3", "then count down")
     window.refresh()
     return window
 
@@ -444,6 +445,7 @@ def untakeable_drawer():
     window.app.conversation.abilities = Abilities(take_back=False)
     window.app.conversation.asked("count to sixty")
     window.app.conversation.queued("msg_2", "stop at ten")
+    window.app.conversation.queued("msg_3", "then count down")
     window.refresh()
     return window
 
@@ -457,7 +459,7 @@ def test_a_message_the_engine_cannot_take_back_says_why_and_offers_nothing() -> 
     assert "stop at ten" in texts(window)
     labels = [w.get_label() for w in widgets(window) if isinstance(w, Gtk.Button)]
     assert "Edit" not in labels and "Remove" not in labels
-    assert TAKE_BACK in texts(window)
+    assert texts(window).count(TAKE_BACK) == 1
 
 
 def test_stop_leaves_a_message_the_engine_cannot_take_back_waiting() -> None:
