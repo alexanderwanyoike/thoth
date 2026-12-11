@@ -123,6 +123,12 @@ class Conversation:
         model = self.model or default
         return f"{model.provider} / {model.model}" if model else "default model"
 
+    @property
+    def model_can_change(self) -> bool:
+        """Not while a draft's first question is on its way: it went with a
+        model already, and there is no Conversation yet to switch."""
+        return self.session is not None or not self.busy
+
     def to_take_back(self) -> list[Waiting]:
         """What Stop puts back in the composer: nothing when the Engine
         cannot take a waiting message back."""
