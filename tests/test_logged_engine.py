@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 
 import pytest
-from osiris.platform import FakeFileSystem, HttpError
+from osiris.platform import FakeFileSystem
 
 from tests.test_harness import GPT, HOME, NOON, TOKENS, FakeEngine
 from thoth.conversations import LoggedEngine
@@ -15,6 +15,7 @@ from thoth.engine import (
     Action,
     Answered,
     Engine,
+    EngineError,
     Event,
     Failed,
     Reply,
@@ -239,9 +240,11 @@ def test_a_form_answer_the_engine_takes_is_logged() -> None:
 def test_a_form_answer_the_engine_refuses_is_logged_and_still_raised() -> None:
     """The Harness says why to the person."""
     subject, engine, files = logged()
-    engine.form_refused = HttpError(400, "Expected string array for form field: q1")
+    engine.form_refused = EngineError(
+        "HTTP 400: Expected string array for form field: q1"
+    )
 
-    with pytest.raises(HttpError):
+    with pytest.raises(EngineError):
         subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
 
     assert entries(files)[-1] == {
@@ -258,11 +261,11 @@ def test_a_reply_the_engine_refuses_is_logged_and_still_raised() -> None:
     subject, engine, files = logged()
 
     def busy(*_args: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = busy
 
-    with pytest.raises(HttpError):
+    with pytest.raises(EngineError):
         subject.reply("ses_1", "per_1", Reply.ONCE, "")
 
     assert entries(files)[-1] == {
@@ -317,11 +320,11 @@ def test_a_cut_in_or_message_taken_back_the_engine_refuses_is_not_logged(
     subject, engine, files = logged()
 
     def busy(*_args: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     setattr(engine, call, busy)
 
-    with pytest.raises(HttpError):
+    with pytest.raises(EngineError):
         getattr(subject, call)(*args)
 
     assert entries(files) == []
@@ -329,12 +332,12 @@ def test_a_cut_in_or_message_taken_back_the_engine_refuses_is_not_logged(
 
 @pytest.mark.parametrize(
     "refusal",
-    [HttpError(500, "busy"), TimeoutError("the read timed out")],
+    [EngineError("HTTP 500: busy"), TimeoutError("the read timed out")],
 )
 def test_a_conversation_the_engine_fails_to_delete_is_still_logged(
     refusal: Exception,
 ) -> None:
-    """The HTTP client can fail with more than HttpError, as on a timeout."""
+    """The Engine can fail with more than an Engine error, as on a timeout."""
     subject, engine, files = logged()
     subject.send("ses_1", "hello")
 
