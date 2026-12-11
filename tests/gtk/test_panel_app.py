@@ -18,7 +18,7 @@ class Panel:
         self.where: list[tuple[str, str]] = []
         self.connectors: list[dict[str, State]] = []
         self.context: list[object] = []
-        self.changes: list[list[tuple[int, str, int]]] = []
+        self.changes: list[list[tuple[int, str, int]] | str] = []
 
     def show_where(self, project: str, branch: str) -> None:
         self.where.append((project, branch))

@@ -12,6 +12,7 @@ from typing import Any
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
+    Abilities,
     EngineBusy,
     EngineNotFound,
     Event,
@@ -93,6 +94,9 @@ class OpencodeEngine:
         body: dict[str, Any] = {"text": text, **attachments(text, references)}
         item = self._post(f"/api/session/{session}/prompt", body)
         return str((item or {}).get("data", {}).get("id", ""))
+
+    def abilities(self) -> Abilities:
+        return Abilities(go_back=True, take_back=True)
 
     def withdraw(self, session: str, message: str) -> None:
         self._request("DELETE", f"/api/session/{session}/inbox/{message}")

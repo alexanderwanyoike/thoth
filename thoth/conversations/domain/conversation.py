@@ -11,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    Abilities,
     ActionFields,
     Answered,
     Delivered,
@@ -89,6 +90,8 @@ class Conversation:
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
+        #: What its Engine can do, set when Thoth keeps it.
+        self.abilities = Abilities()
 
     @property
     def title(self) -> str | None:
@@ -118,10 +121,16 @@ class Conversation:
         model = self.model or default
         return f"{model.provider} / {model.model}" if model else "default model"
 
+    def to_take_back(self) -> list[Waiting]:
+        """What Stop puts back in the composer: nothing when the Engine
+        cannot take a waiting message back."""
+        return list(self.waiting) if self.abilities.take_back else []
+
     def can_go_back(self, turn: Turn) -> bool:
-        """Whether going back to before ``turn`` can be offered: it was sent,
-        and nothing is answering, which the Engine would refuse."""
-        return bool(turn.message) and not self.busy
+        """Whether going back to before ``turn`` can be offered: its Engine
+        can, it was sent, and nothing is answering, which the Engine would
+        refuse."""
+        return self.abilities.go_back and bool(turn.message) and not self.busy
 
     def can_try_again(self, turn: Turn) -> bool:
         """Only the latest: trying an earlier one again would drop every

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
@@ -434,6 +435,39 @@ def test_stop_keeps_waiting_messages_in_the_composer_and_sends_none() -> None:
     text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
     assert (window.app.stopped, window.app.unqueued) == (1, ["msg_2"])
     assert text == "stop at ten"
+
+
+def untakeable_drawer():
+    from thoth.engine import Abilities
+
+    window, _ = drawer()
+    window.app.conversation.abilities = Abilities(take_back=False)
+    window.app.conversation.asked("count to sixty")
+    window.app.conversation.queued("msg_2", "stop at ten")
+    window.app.conversation.queued("msg_3", "then count down")
+    window.refresh()
+    return window
+
+
+def test_a_message_the_engine_cannot_take_back_says_why_and_offers_nothing() -> None:
+    from gi.repository import Gtk
+
+    from thoth.ui.engine_limits import TAKE_BACK
+
+    window = untakeable_drawer()
+    assert "stop at ten" in texts(window)
+    labels = [w.get_label() for w in widgets(window) if isinstance(w, Gtk.Button)]
+    assert "Edit" not in labels and "Remove" not in labels
+    assert texts(window).count(TAKE_BACK) == 1
+
+
+def test_stop_leaves_a_message_the_engine_cannot_take_back_waiting() -> None:
+    window = untakeable_drawer()
+    window.composer.send.emit("clicked")
+    buffer = window.entry.get_buffer()
+    text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+    assert (window.app.stopped, window.app.unqueued) == (1, [])
+    assert text == ""
 
 
 def test_the_answer_a_delivered_message_steered_stops_working() -> None:
@@ -1111,3 +1145,25 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+@pytest.mark.parametrize("can", [True, False])
+def test_an_answer_offers_going_back_only_when_the_engine_can_and_says_why(
+    can: bool,
+) -> None:
+    from thoth.conversations import State
+    from thoth.engine import Abilities
+    from thoth.ui.engine_limits import GO_BACK
+
+    window, _ = drawer()
+    window.app.conversation.session = "ses_1"
+    window.app.conversation.abilities = Abilities(go_back=can)
+    turn = window.app.conversation.asked("make a notes app")
+    turn.message = "msg_1"
+    turn.end(State.DONE)
+    window.refresh()
+    shown = [w for w in widgets(window) if w.get_visible()]
+    icons = {w.get_icon_name() for w in shown if isinstance(w, Gtk.Button)}
+    reasons = {w.get_tooltip_text() for w in shown if isinstance(w, Gtk.Label)}
+    offered = {"document-edit-symbolic", "view-refresh-symbolic"} <= icons
+    assert (offered, GO_BACK in reasons) == (can, not can)

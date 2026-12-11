@@ -2,6 +2,11 @@ from pathlib import Path
 from typing import Literal
 
 from thoth.conversations import Conversation, Waiting
+from thoth.way_in.abilities_form import (
+    AbilitiesForm,
+    decode_abilities,
+    encode_abilities,
+)
 from thoth.way_in.model import ModelForm, decode_model, encode_model
 from thoth.way_in.tool_called_form import (
     ToolCalledForm,
@@ -23,6 +28,7 @@ class ConversationForm(TypedForm[Literal["conversation"]]):
     waiting: list[WaitingForm]
     step_ended: bool
     calls: dict[str, ToolCalledForm]
+    abilities: AbilitiesForm
 
 
 def encode_conversation(conversation: Conversation, sequence: int) -> ConversationForm:
@@ -45,6 +51,7 @@ def encode_conversation(conversation: Conversation, sequence: int) -> Conversati
             call: encode_tool_called(called)
             for call, called in conversation.calls.items()
         },
+        "abilities": encode_abilities(conversation.abilities),
     }
 
 
@@ -65,4 +72,5 @@ def decode_conversation(form: ConversationForm) -> tuple[Conversation, int]:
     conversation.calls = {
         call: decode_tool_called(called) for call, called in form["calls"].items()
     }
+    conversation.abilities = decode_abilities(form["abilities"])
     return conversation, form["sequence"]

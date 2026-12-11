@@ -1,5 +1,5 @@
 from thoth.conversations import Conversation, LiveConversations
-from thoth.engine import Text
+from thoth.engine import Abilities, Text
 
 
 def test_a_change_reaches_its_conversation_without_a_screen() -> None:
@@ -84,3 +84,16 @@ def test_asking_reports_update_live_state_without_a_screen() -> None:
     live.opened(NotSent(turn, "refused"))
     assert turn.state is State.FAILED
     assert turn.error == "refused"
+
+
+def test_a_kept_conversation_says_what_its_engine_can_do() -> None:
+    """So the window hides what the Engine cannot do in it."""
+    cannot = Abilities(go_back=False, take_back=False)
+    live = LiveConversations(abilities=lambda: cannot)
+    talk = Conversation()
+    live.keep("ses_1", talk)
+    assert talk.abilities == cannot
+
+
+def test_a_new_conversation_can_do_everything_until_kept() -> None:
+    assert Conversation().abilities == Abilities(go_back=True, take_back=True)

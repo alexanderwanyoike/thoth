@@ -119,6 +119,7 @@ class TurnView(Gtk.Box):
         line = Gtk.Box(spacing=6, halign=Gtk.Align.START)
         meta = Gtk.Label(label=said, xalign=0)
         meta.add_css_class("harness-meta")
+        meta.set_tooltip_text(self._choices.why_not() or None)
         line.append(meta)
         try_again = self._choices.try_again
         if try_again is not None and self._choices.may_try_again(turn):

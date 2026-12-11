@@ -18,6 +18,7 @@ from thoth.ui.canvas_tools import CanvasTools
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.engine_limits import cannot_go_back, cannot_take_back
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
@@ -375,7 +376,9 @@ class Drawer(Gtk.ApplicationWindow):
             available=self.app.service_reached,
         )
         self.footer.set_text(self.app.footer_line())
-        self.waiting.show_messages(conversation.waiting)
+        self.waiting.show_messages(
+            conversation.waiting, cannot_take_back(conversation.abilities)
+        )
         self.transcript.follow()
         self.transcript.update_rail()
 
@@ -398,6 +401,7 @@ class Drawer(Gtk.ApplicationWindow):
                 ),
                 may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
                 may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
+                why_not=lambda: cannot_go_back(self.app.conversation.abilities),
             ),
         )
 

@@ -5,6 +5,7 @@ from thoth.bootstrap.not_connected.error import EngineNotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
 from thoth.engine import (
+    Abilities,
     Event,
     FormAnswer,
     FormAsked,
@@ -49,6 +50,11 @@ class NotConnectedEngine:
 
     def context_use(self, session: str) -> ContextUse:
         raise EngineNotConnected
+
+    def abilities(self) -> Abilities:
+        # Thoth keeps a Conversation whatever the Engine's state, and keeping
+        # one must not fail; this offers what Thoth always has.
+        return Abilities()
 
     def withdraw(self, session: str, message: str) -> None:
         pass

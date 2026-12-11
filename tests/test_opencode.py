@@ -16,6 +16,7 @@ from osiris.platform import (
 )
 
 from thoth.engine import (
+    Abilities,
     Action,
     ActionFields,
     Answered,
@@ -1453,3 +1454,9 @@ def test_an_event_stream_opencode_refuses_comes_out_as_an_engine_error() -> None
     """The Engine port fails only with Engine errors, the stream too."""
     with pytest.raises(EngineNotFound, match="HTTP 404"):
         next(engine(FakeHttpClient()).events())
+
+
+def test_opencode_can_go_back_and_take_back() -> None:
+    assert engine(FakeHttpClient()).abilities() == Abilities(
+        go_back=True, take_back=True
+    )

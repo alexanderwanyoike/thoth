@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from thoth.engine.domain import (
+    Abilities as Abilities,
     Action as Action,
     ActionFields as ActionFields,
     EngineBusy as EngineBusy,
@@ -248,6 +249,10 @@ class Engine(Protocol):
 
     def withdraw(self, session: str, message: str) -> None:
         """Take back a message that is still waiting."""
+        ...
+
+    def abilities(self) -> Abilities:
+        """What it can do beyond answering."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

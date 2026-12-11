@@ -8,6 +8,7 @@ from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
+    Abilities,
     Action,
     ActionFields,
     Answered,
@@ -758,6 +759,13 @@ def test_a_question_can_be_gone_back_to_once_nothing_is_answering() -> None:
     assert not talk.can_go_back(talk.turns[-1])
 
 
+def test_a_conversation_whose_engine_cannot_go_back_offers_neither_choice() -> None:
+    talk = Conversation.restored([PastTurn("make x.txt", "Made it.", None, "msg_1")])
+    talk.abilities = Abilities(go_back=False)
+    assert not talk.can_go_back(talk.turns[0])
+    assert not talk.can_try_again(talk.turns[0])
+
+
 def test_only_the_latest_answer_can_be_tried_again() -> None:
     """Trying an earlier one again would drop every answer after it unasked."""
     talk = Conversation.restored(
@@ -799,3 +807,11 @@ def test_a_past_conversation_comes_back_with_the_skills_its_answers_proposed() -
         proposals=[[tidy], []],
     )
     assert [t.proposals for t in talk.turns] == [[tidy], []]
+
+
+def test_stop_takes_back_only_what_the_engine_can_take_back() -> None:
+    talk = Conversation()
+    talk.queued("msg_2", "stop at ten")
+    can = [w.text for w in talk.to_take_back()]
+    talk.abilities = Abilities(take_back=False)
+    assert (can, talk.to_take_back()) == (["stop at ten"], [])

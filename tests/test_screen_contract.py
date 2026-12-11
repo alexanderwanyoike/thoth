@@ -29,6 +29,7 @@ DATA = {
         "Waiting",
     },
     "engine": {
+        "Abilities",
         "Action",
         "Choice",
         "FileChange",
