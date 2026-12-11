@@ -37,7 +37,7 @@ from thoth.permissions import (
 )
 from thoth.proposals import Proposal
 from thoth.status import Status
-from thoth.tasks import TASK_TOOL, tasks_of
+from thoth.tasks import TASK_TOOL
 from thoth.titles import title_of
 
 #: The input naming what a tool works on, in the order looked for.
@@ -254,7 +254,7 @@ class Conversation:
         """A tool call: the task list, or a step the Engine ran without asking."""
         call, arguments, name = event.call, event.input, event.name
         if name == TASK_TOOL:
-            turn.tasks = tasks_of(arguments)
+            turn.tasks = list(event.fields.tasks)
             return
         self.inputs[call] = arguments
         # The catalogue's code is no step: the tool servers report what they ran.
