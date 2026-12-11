@@ -24,6 +24,7 @@ from thoth.bootstrap.engine_access import EngineAccess
 from thoth.bootstrap.engine_slot import EngineSlot
 from thoth.bootstrap.engines import ENGINES
 from thoth.bootstrap.not_connected import NotConnected
+from thoth.bootstrap.routers import routers
 from thoth.bootstrap.runtime_parts import Runtime
 from thoth.bootstrap.runtime_reports import RuntimeReports
 from thoth.bootstrap.service_events import EngineServiceEvents
@@ -56,7 +57,6 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import EngineCalls, Stopped
-from thoth.engine.application.engine_router import EngineRouter
 from thoth.glib_loop import call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -185,13 +185,12 @@ def build_runtime(
     def policy() -> RequestPolicy:
         return policies.current()
 
-    router = EngineRouter()
-    # The stand-in answers for opencode until opencode connects.
-    router.use(ENGINE, access.current.engine)
+    router, accounts = routers(ENGINE, access.current)
     the_harness = harness(files, home, router, policy)
 
     def on_connected(connected: Connected) -> None:
         access.use(connected)
+        accounts.use(ENGINE, connected.accounts)
         if recover:
             active = restore_live(
                 recovery, the_harness, history_details, connected, events.changes.report
@@ -274,7 +273,7 @@ def build_runtime(
         card_report,
     )
     account_client = InProcessAccounts(
-        lambda: access.current.accounts,
+        lambda: accounts,
         ModelSelection(files, home, models, the_harness.switch_model),
         InProcessMedia(
             MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
