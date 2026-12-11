@@ -6,7 +6,8 @@ from collections.abc import Mapping
 
 from thoth.engine import ActionFields, Progress, Task
 
-#: Each field's keys, in the order looked for: opencode 2.x first, then 1.x.
+#: Each field's keys, in the order looked for: opencode's tools name the same
+#: thing differently, and a write gives its new text as its content.
 _KEYS: dict[str, tuple[str, ...]] = {
     "command": ("command",),
     "path": ("path", "filePath", "file_path"),
