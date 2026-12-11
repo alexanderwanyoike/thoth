@@ -27,8 +27,14 @@ class AccountsRouter:
         """The Engine ``name`` connected, or connected again."""
         self._accounts[name] = accounts
 
+    def _named(self, name: str) -> Accounts:
+        accounts = self._accounts.get(name)
+        if accounts is None:
+            raise EngineError(f"The {name} Engine is not connected")
+        return accounts
+
     def _of(self, provider: str) -> Accounts:
-        return self._accounts[self._owners.get(provider, self._default)]
+        return self._named(self._owners.get(provider, self._default))
 
     def providers(self) -> list[Provider]:
         """Every Engine's Providers. An id two Engines list stays with the
@@ -60,7 +66,7 @@ class AccountsRouter:
 
     def connector_sign_in(self, integration: str) -> SignIn:
         """MCP servers sign in through opencode's integrations."""
-        return self._accounts[self._default].connector_sign_in(integration)
+        return self._named(self._default).connector_sign_in(integration)
 
     def models(self) -> list[ModelInfo]:
         """Every Engine's models, by the same rule as the Providers."""
