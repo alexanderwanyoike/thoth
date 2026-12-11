@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, TypeVar
+from typing import TypeVar
 
+from thoth.accounts import Accounts, ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import OPENCODE, EngineError
-
-if TYPE_CHECKING:
-    from thoth.accounts import Accounts, ModelInfo, Provider, SignIn, SignInState
 
 T = TypeVar("T")
 
