@@ -393,7 +393,7 @@ def test_an_answer_that_may_not_be_tried_again_has_no_arrow() -> None:
 
 
 def test_an_answer_says_why_it_cannot_be_gone_back_to() -> None:
-    """The Engine cannot put files back, so the pencil and arrow are gone."""
+    """The reason the pencil and arrow are not offered shows on the answer."""
     why = "This Engine cannot put files back."
     turn = Turn("make y.txt", "Made it.", State.DONE, message="msg_2")
     view = TurnView(
