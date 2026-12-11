@@ -226,13 +226,10 @@ class Composer(Gtk.Box):
         self._submit(self._app.send_now)
 
     def _hold_back(self) -> None:
-        """Messages still waiting go back to the composer, sent to no one,
-        when the Engine can take them back."""
-        if not self._app.conversation.abilities.take_back:
-            return
+        """Messages still waiting go back to the composer, sent to no one."""
         held = [
             self._app.unqueue(waiting.message)
-            for waiting in list(self._app.conversation.waiting)
+            for waiting in self._app.conversation.to_take_back()
         ]
         if held:
             self.entry.get_buffer().set_text("\n\n".join(held))
