@@ -48,7 +48,7 @@ class ModelRef:
 @dataclass(frozen=True)
 class Opening:
     """Where and on what model a new Conversation opens. None is the
-    Harness's own folder, and the Default model."""
+    Harness's own folder, and the Engine's own default model."""
 
     directory: Path | None = None
     model: ModelRef | None = None
