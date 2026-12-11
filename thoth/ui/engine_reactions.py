@@ -73,6 +73,6 @@ class EngineReactions:
             isinstance(change, ToolCalled)
             and change.name == Action.FETCH
             and self._host.conversation_of(change.session) is self._host.conversation
-            and isinstance(url := change.input.get("url"), str)
+            and change.fields.url
         ):
-            self._host.window().open_page(url)
+            self._host.window().open_page(change.fields.url)
