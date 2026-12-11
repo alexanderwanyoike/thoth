@@ -483,8 +483,8 @@ def test_two_conversations_open_on_their_own_models() -> None:
     """Conversations side by side each keep the model they were asked with."""
     other = ModelRef("anthropic", "claude-sonnet-5-5")
     subject, engine, _ = harness(model=None)
-    subject.ask(None, "hello", model=GPT)
-    subject.ask(None, "hi", model=other)
+    subject.ask(None, "hello", opening=Opening(model=GPT))
+    subject.ask(None, "hi", opening=Opening(model=other))
     assert engine.started == [GPT, other]
 
 
