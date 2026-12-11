@@ -26,6 +26,8 @@ from thoth.engine.domain import (
     EngineNotFound as EngineNotFound,
     Progress as Progress,
     Task as Task,
+    a_person_asks as a_person_asks,
+    asked_by_a_person as asked_by_a_person,
 )
 from thoth.picker import Reference
 

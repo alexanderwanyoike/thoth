@@ -16,7 +16,7 @@ class Harness:
 
 
 def test_a_connect_of_one_engine_names_only_its_own_conversations() -> None:
-    router, harness = EngineRouter(), Harness()
+    router, harness = EngineRouter(lambda **_fields: None), Harness()
     EngineSlot("opencode", router, harness).reconnect(FakeEngine(), restarted=True)
     claude = ClaudeEngine()
     EngineSlot("claude", router, harness).reconnect(claude, restarted=True)
@@ -38,7 +38,11 @@ def test_events_from_two_engines_reach_one_listener() -> None:
     from thoth.bootstrap.connection import Connected, EngineConnection
     from thoth.engine import Stopped
 
-    router, harness, listener = EngineRouter(), Harness(), Listener()
+    router, harness, listener = (
+        EngineRouter(lambda **_fields: None),
+        Harness(),
+        Listener(),
+    )
     connections = [
         EngineConnection(
             lambda engine=engine, pid=pid: Connected(
