@@ -807,3 +807,11 @@ def test_a_past_conversation_comes_back_with_the_skills_its_answers_proposed() -
         proposals=[[tidy], []],
     )
     assert [t.proposals for t in talk.turns] == [[tidy], []]
+
+
+def test_stop_takes_back_only_what_the_engine_can_take_back() -> None:
+    talk = Conversation()
+    talk.queued("msg_2", "stop at ten")
+    can = [w.text for w in talk.to_take_back()]
+    talk.abilities = Abilities(take_back=False)
+    assert (can, talk.to_take_back()) == (["stop at ten"], [])
