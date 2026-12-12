@@ -1,6 +1,7 @@
 """Thoth keeps its own copy of each image or video the person attaches, in its
 data and not in their Project."""
 
+import os
 from pathlib import Path
 
 from osiris.platform import RealFileSystem
@@ -10,6 +11,7 @@ from thoth.conversations.adapters.attachment_files import (
     AttachmentFiles,
 )
 
+DAY = 24 * 60 * 60
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 
@@ -39,3 +41,25 @@ def test_the_head_is_the_files_first_bytes(tmp_path: Path) -> None:
     head = AttachmentFiles(RealFileSystem(), tmp_path).head(source)
 
     assert head == PNG
+
+
+def test_unsent_copies_older_than_a_day_are_forgotten(tmp_path: Path) -> None:
+    source = tmp_path / "shot.png"
+    source.write_bytes(PNG)
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    old = store.keep(source, "image/png", "old.png")
+    new = store.keep(source, "image/png", "new.png")
+    now = new.path.stat().st_mtime
+    os.utime(old.path, (now - DAY - 1, now - DAY - 1))
+    os.utime(new.path, (now - DAY + 60, now - DAY + 60))
+
+    store.forget_old_unsent(now)
+
+    assert not old.path.exists()
+    assert new.path.exists()
+
+
+def test_forgetting_before_anything_was_kept_does_nothing(tmp_path: Path) -> None:
+    AttachmentFiles(RealFileSystem(), tmp_path).forget_old_unsent(0.0)
+
+    assert not (tmp_path / ATTACHMENTS).exists()
