@@ -21,6 +21,7 @@ from thoth.engine import (
     FormField,
     ModelRef,
     PastTurn,
+    PlanUsed,
     Stopped,
     Text,
     Tokens,
@@ -827,3 +828,15 @@ def test_stop_takes_back_only_what_the_engine_can_take_back() -> None:
     can = [w.text for w in talk.to_take_back()]
     talk.abilities = Abilities(take_back=False)
     assert (can, talk.to_take_back()) == (["stop at ten"], [])
+
+
+def test_a_conversation_keeps_the_latest_use_of_each_plan_limit() -> None:
+    talk = Conversation()
+    talk.asked("count to sixty")
+    talk.apply(PlanUsed(S, "five_hour", 0.5, 100.0))
+    talk.apply(PlanUsed(S, "seven_day", 0.2, 900.0))
+    talk.apply(PlanUsed(S, "five_hour", 0.6, 100.0))
+    assert talk.plan == {
+        "five_hour": PlanUsed(S, "five_hour", 0.6, 100.0),
+        "seven_day": PlanUsed(S, "seven_day", 0.2, 900.0),
+    }
