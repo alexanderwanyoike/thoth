@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import queue
 import uuid
 from collections.abc import Callable, Iterator
@@ -37,13 +38,16 @@ class AcpEngine:
         child: ChildProcess,
         loop: LoopThread,
         connection: ClientSideConnection,
-        events: queue.Queue[Event],
+        events: queue.Queue[Event | None],
     ) -> None:
         self._name = name
         self._child = child
         self._loop = loop
         self._connection = connection
+        #: None ends events().
         self._events = events
+        #: The answers under way; used on the loop thread only.
+        self._answers: set[asyncio.Task[None]] = set()
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -62,6 +66,15 @@ class AcpEngine:
         return uuid.uuid4().hex
 
     async def _prompt(self, session: str, text: str) -> None:
+        answering = asyncio.current_task()
+        assert answering is not None
+        self._answers.add(answering)
+        try:
+            await self._answered(session, text)
+        finally:
+            self._answers.discard(answering)
+
+    async def _answered(self, session: str, text: str) -> None:
         try:
             answered = await self._connection.prompt(
                 session_id=session, prompt=[TextContentBlock(type="text", text=text)]
@@ -97,8 +110,15 @@ class AcpEngine:
         """``on_ready`` is called at once: ``connect`` already opened ACP."""
         if on_ready is not None:
             on_ready()
-        while True:
-            yield self._events.get()
+        while (event := self._events.get()) is not None:
+            yield event
+
+    async def watch(self, ended: asyncio.Event) -> None:
+        """Once the agent's output closes, the library fails each answer under
+        way; when they have all ended, so do the events."""
+        await ended.wait()
+        await asyncio.gather(*self._answers)
+        self._events.put(None)
 
     def close(self) -> None:
         self._loop.call(self._connection.close())
@@ -110,13 +130,13 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     """Start the Agent CLI and open ACP with it."""
     child = children.start(*cli.command)
     loop = LoopThread()
-    events: queue.Queue[Event] = queue.Queue()
+    events: queue.Queue[Event | None] = queue.Queue()
 
     def observe(event: StreamEvent) -> None:
         log.write("acp", direction=event.direction.value, message=event.message)
 
-    async def opened() -> ClientSideConnection:
-        reader, writer = await streams(child)
+    async def opened() -> tuple[ClientSideConnection, asyncio.Event]:
+        reader, writer, ended = await streams(child)
         connection = connect_to_agent(
             cast(Client, ThothClient(events, UpdateReader(cli.names))),
             writer,
@@ -124,9 +144,12 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             observers=[observe],
         )
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
-        return connection
+        return connection, ended
 
-    return AcpEngine(cli.name, child, loop, loop.call(opened()), events)
+    connection, ended = loop.call(opened())
+    engine = AcpEngine(cli.name, child, loop, connection, events)
+    loop.submit(engine.watch(ended))
+    return engine
 
 
 def _seconds(updated: str | None) -> float:

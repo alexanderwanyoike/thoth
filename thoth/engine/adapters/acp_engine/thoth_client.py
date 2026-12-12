@@ -10,7 +10,7 @@ from thoth.engine.adapters.acp_engine.updates import UpdateReader
 
 
 class ThothClient:
-    def __init__(self, events: queue.Queue[Event], reader: UpdateReader) -> None:
+    def __init__(self, events: queue.Queue[Event | None], reader: UpdateReader) -> None:
         self._events = events
         self._reader = reader
 
