@@ -19,14 +19,13 @@ class ProjectsFile:
     def read(self) -> SavedProjects:
         if not self._files.exists(self._path):
             return SavedProjects()
-        kept = json.loads(self._files.read(self._path))
-        return SavedProjects(
-            tuple(
-                SavedProject(project["name"], Path(project["folder"]), project["made"])
-                for project in kept["projects"]
-            ),
-            frozenset(Path(folder) for folder in kept["hidden"]),
-        )
+        text = self._files.read(self._path)
+        try:
+            return _decoded(text)
+        except ValueError, KeyError, TypeError:
+            self._files.write(self._path.with_name(f"{self._path.name}.broken"), text)
+            self.keep(SavedProjects())
+            return SavedProjects()
 
     def keep(self, projects: SavedProjects) -> None:
         self._files.write(
@@ -46,3 +45,14 @@ class ProjectsFile:
                 indent=2,
             ),
         )
+
+
+def _decoded(text: str) -> SavedProjects:
+    kept = json.loads(text)
+    return SavedProjects(
+        tuple(
+            SavedProject(project["name"], Path(project["folder"]), project["made"])
+            for project in kept["projects"]
+        ),
+        frozenset(Path(folder) for folder in kept["hidden"]),
+    )
