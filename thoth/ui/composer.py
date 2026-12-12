@@ -156,6 +156,9 @@ class Composer(Gtk.Box):
         self._maker_mark: Gtk.Widget = Gtk.Box()
         self._model_face.append(self._maker_mark)
         self._model_face.append(self.model_label)
+        self._provider_label = Gtk.Label(visible=False)
+        self._provider_label.add_css_class("dim-label")
+        self._model_face.append(self._provider_label)
         button = Gtk.MenuButton(
             child=self._model_face,
             tooltip_text="Model",
@@ -218,6 +221,8 @@ class Composer(Gtk.Box):
     def _draw_model(self) -> None:
         face = button_face(self._in_use, self._known)
         self.model_label.set_text(face.name)
+        self._provider_label.set_text(face.provider)
+        self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)
         mark = (
             badge(ICONS.get(face.maker or ""), face.name, 16)
