@@ -887,7 +887,7 @@ def test_send_now_steers_the_answer_when_the_agent_can(
     assert Stopped(session) not in events
 
 
-@pytest.mark.parametrize("engine", [{**STEERS, "steering": "late"}], indirect=True)
+@pytest.mark.parametrize("engine", [{**QUEUE, "steering": "late"}], indirect=True)
 def test_a_message_steered_too_late_is_sent_when_the_answer_ends(
     engine: AcpEngine, tmp_path: Path
 ) -> None:
@@ -895,11 +895,13 @@ def test_a_message_steered_too_late_is_sent_when_the_answer_ends(
     seen = reading(engine)
     engine.send(session, "first")
     until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
     second = engine.send(session, "second")
     engine.cut_in(session)
-    engine.stop(session)
+    engine.reply(session, "call-1", Reply.ONCE, "")
     events = until(seen, Text(session, "heard: second"))
-    assert events.index(Stopped(session)) < events.index(Delivered(session, second))
+    assert events.index(Finished(session)) < events.index(Delivered(session, second))
 
 
 HOLDS = {"echo": True, "hold": True}
