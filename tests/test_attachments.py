@@ -1,9 +1,15 @@
 """Images and videos the person attaches to a question: what Thoth takes, and
 how it keeps them."""
 
+from pathlib import Path
+
 import pytest
 
-from thoth.conversations import media_type_of
+from thoth.conversations import Attachment, media_type_of
+
+
+def attachment(media_type: str) -> Attachment:
+    return Attachment("a1", media_type, "shot.png", Path("/kept/a1"), 2048)
 
 
 @pytest.mark.parametrize(
@@ -38,3 +44,9 @@ def test_an_image_or_a_video_is_known_by_its_first_bytes(
 )
 def test_anything_else_is_not_an_image_or_a_video(head: bytes) -> None:
     assert media_type_of(head) is None
+
+
+def test_an_attachment_is_an_image_or_a_video_by_its_media_type() -> None:
+    assert attachment("image/png").kind == "image"
+    assert attachment("image/webp").kind == "image"
+    assert attachment("video/webm").kind == "video"
