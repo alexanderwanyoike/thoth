@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from thoth.conversations import Attachment, media_type_of
+from thoth.conversations import Attachment, KeepAttachment, media_type_of
+
+PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 
 def attachment(media_type: str) -> Attachment:
@@ -50,3 +52,25 @@ def test_an_attachment_is_an_image_or_a_video_by_its_media_type() -> None:
     assert attachment("image/png").kind == "image"
     assert attachment("image/webp").kind == "image"
     assert attachment("video/webm").kind == "video"
+
+
+class FakeStore:
+    def __init__(self, heads: dict[Path, bytes]) -> None:
+        self.heads = heads
+        self.kept: list[Path] = []
+
+    def head(self, source: Path) -> bytes:
+        return self.heads[source]
+
+    def keep(self, source: Path, media_type: str, name: str) -> Attachment:
+        self.kept.append(source)
+        return Attachment("a1", media_type, name, Path("/kept/a1"), 4)
+
+
+def test_a_kept_image_comes_back_as_an_attachment() -> None:
+    store = FakeStore({Path("/run/shot"): PNG})
+
+    kept = KeepAttachment(store).keep(Path("/run/shot"), "shot.png")
+
+    assert kept == Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+    assert store.kept == [Path("/run/shot")]
