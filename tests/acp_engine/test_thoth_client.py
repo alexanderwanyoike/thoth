@@ -7,6 +7,7 @@ from acp.schema import (
     DeniedOutcome,
     ElicitationFormSessionMode,
     ElicitationSchema,
+    ElicitationUrlSessionMode,
     PermissionOption,
     RequestPermissionResponse,
     ToolCallUpdate,
@@ -92,3 +93,12 @@ def test_stop_answers_what_waits_after_the_agent_withdraws_a_form() -> None:
         return await asyncio.wait_for(waiting, 5)
 
     assert asyncio.run(run()) == CancelElicitationResponse(action="cancel")
+
+
+def test_a_question_by_web_page_is_refused_as_thoth_does_not_offer_it() -> None:
+    mode = ElicitationUrlSessionMode.model_validate(
+        {"sessionId": "s", "elicitationId": "e", "url": "https://example.com"}
+    )
+    client = ThothClient(queue.Queue(), UpdateReader({}))
+    with pytest.raises(TypeError, match="no form card for"):
+        asyncio.run(client.create_elicitation("Sign in", mode))
