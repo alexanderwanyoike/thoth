@@ -41,4 +41,8 @@ class ThothClient:
         requested = self._reader.requested(session_id, tool_call, options)
         answered = self._waiting.hold(session_id, requested.request, options)
         self._events.put(requested)
-        return await answered
+        try:
+            return await answered
+        finally:
+            # Answered, or withdrawn by the agent: either way it waits no more.
+            self._waiting.drop(session_id, requested.request)

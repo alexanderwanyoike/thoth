@@ -28,6 +28,9 @@ class Waiting:
         self._held[session, request] = (answered, options)
         return answered
 
+    def drop(self, session: str, request: str) -> None:
+        self._held.pop((session, request), None)
+
     async def cancel(self, session: str) -> None:
         """Answer each of the session's requests as cancelled."""
         for key in [key for key in self._held if key[0] == session]:
