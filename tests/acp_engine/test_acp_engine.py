@@ -78,7 +78,7 @@ def answer(engine: AcpEngine, session: str) -> list[Event]:
     events: list[Event] = []
     while not events or not isinstance(events[-1], Finished | Stopped | Failed):
         events.append(seen.get(timeout=10))
-    return [event for event in events if getattr(event, "session", session) == session]
+    return [event for event in events if event.session == session]
 
 
 @pytest.mark.parametrize("engine", [{"answer": ["Hello", " there"]}], indirect=True)
