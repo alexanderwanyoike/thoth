@@ -80,6 +80,7 @@ class FakeEngine:
     cut: list[str] = field(default_factory=list)
     #: Whether a cut-in stops the answer, so a Stopped follows it.
     cut_stops: bool = True
+    cut_refused: EngineError | None = None
     reverted: list[tuple[str, str]] = field(default_factory=list)
     reverts_kept: list[str] = field(default_factory=list)
     reverts_cancelled: list[str] = field(default_factory=list)
@@ -136,6 +137,8 @@ class FakeEngine:
         self.stopped.append(session)
 
     def cut_in(self, session: str) -> bool:
+        if self.cut_refused is not None:
+            raise self.cut_refused
         self.cut.append(session)
         return self.cut_stops
 
@@ -1118,6 +1121,16 @@ def test_a_cut_in_the_engine_steers_in_takes_no_later_stop() -> None:
     engine.cut_stops = False
     subject.ask(None, "count to sixty")
     subject.send_now("ses_1", "stop, count to ten")
+    subject.handle(Stopped("ses_1"))
+    assert subject.running == frozenset()
+
+
+def test_a_cut_in_that_fails_takes_no_later_stop() -> None:
+    subject, engine, _ = harness()
+    subject.ask(None, "count to sixty")
+    engine.cut_refused = EngineError("Session ended")
+    with pytest.raises(EngineError):
+        subject.send_now("ses_1", "stop, count to ten")
     subject.handle(Stopped("ses_1"))
     assert subject.running == frozenset()
 
