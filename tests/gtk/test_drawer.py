@@ -1082,6 +1082,33 @@ def test_the_model_button_names_the_provider_when_two_offer_the_model() -> None:
     assert "OpenAI" in texts(window.composer.model_menu)
 
 
+def test_the_model_button_reads_the_models_again_until_it_has_them() -> None:
+    """Review of PR 150: before the Engine connects the accounts list no
+    models, and the button kept the bare id from then on."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    lists = [[], [sol]]
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: lists.pop(0) if len(lists) > 1 else lists[0],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert window.composer.model_label.get_text() == "gpt-6-sol"
+    window.refresh()
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
