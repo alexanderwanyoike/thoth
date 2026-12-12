@@ -42,6 +42,7 @@ CLASSES = (
     "harness-canvas",
     "harness-path",
     "harness-sidebar",
+    "harness-sidebar-heading",
     "harness-unread",
     "harness-status",
     "harness-working",
