@@ -325,3 +325,16 @@ def test_a_call_the_agent_does_not_answer_is_an_engine_error_in_time(
     monkeypatch.setattr(acp_engine_module, "_CALL_SECONDS", 0.5)
     with pytest.raises(EngineError, match="did not answer"):
         engine.conversations()
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_sending_to_a_dead_agent_is_an_engine_error(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    list(engine.events())
+    with pytest.raises(EngineError):
+        engine.send(session, "Are you there?")
