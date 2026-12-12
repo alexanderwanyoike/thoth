@@ -21,6 +21,7 @@ from thoth.engine import (
     Action,
     ActionFields,
     Answered,
+    Delivered,
     EngineBusy,
     EngineError,
     Event,
@@ -1133,6 +1134,16 @@ def test_a_cut_in_that_fails_takes_no_later_stop() -> None:
         subject.send_now("ses_1", "stop, count to ten")
     subject.handle(Stopped("ses_1"))
     assert subject.running == frozenset()
+
+
+def test_a_message_that_waited_runs_the_session_again() -> None:
+    """An ACP Engine ends the answer, then answers what waited."""
+    subject, _, _ = harness()
+    subject.ask(None, "count to sixty")
+    _, waiting = subject.ask("ses_1", "then to ten")
+    subject.handle(Finished("ses_1"))
+    subject.handle(Delivered("ses_1", waiting))
+    assert subject.running == {"ses_1"}
 
 
 def test_sending_now_with_nothing_running_does_not_cut_in() -> None:
