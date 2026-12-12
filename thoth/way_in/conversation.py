@@ -8,6 +8,11 @@ from thoth.way_in.abilities_form import (
     encode_abilities,
 )
 from thoth.way_in.model import ModelForm, decode_model, encode_model
+from thoth.way_in.plan_used_form import (
+    PlanUsedForm,
+    decode_plan_used,
+    encode_plan_used,
+)
 from thoth.way_in.tool_called_form import (
     ToolCalledForm,
     decode_tool_called,
@@ -26,6 +31,7 @@ class ConversationForm(TypedForm[Literal["conversation"]]):
     model: ModelForm | None
     engine: str
     tokens_spent: int
+    plan: list[PlanUsedForm]
     waiting: list[WaitingForm]
     step_ended: bool
     calls: dict[str, ToolCalledForm]
@@ -44,6 +50,7 @@ def encode_conversation(conversation: Conversation, sequence: int) -> Conversati
         else None,
         "engine": conversation.engine,
         "tokens_spent": conversation.tokens_spent,
+        "plan": [encode_plan_used(used) for used in conversation.plan.values()],
         "waiting": [
             {"type": "waiting", "message": item.message, "text": item.text}
             for item in conversation.waiting
@@ -68,6 +75,9 @@ def decode_conversation(form: ConversationForm) -> tuple[Conversation, int]:
     )
     conversation.engine = form["engine"]
     conversation.tokens_spent = form["tokens_spent"]
+    conversation.plan = {
+        used.window: used for used in map(decode_plan_used, form["plan"])
+    }
     conversation.waiting = [
         Waiting(item["message"], item["text"]) for item in form["waiting"]
     ]
