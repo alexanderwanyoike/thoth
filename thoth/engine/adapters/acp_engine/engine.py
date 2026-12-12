@@ -155,7 +155,14 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     events: queue.Queue[Event | None] = queue.Queue()
 
     def observe(event: StreamEvent) -> None:
-        log.write("acp", direction=event.direction.value, message=event.message)
+        params = event.message.get("params")
+        session = params.get("sessionId") if isinstance(params, dict) else None
+        log.write(
+            "acp",
+            direction=event.direction.value,
+            message=event.message,
+            **({"session": session} if session else {}),
+        )
 
     async def opened() -> RunningAgent:
         child = children.start(*cli.command)
