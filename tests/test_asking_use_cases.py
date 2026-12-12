@@ -14,11 +14,11 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import Question
+from thoth.engine import AttachmentRefused, Question
 
 
 class Harness:
-    def __init__(self, fails: HttpError | None = None) -> None:
+    def __init__(self, fails: Exception | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
         self.cut_in: list[str] = []
@@ -82,6 +82,19 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     )
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
+
+
+def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+    refused = AttachmentRefused("GPT-5 cannot see pictures.")
+
+    Ask(Harness(fails=refused), reports).ask(
+        conversation, turn, Question("what is this?")
+    )
+
+    assert reports.reported == [NotSent(turn, "GPT-5 cannot see pictures.")]
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
