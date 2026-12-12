@@ -867,3 +867,21 @@ def test_send_now_stops_the_answer_and_sends_when_the_agent_cannot_steer(
     engine.cut_in(session)
     events = until(seen, Text(session, "heard: second"))
     assert events.index(Stopped(session)) < events.index(Delivered(session, second))
+
+
+STEERS = {"echo": True, "hold": True, "steering": True}
+
+
+@pytest.mark.parametrize("engine", [STEERS], indirect=True)
+def test_send_now_steers_the_answer_when_the_agent_can(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    engine.cut_in(session)
+    events = until(seen, Delivered(session, second))
+    assert Text(session, "steered: second") in events
+    assert Stopped(session) not in events

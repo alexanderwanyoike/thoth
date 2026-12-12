@@ -50,6 +50,8 @@ class FakeAgent:
         #: Set when the client cancels the turn under way.
         self._cancelled = asyncio.Event()
         self._client: Client
+        #: Whether a turn is under way, which steering goes into.
+        self._answering = False
 
     def on_connect(self, conn: Client) -> None:
         self._client = conn
@@ -64,7 +66,23 @@ class FakeAgent:
             await asyncio.Event().wait()
         elicitation = client_capabilities and client_capabilities.elicitation
         self._forms = bool(elicitation and elicitation.form)
-        return InitializeResponse(protocol_version=PROTOCOL_VERSION)
+        steering = {"steering": {"supported": True}}
+        return InitializeResponse.model_validate(
+            {
+                "protocolVersion": PROTOCOL_VERSION,
+                **({"_meta": steering} if self._script.get("steering") else {}),
+            }
+        )
+
+    async def ext_method(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Steering, as Claude Code takes it: into the turn under way, or,
+        with none, back to the client to send as a prompt."""
+        if method != "session/steering" or not self._script.get("steering"):
+            raise RequestError.method_not_found(f"_{method}")
+        if not self._answering:
+            return {"outcome": "promptRequired", "reason": "noRunningTurn"}
+        await self._say(params["sessionId"], f"steered: {params['prompt'][0]['text']}")
+        return {"outcome": "injected"}
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
         session_id = uuid4().hex
@@ -92,6 +110,13 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        self._answering = True
+        try:
+            return await self._answer(session_id, prompt)
+        finally:
+            self._answering = False
+
+    async def _answer(self, session_id: str, prompt: list[Any]) -> PromptResponse:
         if self._script.get("echo"):
             await self._say(session_id, f"heard: {prompt[0].text}")
         if self._script.get("say_forms"):
