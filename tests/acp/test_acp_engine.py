@@ -29,15 +29,30 @@ from thoth.engine.adapters.acp import AcpEngine, AgentCli, connect
 FAKE = Path(__file__).with_name("fake_agent.py")
 
 
+class Log:
+    """The Thoth log, as the Engine writes to it."""
+
+    def __init__(self) -> None:
+        self.entries: list[tuple[str, dict[str, object]]] = []
+
+    def write(self, kind: str, **fields: object) -> None:
+        self.entries.append((kind, fields))
+
+
 @pytest.fixture
-def engine(request: pytest.FixtureRequest) -> Iterator[AcpEngine]:
+def log() -> Log:
+    return Log()
+
+
+@pytest.fixture
+def engine(request: pytest.FixtureRequest, log: Log) -> Iterator[AcpEngine]:
     script: dict[str, Any] = getattr(request, "param", {})
     cli = AgentCli(
         "fake",
         (sys.executable, str(FAKE), json.dumps(script)),
         names={"Shell": Action.COMMAND},
     )
-    connected = connect(cli, SubprocessChildren(), lambda *_a, **_k: None)
+    connected = connect(cli, SubprocessChildren(), log)
     yield connected
     connected.close()
 
@@ -126,3 +141,19 @@ def test_stop_ends_a_running_answer(engine: AcpEngine, tmp_path: Path) -> None:
     assert seen.get(timeout=10) == Text(session, "Working")
     engine.stop(session)
     assert seen.get(timeout=10) == Stopped(session)
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_every_message_with_the_agent_cli_is_in_the_log(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    methods = [
+        (fields["direction"], fields["message"].get("method"))
+        for kind, fields in log.entries
+        if kind == "acp" and isinstance(fields["message"], dict)
+    ]
+    assert ("outgoing", "session/prompt") in methods
+    assert ("incoming", "session/update") in methods
