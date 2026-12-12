@@ -900,3 +900,24 @@ def test_a_message_steered_too_late_is_sent_when_the_answer_ends(
     engine.stop(session)
     events = until(seen, Text(session, "heard: second"))
     assert events.index(Stopped(session)) < events.index(Delivered(session, second))
+
+
+HOLDS = {"echo": True, "hold": True}
+
+
+@pytest.mark.parametrize("engine", [HOLDS], indirect=True)
+def test_a_stop_the_person_makes_sends_nothing_that_waits(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    """The window takes the waiting messages back into the composer."""
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    engine.stop(session)
+    until(seen, Stopped(session))
+    engine.withdraw(session, second)
+    engine.send(session, "third")
+    events = until(seen, Text(session, "heard: third"))
+    assert Text(session, "heard: second") not in events
