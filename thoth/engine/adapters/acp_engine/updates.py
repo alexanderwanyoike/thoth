@@ -7,17 +7,30 @@ from collections.abc import Mapping
 from acp.schema import (
     AgentMessageChunk,
     ContentToolCallContent,
+    PermissionOption,
     TextContentBlock,
     ToolCallProgress,
     ToolCallStart,
+    ToolCallUpdate,
 )
 
-from thoth.engine import Action, Event, Text, ToolCalled, ToolFinished
+from thoth.engine import (
+    Action,
+    Event,
+    Text,
+    ToolCalled,
+    ToolFinished,
+    ToolRequested,
+)
+from thoth.engine.adapters.acp_engine.waiting import taken
 
 
 class UpdateReader:
     def __init__(self, names: Mapping[str, Action]) -> None:
         self._names = names
+        #: Each call's action and what it works on, from when it started: a
+        #: permission request may name only the call.
+        self._calls: dict[str, tuple[str, str, bool]] = {}
 
     def read(self, session: str, update: object) -> Event | None:
         match update:
@@ -33,12 +46,28 @@ class UpdateReader:
                 )
         return None
 
+    def requested(
+        self, session: str, call: ToolCallUpdate, options: list[PermissionOption]
+    ) -> ToolRequested:
+        own = call.title or ""
+        action, started, named = self._calls.get(call.tool_call_id, (own, own, False))
+        title = own or started
+        return ToolRequested(
+            session,
+            call.tool_call_id,
+            action,
+            (title,),
+            call.tool_call_id,
+            always="allow_always" in taken(options),
+            named=named,
+        )
+
     def _called(self, session: str, start: ToolCallStart) -> ToolCalled:
         given = start.raw_input if isinstance(start.raw_input, dict) else {}
         name = start.name or start.title
-        return ToolCalled(
-            session, start.tool_call_id, given, True, self._names.get(name, name)
-        )
+        action = self._names.get(name, name)
+        self._calls[start.tool_call_id] = (action, start.title, name in self._names)
+        return ToolCalled(session, start.tool_call_id, given, True, action)
 
 
 def _text(update: ToolCallProgress) -> str:

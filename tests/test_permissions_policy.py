@@ -47,7 +47,7 @@ class Log:
 def test_auto_mode_allows_a_request_once_and_logs_it() -> None:
     harness, log = Harness(), Log()
 
-    decision = AutoMode(harness, log).request(REQUEST)
+    decision = AutoMode(harness, log, AskThePerson(log)).request(REQUEST)
 
     assert decision == Allowed("ses_1", Action.COMMAND, ("ls /etc",), "call_1")
     assert harness.allowed == [REQUEST]
@@ -68,7 +68,7 @@ def test_auto_mode_coming_into_force_logs_what_it_allows_of_what_waits() -> None
     """The person did not answer those cards; Auto mode allowed them."""
     harness, log = Harness(), Log()
 
-    allowed = AutoMode(harness, log).came_into_force()
+    allowed = AutoMode(harness, log, AskThePerson(log)).came_into_force()
 
     assert allowed == [Allowed("ses_2", "edit", ("a.txt",))]
     assert log.lines == [
@@ -100,6 +100,29 @@ def test_asking_the_person_holds_the_request_for_them_and_logs_it() -> None:
     ]
 
 
+def test_a_held_request_says_whether_the_engine_takes_always_allow() -> None:
+    no_always = ToolRequested(
+        "ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1", always=False
+    )
+
+    decision = AskThePerson(Log()).request(no_always)
+
+    assert isinstance(decision, Asking)
+    assert not decision.always
+
+
+def test_auto_mode_asks_the_person_about_a_tool_osiris_cannot_name() -> None:
+    harness, log = Harness(), Log()
+    unnamed = ToolRequested(
+        "ses_1", "per_1", "Teleport", ("Go",), "call_1", named=False
+    )
+
+    decision = AutoMode(harness, log, AskThePerson(log)).request(unnamed)
+
+    assert isinstance(decision, Asking)
+    assert harness.allowed == []
+
+
 class Setting:
     def __init__(self, on: bool) -> None:
         self.on = on
@@ -113,12 +136,14 @@ class Setting:
 
 def turning(on: bool) -> tuple[TurnAutoMode, Setting, Harness]:
     setting, harness, log = Setting(on=not on), Harness(), Log()
-    policies = Policies(setting, AutoMode(harness, log), AskThePerson(log))
+    policies = Policies(
+        setting, AutoMode(harness, log, AskThePerson(log)), AskThePerson(log)
+    )
     return TurnAutoMode(setting, harness, policies), setting, harness
 
 
 def test_the_policy_in_force_is_auto_mode_only_while_it_is_turned_on() -> None:
-    auto, ask = AutoMode(Harness(), Log()), AskThePerson(Log())
+    auto, ask = AutoMode(Harness(), Log(), AskThePerson(Log())), AskThePerson(Log())
     setting = Setting(on=True)
     policies = Policies(setting, auto, ask)
 

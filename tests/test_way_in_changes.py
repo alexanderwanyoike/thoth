@@ -67,6 +67,7 @@ from thoth.way_in import decode_change, encode_change
         AdminOpened("ses_1", AdminRequest(("test",), expires_at=150.0)),
         AdminClosed("ses_1", True),
         AdminClosed("ses_2", False),
+        ToolRequested("ses_1", "req", "command", ("ls",), "call", always=False),
         FormSubmitting("ses_1", "req"),
         FormResolved(FormAsked("ses_1", "req", ()), None),
         FormResolved(FormAsked("ses_1", "req", ()), "not sent"),
@@ -95,6 +96,7 @@ def test_the_change_has_an_explicit_wire_shape() -> None:
             "resources": ["notes.txt"],
             "call": "call",
             "patterns": ["*.txt"],
+            "always": True,
         },
     }
     assert encode_change(Text("ses_1", "hi"), 13) == {

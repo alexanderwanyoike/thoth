@@ -23,6 +23,8 @@ class AskThePerson:
             requested.resources,
             requested.call,
             requested.patterns,
+            requested.always,
+            requested.named,
         )
 
     def came_into_force(self) -> list[Decision]:

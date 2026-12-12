@@ -24,6 +24,7 @@ from thoth.engine.domain import (
     EngineBusy as EngineBusy,
     EngineError as EngineError,
     EngineNotFound as EngineNotFound,
+    PermissionRequest as PermissionRequest,
     Progress as Progress,
     Task as Task,
     a_person_asks as a_person_asks,
@@ -94,17 +95,11 @@ class ToolCalled:
 
 
 @dataclass(frozen=True)
-class ToolRequested:
+class ToolRequested(PermissionRequest):
     """A tool waits for the Harness to allow or reject it."""
 
-    session: str
-    request: str
-    action: str
-    resources: tuple[str, ...]
-    #: The ``ToolCalled`` it asks for; empty when the Engine does not say.
-    call: str = ""
-    #: Patterns the Engine suggests for allowing it again without asking.
-    patterns: tuple[str, ...] = ()
+    #: Whether the adapter could name the tool's action in Osiris's words.
+    named: bool = True
 
 
 @dataclass(frozen=True)

@@ -202,7 +202,9 @@ def harness(
         policy=lambda: policies.current(),
     )
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
-    policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
+    policies = Policies(
+        setting, AutoMode(subject, log, AskThePerson(log)), AskThePerson(log)
+    )
     return subject, engine, files
 
 
@@ -844,6 +846,18 @@ def test_turning_auto_mode_on_allows_what_already_waits_on_a_card() -> None:
         Allowed("ses_1", Action.COMMAND, ("ls /usr",), "c2"),
     ]
     assert subject.allow_waiting() == []
+
+
+def test_turning_auto_mode_on_leaves_a_tool_osiris_cannot_name_waiting() -> None:
+    allowed = [False]
+    subject, engine, _ = harness(allowed=allowed)
+    subject.ask(None, "go")
+    subject.handle(
+        ToolRequested("ses_1", "per_1", "Teleport", ("Go",), "c1", named=False)
+    )
+    allowed[0] = True
+    assert subject.allow_waiting() == []
+    assert engine.replies == []
 
 
 def test_what_auto_mode_allows_is_logged_as_auto_mode() -> None:

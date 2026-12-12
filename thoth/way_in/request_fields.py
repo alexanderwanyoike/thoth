@@ -1,0 +1,43 @@
+"""What a tool request and its approval card both carry on the wire."""
+
+from typing import TypedDict
+
+from thoth.engine import PermissionRequest
+
+
+class RequestFields(TypedDict):
+    session: str
+    request: str
+    action: str
+    resources: list[str]
+    call: str
+    patterns: list[str]
+    always: bool
+
+
+type RequestArgs = tuple[str, str, str, tuple[str, ...], str, tuple[str, ...], bool]
+
+
+def encode_request(request: PermissionRequest) -> RequestFields:
+    return {
+        "session": request.session,
+        "request": request.request,
+        "action": request.action,
+        "resources": list(request.resources),
+        "call": request.call,
+        "patterns": list(request.patterns),
+        "always": request.always,
+    }
+
+
+def decode_request(form: RequestFields) -> RequestArgs:
+    """In the order both records take them."""
+    return (
+        form["session"],
+        form["request"],
+        form["action"],
+        tuple(form["resources"]),
+        form["call"],
+        tuple(form["patterns"]),
+        form["always"],
+    )

@@ -9,7 +9,7 @@ import queue
 import sys
 import threading
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -23,10 +23,12 @@ from thoth.engine import (
     Failed,
     Finished,
     Past,
+    Reply,
     Stopped,
     Text,
     ToolCalled,
     ToolFinished,
+    ToolRequested,
 )
 from thoth.engine.adapters.acp_engine import (
     AcpEngine,
@@ -413,6 +415,109 @@ def test_a_process_that_cannot_be_started_is_an_engine_error(log: Log) -> None:
     assert "acp" not in [thread.name for thread in threading.enumerate()]
 
 
+ASKS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "kind": "execute",
+            "ask": ["allow_once", "reject_once"],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_a_permission_request_waits_for_the_harness(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert seen.get(timeout=10) == ToolRequested(
+        session, "call-1", Action.COMMAND, ("ls",), "call-1", always=False
+    )
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+@pytest.mark.parametrize(
+    ("reply", "option"),
+    [(Reply.ONCE, "allow_once"), (Reply.REJECT, "reject_once")],
+)
+def test_allow_and_deny_answer_with_the_agents_options(
+    engine: AcpEngine, tmp_path: Path, reply: Reply, option: str
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.reply(session, "call-1", reply, "")
+    assert seen.get(timeout=10) == Text(session, option)
+
+
+ASKS_ALWAYS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "ask": ["allow_once", "allow_always", "reject_once"],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [ASKS_ALWAYS], indirect=True)
+def test_always_allow_is_offered_when_the_agent_offers_it(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_always")
+
+
+UNNAMED = {
+    "answer": [
+        {"id": "call-1", "name": "Teleport", "title": "Go", "ask": ["allow_once"]}
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [UNNAMED], indirect=True)
+def test_a_request_for_a_tool_osiris_cannot_name_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Go")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert (requested.action, requested.named) == ("Teleport", False)
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_stop_answers_a_waiting_request_as_cancelled(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.stop(session)
+    assert seen.get(timeout=10) == Text(session, "cancelled")
+
+
 @pytest.mark.parametrize("engine", [{"deaf": True}], indirect=True)
 def test_close_ends_when_a_deaf_agent_leaves_a_question_unsent(
     engine: AcpEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -458,3 +563,126 @@ def test_stopping_the_loop_cancels_its_unfinished_work() -> None:
     waiting = loop.submit(asyncio.Event().wait())
     loop.stop()
     assert waiting.cancelled()
+
+
+def _asks(*kinds: str) -> dict[str, Any]:
+    return {
+        "answer": [{"id": "call-1", "name": "Shell", "title": "ls", "ask": list(kinds)}]
+    }
+
+
+@pytest.mark.parametrize(
+    ("engine", "reply", "option"),
+    [
+        (_asks("allow_once", "reject_once"), Reply.ALWAYS, "allow_once"),
+        (_asks("allow_always", "reject_always"), Reply.REJECT, "reject_always"),
+        (_asks("allow_always", "reject_always"), Reply.ONCE, "cancelled"),
+    ],
+    indirect=["engine"],
+)
+def test_a_reply_the_agent_did_not_offer_still_answers_it(
+    engine: AcpEngine, tmp_path: Path, reply: Reply, option: str
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.reply(session, "call-1", reply, "")
+    assert seen.get(timeout=10) == Text(session, option)
+
+
+def _place(log: Log, found: Callable[[dict[str, Any]], bool]) -> int:
+    messages = [fields["message"] for kind, fields in log.entries if kind == "acp"]
+    return next(i for i, m in enumerate(messages) if isinstance(m, dict) and found(m))
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_stop_cancels_the_turn_before_it_answers_what_waits(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.stop(session)
+    seen.get(timeout=10)
+    cancelled = _place(log, lambda m: m.get("method") == "session/cancel")
+    answered = _place(
+        log, lambda m: m.get("result", {}).get("outcome") == {"outcome": "cancelled"}
+    )
+    assert cancelled < answered
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_a_reply_to_a_request_that_does_not_wait_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    with pytest.raises(EngineError, match="no request call-9 waits"):
+        engine.reply(session, "call-9", Reply.ONCE, "")
+
+
+TWO_ALWAYS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "ask": [
+                "allow_once",
+                {"id": "always-auto", "kind": "allow_always"},
+                {"id": "always-bypass", "kind": "allow_always"},
+                "reject_once",
+            ],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [TWO_ALWAYS], indirect=True)
+def test_always_allow_is_not_taken_when_the_agent_offers_two(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert not requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_once")
+
+
+LEAVE_PLAN = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "ExitPlanMode",
+            "title": "Ready to code?",
+            "kind": "switch_mode",
+            "ask": [
+                "allow_once",
+                {"id": "exit-plan-bypass", "kind": "allow_always"},
+                "reject_once",
+            ],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [LEAVE_PLAN], indirect=True)
+def test_always_allow_is_not_taken_for_a_switch_of_mode(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Make a plan")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert not requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_once")

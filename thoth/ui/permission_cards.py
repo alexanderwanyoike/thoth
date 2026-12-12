@@ -44,7 +44,7 @@ class PermissionCards:
         key = (asking.session, asking.request)
         if key not in self._approvals:
             self._approvals[key] = ApprovalCard(
-                approval_view(held),
+                approval_view(held, always=asking.always),
                 on_answer=lambda answer, reply: self.answer_card(asking, answer, reply),
             )
         return self._approvals[key]
