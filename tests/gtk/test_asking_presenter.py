@@ -14,7 +14,7 @@ from thoth.conversations import (
     Sent,
     State,
 )
-from thoth.engine import FormAsked, Stopped, Text
+from thoth.engine import FormAsked, Question, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
 
@@ -22,16 +22,14 @@ class Jobs:
     def __init__(self) -> None:
         self.done: list[tuple[object, ...]] = []
 
-    def ask(
-        self, conversation: Conversation, turn, references: tuple[object, ...]
-    ) -> None:
+    def ask(self, conversation: Conversation, turn, question: object) -> None:
         self.done.append(("ask", turn, turn.question))
 
-    def queue(self, conversation: object, text: str, references: object) -> None:
-        self.done.append(("queue", conversation, text))
+    def queue(self, conversation: object, question: Question) -> None:
+        self.done.append(("queue", conversation, question.text))
 
-    def send_now(self, conversation: object, text: str, references: object) -> None:
-        self.done.append(("send_now", conversation, text))
+    def send_now(self, conversation: object, question: Question) -> None:
+        self.done.append(("send_now", conversation, question.text))
 
     def take_back(self, session: str, message: str) -> None:
         self.done.append(("take_back", session, message))
@@ -58,7 +56,7 @@ def test_a_question_asked_is_shown_then_sent() -> None:
     conversation = Conversation()
     subject, jobs = presenter(conversation)
 
-    subject.ask("make it calm", ())
+    subject.ask(Question("make it calm"))
 
     turn = conversation.turns[-1]
     assert turn.question == "make it calm"
@@ -70,7 +68,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     conversation.asked("make it calm")
     subject, jobs = presenter(conversation)
 
-    subject.ask("and darker", ())
+    subject.ask(Question("and darker"))
 
     assert len(conversation.turns) == 1
     assert jobs.done == [("queue", conversation, "and darker")]
@@ -81,7 +79,7 @@ def test_a_question_sent_now_cuts_in_on_the_conversation_on_screen() -> None:
     conversation.asked("count to sixty")
     subject, jobs = presenter(conversation)
 
-    subject.send_now("count to ten", ())
+    subject.send_now(Question("count to ten"))
 
     assert jobs.done == [("send_now", conversation, "count to ten")]
 
@@ -221,7 +219,7 @@ def test_stop_pressed_while_a_new_conversation_opens_stops_it_once_it_has_an_id(
         lambda: conversation,
         lambda _error: None,
     )
-    subject.ask("build me a timer", ())
+    subject.ask(Question("build me a timer"))
     subject.stop()
     assert len(held) == 1
     work, done = held.pop(0)
@@ -245,7 +243,7 @@ def test_stop_pressed_after_the_id_but_before_the_question_is_sent_waits_for_it(
         lambda: conversation,
         lambda _error: None,
     )
-    subject.ask("build me a timer", ())
+    subject.ask(Question("build me a timer"))
     work, done = held.pop(0)
     conversation.session = "ses_1"
     subject.stop()

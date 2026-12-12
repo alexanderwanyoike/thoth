@@ -7,9 +7,9 @@ from typing import Protocol
 from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
-from thoth.engine import ModelRef
+from thoth.engine import ModelRef, Question
 from thoth.model_menu import ButtonFace, KnownModels, button_face
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
@@ -37,9 +37,9 @@ class ComposerHost(Protocol):
 
     def refresh_offers(self) -> None: ...
 
-    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None: ...
+    def ask(self, question: Question) -> None: ...
 
-    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None: ...
+    def send_now(self, question: Question) -> None: ...
 
     def stop(self) -> None: ...
 
@@ -256,7 +256,7 @@ class Composer(Gtk.Box):
     def _ask(self) -> None:
         self._submit(self._app.ask)
 
-    def _submit(self, send: Callable[[str, tuple[Reference, ...]], None]) -> None:
+    def _submit(self, send: Callable[[Question], None]) -> None:
         if not self._available:
             return
         buffer = self.entry.get_buffer()
@@ -265,7 +265,7 @@ class Composer(Gtk.Box):
         ).strip()
         if text:
             buffer.set_text("")
-            send(text, self.picker.references(text))
+            send(Question(text, self.picker.references(text)))
 
     def _composer_key(
         self,

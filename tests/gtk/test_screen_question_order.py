@@ -20,7 +20,8 @@ def test_queue_acknowledgements_belong_to_the_originating_screen(tmp_path):
     service.subscribe_asking = reports.subscribe
     entered, release = Event(), Event()
 
-    def queue(talk, text, _refs):
+    def queue(talk, question):
+        text = question.text
         if text == "first":
             entered.set()
             assert release.wait(5)

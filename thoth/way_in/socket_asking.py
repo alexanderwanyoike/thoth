@@ -11,7 +11,7 @@ from thoth.conversations import (
     Sent,
     Turn,
 )
-from thoth.picker import Reference
+from thoth.engine import Question
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_client import RpcClient
@@ -30,9 +30,7 @@ class SocketAsking(SocketArea):
     def subscribe(self, *subscribers: Callable[[AskingChange], None]) -> None:
         self._subscribers.extend(subscribers)
 
-    def ask(
-        self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
-    ) -> None:
+    def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         position = next(
             (at for at, each in enumerate(conversation.turns) if each is turn), None
         )
@@ -41,30 +39,26 @@ class SocketAsking(SocketArea):
             PendingQuestion(conversation, turn, position),
             conversation.session,
             conversation.folder,
-            turn.question,
-            references,
+            question.text,
+            question.references,
         )
 
-    def queue(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
+    def queue(self, conversation: Conversation, question: Question) -> None:
         self._send(
             "conversation.queue",
             PendingQuestion(conversation, None),
             conversation.session,
-            text,
-            references,
+            question.text,
+            question.references,
         )
 
-    def send_now(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
+    def send_now(self, conversation: Conversation, question: Question) -> None:
         self._send(
             "conversation.send_now",
             PendingQuestion(conversation, None),
             conversation.session,
-            text,
-            references,
+            question.text,
+            question.references,
         )
 
     def _send(self, method: str, pending: PendingQuestion, *args: object) -> None:

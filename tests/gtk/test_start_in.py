@@ -118,9 +118,9 @@ def test_an_entry_point_waits_for_the_next_question_after_creation_fails(
         raise HttpError(500, "busy")
 
     engine.start = fail_once
-    stand_in.ask("first")
+    stand_in.ask(Question("first"))
     original = stand_in.conversation
-    stand_in.ask("second")
+    stand_in.ask(Question("second"))
     stand_in.start_in(tmp_path, "a new request")
     work.pop(0)()
 

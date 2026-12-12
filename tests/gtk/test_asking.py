@@ -3,6 +3,8 @@ answer runs, one sent now to cut in, a queued one taken back, and stop."""
 
 from __future__ import annotations
 
+from thoth.engine import Question
+
 from .conftest import settle
 from .test_side_by_side import app, asked
 
@@ -10,7 +12,7 @@ from .test_side_by_side import app, asked
 def test_a_question_asked_is_shown_and_sent_to_the_engine() -> None:
     stand_in, engine = app()
 
-    stand_in.ask("make it calm")
+    stand_in.ask(Question("make it calm"))
 
     assert stand_in.conversation.turns[-1].question == "make it calm"
     assert settle(lambda: engine.sent == [("ses_1", "make it calm")])
@@ -20,7 +22,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
 
-    stand_in.ask("and darker")
+    stand_in.ask(Question("and darker"))
 
     assert engine.sent[-1] == ("ses_1", "and darker")
     assert [waiting.text for waiting in stand_in.conversation.waiting] == ["and darker"]
@@ -30,7 +32,7 @@ def test_a_question_sent_now_cuts_in_on_the_answer() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
 
-    stand_in.send_now("stop, count to ten")
+    stand_in.send_now(Question("stop, count to ten"))
 
     assert engine.cut == ["ses_1"]
 
@@ -38,7 +40,7 @@ def test_a_question_sent_now_cuts_in_on_the_answer() -> None:
 def test_a_queued_question_taken_back_is_withdrawn_from_the_engine() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
-    stand_in.ask("and darker")
+    stand_in.ask(Question("and darker"))
     message = stand_in.conversation.waiting[-1].message
 
     assert stand_in.unqueue(message) == "and darker"
@@ -59,9 +61,9 @@ def test_questions_waiting_for_the_first_id_go_to_that_conversation_in_order() -
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
 
-    stand_in.ask("first")
-    stand_in.ask("second")
-    stand_in.send_now("third")
+    stand_in.ask(Question("first"))
+    stand_in.ask(Question("second"))
+    stand_in.send_now(Question("third"))
     assert len(work) == 1
     while work:
         work.pop(0)()
@@ -84,7 +86,7 @@ def test_the_first_answer_reaches_its_conversation_before_send_returns() -> None
         return send(session, question)
 
     engine.send = heard_before_return
-    stand_in.ask("question")
+    stand_in.ask(Question("question"))
 
     assert stand_in.conversation.turns[-1].answer == "answer"
 
@@ -109,10 +111,10 @@ def test_a_later_question_cannot_overtake_one_waiting_for_the_first_id() -> None
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
 
-    stand_in.ask("first")
-    stand_in.ask("second")
+    stand_in.ask(Question("first"))
+    stand_in.ask(Question("second"))
     work.pop(0)()
-    stand_in.ask("third")
+    stand_in.ask(Question("third"))
 
     assert len(work) == 1
     while work:
@@ -135,8 +137,8 @@ def test_a_first_creation_failure_does_not_discard_a_waiting_question() -> None:
         raise HttpError(500, "busy")
 
     engine.start = fail_once
-    stand_in.ask("first")
-    stand_in.ask("second")
+    stand_in.ask(Question("first"))
+    stand_in.ask(Question("second"))
     while work:
         work.pop(0)()
 
@@ -161,8 +163,8 @@ def test_a_queue_failure_does_not_hold_up_a_later_question() -> None:
         raise HttpError(500, "busy")
 
     engine.send = fail_once
-    stand_in.ask("second")
-    stand_in.ask("third")
+    stand_in.ask(Question("second"))
+    stand_in.ask(Question("third"))
     while work:
         work.pop(0)()
 
@@ -199,9 +201,9 @@ def test_a_waiting_question_starts_its_own_answer_if_the_first_ends() -> None:
     stand_in, engine = app()
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
-    stand_in.ask("first")
+    stand_in.ask(Question("first"))
     original = stand_in.conversation
-    stand_in.ask("second")
+    stand_in.ask(Question("second"))
     send = engine.send
 
     def finish_first(session, question):
@@ -232,7 +234,7 @@ def test_a_question_already_on_its_way_keeps_the_conversation_off_screen() -> No
     original = asked(stand_in, "first")
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
-    stand_in.ask("second")
+    stand_in.ask(Question("second"))
     heard(stand_in, Finished("ses_1"))
     stand_in.new_conversation()
     while work:
@@ -250,7 +252,7 @@ def test_stop_pressed_before_the_first_id_uses_it_when_the_job_runs() -> None:
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
 
-    stand_in.ask("first")
+    stand_in.ask(Question("first"))
     stand_in.stop()
     while work:
         work.pop(0)()
@@ -266,15 +268,15 @@ def test_a_question_submitted_while_idle_is_queued_if_an_earlier_one_starts() ->
     stand_in, engine = app()
     work = []
     stand_in.background = lambda job, done: work.append(lambda: done(job()))
-    stand_in.ask("first")
-    stand_in.ask("second")
+    stand_in.ask(Question("first"))
+    stand_in.ask(Question("second"))
     send = engine.send
 
     def finish_first(session, question):
         message = send(session, question)
         if question.text == "first":
             heard(stand_in, Finished(session))
-            stand_in.ask("third")
+            stand_in.ask(Question("third"))
         return message
 
     engine.send = finish_first

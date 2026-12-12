@@ -37,6 +37,7 @@ DATA = {
         "FormField",
         "ModelRef",
         "Past",
+        "Question",
         "ToolCalled",
     },
     "log": set(),

@@ -11,6 +11,7 @@ from thoth.conversations import (
     Sent,
     Turn,
 )
+from thoth.engine import Question
 from thoth.glib_loop import call_on_main_loop
 from thoth.picker import Reference
 from thoth.way_in.client import Client
@@ -42,7 +43,7 @@ class ServiceQuestions:
         talk = self._conversation(session, folder)
         turn = call_on_main_loop(lambda: self._prepare(talk, text, token))
         try:
-            self._client.ask(talk, turn, references)
+            self._client.ask(talk, turn, Question(text, references))
         except Exception:
             call_on_main_loop(lambda: self._pending.pop(token, None))
             raise
@@ -91,7 +92,7 @@ class ServiceQuestions:
 
     def _send(
         self,
-        send: Callable[[Conversation, str, tuple[Reference, ...]], None],
+        send: Callable[[Conversation, Question], None],
         session: str,
         text: str,
         references: tuple[Reference, ...],
@@ -104,7 +105,7 @@ class ServiceQuestions:
                 lambda: self._remember(token, PendingQuestion(talk, None))
             )
             try:
-                send(talk, text, references)
+                send(talk, Question(text, references))
                 # Wait for the report before another queue uses this Conversation.
                 call_on_main_loop(lambda: None)
             except Exception:

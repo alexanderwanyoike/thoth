@@ -4,7 +4,7 @@ from pathlib import Path
 from threading import Thread
 
 from thoth.conversations import AskingChange, Change, Conversation, HistoryRead, Turn
-from thoth.picker import Reference
+from thoth.engine import Question
 from thoth.programs import WentBack
 from thoth.status import Status
 from thoth.way_in.conversations_view import ConversationsView
@@ -75,20 +75,14 @@ class SocketClient:
 
         Thread(target=read, daemon=True).start()
 
-    def ask(
-        self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.ask(conversation, turn, references)
+    def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
+        self._asking.ask(conversation, turn, question)
 
-    def queue(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.queue(conversation, text, references)
+    def queue(self, conversation: Conversation, question: Question) -> None:
+        self._asking.queue(conversation, question)
 
-    def send_now(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.send_now(conversation, text, references)
+    def send_now(self, conversation: Conversation, question: Question) -> None:
+        self._asking.send_now(conversation, question)
 
     def take_back(self, session: str, message: str) -> None:
         self._history.take_back(session, message)
