@@ -78,6 +78,8 @@ class FakeEngine:
     form_refused: EngineError | None = None
     stopped: list[str] = field(default_factory=list)
     cut: list[str] = field(default_factory=list)
+    #: Whether a cut-in stops the answer, so a Stopped follows it.
+    cut_stops: bool = True
     reverted: list[tuple[str, str]] = field(default_factory=list)
     reverts_kept: list[str] = field(default_factory=list)
     reverts_cancelled: list[str] = field(default_factory=list)
@@ -133,8 +135,9 @@ class FakeEngine:
     def stop(self, session: str) -> None:
         self.stopped.append(session)
 
-    def cut_in(self, session: str) -> None:
+    def cut_in(self, session: str) -> bool:
         self.cut.append(session)
+        return self.cut_stops
 
     def revert(self, session: str, message: str) -> Revert:
         self.reverted.append((session, message))
@@ -1104,6 +1107,17 @@ def test_an_answer_that_ends_before_the_cut_in_lands_takes_no_later_stop() -> No
     subject.send_now("ses_1", "stop, count to ten")
     subject.handle(Finished("ses_1"))
     subject.ask("ses_1", "count to five")
+    subject.handle(Stopped("ses_1"))
+    assert subject.running == frozenset()
+
+
+def test_a_cut_in_the_engine_steers_in_takes_no_later_stop() -> None:
+    """No Stopped comes for it: the next stop the person makes must still
+    end the session."""
+    subject, engine, _ = harness()
+    engine.cut_stops = False
+    subject.ask(None, "count to sixty")
+    subject.send_now("ses_1", "stop, count to ten")
     subject.handle(Stopped("ses_1"))
     assert subject.running == frozenset()
 
