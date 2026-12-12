@@ -46,6 +46,24 @@ def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
         Gtk.StyleContext.remove_provider_for_display(display, provider)
 
 
+def test_bubbles_selected_title_uses_the_theme_foreground() -> None:
+    from .test_sidebar import THEME, sidebar
+
+    provider = Gtk.CssProvider()
+    provider.load_from_string(
+        "@define-color harness_fg rgb(1,2,3);\n"
+        "row:selected label { color: rgb(0,0,0); }\n"
+        + (SKINS[0].parent / "bubbles.css").read_text()
+    )
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        widget, _ = sidebar(current=THEME.session)
+        assert widget.list.get_selected_row().title.get_color().equal(MARK)
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+
+
 def hiding(sheet: Path) -> list[str]:
     """The selectors of the Skin's rules that make something invisible."""
     rules = re.findall(
