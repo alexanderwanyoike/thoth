@@ -1,4 +1,4 @@
-"""Settings fits the drawer even when model names are long."""
+"""Settings fits in Compact and Expanded mode when model names are long."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class LongModelAccounts(FakeAccounts):
 
 
 @pytest.mark.parametrize("width", [440, 1280])
-def test_settings_tabs_and_model_controls_fit_the_drawer(width: int) -> None:
+def test_settings_fit_compact_and_expanded(width: int) -> None:
     window, _ = drawer()
     window.app.accounts = LongModelAccounts()
     window.app.open_page = lambda _url: None
@@ -48,4 +48,7 @@ def test_settings_tabs_and_model_controls_fit_the_drawer(width: int) -> None:
         left = bounds.get_x()
         right = left + bounds.get_width()
         assert 0 <= left < right <= settings.get_width(), type(widget).__name__
+    assert isinstance(settings, Gtk.ScrolledWindow)
+    horizontal = settings.get_hadjustment()
+    assert horizontal.get_upper() - horizontal.get_lower() <= horizontal.get_page_size()
     window.destroy()
