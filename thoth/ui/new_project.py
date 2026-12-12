@@ -39,8 +39,8 @@ def new_project_dialog(
         folder.set_subtitle(str(path))
         dialog.set_response_enabled("create", held.can_create)
 
-    def answered(_dialog: Adw.AlertDialog, _response: str) -> None:
-        if held.folder is not None:
+    def answered(_dialog: Adw.AlertDialog, response: str) -> None:
+        if response == "create" and held.folder is not None:
             create(name.get_text(), held.folder)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
