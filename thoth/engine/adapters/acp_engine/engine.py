@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import queue
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol, cast
@@ -15,12 +15,13 @@ from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
 from osiris.platform import ChildProcess, ChildProcesses
 
-from thoth.engine import Event, Finished, Past, Stopped
+from thoth.engine import Event, Finished, ModelRef, Past, Stopped
 from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
 from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
 from thoth.engine.adapters.acp_engine.pipes import streams
 from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
+from thoth.picker import Reference
 
 
 class Log(Protocol):
@@ -44,13 +45,19 @@ class AcpEngine:
         self._connection = connection
         self._events = events
 
-    def start(self, directory: Path | None = None) -> str:
+    def start(
+        self, model: ModelRef | None = None, directory: Path | None = None
+    ) -> str:
+        del model  # Each Conversation's model is set by a later card.
         opened = self._loop.call(
             self._connection.new_session(cwd=str(directory or Path.cwd()))
         )
         return opened.session_id
 
-    def send(self, session: str, text: str) -> str:
+    def send(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str:
+        del references  # Sent as ACP resource links by a later card.
         self._loop.submit(self._prompt(session, text))
         return uuid.uuid4().hex
 
@@ -82,7 +89,10 @@ class AcpEngine:
         ]
         return sorted(pasts, key=lambda past: past.updated, reverse=True)
 
-    def events(self) -> Iterator[Event]:
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        """``on_ready`` is called at once: ``connect`` already opened ACP."""
+        if on_ready is not None:
+            on_ready()
         while True:
             yield self._events.get()
 
