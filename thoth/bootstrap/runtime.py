@@ -40,6 +40,7 @@ from thoth.conversations import (
     Hearing,
     HistoryDetails,
     HistoryJobs,
+    KeepAttachment,
     LiveConversations,
     LoadHistory,
     Notices,
@@ -55,6 +56,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.attachment_files import AttachmentFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef, Stopped
@@ -365,6 +367,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
+            KeepAttachment(AttachmentFiles(files, home)),
         )
     )
 

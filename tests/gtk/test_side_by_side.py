@@ -434,6 +434,7 @@ def app() -> tuple[App, FakeEngine]:
             ),
             InProcessEngine(MainLoopReports(), lambda _: None),
             screen_client,
+            SimpleNamespace(keep=lambda *_: None),
         )
     )
     stand_in.placement.open = True

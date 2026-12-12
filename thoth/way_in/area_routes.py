@@ -78,6 +78,10 @@ def rules_routes(client: Client) -> dict[str, Route]:
     }
 
 
+def attachments_routes(client: Client) -> dict[str, Route]:
+    return {"attachments.keep": Route(client.attachments.keep, (Path, str))}
+
+
 def auto_mode_routes(client: Client) -> dict[str, Route]:
     return {
         "auto_mode.enabled": Route(client.auto_mode.enabled, ()),

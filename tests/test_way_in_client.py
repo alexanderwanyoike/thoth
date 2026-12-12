@@ -61,6 +61,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
             SimpleNamespace(),
             SimpleNamespace(),
             SimpleNamespace(),
+            SimpleNamespace(),
         )
     )
     client.subscribe_asking(received.append)
@@ -138,6 +139,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
             SimpleNamespace(),
             SimpleNamespace(),
             SimpleNamespace(),
+            SimpleNamespace(),
         )
     )
 
@@ -184,6 +186,7 @@ def test_projects_are_created_and_removed_through_the_client() -> None:
                 projects=projects,
             ),
             *(SimpleNamespace() for _ in range(13)),
+            SimpleNamespace(),
         )
     )
 
