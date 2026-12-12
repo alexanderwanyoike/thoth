@@ -143,6 +143,8 @@ class AcpEngine:
 
     async def _ended(self, session: str, texts: list[str]) -> Event:
         """How the answer ended; any error ends it, and none is lost."""
+        for text in texts:
+            self._agent.client.asked(session, text)
         try:
             answered = await self._connection.prompt(
                 session_id=session,

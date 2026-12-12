@@ -15,7 +15,7 @@ from acp.schema import (
     UsageUpdate,
 )
 
-from thoth.context import ContextUse
+from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
     Action,
     Event,
@@ -33,23 +33,36 @@ class UpdateReader:
         #: Each call's action and what it works on, from when it started: a
         #: permission request may name only the call.
         self._calls: dict[str, tuple[str, str, bool]] = {}
-        #: What fills each session's context window, as the agent last said.
-        self._contexts: dict[str, ContextUse] = {}
+        #: Each session's tokens in use and window, as the agent last said.
+        self._used: dict[str, tuple[int, int]] = {}
+        #: Each session's characters of each kind, to estimate their shares:
+        #: the agent says only how much is used, not by what.
+        self._characters: dict[str, dict[str, int]] = {}
 
     def context_use(self, session: str) -> ContextUse:
-        return self._contexts.get(session, ContextUse({}, 0))
+        used, window = self._used.get(session, (0, 0))
+        characters = self._characters.get(session, {})
+        sizes = {kind: characters.get(kind, 0) // CHARACTERS for kind in KINDS}
+        return ContextUse(sizes, used, window)
+
+    def asked(self, session: str, text: str) -> None:
+        self._count(session, "questions", text)
+
+    def _count(self, session: str, kind: str, text: str) -> None:
+        characters = self._characters.setdefault(session, {})
+        characters[kind] = characters.get(kind, 0) + len(text)
 
     def read(self, session: str, update: object) -> Event | None:
         match update:
             case AgentMessageChunk(content=TextContentBlock(text=text)):
+                self._count(session, "answers", text)
                 return Text(session, text)
             case ToolCallStart():
                 return self._called(session, update)
             case ToolCallProgress(status="completed"):
                 return ToolFinished(session, update.tool_call_id, _text(update))
             case UsageUpdate(used=used, size=size):
-                # The agent says only how much is used, not by what.
-                self._contexts[session] = ContextUse({}, used, size)
+                self._used[session] = (used, size)
             case ToolCallProgress(status="failed"):
                 return ToolFinished(
                     session, update.tool_call_id, "", error=_text(update) or "failed"

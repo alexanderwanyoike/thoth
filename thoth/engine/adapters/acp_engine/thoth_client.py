@@ -79,6 +79,10 @@ class ThothClient:
     async def context_use(self, session: str) -> ContextUse:
         return self._reader.context_use(session)
 
+    def asked(self, session: str, text: str) -> None:
+        """Counted in the context's estimate; on the loop."""
+        self._reader.asked(session, text)
+
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
             self._events.put(event)
