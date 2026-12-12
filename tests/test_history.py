@@ -5,13 +5,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from thoth.conversations import SavedProjects
+from thoth.conversations import SavedProject, SavedProjects
 from thoth.engine import Past
 from thoth.history import Project, group, misplaced, project_program
 
 HOME = Path("/home/tester")
 POMODORO = HOME / "Code" / "pomodoro"
 OSIRIS = HOME / "Code" / "osiris"
+MADE = "2026-12-12T10:00:00+00:00"
 
 
 def past(session: str, folder: Path, updated: float) -> Past:
@@ -32,6 +33,13 @@ def test_the_project_worked_in_most_recently_comes_first() -> None:
     new = past("new", POMODORO, 40)
     projects, _ = group([new, old], HOME, SavedProjects())
     assert [p.name for p in projects] == ["pomodoro", "osiris"]
+
+
+def test_a_saved_project_shows_its_saved_name_over_its_folders() -> None:
+    timer = past("timer", POMODORO, 30)
+    saved = SavedProjects((SavedProject("Pomodoro timer", POMODORO, MADE),))
+    projects, _ = group([timer], HOME, saved)
+    assert projects == [Project("Pomodoro timer", POMODORO, [timer])]
 
 
 def test_a_conversation_that_made_a_program_but_has_no_project_is_misplaced() -> None:
