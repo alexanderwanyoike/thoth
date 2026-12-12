@@ -13,19 +13,18 @@ class SavedProjects:
 
     def created(self, name: str, folder: Path, made: str) -> SavedProjects:
         named = name if name.strip() else folder.name
+        shown = self.hidden - {folder}
         if any(project.folder == folder for project in self.projects):
-            return replace(
-                self,
-                projects=tuple(
+            return SavedProjects(
+                tuple(
                     replace(project, name=named)
                     if project.folder == folder
                     else project
                     for project in self.projects
                 ),
+                shown,
             )
-        return SavedProjects(
-            (*self.projects, SavedProject(named, folder, made)), self.hidden
-        )
+        return SavedProjects((*self.projects, SavedProject(named, folder, made)), shown)
 
     def removed(self, folder: Path) -> SavedProjects:
         return SavedProjects(
