@@ -11,6 +11,7 @@ class ApprovalForm(TypedForm[Literal["approval"]]):
     resources: list[str]
     call: str
     patterns: list[str]
+    always: bool
 
 
 def encode_approval(approval: Asking) -> ApprovalForm:
@@ -22,6 +23,7 @@ def encode_approval(approval: Asking) -> ApprovalForm:
         "resources": list(approval.resources),
         "call": approval.call,
         "patterns": list(approval.patterns),
+        "always": approval.always,
     }
 
 
@@ -33,4 +35,5 @@ def decode_approval(form: ApprovalForm) -> Asking:
         tuple(form["resources"]),
         form["call"],
         tuple(form["patterns"]),
+        form["always"],
     )

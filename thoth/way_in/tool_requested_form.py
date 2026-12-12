@@ -11,6 +11,7 @@ class ToolRequestedForm(TypedForm[Literal["tool_requested"]]):
     resources: list[str]
     call: str
     patterns: list[str]
+    always: bool
 
 
 def encode_tool_requested(event: ToolRequested) -> ToolRequestedForm:
@@ -22,6 +23,7 @@ def encode_tool_requested(event: ToolRequested) -> ToolRequestedForm:
         "resources": list(event.resources),
         "call": event.call,
         "patterns": list(event.patterns),
+        "always": event.always,
     }
 
 
@@ -33,4 +35,5 @@ def decode_tool_requested(form: ToolRequestedForm) -> ToolRequested:
         tuple(form["resources"]),
         form["call"],
         tuple(form["patterns"]),
+        form["always"],
     )
