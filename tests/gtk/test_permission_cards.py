@@ -4,6 +4,7 @@ its answer reaches the Engine off the main loop."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from types import SimpleNamespace
 
 from gi.repository import Gtk
@@ -14,6 +15,7 @@ from thoth.engine import Action
 from thoth.permissions import Answer, Asking
 from thoth.ui.permission_cards import PermissionCards
 
+from .conftest import widgets
 from .test_approval_card import button
 
 ASKING = Asking("ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1")
@@ -62,6 +64,19 @@ def test_answering_the_card_reaches_the_engine_and_the_decision_comes_back() -> 
     button(card, "Allow once").emit("clicked")
     assert seen.answered == [(ASKING, Answer.ONCE, "")]
     assert seen.reloaded == 1
+
+
+def test_the_card_offers_always_allow_only_when_the_engine_takes_it() -> None:
+    permission_cards, _ = cards()
+    no_always = replace(ASKING, always=False)
+    card = permission_cards.approval_card(
+        Turn("List /etc", asking=no_always, held=HELD)
+    )
+    labels = [
+        widget.get_label() for widget in widgets(card) if isinstance(widget, Gtk.Button)
+    ]
+    assert "Always allow here" not in labels
+    assert "Allow once" in labels
 
 
 def test_an_answered_card_is_made_again_when_the_action_is_held_again() -> None:
