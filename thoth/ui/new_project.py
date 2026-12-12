@@ -30,7 +30,7 @@ def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
     dialog.set_response_enabled("create", NewProject().can_create)
 
     def chosen(path: Path) -> None:
-        name.set_text(path.name)
+        name.set_text(NewProject(name.get_text()).with_folder(path).name)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
     return dialog
