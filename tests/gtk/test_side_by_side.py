@@ -33,6 +33,7 @@ from thoth.conversations import (
     OpenPast,
     Queue,
     RestoreWaiting,
+    SavedProjects,
     ScreenPresence,
     Stop,
     TakeBack,
@@ -316,7 +317,9 @@ def app() -> tuple[App, FakeEngine]:
         ),
     )
     stand_in.history_jobs = HistoryJobs(
-        load=LoadHistory(harness_then, log, files.exists, HOME),
+        load=LoadHistory(
+            harness_then, log, files.exists, HOME, SimpleNamespace(read=SavedProjects)
+        ),
         open=OpenPast(harness_then, stand_in.notices),
         archive=Archive(harness_then, stand_in.notices),
         delete=Delete(harness_then, stand_in.notices),
@@ -327,6 +330,7 @@ def app() -> tuple[App, FakeEngine]:
             lambda: stand_in.harness.running,
             lambda session: stand_in.harness.known_folder(session),
         ),
+        projects=SimpleNamespace(),
     )
     admin_requests = AdminRequests(
         FakeProcesses({}),

@@ -24,7 +24,7 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | **Compact** / **Expanded** | Thoth's one surface when narrow (the Conversation alone) and when wide (Conversations, the Conversation and the Canvas). | bar, drawer, panel (Cinnamon's word) |
 | **Canvas** | The part of Expanded that shows whatever a Conversation is making or looking at. | artifact, preview pane |
 | **Conversation** | A run of questions and answers, held by the Engine as one of its sessions. | session (the Engine's word), thread, chat |
-| **Project** | A folder the person works in, or its git root, as the Engine defines it. Its instructions are its AGENTS.md. | workspace |
+| **Project** | A folder the person works in, or its git root, as the Engine defines it. Its instructions are its AGENTS.md. A Project is either created by the person, with a name and a folder they chose, or found from the folder a Conversation or Program ran in. | workspace |
 | **Action** | What the model does, named by Osiris: read, edit, list, find, search, fetch, search the web, run a command and the rest. Each Engine's adapter translates its own tool names into these; Osiris's own tools keep theirs (Osiris ADR 0021). | tool name (the Engine's word) |
 | **Action tier** | How far an Osiris tool reaches: a look, or an undoable change. A hint; the Permission rules decide. | permission level |
 | **Permission rules** | The Engine's rules that allow, ask about or deny each action. The last match wins. | policy |
@@ -50,6 +50,10 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 - A Conversation belongs to at most one Project, taken from the Entry point that
   opened it or from the person's choice before the first message. One with none
   takes the Project of the first Program it creates or changes.
+- A Project the person creates shows before it has a Conversation, and may
+  have a name other than its folder's. Removing a Project hides its folder and
+  that folder's Conversations; it never touches the folder. Creating a Project
+  on the same folder shows them again.
 - Only the person starts a new Conversation or resizes Thoth. Expanded, it
   covers the dock like any window, and the dock hides until the pointer reaches
   it.

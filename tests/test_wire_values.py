@@ -6,7 +6,7 @@ import pytest
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInPage, SignInState
 from thoth.connectors import Connector, State
 from thoth.context import ContextUse
-from thoth.conversations import HistoryRead, PanelRead, WorkspaceLocation
+from thoth.conversations import HistoryRead, PanelRead, SavedProjects, WorkspaceLocation
 from thoth.engine import FileChange, ModelRef, Past, PastTurn
 from thoth.permissions import Answer
 from thoth.picker import Entry, Reference
@@ -58,6 +58,13 @@ PROGRAM = Program(
         State("connected"),
         ContextUse({"questions": 1}, 1),
         HistoryRead([PAST], frozenset({"ses_1"})),
+        HistoryRead(
+            [PAST],
+            frozenset(),
+            SavedProjects()
+            .created("Timer", HOME / "timer", "2026-12-12T10:00:00+00:00")
+            .removed(HOME / "Music"),
+        ),
         PanelRead(LOCATION, "main", {"wiki": State("connected")}, None, 10),
         LOCATION,
         FILE,
