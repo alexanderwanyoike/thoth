@@ -15,7 +15,7 @@ from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
 from osiris.platform import ChildProcess, ChildProcesses
 
-from thoth.engine import Event, Finished, Past
+from thoth.engine import Event, Finished, Past, Stopped
 from thoth.engine.adapters.acp.agent_cli import AgentCli
 from thoth.engine.adapters.acp.loop_thread import LoopThread
 from thoth.engine.adapters.acp.pipes import streams
@@ -52,10 +52,18 @@ class AcpEngine:
         return uuid.uuid4().hex
 
     async def _prompt(self, session: str, text: str) -> None:
-        await self._connection.prompt(
+        answered = await self._connection.prompt(
             session_id=session, prompt=[TextContentBlock(type="text", text=text)]
         )
-        self._events.put(Finished(session))
+        if answered.stop_reason == "cancelled":
+            self._events.put(Stopped(session))
+        else:
+            self._events.put(Finished(session))
+
+    def stop(self, session: str) -> None:
+        """Ask the agent to end the turn; its answer to the prompt then says
+        it was cancelled."""
+        self._loop.call(self._connection.cancel(session_id=session))
 
     def conversations(self) -> list[Past]:
         listed = self._loop.call(self._connection.list_sessions())
