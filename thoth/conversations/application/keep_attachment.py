@@ -12,5 +12,6 @@ class KeepAttachment:
 
     def keep(self, source: Path, name: str) -> Attachment:
         media_type = media_type_of(self._store.head(source))
-        assert media_type is not None
+        if media_type is None:
+            raise ValueError("Thoth can attach images and videos only")
         return self._store.keep(source, media_type, name)
