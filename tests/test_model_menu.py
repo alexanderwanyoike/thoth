@@ -99,7 +99,11 @@ def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
 
 
 def test_with_no_model_chosen_the_button_says_default_model() -> None:
-    assert button_face(None, KnownModels((PICKLE,))).name == "Default model"
+    face = button_face(None, KnownModels((PICKLE,)))
+    assert face.name == "Default model"
+    # No maker to show, and no Provider: not a monogram as if it were one.
+    assert not face.marked
+    assert face.tooltip == "Model"
 
 
 def test_the_model_buttons_tooltip_gives_the_provider_and_the_id() -> None:
