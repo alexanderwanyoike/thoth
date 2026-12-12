@@ -341,7 +341,7 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             **({"session": session} if session else {}),
         )
 
-    client = ThothClient(events, UpdateReader(cli.names))
+    client = ThothClient(events, UpdateReader(cli.names, cli.plan_limits))
 
     async def opened() -> RunningAgent:
         child = children.start(*cli.command)

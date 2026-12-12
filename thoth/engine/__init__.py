@@ -185,6 +185,20 @@ class Failed:
     message: str
 
 
+@dataclass(frozen=True)
+class PlanUsed:
+    """How much of one of the person's plan limits is used, as the Engine
+    reports it."""
+
+    session: str
+    #: The limit's own name, such as "five_hour"; "" when it gives none.
+    window: str
+    #: The share used, from 0 to 1.
+    used: float
+    #: When it resets, in seconds since the epoch; 0 when it does not say.
+    resets: float
+
+
 Event = (
     Text
     | ToolCalled
@@ -196,6 +210,7 @@ Event = (
     | Finished
     | Stopped
     | Failed
+    | PlanUsed
 )
 
 

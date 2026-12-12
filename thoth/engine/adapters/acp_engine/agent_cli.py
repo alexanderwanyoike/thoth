@@ -15,3 +15,6 @@ class AgentCli:
     command: tuple[str, ...]
     #: Its own tool names, as Osiris names their actions.
     names: Mapping[str, Action] = field(default_factory=dict)
+    #: The ``_meta`` key of a usage update that carries a plan limit; "" for
+    #: an agent CLI that reports none.
+    plan_limits: str = ""

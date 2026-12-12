@@ -19,6 +19,7 @@ from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
     Action,
     Event,
+    PlanUsed,
     Text,
     ToolCalled,
     ToolFinished,
@@ -28,8 +29,9 @@ from thoth.engine.adapters.acp_engine.permission_choice import taken
 
 
 class UpdateReader:
-    def __init__(self, names: Mapping[str, Action]) -> None:
+    def __init__(self, names: Mapping[str, Action], plan_limits: str = "") -> None:
         self._names = names
+        self._plan_limits = plan_limits
         #: Each call's action and what it works on, from when it started: a
         #: permission request may name only the call.
         self._calls: dict[str, tuple[str, str, bool]] = {}
@@ -63,12 +65,29 @@ class UpdateReader:
                 self._count(session, "tools", _text(update))
                 return ToolFinished(session, update.tool_call_id, _text(update))
             case UsageUpdate(used=used, size=size):
+                # Its cost is left out: it is not what a person on a plan pays.
                 self._used[session] = (used, size)
+                return self._plan_used(session, update)
             case ToolCallProgress(status="failed"):
                 return ToolFinished(
                     session, update.tool_call_id, "", error=_text(update) or "failed"
                 )
         return None
+
+    def _plan_used(self, session: str, update: UsageUpdate) -> PlanUsed | None:
+        limit = (
+            (update.field_meta or {}).get(self._plan_limits)
+            if self._plan_limits
+            else None
+        )
+        if not isinstance(limit, dict):
+            return None
+        return PlanUsed(
+            session,
+            str(limit.get("rateLimitType") or ""),
+            float(limit.get("utilization") or 0),
+            float(limit.get("resetsAt") or 0),
+        )
 
     def requested(
         self, session: str, call: ToolCallUpdate, options: list[PermissionOption]

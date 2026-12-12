@@ -13,6 +13,7 @@ from thoth.engine import (
     Answered,
     Delivered,
     FormAsked,
+    PlanUsed,
     Text,
     ToolCalled,
     ToolFinished,
@@ -69,7 +70,7 @@ def _event(change: Change) -> EventForm:
         return encode_tool(change)
     if isinstance(change, Allowed | Refused):
         return encode_decision(change)
-    if isinstance(change, Text | Answered | Delivered | AnswerRecorded):
+    if isinstance(change, Text | Answered | Delivered | AnswerRecorded | PlanUsed):
         return encode_answer(change)
     return encode_ending(change)
 
@@ -94,7 +95,13 @@ def _read_event(form: EventForm) -> Change:
         return decode_tool(form)
     if form["type"] in ("allowed", "refused"):
         return decode_decision(form)
-    if form["type"] in ("text", "answered", "delivered", "answer_recorded"):
+    if form["type"] in (
+        "text",
+        "answered",
+        "delivered",
+        "answer_recorded",
+        "plan_used",
+    ):
         return decode_answer(form)
     if form["type"] in ("finished", "stopped", "failed"):
         return decode_ending(form)
