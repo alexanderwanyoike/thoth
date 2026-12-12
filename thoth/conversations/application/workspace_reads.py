@@ -32,6 +32,8 @@ class WorkspaceReads:
             if model and context
             else 0
         )
+        if context is not None and context.window:
+            window = context.window
         return PanelRead(
             location, branch(parts.runner(), location.folder), states, context, window
         )
