@@ -853,3 +853,17 @@ def test_taking_back_a_message_that_no_longer_waits_says_so(
     session = engine.start(directory=tmp_path)
     with pytest.raises(EngineError, match="no longer waits"):
         engine.withdraw(session, "gone")
+
+
+@pytest.mark.parametrize("engine", [{"echo": True, "hold": True}], indirect=True)
+def test_send_now_stops_the_answer_and_sends_when_the_agent_cannot_steer(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    engine.cut_in(session)
+    events = until(seen, Text(session, "heard: second"))
+    assert events.index(Stopped(session)) < events.index(Delivered(session, second))
