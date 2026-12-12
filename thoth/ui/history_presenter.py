@@ -89,6 +89,10 @@ class NewProject:
     name: str = ""
     folder: Path | None = None
 
+    @property
+    def can_create(self) -> bool:
+        return self.folder is not None
+
     def with_folder(self, folder: Path) -> NewProject:
         filled = self.folder.name if self.folder else ""
         typed = self.name not in ("", filled)
