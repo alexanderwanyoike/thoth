@@ -1,0 +1,40 @@
+"""Images and videos the person attaches to a question: what Thoth takes, and
+how it keeps them."""
+
+import pytest
+
+from thoth.conversations import media_type_of
+
+
+@pytest.mark.parametrize(
+    ("head", "media_type"),
+    (
+        (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png"),
+        (b"\xff\xd8\xff\xe0\x00\x10JFIF", "image/jpeg"),
+        (b"GIF89a\x01\x00\x01\x00", "image/gif"),
+        (b"GIF87a\x01\x00\x01\x00", "image/gif"),
+        (b"RIFF\x24\x00\x00\x00WEBPVP8 ", "image/webp"),
+        (b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00", "video/mp4"),
+        (b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00", "video/mp4"),
+        (b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00", "video/quicktime"),
+        (b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01", "video/webm"),
+    ),
+)
+def test_an_image_or_a_video_is_known_by_its_first_bytes(
+    head: bytes, media_type: str
+) -> None:
+    assert media_type_of(head) == media_type
+
+
+@pytest.mark.parametrize(
+    "head",
+    (
+        b"",
+        b"hello, this is text",
+        b"%PDF-1.7\n",
+        b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00",
+        b"RIFF\x24\x00\x00\x00WAVEfmt ",
+    ),
+)
+def test_anything_else_is_not_an_image_or_a_video(head: bytes) -> None:
+    assert media_type_of(head) is None
