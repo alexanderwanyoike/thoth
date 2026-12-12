@@ -123,8 +123,8 @@ class EngineRouter:
     def stop(self, session: str) -> None:
         self._of(session).stop(session)
 
-    def cut_in(self, session: str) -> None:
-        self._of(session).cut_in(session)
+    def cut_in(self, session: str) -> bool:
+        return self._of(session).cut_in(session)
 
     def switch_model(self, session: str, model: ModelRef) -> None:
         self._of(session).switch_model(session, model)

@@ -76,8 +76,8 @@ class NotConnectedEngine:
     def stop(self, session: str) -> None:
         pass
 
-    def cut_in(self, session: str) -> None:
-        pass
+    def cut_in(self, session: str) -> bool:
+        return False
 
     def switch_model(self, session: str, model: ModelRef) -> None:
         pass

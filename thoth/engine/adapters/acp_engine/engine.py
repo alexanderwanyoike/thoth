@@ -179,13 +179,14 @@ class AcpEngine:
         self._ask(self._connection.cancel(session_id=session))
         self._ask(self._agent.client.cancel(session))
 
-    def cut_in(self, session: str) -> None:
+    def cut_in(self, session: str) -> bool:
         """What waits goes into the answer under way, if the agent can take
         it; if not, the answer stops, and what waits is then sent."""
         if self._steers:
             self._ask(self._steered(session))
         else:
             self.stop(session)
+        return not self._steers
 
     async def _steered(self, session: str) -> None:
         held = self._held.get(session, [])

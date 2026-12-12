@@ -293,8 +293,9 @@ class EngineCalls(Protocol):
 
     def stop(self, session: str) -> None: ...
 
-    def cut_in(self, session: str) -> None:
-        """Stop the step under way and go on at once with what was sent."""
+    def cut_in(self, session: str) -> bool:
+        """Go on at once with what was sent: stop the step under way, or
+        steer it in. Whether it stops, so a ``Stopped`` follows."""
         ...
 
     def switch_model(self, session: str, model: ModelRef) -> None: ...
