@@ -25,6 +25,7 @@ from acp.interfaces import Client
 from acp.schema import (
     AgentMessageChunk,
     AllowedOutcome,
+    ClientCapabilities,
     ContentToolCallContent,
     ListSessionsResponse,
     PermissionOption,
@@ -51,9 +52,16 @@ class FakeAgent:
     def on_connect(self, conn: Client) -> None:
         self._client = conn
 
-    async def initialize(self, protocol_version: int, **_: Any) -> InitializeResponse:
+    async def initialize(
+        self,
+        protocol_version: int,
+        client_capabilities: ClientCapabilities | None = None,
+        **_: Any,
+    ) -> InitializeResponse:
         if self._script.get("silent_start"):
             await asyncio.Event().wait()
+        elicitation = client_capabilities and client_capabilities.elicitation
+        self._forms = bool(elicitation and elicitation.form)
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
@@ -82,6 +90,8 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        if self._script.get("say_forms"):
+            await self._say(session_id, "forms" if self._forms else "no forms")
         if self._script.get("deaf"):
             # Blocks the agent's loop, so it reads no more of its input.
             time.sleep(30)

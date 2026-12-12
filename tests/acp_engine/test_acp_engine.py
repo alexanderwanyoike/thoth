@@ -686,3 +686,13 @@ def test_always_allow_is_not_taken_for_a_switch_of_mode(
     assert not requested.always
     engine.reply(session, "call-1", Reply.ALWAYS, "")
     assert seen.get(timeout=10) == Text(session, "allow_once")
+
+
+@pytest.mark.parametrize("engine", [{"say_forms": True}], indirect=True)
+def test_thoth_tells_the_agent_it_can_show_forms(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Can you ask me things?")
+    assert seen.get(timeout=10) == Text(session, "forms")
