@@ -351,3 +351,30 @@ def test_an_agent_that_never_opens_acp_times_out_cleanly(
             connect(cli, SubprocessChildren(), log)
         gc.collect()
     assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+
+
+def test_a_closed_engine_stops_its_agent_once_and_refuses_calls(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stops: list[str] = []
+
+    class Counted:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            child = SubprocessChildren().start(*argv, **given)
+            stop = child.stop
+
+            def counted() -> None:
+                stops.append("stop")
+                stop()
+
+            monkeypatch.setattr(child, "stop", counted)
+            return child
+
+    engine = connect(
+        AgentCli("fake", (sys.executable, str(FAKE), "{}")), Counted(), log
+    )
+    engine.close()
+    engine.close()
+    assert stops == ["stop"]
+    with pytest.raises(EngineError):
+        engine.send("ses", "Hi")
