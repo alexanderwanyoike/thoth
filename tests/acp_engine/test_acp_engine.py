@@ -939,3 +939,19 @@ def test_send_now_with_nothing_waiting_leaves_the_answer_alone(
     engine.send(session, "second")
     engine.stop(session)
     assert until(seen, Stopped(session)) == [Stopped(session)]
+
+
+@pytest.mark.parametrize("engine", [HOLDS], indirect=True)
+def test_send_now_that_stops_the_answer_sends_everything_that_waits(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    """As steering takes them all in, so the two paths agree."""
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second, third = engine.send(session, "second"), engine.send(session, "third")
+    engine.cut_in(session)
+    events = until(seen, Text(session, "heard: second + third"))
+    delivered = [event for event in events if isinstance(event, Delivered)]
+    assert delivered == [Delivered(session, second), Delivered(session, third)]

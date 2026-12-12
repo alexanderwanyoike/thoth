@@ -119,7 +119,8 @@ class FakeAgent:
 
     async def _answer(self, session_id: str, prompt: list[Any]) -> PromptResponse:
         if self._script.get("echo"):
-            await self._say(session_id, f"heard: {prompt[0].text}")
+            heard = " + ".join(block.text for block in prompt)
+            await self._say(session_id, f"heard: {heard}")
         if self._script.get("say_forms"):
             await self._say(session_id, "forms" if self._forms else "no forms")
         if self._script.get("deaf"):
