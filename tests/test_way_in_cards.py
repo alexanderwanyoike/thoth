@@ -22,6 +22,11 @@ def test_approval_card_round_trip() -> None:
     assert decode_approval(json.loads(json.dumps(form))) == card
 
 
+def test_an_approval_card_says_whether_always_allow_is_taken() -> None:
+    card = Asking("ses_1", "req_1", "command", ("ls",), "call_1", always=False)
+    assert decode_approval(json.loads(json.dumps(encode_approval(card)))) == card
+
+
 def test_form_card_round_trip() -> None:
     card = FormAsked(
         "ses_1",
