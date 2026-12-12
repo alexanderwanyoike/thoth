@@ -93,8 +93,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
     if info is None:
         return ButtonFace(in_use.model, None, tooltip)
     shared = any(
-        m.ref.model == in_use.model and m.ref.provider != in_use.provider
-        for m in known.models
+        m.name == info.name and m.ref.provider != in_use.provider for m in known.models
     )
     return ButtonFace(
         info.name,
