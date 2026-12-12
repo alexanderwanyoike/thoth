@@ -139,6 +139,19 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
     assert THEME.title in texts(widget)
 
 
+def test_folds_still_toggle_on_a_read_only_screen(tmp_path):
+    from osiris.platform import RealFileSystem
+
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    (tmp_path / ".local").touch()
+    folds = SidebarFolds(RealFileSystem(), tmp_path)
+    folds.toggle(HOME)
+    assert HOME in folds.folders
+    folds.toggle(HOME)
+    assert HOME not in folds.folders
+
+
 def test_toggling_a_group_reuses_loaded_statuses():
     from thoth.ui.sidebar_folds import SidebarFolds
 
