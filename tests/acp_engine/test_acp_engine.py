@@ -9,7 +9,7 @@ import queue
 import sys
 import threading
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -590,3 +590,26 @@ def test_a_reply_the_agent_did_not_offer_still_answers_it(
     seen.get(timeout=10)
     engine.reply(session, "call-1", reply, "")
     assert seen.get(timeout=10) == Text(session, option)
+
+
+def _place(log: Log, found: Callable[[dict[str, Any]], bool]) -> int:
+    messages = [fields["message"] for kind, fields in log.entries if kind == "acp"]
+    return next(i for i, m in enumerate(messages) if isinstance(m, dict) and found(m))
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_stop_cancels_the_turn_before_it_answers_what_waits(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.stop(session)
+    seen.get(timeout=10)
+    cancelled = _place(log, lambda m: m.get("method") == "session/cancel")
+    answered = _place(
+        log, lambda m: m.get("result", {}).get("outcome") == {"outcome": "cancelled"}
+    )
+    assert cancelled < answered
