@@ -4,7 +4,7 @@ from osiris.platform import HttpError
 
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
-from thoth.engine import Question
+from thoth.engine import AttachmentRefused, Question
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,7 @@ class Ask:
                     Opened(conversation, session)
                 ),
             )
-        except HttpError as error:
+        except (HttpError, AttachmentRefused) as error:
             self._reports.report(NotSent(turn, str(error)))
             return
         self._reports.report(Sent(turn, message))
