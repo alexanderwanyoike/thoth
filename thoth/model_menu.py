@@ -66,14 +66,22 @@ class ButtonFace:
 
     name: str
     maker: str | None
+    tooltip: str = ""
 
 
-def button_face(in_use: ModelRef | None, models: list[ModelInfo]) -> ButtonFace:
+def button_face(
+    in_use: ModelRef | None,
+    models: list[ModelInfo],
+    providers: dict[str, str] | None = None,
+) -> ButtonFace:
     """The model in use as its row in the menu names it; one the accounts no
-    longer list, by its id alone."""
+    longer list, by its id alone. ``providers`` names each Provider by its
+    id."""
     if in_use is None:
         return ButtonFace("Default model", None)
+    provider = (providers or {}).get(in_use.provider, in_use.provider)
+    tooltip = f"{provider}, {in_use.model}"
     info = next((m for m in models if m.ref == in_use), None)
     if info is None:
-        return ButtonFace(in_use.model, None)
-    return ButtonFace(info.name, maker_of(info.family))
+        return ButtonFace(in_use.model, None, tooltip)
+    return ButtonFace(info.name, maker_of(info.family), tooltip)
