@@ -1,6 +1,7 @@
 """Folders collapsed on this Screen. Home identifies loose Conversations."""
 
 import json
+from contextlib import suppress
 from pathlib import Path
 
 from osiris.platform import FileSystem
@@ -23,4 +24,5 @@ class SidebarFolds:
 
     def toggle(self, folder: Path) -> None:
         self.folders.symmetric_difference_update({folder})
-        self._files.write(self._path, json.dumps(sorted(map(str, self.folders))))
+        with suppress(OSError):
+            self._files.write(self._path, json.dumps(sorted(map(str, self.folders))))
