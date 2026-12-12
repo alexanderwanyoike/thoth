@@ -8,6 +8,7 @@ from typing import Any
 from acp.schema import PermissionOption, RequestPermissionResponse, ToolCallUpdate
 
 from thoth.engine import Event
+from thoth.engine.adapters.acp_engine.permission_choice import CANCELLED, chosen
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.engine.adapters.acp_engine.waiting import Waiting
 
@@ -18,13 +19,18 @@ class ThothClient:
     def __init__(self, events: queue.Queue[Event | None], reader: UpdateReader) -> None:
         self._events = events
         self._reader = reader
-        self._waiting = Waiting()
+        self._permissions: Waiting[RequestPermissionResponse] = Waiting()
+        #: The options each waiting permission request offers.
+        self._offered: dict[tuple[str, str], list[PermissionOption]] = {}
 
     async def answer(self, session: str, request: str, kind: str) -> None:
-        await self._waiting.answer(session, request, kind)
+        options = self._offered.pop((session, request), [])
+        self._permissions.give(session, request, chosen(options, kind))
 
     async def cancel(self, session: str) -> None:
-        await self._waiting.cancel(session)
+        self._permissions.cancel(session)
+        for key in [key for key in self._offered if key[0] == session]:
+            del self._offered[key]
 
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
@@ -43,10 +49,11 @@ class ThothClient:
             # Thoth's Auto mode stays Thoth's.
             options = [option for option in options if option.kind != "allow_always"]
         requested = self._reader.requested(session_id, tool_call, options)
-        answered = self._waiting.hold(session_id, requested.request, options)
+        answered = self._permissions.hold(session_id, requested.request, CANCELLED)
+        self._offered[session_id, requested.request] = options
         self._events.put(requested)
         try:
             return await answered
         finally:
             # Answered, or withdrawn by the agent: either way it waits no more.
-            self._waiting.drop(session_id, requested.request)
+            self._permissions.drop(session_id, requested.request)
