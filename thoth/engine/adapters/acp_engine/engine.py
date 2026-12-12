@@ -34,6 +34,8 @@ from thoth.picker import Reference
 
 #: How long the Agent CLI has to start and open ACP.
 _OPEN_SECONDS = 30
+#: How long it has to answer a call; the Harness's own calls wait as long.
+_CALL_SECONDS = 30
 
 
 class Log(Protocol):
@@ -121,7 +123,11 @@ class AcpEngine:
         """Run a call on the loop; what the agent or the pipe fails with is
         an Engine error, which the Harness catches."""
         try:
-            return self._loop.call(work)
+            return self._loop.call(asyncio.wait_for(work, _CALL_SECONDS))
+        except TimeoutError as error:
+            raise EngineError(
+                f"{self._name} did not answer in {_CALL_SECONDS} seconds"
+            ) from error
         except Exception as error:  # Each is the agent's reason, shown as it is.
             raise EngineError(str(error)) from error
 
