@@ -23,7 +23,8 @@ def form_fields(message: str, schema: ElicitationSchema) -> tuple[FormField, ...
 def _field(key: str, message: str, part: object) -> FormField:
     match part:
         case ElicitationStringPropertySchema():
-            options, several = part.one_of or [], False
+            plain = [EnumOption(const=value, title=value) for value in part.enum or []]
+            options, several = part.one_of or plain, False
         case ElicitationMultiSelectPropertySchema(items=TitledMultiSelectItems()):
             options, several = part.items.any_of, True
         case _:
