@@ -10,6 +10,7 @@ from thoth.status import Status
 from thoth.ui.history_presenter import (
     ConversationRow,
     DeletingView,
+    NewProject,
     ProjectRow,
     SidebarView,
     deleting_view,
@@ -73,3 +74,7 @@ def test_deleting_asks_first_and_says_what_stays_done() -> None:
         ),
         confirm="Delete",
     )
+
+
+def test_choosing_a_folder_fills_a_blank_name_with_the_folders_name() -> None:
+    assert NewProject().with_folder(POMODORO) == NewProject("pomodoro", POMODORO)
