@@ -481,3 +481,23 @@ def test_always_allow_is_offered_when_the_agent_offers_it(
     assert requested.always
     engine.reply(session, "call-1", Reply.ALWAYS, "")
     assert seen.get(timeout=10) == Text(session, "allow_always")
+
+
+UNNAMED = {
+    "answer": [
+        {"id": "call-1", "name": "Teleport", "title": "Go", "ask": ["allow_once"]}
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [UNNAMED], indirect=True)
+def test_a_request_for_a_tool_osiris_cannot_name_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Go")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert (requested.action, requested.named) == ("Teleport", False)
