@@ -218,6 +218,24 @@ def status(row: Gtk.Widget) -> Gtk.Widget | None:
     return next((w for w in widgets(row) if w.has_css_class("harness-status")), None)
 
 
+def test_status_badges_keep_the_model_visible_and_name_both() -> None:
+    widget, _ = sidebar()
+    past = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
+    for state in Status:
+        widget.show_history(
+            sidebar_view([past], HOME, current=None, statuses={"g": state})
+        )
+        row = row_with(widget, past.title)
+        mark = row.get_child().get_first_child()
+        assert isinstance(mark, Gtk.Overlay)
+        assert mark.get_child().get_icon_name() == "osiris-provider-openai-symbolic"
+        badge = status(mark)
+        assert badge.get_halign() == badge.get_valign() == Gtk.Align.END
+        assert badge.measure(Gtk.Orientation.HORIZONTAL, -1).minimum >= 12
+        assert row.get_tooltip_text() == f"gpt-5, {state.value}"
+        assert Gtk.test_accessible_has_property(row, Gtk.AccessibleProperty.LABEL)
+
+
 def test_each_conversation_says_how_it_stands() -> None:
     widget, _ = sidebar(
         statuses={"ses_timer": Status.WORKING, "ses_theme": Status.WAITING}

@@ -109,6 +109,14 @@ def test_sidebar_status_uses_themes_colours_without_a_pill(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", SKINS)
+def test_sidebar_badges_have_a_ring_the_colour_of_the_sidebar(name: str) -> None:
+    colour = {"studio": "bg", "bubbles": "glass", "transcript": "raised"}[name]
+    rule = re.search(r"\.harness-status\.badge\s*\{([^}]*)\}", stylesheet(name))
+    assert rule is not None
+    assert f"box-shadow: 0 0 0 1px @harness_{colour}" in rule.group(1)
+
+
+@pytest.mark.parametrize("name", SKINS)
 def test_the_window_itself_is_transparent_so_the_surface_can_float(name: str) -> None:
     """The drawer's shape is its surface; the window around it must not paint, or
     the rounded corners show a square behind them."""
