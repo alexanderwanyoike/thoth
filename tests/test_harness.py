@@ -202,7 +202,9 @@ def harness(
         policy=lambda: policies.current(),
     )
     setting = SimpleNamespace(auto_mode=lambda: bool(allowed and allowed[0]))
-    policies = Policies(setting, AutoMode(subject, log), AskThePerson(log))
+    policies = Policies(
+        setting, AutoMode(subject, log, AskThePerson(log)), AskThePerson(log)
+    )
     return subject, engine, files
 
 

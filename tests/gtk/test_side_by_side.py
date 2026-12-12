@@ -370,7 +370,9 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.turn_auto_mode = TurnAutoMode(
         setting,
         harness_then,
-        Policies(setting, AutoMode(harness_then, log), AskThePerson(log)),
+        Policies(
+            setting, AutoMode(harness_then, log, AskThePerson(log)), AskThePerson(log)
+        ),
     )
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.

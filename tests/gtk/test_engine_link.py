@@ -250,7 +250,11 @@ def given(**fakes: object) -> Given:
                     TurnAutoMode(
                         setting,
                         harness,
-                        Policies(setting, AutoMode(harness, log), AskThePerson(log)),
+                        Policies(
+                            setting,
+                            AutoMode(harness, log, AskThePerson(log)),
+                            AskThePerson(log),
+                        ),
                     ),
                     lambda change: on_main_loop(lambda: reports.deliver(change)),
                     lambda work: work(),
