@@ -1019,3 +1019,25 @@ def test_each_kinds_share_of_the_context_is_estimated_from_its_text(
     until(seen, Finished(session))
     sizes = {"instructions": 0, "questions": 4, "answers": 2, "tools": 0}
     assert engine.context_use(session) == ContextUse(sizes, 2000, window=200000)
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {"id": "call-1", "output": "x" * 40},
+                {"usage": {"used": 90, "size": 100}},
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_what_a_tool_gives_back_counts_as_tools(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "")
+    until(seen, Finished(session))
+    assert engine.context_use(session).sizes["tools"] == 10
