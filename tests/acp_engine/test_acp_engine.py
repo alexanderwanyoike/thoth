@@ -182,3 +182,14 @@ def test_it_takes_the_calls_as_the_engine_port_makes_them(
     engine.send(session, "Hi", ())
     assert next(events) == Text(session, "Hello")
     assert ready == [True]
+
+
+@pytest.mark.parametrize("engine", [{"error": "Plan limit reached"}], indirect=True)
+def test_an_error_from_the_agent_fails_the_answer(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    (failed,) = answer(engine, session)
+    assert isinstance(failed, Failed)
+    assert "Plan limit reached" in failed.message

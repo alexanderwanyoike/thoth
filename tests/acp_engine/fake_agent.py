@@ -15,6 +15,7 @@ from acp import (
     InitializeResponse,
     NewSessionResponse,
     PromptResponse,
+    RequestError,
     run_agent,
 )
 from acp.interfaces import Client
@@ -69,6 +70,8 @@ class FakeAgent:
     async def prompt(
         self, session_id: str, prompt: list[Any], **_: Any
     ) -> PromptResponse:
+        if "error" in self._script:
+            raise RequestError(-32000, self._script["error"])
         for step in self._script.get("answer", ()):
             if isinstance(step, str):
                 await self._say(session_id, step)
