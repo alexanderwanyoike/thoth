@@ -179,6 +179,9 @@ class AcpEngine:
             self._loop.stop()
             if self._agent.child.running:
                 self._agent.child.stop()
+            # The watch may have been cancelled with the loop; a second end
+            # after its own is never read.
+            self._events.put(None)
 
     async def _closed(self) -> None:
         await self._agent.end()

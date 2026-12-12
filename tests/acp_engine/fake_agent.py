@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from typing import Any, cast
 from uuid import uuid4
 
@@ -81,6 +82,9 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        if self._script.get("deaf"):
+            # Blocks the agent's loop, so it reads no more of its input.
+            time.sleep(30)
         for step in self._script.get("answer", ()):
             if isinstance(step, str):
                 await self._say(session_id, step)

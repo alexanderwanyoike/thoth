@@ -32,13 +32,18 @@ class RunningAgent:
         """In the order the child process port asks for: close its input,
         wait for its output to close, then stop it off the loop. The
         library's own close leaves the pipes open. An output that outlives
-        the agent, held by a program of its own, is closed here on the loop:
-        closed from another thread, its transport would never see the end."""
+        the agent, held by a program of its own, and an input it no longer
+        reads, are closed here on the loop: closed from another thread, their
+        transports would never see the end."""
         try:
             await self.connection.close()
             self.pipes.writer.close()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.ended.wait(), _END_SECONDS)
             self.pipes.reading.close()
+            # Abort on a transport already closed fails, so only one that
+            # still holds what the agent did not read.
+            if self.pipes.writer.transport.get_write_buffer_size():
+                self.pipes.writer.transport.abort()
         finally:
             await asyncio.to_thread(self.child.stop)

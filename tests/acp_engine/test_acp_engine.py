@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import gc
 import json
 import queue
@@ -34,6 +35,7 @@ from thoth.engine.adapters.acp_engine import (
     AgentCli,
     connect,
     engine as acp_engine_module,
+    loop_thread,
     running_agent,
 )
 
@@ -514,3 +516,50 @@ def test_stop_answers_a_waiting_request_as_cancelled(
     seen.get(timeout=10)
     engine.stop(session)
     assert seen.get(timeout=10) == Text(session, "cancelled")
+
+
+@pytest.mark.parametrize("engine", [{"deaf": True}], indirect=True)
+def test_close_ends_when_a_deaf_agent_leaves_a_question_unsent(
+    engine: AcpEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(running_agent, "_END_SECONDS", 0.5)
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Stop listening")
+    engine.send(session, "x" * 1_000_000)
+    closing = threading.Thread(target=engine.close, daemon=True)
+    closing.start()
+    closing.join(timeout=10)
+    assert not closing.is_alive(), "close did not end"
+
+
+def test_the_events_end_even_when_close_fails(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended = running_agent.RunningAgent.end
+
+    async def fails(self: running_agent.RunningAgent) -> None:
+        await ended(self)
+        raise RuntimeError("could not end")
+
+    async def never(self: AcpEngine) -> None:
+        """A watch the loop's stop cancels before it ends the events."""
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(running_agent.RunningAgent, "end", fails)
+    monkeypatch.setattr(AcpEngine, "_watch", never)
+    engine = connect(
+        AgentCli("fake", (sys.executable, str(FAKE), "{}")), SubprocessChildren(), log
+    )
+    with pytest.raises(RuntimeError):
+        engine.close()
+    reading = threading.Thread(target=lambda: list(engine.events()), daemon=True)
+    reading.start()
+    reading.join(timeout=10)
+    assert not reading.is_alive(), "the events did not end"
+
+
+def test_stopping_the_loop_cancels_its_unfinished_work() -> None:
+    loop = loop_thread.LoopThread()
+    waiting = loop.submit(asyncio.Event().wait())
+    loop.stop()
+    assert waiting.cancelled()

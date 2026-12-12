@@ -44,9 +44,11 @@ class LoopThread:
         ``asyncio.run`` ends its own, so no caller waits on it forever."""
         with self._handing:
             self._stopped = True
+        # Cancelled on the loop's own thread: from another thread, all_tasks
+        # sees none of its tasks.
+        asyncio.run_coroutine_threadsafe(_cancelled(), self._loop).result()
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join()
-        self._loop.run_until_complete(_cancelled())
         self._loop.run_until_complete(self._loop.shutdown_default_executor())
         self._loop.close()
 
