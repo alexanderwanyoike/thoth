@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change, Notice, SavedProjects
+from thoth.conversations.domain import (
+    AskingChange,
+    Attachment,
+    Change,
+    Notice,
+    SavedProjects,
+)
 from thoth.engine import Event, Past, PastTurn, Question
 from thoth.log import Change as ProgramChange
 from thoth.proposals import Proposal
@@ -161,3 +167,14 @@ class HistoryRecords(Protocol):
 
 class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
+
+
+class AttachmentStore(Protocol):
+    def head(self, source: Path) -> bytes:
+        """The first bytes of a file the person attached, enough to know its
+        kind."""
+        ...
+
+    def keep(self, source: Path, media_type: str, name: str) -> Attachment:
+        """Copy the file into Thoth's own data, as a new attachment."""
+        ...
