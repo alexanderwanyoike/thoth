@@ -42,6 +42,9 @@ def test_an_image_or_a_video_is_known_by_its_first_bytes(
         b"%PDF-1.7\n",
         b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00",
         b"RIFF\x24\x00\x00\x00WAVEfmt ",
+        b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00",
+        b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00",
+        b"\x00\x00\x00\x18ftypcrx \x00\x00\x00\x01",
     ),
 )
 def test_anything_else_is_not_an_image_or_a_video(head: bytes) -> None:
