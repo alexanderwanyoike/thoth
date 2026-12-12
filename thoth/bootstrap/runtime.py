@@ -243,6 +243,7 @@ def build_runtime(
     events.changes.subscribe(live.apply, answer_work.ran, answer_work.ended)
     events.asking.subscribe(live.opened)
     unread = Unread(UnreadFile(files, home))
+    projects = Projects(ProjectsFile(files, home), made_now)
     history_details = HistoryDetails(
         live, unread, log, lambda: the_harness.running, the_harness.known_folder
     )
@@ -318,12 +319,13 @@ def build_runtime(
                     log,
                     files.exists,
                     home,
-                    Projects(ProjectsFile(files, home), made_now),
+                    projects,
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
                 delete=Delete(the_harness, notices),
                 details=history_details,
+                projects=projects,
                 on_main=call_on_main_loop,
             ),
             GoBack(the_harness, log),

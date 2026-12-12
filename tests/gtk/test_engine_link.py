@@ -222,6 +222,7 @@ def given(**fakes: object) -> Given:
                     details=HistoryDetails(
                         live, unread, log, lambda: harness.running, harness.known_folder
                     ),
+                    projects=SimpleNamespace(),
                 ),
                 GoBack(harness, log),
                 reports,

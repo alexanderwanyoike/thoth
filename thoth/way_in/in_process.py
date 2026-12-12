@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 from thoth.conversations import (
     AskingChange,
@@ -74,6 +75,12 @@ class InProcessClient:
     def delete(self, session: str) -> None:
         self._history.delete.delete(session)
         self._history.on_main(lambda: self._history.details.forget(session))
+
+    def create_project(self, name: str, folder: str) -> None:
+        self._history.projects.create(name, Path(folder))
+
+    def remove_project(self, folder: str) -> None:
+        self._history.projects.remove(Path(folder))
 
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         result = self._back.go_back(session, message, questions)

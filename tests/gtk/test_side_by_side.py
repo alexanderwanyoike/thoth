@@ -330,6 +330,7 @@ def app() -> tuple[App, FakeEngine]:
             lambda: stand_in.harness.running,
             lambda session: stand_in.harness.known_folder(session),
         ),
+        projects=SimpleNamespace(),
     )
     admin_requests = AdminRequests(
         FakeProcesses({}),
