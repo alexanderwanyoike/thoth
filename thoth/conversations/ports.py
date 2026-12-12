@@ -10,12 +10,11 @@ from typing import Protocol
 from thoth.context import ContextUse
 from thoth.conversations.domain import (
     AskingChange,
-    Attachment,
     Change,
     Notice,
     SavedProjects,
 )
-from thoth.engine import Event, Past, PastTurn, Question
+from thoth.engine import Attachment, Event, Past, PastTurn, Question
 from thoth.log import Change as ProgramChange
 from thoth.proposals import Proposal
 

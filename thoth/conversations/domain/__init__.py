@@ -4,7 +4,6 @@ from thoth.conversations.domain.admin_closed import AdminClosed
 from thoth.conversations.domain.admin_opened import AdminOpened
 from thoth.conversations.domain.answer_recorded import AnswerRecorded
 from thoth.conversations.domain.answer_state import State
-from thoth.conversations.domain.attachment import Attachment
 from thoth.conversations.domain.change import Change
 from thoth.conversations.domain.conversation import Conversation
 from thoth.conversations.domain.conversation_refreshed import ConversationRefreshed
@@ -35,7 +34,6 @@ __all__ = [
     "AdminOpened",
     "AnswerRecorded",
     "AskingChange",
-    "Attachment",
     "Change",
     "Conversation",
     "ConversationRefreshed",

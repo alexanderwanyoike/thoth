@@ -5,7 +5,8 @@ from uuid import uuid4
 
 from osiris.platform import FileSystem
 
-from thoth.conversations.domain import NOT_ATTACHABLE, Attachment
+from thoth.conversations.domain import NOT_ATTACHABLE
+from thoth.engine import Attachment
 
 #: Relative to the home: the person's attached images and videos.
 ATTACHMENTS = Path(".local/share/osiris/harness/attachments")

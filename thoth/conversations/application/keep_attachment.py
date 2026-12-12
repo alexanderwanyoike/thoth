@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from thoth.conversations.domain import NOT_ATTACHABLE, Attachment, media_type_of
+from thoth.conversations.domain import NOT_ATTACHABLE, media_type_of
 from thoth.conversations.ports import AttachmentStore
+from thoth.engine import Attachment
 
 
 class KeepAttachment:
