@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from thoth.conversations.domain.saved_project import SavedProject
@@ -13,6 +13,16 @@ class SavedProjects:
 
     def created(self, name: str, folder: Path, made: str) -> SavedProjects:
         named = name if name.strip() else folder.name
+        if any(project.folder == folder for project in self.projects):
+            return replace(
+                self,
+                projects=tuple(
+                    replace(project, name=named)
+                    if project.folder == folder
+                    else project
+                    for project in self.projects
+                ),
+            )
         return SavedProjects(
             (*self.projects, SavedProject(named, folder, made)), self.hidden
         )
