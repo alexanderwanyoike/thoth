@@ -92,6 +92,9 @@ class Conversation:
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
+        #: Messages the Engine took in before the window heard they were
+        #: queued: each starts its question as soon as it is.
+        self._taken_early: set[str] = set()
         #: What its Engine can do, set when Thoth keeps it.
         self.abilities = Abilities()
 
@@ -191,6 +194,10 @@ class Conversation:
             answer.proposals = proposed
 
     def queued(self, message: str, text: str) -> None:
+        if message in self._taken_early:
+            self._taken_early.discard(message)
+            self._starts(text)
+            return
         self.waiting.append(Waiting(message, text))
 
     def unqueued(self, message: str) -> str:
@@ -206,7 +213,11 @@ class Conversation:
         answer it steered goes on under it."""
         text = self.unqueued(message)
         if not text:
+            self._taken_early.add(message)
             return
+        self._starts(text)
+
+    def _starts(self, text: str) -> None:
         if self.busy:
             self.turns[-1].end(State.DONE)
         self.asked(text)
