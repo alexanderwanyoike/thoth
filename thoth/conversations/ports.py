@@ -9,9 +9,8 @@ from typing import Protocol
 
 from thoth.context import ContextUse
 from thoth.conversations.domain import AskingChange, Change, Notice, SavedProjects
-from thoth.engine import Event, Past, PastTurn
+from thoth.engine import Event, Past, PastTurn, Question
 from thoth.log import Change as ProgramChange
-from thoth.picker import Reference
 from thoth.proposals import Proposal
 
 
@@ -40,16 +39,13 @@ class Asks(Protocol):
     def ask(
         self,
         session: str | None,
-        text: str,
-        references: tuple[Reference, ...] = (),
+        question: Question,
         *,
         directory: Path | None = None,
         opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]: ...
 
-    def send_now(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str: ...
+    def send_now(self, session: str, question: Question) -> str: ...
 
     def withdraw(self, session: str, message: str) -> None: ...
 

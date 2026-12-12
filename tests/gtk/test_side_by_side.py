@@ -43,7 +43,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Action, Event, Finished, PastTurn, Text
+from thoth.engine import Action, Event, Finished, PastTurn, Question, Text
 from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -370,12 +370,10 @@ def app() -> tuple[App, FakeEngine]:
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
-        ask=lambda session, text, refs=(), **kwargs: stand_in.harness.ask(
-            session, text, refs, **kwargs
+        ask=lambda session, question, **kwargs: stand_in.harness.ask(
+            session, question, **kwargs
         ),
-        send_now=lambda session, text, refs=(): stand_in.harness.send_now(
-            session, text, refs
-        ),
+        send_now=lambda session, question: stand_in.harness.send_now(session, question),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
     )
@@ -489,7 +487,7 @@ def asked(stand_in: App, text: str) -> Conversation:
     """A question sent on the Conversation on screen, as the drawer sends it."""
     stand_in.conversation.asked(text)
     stand_in.conversation.session, _ = stand_in.harness.ask(
-        stand_in.session, text, directory=stand_in.directory
+        stand_in.session, Question(text), directory=stand_in.directory
     )
     stand_in.conversation = stand_in.conversation
     return stand_in.conversation

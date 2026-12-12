@@ -8,6 +8,7 @@ from thoth.conversations import (
     HistoryRead,
     Turn,
 )
+from thoth.engine import Question
 from thoth.picker import Reference
 from thoth.programs import WentBack
 from thoth.status import Status
@@ -35,17 +36,17 @@ class InProcessClient:
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
     ) -> None:
-        self._asking.ask.ask(conversation, turn, references)
+        self._asking.ask.ask(conversation, turn, Question(turn.question, references))
 
     def queue(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
-        self._asking.queue.queue(conversation, text, references)
+        self._asking.queue.queue(conversation, Question(text, references))
 
     def send_now(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
-        self._asking.queue.send_now(conversation, text, references)
+        self._asking.queue.send_now(conversation, Question(text, references))
 
     def take_back(self, session: str, message: str) -> None:
         self._asking.take_back.take_back(session, message)

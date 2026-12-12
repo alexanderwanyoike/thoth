@@ -37,7 +37,6 @@ from thoth.permissions import (
     Refused,
     RequestPolicy,
 )
-from thoth.picker import Reference
 from thoth.titles import title_of
 
 #: Passed to the model with every action the person denies.
@@ -105,8 +104,7 @@ class Harness:
     def ask(
         self,
         session: str | None,
-        text: str,
-        references: tuple[Reference, ...] = (),
+        question: Question,
         *,
         directory: Path | None = None,
         opened: Callable[[str], None] | None = None,
@@ -119,13 +117,13 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                session = self._start(text, directory or self._home, opened)
+                session = self._start(question.text, directory or self._home, opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
                 self._folders[session] = folder
             self._running.add(session)
-            return session, self._engine.send(session, Question(text, references))
+            return session, self._engine.send(session, question)
 
     def _start(
         self, text: str, directory: Path, opened: Callable[[str], None] | None
@@ -149,12 +147,10 @@ class Harness:
                 self._serving += 1
                 self._turns.notify_all()
 
-    def send_now(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send_now(self, session: str, question: Question) -> str:
         """Send while a Conversation works, stopping its step at once."""
         working = session in self._running
-        _, message = self.ask(session, text, references)
+        _, message = self.ask(session, question)
         if working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
