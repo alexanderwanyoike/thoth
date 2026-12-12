@@ -258,6 +258,31 @@ def status(row: Gtk.Widget) -> Gtk.Widget | None:
     return next((w for w in widgets(row) if w.has_css_class("harness-status")), None)
 
 
+def test_folded_headings_show_a_plain_status_after_the_name_until_reopened() -> None:
+    widget, _ = sidebar()
+    statuses = {TIMER.session: Status.WAITING, THEME.session: Status.DONE}
+    widget.show_history(
+        sidebar_view(
+            [TIMER, THEME],
+            HOME,
+            current=None,
+            statuses=statuses,
+            folded={TIMER.directory, HOME},
+        )
+    )
+    for title, state in (("pomodoro", Status.WAITING), ("Conversations", Status.DONE)):
+        row = row_with(widget, title)
+        mark = status(row)
+        assert isinstance(mark, Gtk.Image) and not mark.has_css_class("badge")
+        assert mark.get_prev_sibling().get_text() == title
+        assert row.get_tooltip_text() == state.value
+    widget.show_history(
+        sidebar_view([TIMER, THEME], HOME, current=None, statuses=statuses)
+    )
+    assert status(row_with(widget, "pomodoro")) is None
+    assert status(row_with(widget, "Conversations")) is None
+
+
 def test_status_badges_keep_the_model_visible_and_name_both() -> None:
     widget, _ = sidebar()
     past = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
