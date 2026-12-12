@@ -122,22 +122,22 @@ class AcpEngine:
         answering.add_done_callback(self._answers.discard)
 
     async def _answered(self, session: str, text: str) -> None:
+        self._events.put(await self._ended(session, text))
+        self._next(session)
+
+    async def _ended(self, session: str, text: str) -> Event:
+        """How the answer ended; any error ends it, and none is lost."""
         try:
             answered = await self._connection.prompt(
                 session_id=session, prompt=[TextContentBlock(type="text", text=text)]
             )
-        except Exception as error:  # Any error ends the answer; none is lost.
+        except Exception as error:  # Each is the agent's reason, shown as it is.
             # Cut off by close, it was ended by Thoth, not failed by the agent.
             closed = self._closing.locked()
-            self._events.put(
-                Stopped(session) if closed else Failed(session, str(error))
-            )
-            return
+            return Stopped(session) if closed else Failed(session, str(error))
         if answered.stop_reason == "cancelled":
-            self._events.put(Stopped(session))
-        else:
-            self._events.put(Finished(session))
-        self._next(session)
+            return Stopped(session)
+        return Finished(session)
 
     def _next(self, session: str) -> None:
         """Once an answer ends, the first message that waited for it is sent."""
