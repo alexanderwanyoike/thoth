@@ -90,3 +90,8 @@ def test_choosing_another_folder_replaces_a_name_filled_from_the_first() -> None
 
 def test_choosing_a_folder_keeps_a_name_the_person_typed() -> None:
     assert NewProject("Timer").with_folder(POMODORO) == NewProject("Timer", POMODORO)
+
+
+def test_create_is_off_until_a_folder_is_chosen() -> None:
+    assert not NewProject("Timer").can_create
+    assert NewProject("Timer").with_folder(POMODORO).can_create
