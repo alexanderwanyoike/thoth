@@ -1,0 +1,54 @@
+"""The ACP Engine, against a fake Agent CLI."""
+
+from __future__ import annotations
+
+import json
+import queue
+import sys
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from osiris.platform import SubprocessChildren
+
+from thoth.engine import Event, Failed, Finished, Stopped, Text
+from thoth.engine.adapters.acp import AcpEngine, AgentCli, connect
+
+FAKE = Path(__file__).with_name("fake_agent.py")
+
+
+@pytest.fixture
+def engine(request: pytest.FixtureRequest) -> Iterator[AcpEngine]:
+    script: dict[str, Any] = getattr(request, "param", {})
+    cli = AgentCli("fake", (sys.executable, str(FAKE), json.dumps(script)))
+    connected = connect(cli, SubprocessChildren(), lambda *_a, **_k: None)
+    yield connected
+    connected.close()
+
+
+def answer(engine: AcpEngine, session: str) -> list[Event]:
+    """The events of one answer, up to its end, read as the Harness reads them."""
+    seen: queue.Queue[Event] = queue.Queue()
+
+    def read() -> None:
+        for event in engine.events():
+            seen.put(event)
+
+    threading.Thread(target=read, daemon=True).start()
+    events: list[Event] = []
+    while not events or not isinstance(events[-1], Finished | Stopped | Failed):
+        events.append(seen.get(timeout=10))
+    return [event for event in events if getattr(event, "session", session) == session]
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello", " there"]}], indirect=True)
+def test_a_question_gets_the_answer_text(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    assert answer(engine, session) == [
+        Text(session, "Hello"),
+        Text(session, " there"),
+        Finished(session),
+    ]
