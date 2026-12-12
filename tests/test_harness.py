@@ -18,6 +18,8 @@ from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
+    AttachmentRefused,
     Event,
     Failed,
     FileChange,
@@ -88,6 +90,9 @@ class FakeEngine:
     past: list[PastTurn] = field(default_factory=list)
     referenced: list[tuple[str, tuple[Reference, ...]]] = field(default_factory=list)
     stream: list[Event] = field(default_factory=list)
+    #: Why the Engine will not take an attachment, by its id.
+    refusals: dict[str, str] = field(default_factory=dict)
+    asked_about: list[tuple[str, ModelRef | None]] = field(default_factory=list)
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -101,6 +106,10 @@ class FakeEngine:
         if question.references:
             self.referenced.append((session, question.references))
         return f"msg_{len(self.sent)}"
+
+    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
+        self.asked_about.append((attachment.id, model))
+        return self.refusals.get(attachment.id)
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
@@ -231,6 +240,22 @@ def test_what_was_picked_goes_with_the_question() -> None:
     subject, engine, _ = harness()
     subject.ask(None, Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
+
+
+SHOT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 2048)
+
+
+def test_an_attachment_the_engine_refuses_stops_the_question_before_it_opens() -> None:
+    """Nothing is sent and no Conversation is opened, so the person can send
+    the question again without the picture, or with another model."""
+    subject, engine, _ = harness()
+    engine.refusals["a1"] = "GPT cannot see pictures"
+
+    with pytest.raises(AttachmentRefused, match=r"^GPT cannot see pictures$"):
+        subject.ask(None, Question("what is this?", attachments=(SHOT,)))
+
+    assert engine.asked_about == [("a1", GPT)]
+    assert (engine.started, engine.sent) == ([], [])
 
 
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:
