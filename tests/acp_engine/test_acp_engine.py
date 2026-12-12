@@ -845,3 +845,11 @@ def test_a_message_taken_back_before_the_answer_ends_is_never_sent(
     engine.send(session, "third")
     events = until(seen, Text(session, "heard: third"))
     assert Text(session, "heard: second") not in events
+
+
+def test_taking_back_a_message_that_no_longer_waits_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    with pytest.raises(EngineError, match="no longer waits"):
+        engine.withdraw(session, "gone")
