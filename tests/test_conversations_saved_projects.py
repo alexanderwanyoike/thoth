@@ -41,3 +41,9 @@ def test_removing_a_project_hides_its_folder_and_drops_its_entry() -> None:
     removed = SavedProjects().created("Timer", TIMER, MADE).removed(TIMER)
 
     assert removed == SavedProjects((), frozenset({TIMER}))
+
+
+def test_creating_a_project_on_a_hidden_folder_shows_it_again() -> None:
+    again = SavedProjects().removed(TIMER).created("Timer", TIMER, MADE)
+
+    assert again == SavedProjects((SavedProject("Timer", TIMER, MADE),))
