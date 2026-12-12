@@ -26,3 +26,9 @@ class SavedProjects:
         return SavedProjects(
             (*self.projects, SavedProject(named, folder, made)), self.hidden
         )
+
+    def removed(self, folder: Path) -> SavedProjects:
+        return SavedProjects(
+            tuple(project for project in self.projects if project.folder != folder),
+            self.hidden | {folder},
+        )
