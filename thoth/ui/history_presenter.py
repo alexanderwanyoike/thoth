@@ -80,3 +80,14 @@ def deleting_view(title: str) -> DeletingView:
         ),
         confirm="Delete",
     )
+
+
+@dataclass(frozen=True)
+class NewProject:
+    """What the New project dialog holds before Create."""
+
+    name: str = ""
+    folder: Path | None = None
+
+    def with_folder(self, folder: Path) -> NewProject:
+        return NewProject(self.name or folder.name, folder)
