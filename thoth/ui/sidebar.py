@@ -68,7 +68,7 @@ class Sidebar(Gtk.Box):
     def _conversation(self, conversation: ConversationRow) -> None:
         title, session = conversation.title, conversation.session
         row = self._row(title, icon=None, action=session)
-        row.add_css_class("harness-sidebar-conversation")
+        row.box.set_margin_start(12)
         status = conversation.status
         if conversation.unread:
             row.title.add_css_class("harness-unread")

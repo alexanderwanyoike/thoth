@@ -29,13 +29,19 @@ def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
     Gtk.StyleContext.add_provider_for_display(display, provider, 850)
     try:
         widget = Sidebar(
-            on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
+            on_open=print,
+            on_new=print,
+            on_new_in=print,
+            on_archive=print,
+            on_delete=print,
         )
         widget.show_history(SidebarView((), (ConversationRow("a", "Title"),)))
-        row = widget.list.get_row_at_index(1)
+        row = next(r for r in widget.list if r.action == "a")
         row.box.set_direction(Gtk.TextDirection.RTL)
-        margin = row.box.get_style_context().get_margin()
-        assert margin.right == 12 and margin.left == 0
+        row.allocate(260, 36, -1, None)
+        left = row.box.translate_coordinates(row, 0, 0)[0]
+        right = row.get_width() - left - row.box.get_width()
+        assert right - left == 12
     finally:
         Gtk.StyleContext.remove_provider_for_display(display, provider)
 
