@@ -105,6 +105,8 @@ class ToolRequested:
     call: str = ""
     #: Patterns the Engine suggests for allowing it again without asking.
     patterns: tuple[str, ...] = ()
+    #: Whether the Engine takes ``Reply.ALWAYS`` for this request.
+    always: bool = True
 
 
 @dataclass(frozen=True)

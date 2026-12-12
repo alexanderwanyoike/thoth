@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from acp.schema import (
     AgentMessageChunk,
     ContentToolCallContent,
+    PermissionOption,
     TextContentBlock,
     ToolCallProgress,
     ToolCallStart,
@@ -44,10 +45,17 @@ class UpdateReader:
                 )
         return None
 
-    def requested(self, session: str, call: ToolCallUpdate) -> ToolRequested:
+    def requested(
+        self, session: str, call: ToolCallUpdate, options: list[PermissionOption]
+    ) -> ToolRequested:
         action, title = self._calls.get(call.tool_call_id, ("", ""))
         return ToolRequested(
-            session, call.tool_call_id, action, (title,), call.tool_call_id
+            session,
+            call.tool_call_id,
+            action,
+            (title,),
+            call.tool_call_id,
+            always=any(option.kind == "allow_always" for option in options),
         )
 
     def _called(self, session: str, start: ToolCallStart) -> ToolCalled:

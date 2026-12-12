@@ -35,7 +35,7 @@ class ThothClient:
         **_: Any,
     ) -> RequestPermissionResponse:
         """Held until the Harness answers the request."""
-        requested = self._reader.requested(session_id, tool_call)
+        requested = self._reader.requested(session_id, tool_call, options)
         answered = self._waiting.hold(session_id, requested.request, options)
         self._events.put(requested)
         return await answered

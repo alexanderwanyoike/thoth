@@ -43,6 +43,7 @@ _CALL_SECONDS = 30
 #: Each answer, as the kind of option ACP chooses.
 _KINDS = {
     Reply.ONCE: "allow_once",
+    Reply.ALWAYS: "allow_always",
     Reply.REJECT: "reject_once",
 }
 
