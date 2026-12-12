@@ -288,7 +288,7 @@ class Composer(Gtk.Box):
             return
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
-        in_use = self._app.conversation.model or self._app.models.default
+        in_use = self._app.conversation.model_in_play(self._app.models.default)
         self._gather(
             lambda known: self.model_list.show_models(
                 list(known.models), in_use, dict(known.providers)
