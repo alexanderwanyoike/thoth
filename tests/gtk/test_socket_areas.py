@@ -253,39 +253,13 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
 
 def test_projects_are_created_and_removed_across_the_socket(tmp_path) -> None:
     service, calls = fake_service()
-    path = tmp_path / "box.sock"
-    dispatch = SocketDispatch(
-        service,
-        lambda method, params, scope: server.notify(method, params, scope=scope),
-        presence=lambda _screen, session, visible: service.screen.show(
-            session, visible=visible
-        ),
-    )
-    server = SocketServer(
-        path,
-        os.getuid(),
-        dispatch.call,
-        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
-    )
-    client = SocketClient(path, on_main_loop, home=tmp_path)
-    try:
-        with ThreadPoolExecutor(max_workers=1) as worker:
-
-            def call(work, *args):
-                result = worker.submit(work, *args)
-                assert pump_until(result.done)
-                return result.result()
-
-            call(client.engine.start)
-            call(client.create_project, "Timer", "/home/tester/timer")
-            call(client.remove_project, "/home/tester/Music")
-            assert calls[-2:] == [
-                ("history", "create_project", ("Timer", "/home/tester/timer")),
-                ("history", "remove_project", ("/home/tester/Music",)),
-            ]
-    finally:
-        client.close()
-        server.close()
+    with box_client(tmp_path, service) as (client, call):
+        call(client.create_project, "Timer", "/home/tester/timer")
+        call(client.remove_project, "/home/tester/Music")
+    assert calls[-2:] == [
+        ("history", "create_project", ("Timer", "/home/tester/timer")),
+        ("history", "remove_project", ("/home/tester/Music",)),
+    ]
 
 
 def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) -> None:
