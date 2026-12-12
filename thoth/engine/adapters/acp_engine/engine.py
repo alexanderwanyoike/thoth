@@ -148,6 +148,16 @@ class AcpEngine:
         self._events.put(Delivered(session, message))
         self._begin(session, text)
 
+    def withdraw(self, session: str, message: str) -> None:
+        self._ask(self._withdrawn(session, message))
+
+    async def _withdrawn(self, session: str, message: str) -> None:
+        held = self._held.get(session, [])
+        waiting = next((each for each in held if each[0] == message), None)
+        if waiting is None:
+            raise LookupError(f"message {message} no longer waits in {session}")
+        held.remove(waiting)
+
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
         self._ask(self._agent.client.answer(session, request, _KINDS[answer]))
