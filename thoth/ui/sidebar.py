@@ -6,6 +6,8 @@ What it shows is decided in thoth/ui/history_presenter.py, where it is
 tested.
 """
 
+from collections.abc import Callable
+
 from gi.repository import Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
@@ -80,22 +82,11 @@ class Sidebar(Gtk.Box):
             shown.add_css_class("harness-status")
             shown.add_css_class(status.name.lower())
             row.box.append(shown)
-        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for label, act in (
+        _more(
+            row,
             ("Archive", lambda: self._actions.archive(session)),
             ("Delete…", lambda: self._actions.delete(session, title)),
-        ):
-            choice = Gtk.Button(label=label)
-            choice.add_css_class("flat")
-            choice.connect("clicked", lambda _b, act=act: act())
-            actions.append(choice)
-        more = Gtk.MenuButton(
-            icon_name="view-more-symbolic",
-            tooltip_text="More",
-            popover=Gtk.Popover(child=actions),
         )
-        more.add_css_class("flat")
-        row.box.append(more)
         if conversation.current:
             self.list.select_row(row)
 
@@ -108,3 +99,19 @@ class Sidebar(Gtk.Box):
             self._actions.new_project()
         elif row.action is not None:
             self._actions.open_past(row.action)
+
+
+def _more(row: SidebarLine, *choices: tuple[str, Callable[[], None]]) -> None:
+    actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    for label, act in choices:
+        choice = Gtk.Button(label=label)
+        choice.add_css_class("flat")
+        choice.connect("clicked", lambda _b, act=act: act())
+        actions.append(choice)
+    more = Gtk.MenuButton(
+        icon_name="view-more-symbolic",
+        tooltip_text="More",
+        popover=Gtk.Popover(child=actions),
+    )
+    more.add_css_class("flat")
+    row.box.append(more)
