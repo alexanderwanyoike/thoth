@@ -6,7 +6,7 @@ import pytest
 from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import Abilities, ActionFields, ModelRef, Past
+from thoth.engine import Abilities, ActionFields, ModelRef, Past, PlanUsed
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
@@ -169,3 +169,11 @@ def test_a_model_keeps_its_engine_through_the_way_in() -> None:
     on_claude = ModelRef("anthropic", "claude-opus-5-5", "claude")
     form = json.loads(json.dumps(encode_model(on_claude)))
     assert (decode_model(form), ModelRef("p", "m").engine) == (on_claude, "opencode")
+
+
+def test_a_conversations_plan_limits_cross_the_way_in() -> None:
+    talk = Conversation(session="ses_1")
+    talk.asked("count to sixty")
+    talk.apply(PlanUsed("ses_1", "five_hour", 0.9, 1700000000.0))
+    copy, _ = decode_conversation(json.loads(json.dumps(encode_conversation(talk, 1))))
+    assert copy.plan == talk.plan
