@@ -11,6 +11,7 @@ from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_accounts import SocketAccounts
 from thoth.way_in.socket_asking import SocketAsking
+from thoth.way_in.socket_attachments import SocketAttachments
 from thoth.way_in.socket_auto_mode import SocketAutoMode
 from thoth.way_in.socket_cards import SocketCards
 from thoth.way_in.socket_connectors import SocketConnectors
@@ -48,6 +49,7 @@ class SocketClient:
         self.connectors = SocketConnectors(rpc)
         self.rules = SocketRules(rpc)
         self.auto_mode = SocketAutoMode(rpc)
+        self.attachments = SocketAttachments(rpc)
         self.engine = SocketEngine(
             rpc,
             deliver,

@@ -17,7 +17,7 @@ from tests.test_wire_values import (
 )
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import Connector, State
-from thoth.conversations import Conversation, HistoryRead, PanelRead
+from thoth.conversations import Attachment, Conversation, HistoryRead, PanelRead
 from thoth.engine import PastTurn
 from thoth.glib_loop import on_main_loop
 from thoth.programs import (
@@ -46,6 +46,7 @@ PROPOSAL = Proposal("review", "Review", "body")
 RULE = SavedRule("id", "file", "resource", HOME)
 CONNECTOR = Connector("wiki", url="https://example.test")
 SETTINGS = Models(MODEL, None)
+KEPT = Attachment("a1", "image/png", "shot.png", HOME / "a1", 2048)
 
 CASES = [
     ("accounts", "providers", (), [Provider("provider", "Provider", (METHOD,), False)]),
@@ -94,6 +95,7 @@ CASES = [
     ("connectors", "offered", (HOME,), [ENTRY]),
     ("rules", "rules", (), [RULE]),
     ("rules", "remove", (RULE,), None),
+    ("attachments", "keep", (HOME / "shot.png", "shot.png"), KEPT),
     ("auto_mode", "enabled", (), True),
     ("auto_mode", "set", (False,), None),
     ("workspace", "location", ("ses_1", HOME), LOCATION),

@@ -1,0 +1,85 @@
+"""Images and videos the person attaches to a question: what Thoth takes, and
+how it keeps them."""
+
+from pathlib import Path
+
+import pytest
+
+from thoth.conversations import Attachment, KeepAttachment, media_type_of
+
+PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+
+
+def attachment(mime: str) -> Attachment:
+    return Attachment("a1", mime, "shot.png", Path("/kept/a1"), 2048)
+
+
+@pytest.mark.parametrize(
+    ("head", "mime"),
+    (
+        (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png"),
+        (b"\xff\xd8\xff\xe0\x00\x10JFIF", "image/jpeg"),
+        (b"GIF89a\x01\x00\x01\x00", "image/gif"),
+        (b"GIF87a\x01\x00\x01\x00", "image/gif"),
+        (b"RIFF\x24\x00\x00\x00WEBPVP8 ", "image/webp"),
+        (b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00", "video/mp4"),
+        (b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00", "video/mp4"),
+        (b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00", "video/quicktime"),
+        (b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01", "video/webm"),
+    ),
+)
+def test_an_image_or_a_video_is_known_by_its_first_bytes(
+    head: bytes, mime: str
+) -> None:
+    assert media_type_of(head) == mime
+
+
+@pytest.mark.parametrize(
+    "head",
+    (
+        b"",
+        b"hello, this is text",
+        b"%PDF-1.7\n",
+        b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00",
+        b"RIFF\x24\x00\x00\x00WAVEfmt ",
+    ),
+)
+def test_anything_else_is_not_an_image_or_a_video(head: bytes) -> None:
+    assert media_type_of(head) is None
+
+
+def test_an_attachment_is_an_image_or_a_video_by_its_media_type() -> None:
+    assert attachment("image/png").kind == "image"
+    assert attachment("image/webp").kind == "image"
+    assert attachment("video/webm").kind == "video"
+
+
+class FakeStore:
+    def __init__(self, heads: dict[Path, bytes]) -> None:
+        self.heads = heads
+        self.kept: list[Path] = []
+
+    def head(self, source: Path) -> bytes:
+        return self.heads[source]
+
+    def keep(self, source: Path, mime: str, name: str) -> Attachment:
+        self.kept.append(source)
+        return Attachment("a1", mime, name, Path("/kept/a1"), 4)
+
+
+def test_a_kept_image_comes_back_as_an_attachment() -> None:
+    store = FakeStore({Path("/run/shot"): PNG})
+
+    kept = KeepAttachment(store).keep(Path("/run/shot"), "shot.png")
+
+    assert kept == Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+    assert store.kept == [Path("/run/shot")]
+
+
+def test_a_file_that_is_not_an_image_or_a_video_is_refused_and_not_copied() -> None:
+    store = FakeStore({Path("/run/notes"): b"hello"})
+
+    with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
+        KeepAttachment(store).keep(Path("/run/notes"), "notes.txt")
+
+    assert store.kept == []

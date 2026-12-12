@@ -124,3 +124,30 @@ def test_a_newer_screen_refused_by_the_service_is_noticed() -> None:
             )
         )
     assert newer == [True]
+
+
+def ready_session(on_box: bool, dispatched: list[str]) -> RpcSession:
+    from thoth.way_in.socket_policy import SocketPolicy
+
+    session = RpcSession(
+        lambda method, _params: dispatched.append(method),
+        policy=SocketPolicy(on_box=on_box),
+    )
+    hello = {"version": VERSION, "on_box": on_box}
+    session.receive(
+        line_of({"jsonrpc": "2.0", "id": 1, "method": "Hello", "params": hello})
+    )
+    return session
+
+
+def test_only_the_box_may_hand_the_service_a_file_to_attach() -> None:
+    """A path names a file on the box; a peer on the remote socket is not
+    there, and must not make the service copy one of the box's files."""
+    keep = {"jsonrpc": "2.0", "id": 2, "method": "attachments.keep", "params": {}}
+    dispatched: list[str] = []
+
+    remote = ready_session(False, dispatched).receive(line_of(keep))
+    ready_session(True, dispatched).receive(line_of(keep))
+
+    assert remote["error"]["message"] == "Attach on the box"
+    assert dispatched == ["attachments.keep"]

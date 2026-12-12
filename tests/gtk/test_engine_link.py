@@ -272,6 +272,7 @@ def given(**fakes: object) -> Given:
                     live.all,
                     unread.sessions,
                 ),
+                SimpleNamespace(keep=lambda *_: None),
             )
         ),
     )

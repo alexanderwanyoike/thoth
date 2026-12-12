@@ -17,6 +17,12 @@ from thoth.way_in.socket_policy import BOX, SocketPolicy
 
 type Dispatch = Callable[[str, Message], object]
 
+#: Calls a peer on the remote socket may not make, with the reason it hears.
+_BOX_ONLY = {
+    "cards.answer_admin": "Approve on the box",
+    "attachments.keep": "Attach on the box",
+}
+
 
 class RpcSession:
     def __init__(self, dispatch: Dispatch, *, policy: SocketPolicy = BOX) -> None:
@@ -57,8 +63,8 @@ class RpcSession:
         return message if self._on_box else remote_notification(message, monotonic())
 
     def execute(self, request: Request) -> Message:
-        if not self._on_box and request.method == "cards.answer_admin":
-            return reply(request.id, RpcFailure(-32006, "Approve on the box"))
+        if not self._on_box and request.method in _BOX_ONLY:
+            return reply(request.id, RpcFailure(-32006, _BOX_ONLY[request.method]))
         try:
             result = self._dispatch(request.method, request.params)
             if not self._on_box and not isinstance(result, RpcFailure):
