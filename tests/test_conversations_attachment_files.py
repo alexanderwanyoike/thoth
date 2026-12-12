@@ -87,3 +87,21 @@ def test_a_file_that_is_not_a_regular_file_is_refused_at_once(tmp_path: Path) ->
 
     with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
         AttachmentFiles(RealFileSystem(), tmp_path).head(pipe)
+
+
+def test_an_odd_entry_among_the_unsent_copies_does_not_stop_the_sweep(
+    tmp_path: Path,
+) -> None:
+    """The sweep runs as the service starts; an error there would stop the
+    service from starting at all."""
+    home = tmp_path / "home"
+    unsent = home / ATTACHMENTS / "unsent"
+    (unsent / "folder").mkdir(parents=True)
+    (unsent / "dangling").symlink_to(tmp_path / "gone")
+    (old := unsent / "old").write_bytes(PNG)
+    os.utime(old, (0, 0))
+
+    AttachmentFiles(RealFileSystem(), home).forget_old_unsent(time.time())
+
+    assert not old.exists()
+    assert (unsent / "folder").is_dir()
