@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -254,14 +253,9 @@ class OpencodeEngine:
                 raise
             return []
         return [
-            self._route(session, tool_requested(owner, request)) for request in requests
+            tool_requested(owner, request).for_conversation(session)
+            for request in requests
         ]
-
-    @staticmethod
-    def _route(session: str, event: ToolRequested) -> ToolRequested:
-        if session == event.session:
-            return event
-        return replace(event, session=session, reply_session=event.session)
 
     def skills(self, directory: Path) -> list[Entry]:
         reply: Any = self._get(f"/api/skill{in_folder(directory)}")
@@ -411,6 +405,6 @@ class OpencodeEngine:
                 root = self._root(event.session)
                 if root is None:
                     continue
-                event = self._route(root[0], event)
+                event = event.for_conversation(root[0])
             if event is not None:
                 yield event

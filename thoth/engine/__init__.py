@@ -12,7 +12,7 @@ Engine has to fit it.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -79,6 +79,13 @@ class ToolRequested:
     patterns: tuple[str, ...] = ()
     #: A child owns the reply even though its Conversation owns the card.
     reply_session: str | None = None
+
+    def for_conversation(self, session: str) -> ToolRequested:
+        if session == self.session:
+            return self
+        return replace(
+            self, session=session, reply_session=self.reply_session or self.session
+        )
 
 
 @dataclass(frozen=True)
