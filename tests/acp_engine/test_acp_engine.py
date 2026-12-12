@@ -409,3 +409,17 @@ def test_a_process_that_cannot_be_started_is_an_engine_error(log: Log) -> None:
     with pytest.raises(EngineError, match="fake did not start: no processes left"):
         connect(AgentCli("fake", ("agent",)), Refusing(), log)
     assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+@pytest.mark.parametrize("engine", [{"deaf": True}], indirect=True)
+def test_close_ends_when_a_deaf_agent_leaves_a_question_unsent(
+    engine: AcpEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(running_agent, "_END_SECONDS", 0.5)
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Stop listening")
+    engine.send(session, "x" * 1_000_000)
+    closing = threading.Thread(target=engine.close, daemon=True)
+    closing.start()
+    closing.join(timeout=10)
+    assert not closing.is_alive(), "close did not end"
