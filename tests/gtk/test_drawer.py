@@ -115,6 +115,9 @@ class FakeApp(Adw.Application):
     def choose_model(self, model) -> None:
         self.client.accounts.choose_model(self.conversation.session, model)
 
+    def background(self, work, done) -> None:
+        done(work())
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
@@ -465,7 +468,7 @@ def test_the_model_in_play_is_a_menu_in_the_composer() -> None:
     window, _ = drawer()
     window.refresh()
     menus = [w for w in widgets(window) if isinstance(w, Gtk.MenuButton)]
-    assert any("default model" in texts(m) for m in menus)
+    assert any("Default model" in texts(m) for m in menus)
 
 
 def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
@@ -1023,6 +1026,184 @@ def test_opening_the_model_menu_lists_the_models_the_accounts_reach() -> None:
     search = window.composer.model_list.search
     focused = search.get_root().get_focus()
     assert focused is not None and (focused is search or focused.is_ancestor(search))
+
+
+def test_the_model_button_shows_the_models_name_and_its_makers_icon() -> None:
+    """As the model's row in the menu does, not "openai / gpt-6-sol"."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    composer = window.composer
+    assert composer.model_label.get_text() == "GPT-6 Sol"
+    icons = [
+        w.get_icon_name()
+        for w in widgets(composer.model_menu)
+        if isinstance(w, Gtk.Image)
+    ]
+    assert "osiris-provider-openai-symbolic" in icons
+    assert composer.model_menu.get_tooltip_text() == "OpenAI, gpt-6-sol"
+
+
+def test_the_model_button_names_the_provider_when_two_offer_the_model() -> None:
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    routed = ModelInfo(ModelRef("openrouter", "gpt-6-sol"), "GPT-6 Sol")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol, routed],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert "OpenAI" in texts(window.composer.model_menu)
+
+
+def test_the_model_button_reads_the_models_again_until_it_has_them() -> None:
+    """Review of PR 150: before the Engine connects the accounts list no
+    models, and the button kept the bare id from then on."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    lists = [[], [sol]]
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: lists.pop(0) if len(lists) > 1 else lists[0],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert window.composer.model_label.get_text() == "gpt-6-sol"
+    window.refresh()
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
+def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
+    """Review of PR 150, round 2: background work that fails never calls
+    back, and the service can be reached while the Engine's read fails."""
+    from types import SimpleNamespace
+
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    reads = [OSError("timed out")]
+
+    def models() -> list[ModelInfo]:
+        if reads:
+            raise reads.pop()
+        return [sol]
+
+    def background(work, done) -> None:
+        try:
+            result = work()
+        except OSError:
+            return
+        done(result)
+
+    app = FakeApp()
+    app.background = background
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=models,
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    window.refresh()
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
+def test_a_refresh_with_the_same_model_leaves_the_button_as_it_is() -> None:
+    """Review of PR 150, round 2: each word streamed in refreshes the
+    drawer, and the maker's mark was made again every time."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+
+    def marks() -> list[Gtk.Widget]:
+        return [
+            w for w in widgets(window.composer.model_menu) if isinstance(w, Gtk.Image)
+        ]
+
+    before = marks()
+    window.refresh()
+    assert all(a is b for a, b in zip(marks(), before, strict=True))
+
+
+def test_the_model_button_shows_the_id_once_the_menu_lists_no_models() -> None:
+    """Review of PR 150, round 3: after the last Provider is signed out the
+    menu lists nothing, and the button kept the old name."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    listed = [[sol]]
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: listed[0],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    listed[0] = []
+    window.composer.model_menu.set_active(True)
+    assert window.composer.model_label.get_text() == "gpt-6-sol"
 
 
 def test_hiding_the_drawer_closes_the_model_menu() -> None:

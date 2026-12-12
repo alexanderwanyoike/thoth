@@ -23,6 +23,7 @@ class AskThePerson:
             requested.resources,
             requested.call,
             requested.patterns,
+            child=requested.reply_session is not None,
         )
 
     def came_into_force(self) -> list[Decision]:

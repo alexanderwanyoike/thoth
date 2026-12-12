@@ -23,6 +23,14 @@ class ServiceHistory:
         self._client.archive(session)
         call_on_main_loop(lambda: self._reports.history_changed(session))
 
+    def create_project(self, name: str, folder: str) -> None:
+        self._client.create_project(name, folder)
+        call_on_main_loop(self._reports.history_changed)
+
+    def remove_project(self, folder: str) -> None:
+        self._client.remove_project(folder)
+        call_on_main_loop(self._reports.history_changed)
+
     def delete(self, session: str) -> None:
         self._client.delete(session)
         call_on_main_loop(lambda: self._reports.removed(session))

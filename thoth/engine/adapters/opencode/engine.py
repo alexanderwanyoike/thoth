@@ -238,11 +238,23 @@ class OpencodeEngine:
 
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
-        requests: Any = self._get(f"/api/session/{session}/permission")
+        requests = self._permissions(session, session)
+        active = self._recovery.active if self._recovery else self._active()
+        for child in active.get(session, []):
+            requests.extend(self._permissions(session, child))
         forms: Any = self._get(f"/api/session/{session}/form")
+        return [*requests, *(form_asked(form) for form in forms["data"])]
+
+    def _permissions(self, session: str, owner: str) -> list[ToolRequested]:
+        try:
+            requests = self._get(f"/api/session/{owner}/permission")["data"]
+        except HttpError as error:
+            if error.status != 404 or owner == session:
+                raise
+            return []
         return [
-            *(tool_requested(session, request) for request in requests["data"]),
-            *(form_asked(form) for form in forms["data"]),
+            tool_requested(owner, request).for_conversation(session)
+            for request in requests
         ]
 
     def skills(self, directory: Path) -> list[Entry]:
@@ -272,25 +284,42 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
     def active_sessions(self) -> frozenset[str]:
-        return frozenset(
-            session
-            for session in self._get("/api/session/active")["data"]
-            if self._owned_active(session)
-        )
+        active = self._active()
+        if self._recovery is not None:
+            self._recovery.active = active
+        return frozenset(active)
 
-    def _owned_active(self, session: str) -> bool:
+    def _active(self) -> dict[str, list[str]]:
+        active: dict[str, list[str]] = {}
+        for session in self._get("/api/session/active")["data"]:
+            root = self._root(session)
+            if root is None:
+                continue
+            conversation, record = root
+            if conversation not in active and not self._owned(conversation, record):
+                continue
+            children = active.setdefault(conversation, [])
+            if session != conversation:
+                children.append(session)
+        return active
+
+    def _root(self, session: str) -> tuple[str, dict[str, Any]] | None:
+        seen: set[str] = set()
         try:
-            record = self._get(f"/api/session/{session}")["data"]
+            while session not in seen:
+                seen.add(session)
+                record = self._get(f"/api/session/{session}")["data"]
+                if not record.get("parentID"):
+                    return session, record
+                session = record["parentID"]
         except HttpError as error:
-            if error.status == 404:
-                return False
-            raise
-        return not record.get("parentID") and (
-            (record.get("metadata") or {}).get("osiris") == MINE["osiris"]
-            or (
-                record.get("title") == UNMARKED_TITLE
-                and self._adopt(session) is not None
-            )
+            if error.status != 404:
+                raise
+        return None
+
+    def _owned(self, session: str, record: dict[str, Any]) -> bool:
+        return (record.get("metadata") or {}).get("osiris") == MINE["osiris"] or (
+            record.get("title") == UNMARKED_TITLE and self._adopt(session) is not None
         )
 
     def conversations(self) -> list[Past]:
@@ -372,5 +401,10 @@ class OpencodeEngine:
             if boundary.includes(packet):
                 continue
             event = reader.read(packet)
+            if isinstance(event, ToolRequested):
+                root = self._root(event.session)
+                if root is None:
+                    continue
+                event = event.for_conversation(root[0])
             if event is not None:
                 yield event

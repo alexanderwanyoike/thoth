@@ -154,6 +154,8 @@ def fake_service():
         open_past=lambda _: talk,
         archive=lambda _: None,
         delete=lambda _: None,
+        create_project=lambda *args: calls.append(("history", "create_project", args)),
+        remove_project=lambda *args: calls.append(("history", "remove_project", args)),
         go_back=lambda *_: WentBack(BackOutcome.WENT_BACK, [PastTurn("a", "b", None)]),
         take_back=lambda *_: None,
         stop=lambda _: None,
@@ -241,6 +243,43 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
             assert pump_until(lambda: bool(engine_changes))
             assert client.engine.state() == EngineState(False, "lost", None)
             assert_request_errors(call, client)
+    finally:
+        client.close()
+        server.close()
+
+
+def test_projects_are_created_and_removed_across_the_socket(tmp_path) -> None:
+    service, calls = fake_service()
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, session, visible: service.screen.show(
+            session, visible=visible
+        ),
+    )
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    client = SocketClient(path, on_main_loop, home=tmp_path)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def call(work, *args):
+                result = worker.submit(work, *args)
+                assert pump_until(result.done)
+                return result.result()
+
+            call(client.engine.start)
+            call(client.create_project, "Timer", "/home/tester/timer")
+            call(client.remove_project, "/home/tester/Music")
+            assert calls[-2:] == [
+                ("history", "create_project", ("Timer", "/home/tester/timer")),
+                ("history", "remove_project", ("/home/tester/Music",)),
+            ]
     finally:
         client.close()
         server.close()

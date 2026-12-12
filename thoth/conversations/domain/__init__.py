@@ -16,6 +16,8 @@ from thoth.conversations.domain.notice import Notice, notice_of
 from thoth.conversations.domain.opened import Opened
 from thoth.conversations.domain.panel_read import PanelRead
 from thoth.conversations.domain.queued import Queued
+from thoth.conversations.domain.saved_project import SavedProject
+from thoth.conversations.domain.saved_projects import SavedProjects
 from thoth.conversations.domain.sent import Sent
 from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.unread import becomes_unread
@@ -42,6 +44,8 @@ __all__ = [
     "Opened",
     "PanelRead",
     "Queued",
+    "SavedProject",
+    "SavedProjects",
     "Sent",
     "State",
     "Turn",

@@ -5,7 +5,13 @@ from __future__ import annotations
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import in_menu_order, maker_of, narrowed
+from thoth.model_menu import (
+    KnownModels,
+    button_face,
+    in_menu_order,
+    maker_of,
+    narrowed,
+)
 
 
 def model(provider: str, name: str, family: str = "") -> ModelInfo:
@@ -74,3 +80,50 @@ def test_a_model_starting_with_what_was_typed_comes_before_one_containing_it() -
 
 def test_with_nothing_typed_every_model_is_listed() -> None:
     assert narrowed([PICKLE, SOL], "", PROVIDERS) == [PICKLE, SOL]
+
+
+def test_the_model_button_names_the_model_in_use_as_its_menu_row_does() -> None:
+    """Its name in the maker's own casing and its maker, not the ids."""
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    face = button_face(in_use, KnownModels((PICKLE, sol)))
+    assert face.name == "GPT-6.2 Sol"
+    assert face.maker == "openai"
+
+
+def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
+    """A signed-out Provider's model is still readable, not blank."""
+    face = button_face(ModelRef("openai", "gpt-6.2-sol"), KnownModels((PICKLE,)))
+    assert face.name == "gpt-6.2-sol"
+    assert face.maker is None
+
+
+def test_with_no_model_chosen_the_button_says_default_model() -> None:
+    face = button_face(None, KnownModels((PICKLE,)))
+    assert face.name == "Default model"
+    # No maker to show, and no Provider: not a monogram as if it were one.
+    assert not face.marked
+    assert face.tooltip == "Model"
+
+
+def test_the_model_buttons_tooltip_gives_the_provider_and_the_id() -> None:
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    known = KnownModels((sol,), tuple(PROVIDERS.items()))
+    assert button_face(in_use, known).tooltip == "OpenAI, gpt-6.2-sol"
+    # A Provider the accounts do not name is shown by its id.
+    unnamed = button_face(ModelRef("x", "y"), KnownModels((), tuple(PROVIDERS.items())))
+    assert unnamed.tooltip == "x, y"
+
+
+def test_the_provider_shows_only_when_another_provider_offers_the_model() -> None:
+    """The card: the Provider's name shows only when the same model is
+    offered by more than one Provider."""
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    names = (("openai", "OpenAI"), ("openrouter", "OpenRouter"))
+    assert button_face(in_use, KnownModels((sol, PICKLE), names)).provider == ""
+    # A routing Provider prefixes the maker's id; the rows' names agree.
+    routed = ModelInfo(ModelRef("openrouter", "openai/gpt-6.2-sol"), "GPT-6.2 Sol")
+    both = KnownModels((sol, routed), names)
+    assert button_face(in_use, both).provider == "OpenAI"

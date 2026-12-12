@@ -114,6 +114,12 @@ class SocketClient:
     def delete(self, session: str) -> None:
         self._history.delete(session)
 
+    def create_project(self, name: str, folder: str) -> None:
+        self._history.create_project(name, folder)
+
+    def remove_project(self, folder: str) -> None:
+        self._history.remove_project(folder)
+
     def go_back(self, session: str, message: str, questions: int) -> WentBack:
         return self._history.go_back(session, message, questions)
 

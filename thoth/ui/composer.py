@@ -6,13 +6,14 @@ from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
-from thoth.accounts import ModelInfo
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
+from thoth.model_menu import ButtonFace, KnownModels, button_face
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
+from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
-from thoth.ui.model_menu import ModelMenu
+from thoth.ui.model_menu import ICONS, ModelMenu
 from thoth.way_in import AccountsClient
 
 
@@ -96,23 +97,19 @@ class Composer(Gtk.Box):
         typed = Gtk.Overlay(child=self.entry)
         typed.add_overlay(placeholder)
 
-        self.model_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.START)
+        self.model_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self.model_label.add_css_class("harness-meta")
         self.model_list = ModelMenu(
             on_chosen=self._model_chosen,
             on_providers=self._providers_chosen,
             on_close=lambda: self.model_menu.popdown(),
         )
-        model_face = Gtk.Box(spacing=4)
-        model_face.append(Gtk.Image(icon_name="pan-down-symbolic"))
-        model_face.append(self.model_label)
-        self.model_menu = Gtk.MenuButton(
-            child=model_face,
-            tooltip_text="Model",
-            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END),
-        )
-        self.model_menu.add_css_class("flat")
-        self.model_menu.connect("notify::active", self._models_shown)
+        self._in_use: ModelRef | None = None
+        self._known = KnownModels()
+        self._face: ButtonFace | None = None
+        # Set while a read is out, so a refresh per event asks once.
+        self._gathering = False
+        self.model_menu = self._model_button()
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
         )
@@ -153,8 +150,33 @@ class Composer(Gtk.Box):
             on_open=lambda _sign: self._app.refresh_offers(),
         )
 
+    def _model_button(self) -> Gtk.MenuButton:
+        """The model in use, by its maker's mark and its name, opening the
+        model menu."""
+        self._model_face = Gtk.Box(spacing=4)
+        self._model_face.append(Gtk.Image(icon_name="pan-down-symbolic"))
+        self._maker_mark: Gtk.Widget = Gtk.Box()
+        self._model_face.append(self._maker_mark)
+        self._model_face.append(self.model_label)
+        self._provider_label = Gtk.Label(visible=False)
+        self._provider_label.add_css_class("dim-label")
+        self._model_face.append(self._provider_label)
+        button = Gtk.MenuButton(
+            child=self._model_face,
+            tooltip_text="Model",
+            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END),
+        )
+        button.add_css_class("flat")
+        button.connect("notify::active", self._models_shown)
+        return button
+
     def show_state(
-        self, *, busy: bool, model: str, auto_mode: bool, available: bool = True
+        self,
+        *,
+        busy: bool,
+        model: ModelRef | None,
+        auto_mode: bool,
+        available: bool = True,
     ) -> None:
         """Send is Stop while Osiris works, when Send now shows too; the model
         in use and Allow everything as they are now."""
@@ -174,7 +196,54 @@ class Composer(Gtk.Box):
         )
         self.send.set_tooltip_text("Stop" if busy else "Ask")
         self.send_now.set_visible(busy)
-        self.model_label.set_text(model)
+        self._in_use = model
+        self._draw_model()
+        if not self._known.models and not self._gathering:
+            self._read_for_button()
+
+    def _read_for_button(self) -> None:
+        """Read the models for the button, again at the next refresh until
+        some come back."""
+        accounts = self._app.accounts
+        self._gathering = True
+
+        def quietly() -> KnownModels:
+            try:
+                return _known_models(accounts)
+            except Exception:
+                # The button keeps the id meanwhile; the menu's own read
+                # reports what goes wrong.
+                return KnownModels()
+
+        def found(known: KnownModels) -> None:
+            self._gathering = False
+            # Empty here may be a failed read, so the list known is kept.
+            if known.models:
+                self._keep(known)
+
+        self._app.background(quietly, found)
+
+    def _keep(self, known: KnownModels) -> None:
+        self._known = known
+        self._draw_model()
+
+    def _draw_model(self) -> None:
+        face = button_face(self._in_use, self._known)
+        if face == self._face:
+            return
+        self._face = face
+        self.model_label.set_text(face.name)
+        self._provider_label.set_text(face.provider)
+        self._provider_label.set_visible(bool(face.provider))
+        self.model_menu.set_tooltip_text(face.tooltip)
+        mark = (
+            badge(ICONS.get(face.maker or ""), face.name, 16)
+            if face.marked
+            else Gtk.Box()
+        )
+        self._model_face.insert_child_after(mark, self._maker_mark)
+        self._model_face.remove(self._maker_mark)
+        self._maker_mark = mark
 
     def draft(self, text: str) -> None:
         """Write a request in the input, for the person to read and send,
@@ -240,17 +309,16 @@ class Composer(Gtk.Box):
             return
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
+        in_use = self._app.conversation.model_in_play(self._app.models.default)
         accounts = self._app.accounts
-        in_use = self._app.conversation.model or self._app.models.default
 
-        def found(gathered: tuple[list[ModelInfo], dict[str, str]]) -> None:
-            models, providers = gathered
-            self.model_list.show_models(models, in_use, providers)
+        def found(known: KnownModels) -> None:
+            self._keep(known)
+            self.model_list.show_models(
+                list(known.models), in_use, dict(known.providers)
+            )
 
-        self._app.background(
-            lambda: (accounts.models(), {p.id: p.name for p in accounts.providers()}),
-            found,
-        )
+        self._app.background(lambda: _known_models(accounts), found)
 
     def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()
@@ -260,3 +328,10 @@ class Composer(Gtk.Box):
     def _providers_chosen(self) -> None:
         self.model_menu.popdown()
         self._on_providers()
+
+
+def _known_models(accounts: AccountsClient) -> KnownModels:
+    return KnownModels(
+        tuple(accounts.models()),
+        tuple((p.id, p.name) for p in accounts.providers()),
+    )

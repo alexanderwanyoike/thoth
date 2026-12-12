@@ -370,7 +370,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.title.set_text(conversation.title or UNTITLED)
         self.composer.show_state(
             busy=conversation.busy,
-            model=conversation.model_label(self.app.models.default),
+            model=conversation.model_in_play(self.app.models.default),
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
         )

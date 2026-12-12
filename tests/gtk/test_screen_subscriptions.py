@@ -191,3 +191,54 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
 
 def snapshots(inbox):
     return [data["snapshot"] for name, data in inbox if name == "Snapshot"]
+
+
+def test_every_screen_hears_the_history_changed_after_a_project_changes(tmp_path):
+    service, _ = fake_service()
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, _session, _visible: False,
+    )
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    inboxes = [[], []]
+    clients = [
+        RpcClient(path, lambda name, data, inbox=inbox: inbox.append((name, data)))
+        for inbox in inboxes
+    ]
+
+    def history_changed(inbox):
+        return [data for name, data in inbox if name == "HistoryChanged"]
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def rpc(work, *args):
+                future = worker.submit(work, *args)
+                assert pump_until(future.done)
+                return future.result()
+
+            for client in clients:
+                rpc(client.start)
+            rpc(clients[0].call, "history.create_project", arguments("Timer", "/t"))
+            assert pump_until(
+                lambda: all(len(history_changed(inbox)) == 1 for inbox in inboxes)
+            )
+            rpc(clients[1].call, "history.remove_project", arguments("/t"))
+            assert pump_until(
+                lambda: all(len(history_changed(inbox)) == 2 for inbox in inboxes)
+            )
+            assert history_changed(inboxes[1])[-1] == {
+                "type": "history_changed",
+                "session": None,
+            }
+    finally:
+        for client in clients:
+            client.close()
+        server.close()
