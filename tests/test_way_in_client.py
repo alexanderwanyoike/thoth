@@ -1,6 +1,10 @@
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 
+from osiris.platform import FakeFileSystem
+
+from tests.test_conversations_history import Engine
 from tests.test_harness import harness
 from thoth.conversations import (
     Ask,
@@ -9,13 +13,19 @@ from thoth.conversations import (
     Change,
     Conversation,
     Hearing,
+    HistoryJobs,
+    LoadHistory,
     Opened,
+    Projects,
     Queue,
+    SavedProject,
+    SavedProjects,
     Sent,
     Stop,
     TakeBack,
 )
-from thoth.engine import Text
+from thoth.conversations.adapters.projects_file import ProjectsFile
+from thoth.engine import Past, Text
 from thoth.way_in import Client
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_parts import InProcessParts
@@ -153,30 +163,20 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
     assert client.conversation("ses_1") is None
 
 
-def test_projects_are_created_and_removed_through_the_client() -> None:
-    from pathlib import Path
+HOME = Path("/home/tester")
+MADE = "2026-12-12T10:00:00+00:00"
 
-    from osiris.platform import FakeFileSystem
 
-    from tests.test_conversations_history import Engine
-    from thoth.conversations import (
-        HistoryJobs,
-        LoadHistory,
-        Projects,
-        SavedProject,
-        SavedProjects,
-    )
-    from thoth.conversations.adapters.projects_file import ProjectsFile
-
-    home = Path("/home/tester")
-    made = "2026-12-12T10:00:00+00:00"
-    projects = Projects(ProjectsFile(FakeFileSystem(), home), lambda: made)
+def projects_client(files: FakeFileSystem, *pasts: Past) -> InProcessClient:
+    """A client over the real Projects use case and history load, kept in
+    ``files``, with ``pasts`` as the Engine's Conversations."""
+    projects = Projects(ProjectsFile(files, HOME), lambda: MADE)
     log = SimpleNamespace(programs_worked_on=list)
-    client = InProcessClient(
+    return InProcessClient(
         InProcessParts(
             SimpleNamespace(),
             HistoryJobs(
-                load=LoadHistory(Engine(), log, lambda _: True, home, projects),
+                load=LoadHistory(Engine(*pasts), log, lambda _: True, HOME, projects),
                 open=SimpleNamespace(),
                 archive=SimpleNamespace(),
                 delete=SimpleNamespace(),
@@ -187,10 +187,14 @@ def test_projects_are_created_and_removed_through_the_client() -> None:
         )
     )
 
+
+def test_projects_are_created_and_removed_through_the_client() -> None:
+    client = projects_client(FakeFileSystem())
+
     client.create_project("Timer", "/home/tester/Code/timer")
     client.remove_project("/home/tester/Music")
 
     assert client.load_history().projects == SavedProjects(
-        (SavedProject("Timer", home / "Code" / "timer", made),),
-        frozenset({home / "Music"}),
+        (SavedProject("Timer", HOME / "Code" / "timer", MADE),),
+        frozenset({HOME / "Music"}),
     )
