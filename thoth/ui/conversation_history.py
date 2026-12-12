@@ -12,6 +12,7 @@ from thoth.conversations import (
 from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.history_presenter import deleting_view, sidebar_view
+from thoth.ui.new_project import folder_chooser, new_project_dialog
 from thoth.way_in import Client
 
 if TYPE_CHECKING:
@@ -74,6 +75,10 @@ class ConversationHistory:
             self._host.load_history()
 
         self._host.background(lambda: self._client.archive(session), archived)
+
+    def ask_to_create_project(self) -> None:
+        window = self._host.window()
+        new_project_dialog(folder_chooser(window), self.create_project).present(window)
 
     def create_project(self, name: str, folder: Path) -> None:
         self._host.background(
