@@ -150,3 +150,46 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
     assert restored is not None and restored.turns[0].question == "prior"
     client.delete("ses_1")
     assert client.conversation("ses_1") is None
+
+
+def test_projects_are_created_and_removed_through_the_client() -> None:
+    from pathlib import Path
+
+    from osiris.platform import FakeFileSystem
+
+    from tests.test_conversations_history import Engine
+    from thoth.conversations import (
+        HistoryJobs,
+        LoadHistory,
+        Projects,
+        SavedProject,
+        SavedProjects,
+    )
+    from thoth.conversations.adapters.projects_file import ProjectsFile
+
+    home = Path("/home/tester")
+    made = "2026-12-12T10:00:00+00:00"
+    projects = Projects(ProjectsFile(FakeFileSystem(), home), lambda: made)
+    log = SimpleNamespace(programs_worked_on=list)
+    client = InProcessClient(
+        InProcessParts(
+            SimpleNamespace(),
+            HistoryJobs(
+                load=LoadHistory(Engine(), log, lambda _: True, home, projects),
+                open=SimpleNamespace(),
+                archive=SimpleNamespace(),
+                delete=SimpleNamespace(),
+                details=SimpleNamespace(),
+                projects=projects,
+            ),
+            *(SimpleNamespace() for _ in range(13)),
+        )
+    )
+
+    client.create_project("Timer", "/home/tester/Code/timer")
+    client.remove_project("/home/tester/Music")
+
+    assert client.load_history().projects == SavedProjects(
+        (SavedProject("Timer", home / "Code" / "timer", made),),
+        frozenset({home / "Music"}),
+    )
