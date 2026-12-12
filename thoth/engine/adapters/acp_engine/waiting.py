@@ -39,6 +39,8 @@ class Waiting:
         """Choose the request's option of that kind or, if the agent offers
         none, the nearest that grants no more; with neither, the request is
         cancelled, so the agent never waits."""
+        if (session, request) not in self._held:
+            raise LookupError(f"no request {request} waits in {session}")
         answered, options = self._held.pop((session, request))
         offered = {option.kind: option.option_id for option in options}
         chosen = next((offered[k] for k in _NEAREST[kind] if k in offered), None)
