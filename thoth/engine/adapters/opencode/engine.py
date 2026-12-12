@@ -13,6 +13,7 @@ from osiris.platform import HttpClient, HttpError
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
+    Attachment,
     Event,
     FormAnswer,
     FormAsked,
@@ -56,6 +57,10 @@ UNMARKED_TITLE = "Osiris Harness"
 MESSAGE_LIMIT = 200
 
 
+#: The largest file opencode 2.2.4 reads into a message.
+_LARGEST_FILE = 20 * 1024 * 1024
+
+
 class OpencodeEngine:
     def __init__(self, http: HttpClient, service: Service) -> None:
         self._http = http
@@ -86,6 +91,28 @@ class OpencodeEngine:
             body["model"] = {"providerID": model.provider, "id": model.model}
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
+
+    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
+        if attachment.kind == "video":
+            return "Videos cannot be sent yet."
+        if attachment.size > _LARGEST_FILE:
+            return "This picture is larger than 20 MB, the most opencode can send."
+        if model is None:
+            return None
+        found = next(
+            (
+                entry
+                for entry in self._get("/api/model")["data"]
+                if (entry["providerID"], entry["id"]) == (model.provider, model.model)
+            ),
+            None,
+        )
+        if found is None or "image" in found["capabilities"]["input"]:
+            return None
+        return (
+            f"{found['name']} cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
 
     def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the

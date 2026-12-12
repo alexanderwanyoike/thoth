@@ -12,6 +12,7 @@ from osiris.platform import HttpError
 
 from thoth.engine import (
     Action,
+    AttachmentRefused,
     Engine,
     Event,
     Failed,
@@ -116,6 +117,11 @@ class Harness:
             self._asked += 1
         self._connected.wait()
         with self._in_turn(turn):
+            for attachment in question.attachments:
+                if (
+                    reason := self._engine.refusal(attachment, self._model)
+                ) is not None:
+                    raise AttachmentRefused(reason)
             if session is None:
                 session = self._start(question.text, directory or self._home, opened)
             else:

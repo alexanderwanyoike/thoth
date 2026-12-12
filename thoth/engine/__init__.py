@@ -229,6 +229,11 @@ class Revert:
     restorable: bool
 
 
+class AttachmentRefused(Exception):
+    """The Engine will not take an attachment; the message says why, for the
+    person."""
+
+
 @runtime_checkable
 class Engine(Protocol):
     def start(
@@ -246,6 +251,11 @@ class Engine(Protocol):
 
     def withdraw(self, session: str, message: str) -> None:
         """Take back a message that is still waiting."""
+        ...
+
+    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
+        """Why this Engine will not take the attachment to the model, for the
+        person; None when it takes it."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

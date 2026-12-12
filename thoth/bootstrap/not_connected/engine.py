@@ -5,6 +5,7 @@ from thoth.bootstrap.not_connected.error import EngineNotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
 from thoth.engine import (
+    Attachment,
     Event,
     FormAnswer,
     FormAsked,
@@ -32,6 +33,9 @@ class NotConnectedEngine:
         raise EngineNotConnected
 
     def send(self, session: str, question: Question) -> str:
+        raise EngineNotConnected
+
+    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
         raise EngineNotConnected
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
