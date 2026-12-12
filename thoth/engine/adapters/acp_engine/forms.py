@@ -34,6 +34,7 @@ def _field(key: str, message: str, part: object) -> FormField:
         part.description or message,
         tuple(_choice(option) for option in options),
         several,
+        custom=not options,
     )
 
 
