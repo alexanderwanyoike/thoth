@@ -17,3 +17,6 @@ class Projects:
 
     def create(self, name: str, folder: Path) -> None:
         self._repository.keep(self.read().created(name, folder, self._now()))
+
+    def remove(self, folder: Path) -> None:
+        self._repository.keep(self.read().removed(folder))
