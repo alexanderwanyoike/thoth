@@ -96,7 +96,11 @@ class AcpEngine:
                 session_id=session, prompt=[TextContentBlock(type="text", text=text)]
             )
         except Exception as error:  # Any error ends the answer; none is lost.
-            self._events.put(Failed(session, str(error)))
+            # Cut off by close, it was ended by Thoth, not failed by the agent.
+            closed = self._closing.locked()
+            self._events.put(
+                Stopped(session) if closed else Failed(session, str(error))
+            )
             return
         if answered.stop_reason == "cancelled":
             self._events.put(Stopped(session))
