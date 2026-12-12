@@ -14,6 +14,7 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
+from thoth.engine import Question
 
 
 class Harness:
@@ -27,8 +28,7 @@ class Harness:
     def ask(
         self,
         session: str | None,
-        text: str,
-        references: tuple[object, ...] = (),
+        question: Question,
         *,
         directory=None,
         opened=None,
@@ -39,13 +39,11 @@ class Harness:
             session = "ses_1"
             if opened is not None:
                 opened(session)
-        self.asked.append(text)
+        self.asked.append(question.text)
         return session, f"msg_{len(self.asked)}"
 
-    def send_now(
-        self, session: str, text: str, references: tuple[object, ...] = ()
-    ) -> str:
-        self.cut_in.append(text)
+    def send_now(self, session: str, question: Question) -> str:
+        self.cut_in.append(question.text)
         return "msg_now"
 
     def withdraw(self, session: str, message: str) -> None:
@@ -68,7 +66,7 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(conversation, turn, ())
+    Ask(harness, reports).ask(conversation, turn, Question("make it calm"))
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
@@ -79,7 +77,9 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(conversation, turn, ())
+    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(
+        conversation, turn, Question("make it calm")
+    )
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
@@ -88,7 +88,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).queue(conversation, "and darker", ())
+    Queue(harness, reports).queue(conversation, Question("and darker"))
 
     assert harness.asked == ["and darker"]
     assert reports.reported == [Queued(conversation, "msg_1", "and darker")]
@@ -98,7 +98,7 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).send_now(conversation, "count to ten", ())
+    Queue(harness, reports).send_now(conversation, Question("count to ten"))
 
     assert harness.cut_in == ["count to ten"]
     assert reports.reported == [Queued(conversation, "msg_now", "count to ten")]

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from tests.test_harness import HOME
 from thoth.connectors import State
 from thoth.context import ContextUse
+from thoth.engine import Question
 from thoth.log import Change
 from thoth.way_in import PanelRead, WorkspaceLocation
 
@@ -118,7 +119,9 @@ def test_the_panel_follows_the_conversation_on_screen_into_its_project() -> None
     (#221)."""
     stand_in, _engine = app()
     del stand_in.load_history
-    stand_in.conversation.session, _ = stand_in.harness.ask(None, "build me a timer")
+    stand_in.conversation.session, _ = stand_in.harness.ask(
+        None, Question("build me a timer")
+    )
     stand_in.conversation = stand_in.conversation
     stand_in.log.write("changed", session="ses_1", program="pomodoro")
     stand_in.files.directories.add(HOME / "Code" / "pomodoro")

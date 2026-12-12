@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from thoth.conversations.domain import Conversation, Queued
 from thoth.conversations.ports import AskingReports, Asks
-from thoth.picker import Reference
+from thoth.engine import Question
 
 
 @dataclass(frozen=True)
@@ -15,19 +15,15 @@ class Queue:
     _harness: Asks
     _reports: AskingReports
 
-    def queue(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
+    def queue(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            _, message = self._harness.ask(conversation.session, text, references)
-            self._waiting(conversation, text, message)
+            _, message = self._harness.ask(conversation.session, question)
+            self._waiting(conversation, question.text, message)
 
-    def send_now(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
+    def send_now(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            message = self._harness.send_now(conversation.session, text, references)
-            self._waiting(conversation, text, message)
+            message = self._harness.send_now(conversation.session, question)
+            self._waiting(conversation, question.text, message)
 
     def _waiting(self, conversation: Conversation, text: str, message: str) -> None:
         self._reports.report(Queued(conversation, message, text))

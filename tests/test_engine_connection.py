@@ -188,7 +188,7 @@ def test_a_question_asked_before_the_engine_connects_is_sent_once_it_does() -> N
         harness=harness,
         log=log,
     )
-    asking = threading.Thread(target=harness.ask, args=(None, "hello"))
+    asking = threading.Thread(target=harness.ask, args=(None, Question("hello")))
     asking.start()
 
     connection.run_once(Listener())
