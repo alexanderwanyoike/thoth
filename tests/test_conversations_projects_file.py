@@ -84,3 +84,16 @@ def test_a_projects_file_that_is_not_text_is_set_aside() -> None:
 
     assert ProjectsFile(files, HOME).read() == SavedProjects()
     assert files.blobs[path.with_name("projects.json.broken")] == b"\xff\xfe"
+
+
+def test_a_second_broken_file_does_not_replace_the_first() -> None:
+    """Review of PR 151: each broken file may hold Projects worth saving."""
+    files = FakeFileSystem()
+    path = HOME / PROJECTS_FILE
+    files.write(path, "{first")
+    ProjectsFile(files, HOME).read()
+    files.write(path, "{second")
+    ProjectsFile(files, HOME).read()
+
+    assert files.read(path.with_name("projects.json.broken")) == "{first"
+    assert files.read(path.with_name("projects.json.broken.1")) == "{second"
