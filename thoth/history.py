@@ -38,6 +38,8 @@ def group(
     projects: dict[Path, Project] = {}
     loose: list[Past] = []
     for past in pasts:
+        if past.directory in saved.hidden:
+            continue
         if past.directory == home:
             loose.append(past)
             continue
