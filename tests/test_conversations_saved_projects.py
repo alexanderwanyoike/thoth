@@ -19,3 +19,19 @@ def test_a_blank_name_takes_the_folders_name() -> None:
     assert SavedProjects().created("  ", TIMER, MADE).projects == (
         SavedProject("timer", TIMER, MADE),
     )
+
+
+def test_creating_a_project_on_a_saved_folder_renames_that_entry() -> None:
+    later = "2026-12-12T11:00:00+00:00"
+    other = Path("/home/tester/Code/notes")
+    saved = (
+        SavedProjects()
+        .created("Timer", TIMER, MADE)
+        .created("Notes", other, MADE)
+        .created("Clock", TIMER, later)
+    )
+
+    assert saved.projects == (
+        SavedProject("Clock", TIMER, MADE),
+        SavedProject("Notes", other, MADE),
+    )
