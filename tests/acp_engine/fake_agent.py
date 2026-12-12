@@ -79,7 +79,8 @@ class FakeAgent:
         with none, back to the client to send as a prompt."""
         if method != "session/steering" or not self._script.get("steering"):
             raise RequestError.method_not_found(f"_{method}")
-        if not self._answering:
+        # "late" stands for a turn that ended as the steering call was sent.
+        if not self._answering or self._script["steering"] == "late":
             return {"outcome": "promptRequired", "reason": "noRunningTurn"}
         await self._say(params["sessionId"], f"steered: {params['prompt'][0]['text']}")
         return {"outcome": "injected"}
