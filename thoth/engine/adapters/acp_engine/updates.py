@@ -12,8 +12,10 @@ from acp.schema import (
     ToolCallProgress,
     ToolCallStart,
     ToolCallUpdate,
+    UsageUpdate,
 )
 
+from thoth.context import ContextUse
 from thoth.engine import (
     Action,
     Event,
@@ -31,6 +33,11 @@ class UpdateReader:
         #: Each call's action and what it works on, from when it started: a
         #: permission request may name only the call.
         self._calls: dict[str, tuple[str, str, bool]] = {}
+        #: What fills each session's context window, as the agent last said.
+        self._contexts: dict[str, ContextUse] = {}
+
+    def context_use(self, session: str) -> ContextUse:
+        return self._contexts.get(session, ContextUse({}, 0))
 
     def read(self, session: str, update: object) -> Event | None:
         match update:
@@ -40,6 +47,9 @@ class UpdateReader:
                 return self._called(session, update)
             case ToolCallProgress(status="completed"):
                 return ToolFinished(session, update.tool_call_id, _text(update))
+            case UsageUpdate(used=used, size=size):
+                # The agent says only how much is used, not by what.
+                self._contexts[session] = ContextUse({}, used, size)
             case ToolCallProgress(status="failed"):
                 return ToolFinished(
                     session, update.tool_call_id, "", error=_text(update) or "failed"

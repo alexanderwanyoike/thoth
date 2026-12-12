@@ -21,6 +21,7 @@ from acp.schema import (
 )
 from osiris.platform import ChildProcess, ChildProcesses
 
+from thoth.context import ContextUse
 from thoth.engine import (
     Delivered,
     EngineError,
@@ -254,6 +255,9 @@ class AcpEngine:
             },
         )
         return steered.get("outcome") == "injected"
+
+    def context_use(self, session: str) -> ContextUse:
+        return self._ask(self._agent.client.context_use(session))
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())

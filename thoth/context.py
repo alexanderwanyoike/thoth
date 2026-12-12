@@ -23,6 +23,9 @@ class ContextUse:
     sizes: dict[str, int]
     #: Tokens in use, as the Engine reported them for its last step.
     used: int
+    #: The window's size, when the Engine reports it; 0 when it comes from
+    #: the model's details.
+    window: int = 0
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ from acp.schema import (
     ToolCallUpdate,
 )
 
+from thoth.context import ContextUse
 from thoth.engine import Event, FormAnswer, FormAsked
 from thoth.engine.adapters.acp_engine.forms import form_fields
 from thoth.engine.adapters.acp_engine.permission_choice import CANCELLED, chosen
@@ -74,6 +75,9 @@ class ThothClient:
             return await answered
         finally:
             self._forms.drop(mode.session_id, form)
+
+    async def context_use(self, session: str) -> ContextUse:
+        return self._reader.context_use(session)
 
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
