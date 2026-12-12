@@ -78,6 +78,8 @@ class ButtonFace:
     #: A maker's mark, or a monogram where the maker is not known; none when
     #: no model is chosen.
     marked: bool = True
+    #: The Provider's name, where another Provider offers the same model.
+    provider: str = ""
 
 
 def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
@@ -90,4 +92,13 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
     info = next((m for m in known.models if m.ref == in_use), None)
     if info is None:
         return ButtonFace(in_use.model, None, tooltip)
-    return ButtonFace(info.name, maker_of(info.family), tooltip)
+    shared = any(
+        m.ref.model == in_use.model and m.ref.provider != in_use.provider
+        for m in known.models
+    )
+    return ButtonFace(
+        info.name,
+        maker_of(info.family),
+        tooltip,
+        provider=provider if shared else "",
+    )
