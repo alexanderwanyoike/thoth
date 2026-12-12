@@ -1,8 +1,10 @@
 """The Engine router: each Conversation's calls go to the Engine it is on."""
 
+import traceback
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
+from typing import Protocol
 
 from thoth.engine import (
     OPENCODE,
@@ -15,23 +17,56 @@ from thoth.engine import (
     PastTurn,
     Reply,
     Revert,
+    asked_by_a_person,
 )
 from thoth.picker import Reference
+
+PLAN_REFUSED = "A plan answers only a person's question"
+
+#: Frames that pass a call on; what tried to call is the first frame past them.
+_PASSING_ON = ("engine_router.py", "harness.py", "logged_engine.py", "contextlib.py")
+
+
+class Refusals(Protocol):
+    """Where a refused call is written: the Thoth log."""
+
+    def __call__(self, *, call: str, engine: str, caller: str) -> None: ...
+
+
+def _caller() -> str:
+    for frame in reversed(traceback.extract_stack()[:-2]):
+        name = Path(frame.filename).name
+        if name not in _PASSING_ON:
+            return f"{name}:{frame.name}"
+    return "unknown"
 
 
 class EngineRouter:
     """The calls of every connected Engine as one, so the Harness need not
     know how many there are."""
 
-    def __init__(self, default: str = OPENCODE) -> None:
+    def __init__(self, refused: Refusals, default: str = OPENCODE) -> None:
         self._engines: dict[str, Engine] = {}
+        #: The Engines that run on a person's plan.
+        self._plans: set[str] = set()
+        self._refused = refused
         #: Which Engine holds each Conversation it has seen.
         self._owners: dict[str, str] = {}
         self._default = default
 
-    def use(self, name: str, engine: Engine) -> None:
-        """The Engine ``name`` connected, or connected again."""
+    def use(self, name: str, engine: Engine, *, plan: bool = False) -> None:
+        """The Engine ``name`` connected, or connected again; ``plan`` when
+        it runs on a person's plan, which answers only a person."""
         self._engines[name] = engine
+        if plan:
+            self._plans.add(name)
+
+    def _for_a_person(self, call: str, name: str) -> None:
+        if name in self._plans and not asked_by_a_person():
+            try:
+                self._refused(call=call, engine=name, caller=_caller())
+            finally:
+                raise EngineError(PLAN_REFUSED)
 
     def engine_of(self, session: str) -> str:
         """The Engine a Conversation is on; one not seen is on the default,
@@ -54,6 +89,7 @@ class EngineRouter:
         self, model: ModelRef | None = None, directory: Path | None = None
     ) -> str:
         name = model.engine if model is not None else self._default
+        self._for_a_person("start", name)
         session = self._named(name).start(model, directory)
         self._owners[session] = name
         return session
@@ -61,6 +97,7 @@ class EngineRouter:
     def send(
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
+        self._for_a_person("send", self.engine_of(session))
         return self._of(session).send(session, text, references)
 
     def withdraw(self, session: str, message: str) -> None:

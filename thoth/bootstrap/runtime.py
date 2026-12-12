@@ -185,7 +185,7 @@ def build_runtime(
     def policy() -> RequestPolicy:
         return policies.current()
 
-    router, accounts = routers(ENGINE, access.current)
+    router, accounts = routers(ENGINE, access.current, log)
     the_harness = harness(files, home, router, policy)
 
     def on_connected(connected: Connected) -> None:

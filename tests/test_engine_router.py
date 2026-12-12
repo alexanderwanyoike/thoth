@@ -21,7 +21,7 @@ class ClaudeEngine(FakeEngine):
 
 def router() -> tuple[EngineRouter, FakeEngine, FakeEngine]:
     opencode, claude = FakeEngine(), ClaudeEngine()
-    routed = EngineRouter()
+    routed = EngineRouter(lambda **_fields: None)
     routed.use("opencode", opencode)
     routed.use("claude", claude)
     return routed, opencode, claude
@@ -108,7 +108,7 @@ CALLS = [
 def test_each_session_call_reaches_only_its_conversations_engine(
     call: str, args: tuple[object, ...]
 ) -> None:
-    routed, opencode, claude = EngineRouter(), Spy(), Spy()
+    routed, opencode, claude = EngineRouter(lambda **_fields: None), Spy(), Spy()
     routed.use("opencode", opencode)
     routed.use("claude", claude)
     opencode.active_sessions = frozenset
@@ -121,7 +121,7 @@ def test_each_session_call_reaches_only_its_conversations_engine(
 def test_a_call_for_an_engine_not_connected_says_so() -> None:
     from thoth.engine import EngineError
 
-    routed = EngineRouter()
+    routed = EngineRouter(lambda **_fields: None)
     with pytest.raises(EngineError, match="claude Engine is not connected"):
         routed.start(CLAUDE)
 
