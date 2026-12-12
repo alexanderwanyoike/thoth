@@ -68,7 +68,10 @@ class ThothClient:
         fields = form_fields(message, mode.requested_schema)
         answered = self._forms.hold(mode.session_id, form, _FORM_CANCELLED)
         self._events.put(FormAsked(mode.session_id, form, fields))
-        return await answered
+        try:
+            return await answered
+        finally:
+            self._forms.drop(mode.session_id, form)
 
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
