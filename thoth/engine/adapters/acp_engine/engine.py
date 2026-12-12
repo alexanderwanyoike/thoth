@@ -94,6 +94,10 @@ class AcpEngine:
         self._held: dict[str, list[tuple[str, str]]] = {}
         #: The sessions whose answer Send now stops, to send what waits.
         self._cut: set[str] = set()
+        #: The sessions with a steering call under way, and how each answer
+        #: that ended meanwhile ended: what waits is sent once the call is done.
+        self._steering: set[str] = set()
+        self._ended_while_steering: dict[str, Event] = {}
         self._watching = loop.call(self._watched())
         #: Taken by the first close and never given back.
         self._closing = threading.Lock()
@@ -155,6 +159,9 @@ class AcpEngine:
         """Once an answer ends, the first message that waited for it is sent,
         or all of them after Send now's stop; after a stop the person made,
         none is: the window takes them back."""
+        if session in self._steering:
+            self._ended_while_steering[session] = ended
+            return
         cut = session in self._cut
         self._cut.discard(session)
         held = self._held.get(session, [])
@@ -216,22 +223,37 @@ class AcpEngine:
         return True
 
     async def _steered(self, session: str) -> None:
-        held = self._held.get(session, [])
-        while held:
-            message, text = held.pop(0)
-            steered = await self._connection.ext_method(
-                _STEERING,
-                {
-                    "sessionId": session,
-                    "prompt": [{"type": "text", "text": text}],
-                    "_meta": {"steering": {"idleBehavior": "promptRequired"}},
-                },
-            )
-            if steered.get("outcome") == "injected":
+        """Each message that waits, in turn, until the agent hands one back
+        because the answer has ended; that one and the rest then wait for
+        the answer's end, as any message does. A message leaves the queue
+        only once the agent has taken it in."""
+        self._steering.add(session)
+        try:
+            while held := self._held.get(session):
+                message, text = held[0]
+                if not await self._steer(session, text):
+                    return
+                if (held := self._held.get(session)) and held[0][0] == message:
+                    del held[0]
+                    if not held:
+                        del self._held[session]
                 self._events.put(Delivered(session, message))
-            else:  # The answer has ended: sent as any message that waits.
-                held.insert(0, (message, text))
-                return
+        finally:
+            self._steering.discard(session)
+            if (ended := self._ended_while_steering.pop(session, None)) is not None:
+                self._next(session, ended)
+
+    async def _steer(self, session: str, text: str) -> bool:
+        """Whether the agent took the text into the answer under way."""
+        steered = await self._connection.ext_method(
+            _STEERING,
+            {
+                "sessionId": session,
+                "prompt": [{"type": "text", "text": text}],
+                "_meta": {"steering": {"idleBehavior": "promptRequired"}},
+            },
+        )
+        return steered.get("outcome") == "injected"
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
