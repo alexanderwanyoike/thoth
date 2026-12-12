@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from thoth.engine import Action
 
 
 @dataclass(frozen=True)
@@ -10,3 +13,5 @@ class AgentCli:
     name: str
     #: The argv that starts it speaking ACP over its stdin and stdout.
     command: tuple[str, ...]
+    #: Its own tool names, as Osiris names their actions.
+    names: Mapping[str, Action] = field(default_factory=dict)

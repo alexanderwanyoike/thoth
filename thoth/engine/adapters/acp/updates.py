@@ -2,13 +2,46 @@
 
 from __future__ import annotations
 
-from acp.schema import AgentMessageChunk, TextContentBlock
+from collections.abc import Mapping
 
-from thoth.engine import Event, Text
+from acp.schema import (
+    AgentMessageChunk,
+    ContentToolCallContent,
+    TextContentBlock,
+    ToolCallProgress,
+    ToolCallStart,
+)
+
+from thoth.engine import Action, Event, Text, ToolCalled, ToolFinished
 
 
-def event_of(session: str, update: object) -> Event | None:
-    match update:
-        case AgentMessageChunk(content=TextContentBlock(text=text)):
-            return Text(session, text)
-    return None
+class UpdateReader:
+    def __init__(self, names: Mapping[str, Action]) -> None:
+        self._names = names
+
+    def read(self, session: str, update: object) -> Event | None:
+        match update:
+            case AgentMessageChunk(content=TextContentBlock(text=text)):
+                return Text(session, text)
+            case ToolCallStart():
+                return self._called(session, update)
+            case ToolCallProgress(status="completed"):
+                return ToolFinished(session, update.tool_call_id, _text(update))
+        return None
+
+    def _called(self, session: str, start: ToolCallStart) -> ToolCalled:
+        given = start.raw_input if isinstance(start.raw_input, dict) else {}
+        name = start.name or start.title
+        return ToolCalled(
+            session, start.tool_call_id, given, True, self._names.get(name, name)
+        )
+
+
+def _text(update: ToolCallProgress) -> str:
+    """The text a tool gave back; anything else it gave is left out."""
+    return "".join(
+        part.content.text
+        for part in update.content or ()
+        if isinstance(part, ContentToolCallContent)
+        and isinstance(part.content, TextContentBlock)
+    )

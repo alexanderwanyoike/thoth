@@ -19,6 +19,7 @@ from thoth.engine.adapters.acp.agent_cli import AgentCli
 from thoth.engine.adapters.acp.loop_thread import LoopThread
 from thoth.engine.adapters.acp.pipes import streams
 from thoth.engine.adapters.acp.thoth_client import ThothClient
+from thoth.engine.adapters.acp.updates import UpdateReader
 
 #: Writes one message to or from the Agent CLI to the Thoth log.
 Record = Callable[[str, dict[str, Any]], None]
@@ -75,7 +76,10 @@ def connect(cli: AgentCli, children: ChildProcesses, record: Record) -> AcpEngin
     async def opened() -> ClientSideConnection:
         reader, writer = await streams(child)
         connection = connect_to_agent(
-            cast(Client, ThothClient(events)), writer, reader, observers=[observe]
+            cast(Client, ThothClient(events, UpdateReader(cli.names))),
+            writer,
+            reader,
+            observers=[observe],
         )
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
         return connection
