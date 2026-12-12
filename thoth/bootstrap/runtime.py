@@ -173,6 +173,13 @@ def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     engine.work_failed(error)
 
 
+def kept_attachments(files: FileSystem, home: Path, *, recover: bool) -> KeepAttachment:
+    store = AttachmentFiles(files, home)
+    if recover:
+        store.forget_old_unsent(time.time())
+    return KeepAttachment(store)
+
+
 def build_runtime(
     files: FileSystem,
     identity: Identity,
@@ -367,7 +374,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
-            KeepAttachment(AttachmentFiles(files, home)),
+            kept_attachments(files, home, recover=recover),
         )
     )
 
