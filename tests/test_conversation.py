@@ -378,6 +378,20 @@ def test_events_before_any_question_change_nothing() -> None:
     assert talk.turns == []
 
 
+def test_before_any_answer_the_model_in_play_is_the_chosen_default() -> None:
+    talk = Conversation()
+    default = ModelRef("openai", "gpt-6.1-sol")
+    assert talk.model_in_play(default) == default
+    assert talk.model_in_play(None) is None
+
+
+def test_once_a_model_answers_it_is_the_model_in_play() -> None:
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(ModelRef("openai", "gpt-6.1-sol")) == GPT
+
+
 MADE = Change("Made Harbour", {"action": "delete_theme", "name": "harbour"})
 APPLIED = Change("Applied Harbour", {"action": "apply_theme", "name": "nord"})
 
