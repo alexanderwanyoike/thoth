@@ -46,6 +46,29 @@ def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
         Gtk.StyleContext.remove_provider_for_display(display, provider)
 
 
+@pytest.mark.parametrize("skin", SKINS)
+def test_badge_overhangs_the_trailing_edge_in_rtl(skin: Path) -> None:
+    from thoth.engine import ModelRef
+    from thoth.status import Status
+    from thoth.ui.sidebar_mark import conversation_mark
+
+    provider = Gtk.CssProvider()
+    provider.load_from_path(str(skin))
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        mark = conversation_mark(
+            ConversationRow("a", "Title", Status.DONE, model=ModelRef("p", "gpt-5"))
+        )
+        badge = mark.get_last_child()
+        badge.set_direction(Gtk.TextDirection.RTL)
+        mark.set_direction(Gtk.TextDirection.RTL)
+        mark.allocate(16, 16, -1, None)
+        assert badge.translate_coordinates(mark, 0, 0)[0] < 0
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+
+
 def test_bubbles_selected_title_uses_the_theme_foreground() -> None:
     from .test_sidebar import THEME, sidebar
 
