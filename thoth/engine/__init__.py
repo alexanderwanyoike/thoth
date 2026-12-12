@@ -107,6 +107,8 @@ class ToolRequested:
     patterns: tuple[str, ...] = ()
     #: Whether the Engine takes ``Reply.ALWAYS`` for this request.
     always: bool = True
+    #: Whether the adapter could name the tool's action in Osiris's words.
+    named: bool = True
 
 
 @dataclass(frozen=True)

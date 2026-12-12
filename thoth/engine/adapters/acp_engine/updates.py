@@ -29,7 +29,7 @@ class UpdateReader:
         self._names = names
         #: Each call's action and what it works on, from when it started: a
         #: permission request may name only the call.
-        self._calls: dict[str, tuple[str, str]] = {}
+        self._calls: dict[str, tuple[str, str, bool]] = {}
 
     def read(self, session: str, update: object) -> Event | None:
         match update:
@@ -48,7 +48,7 @@ class UpdateReader:
     def requested(
         self, session: str, call: ToolCallUpdate, options: list[PermissionOption]
     ) -> ToolRequested:
-        action, title = self._calls.get(call.tool_call_id, ("", ""))
+        action, title, named = self._calls.get(call.tool_call_id, ("", "", False))
         return ToolRequested(
             session,
             call.tool_call_id,
@@ -56,13 +56,14 @@ class UpdateReader:
             (title,),
             call.tool_call_id,
             always=any(option.kind == "allow_always" for option in options),
+            named=named,
         )
 
     def _called(self, session: str, start: ToolCallStart) -> ToolCalled:
         given = start.raw_input if isinstance(start.raw_input, dict) else {}
         name = start.name or start.title
         action = self._names.get(name, name)
-        self._calls[start.tool_call_id] = (action, start.title)
+        self._calls[start.tool_call_id] = (action, start.title, name in self._names)
         return ToolCalled(session, start.tool_call_id, given, True, action)
 
 
