@@ -33,6 +33,7 @@ from thoth.engine.adapters.acp_engine import (
     AgentCli,
     connect,
     engine as acp_engine_module,
+    loop_thread,
     running_agent,
 )
 
@@ -450,3 +451,10 @@ def test_the_events_end_even_when_close_fails(
     reading.start()
     reading.join(timeout=10)
     assert not reading.is_alive(), "the events did not end"
+
+
+def test_stopping_the_loop_cancels_its_unfinished_work() -> None:
+    loop = loop_thread.LoopThread()
+    waiting = loop.submit(asyncio.Event().wait())
+    loop.stop()
+    assert waiting.cancelled()
