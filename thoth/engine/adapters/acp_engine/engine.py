@@ -187,23 +187,29 @@ class AcpEngine:
         self._ask(self._agent.client.answer_form(session, form, answers))
 
     def stop(self, session: str) -> None:
+        self._ask(self._stopped(session))
+
+    async def _stopped(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
         it was cancelled. ACP has the client answer what waits as cancelled."""
-        self._ask(self._connection.cancel(session_id=session))
-        self._ask(self._agent.client.cancel(session))
+        await self._connection.cancel(session_id=session)
+        await self._agent.client.cancel(session)
 
     def cut_in(self, session: str) -> bool:
-        """What waits goes into the answer under way, if the agent can take
-        it; if not, the answer stops, and what waits is then sent."""
-        if self._steers:
-            self._ask(self._steered(session))
-        else:
-            self._ask(self._cutting(session))
-            self.stop(session)
-        return not self._steers
+        return self._ask(self._cut_in(session))
 
-    async def _cutting(self, session: str) -> None:
+    async def _cut_in(self, session: str) -> bool:
+        """What waits goes into the answer under way, if the agent can take
+        it; if not, the answer stops, and what waits is then sent. With
+        nothing waiting, the message is already answering on its own."""
+        if not self._held.get(session):
+            return False
+        if self._steers:
+            await self._steered(session)
+            return False
         self._cut.add(session)
+        await self._stopped(session)
+        return True
 
     async def _steered(self, session: str) -> None:
         held = self._held.get(session, [])
