@@ -11,6 +11,8 @@ class KeepAttachment:
         self._store = store
 
     def keep(self, source: Path, name: str) -> Attachment:
+        if not source.is_absolute():
+            raise ValueError("Attach a file by its full path")
         media_type = media_type_of(self._store.head(source))
         if media_type is None:
             raise ValueError(NOT_ATTACHABLE)
