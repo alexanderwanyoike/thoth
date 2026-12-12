@@ -21,6 +21,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     Stopped,
@@ -124,7 +125,7 @@ class Harness:
                 self._ready(folder)
                 self._folders[session] = folder
             self._running.add(session)
-            return session, self._engine.send(session, text, references)
+            return session, self._engine.send(session, Question(text, references))
 
     def _start(
         self, text: str, directory: Path, opened: Callable[[str], None] | None

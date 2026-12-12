@@ -9,7 +9,7 @@ import pytest
 from thoth.bootstrap.not_connected import EngineNotConnected, NotConnected
 from thoth.bootstrap.not_connected.accounts import NotConnectedAccounts
 from thoth.bootstrap.not_connected.engine import NotConnectedEngine
-from thoth.engine import ModelRef, Reply
+from thoth.engine import ModelRef, Question, Reply
 
 HOME = Path("/home/tester")
 
@@ -49,7 +49,7 @@ def test_the_stand_in_is_no_service() -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        lambda engine: engine.send("ses_1", "hello"),
+        lambda engine: engine.send("ses_1", Question("hello")),
         lambda engine: engine.events(),
         lambda engine: engine.revert("ses_1", "msg_1"),
         lambda engine: engine.where("ses_1"),
