@@ -47,3 +47,13 @@ def test_creating_a_project_on_a_hidden_folder_shows_it_again() -> None:
     again = SavedProjects().removed(TIMER).created("Timer", TIMER, MADE)
 
     assert again == SavedProjects((SavedProject("Timer", TIMER, MADE),))
+
+
+def test_one_folder_written_two_ways_is_one_saved_project() -> None:
+    """Review of PR 151, round 2: the rule "one folder, one Project" belongs
+    to the Projects themselves, not to whoever calls them."""
+    other = TIMER.parent / "other" / ".." / "timer"
+    saved = SavedProjects().created("Timer", other, MADE).created("Clock", TIMER, MADE)
+
+    assert saved.projects == (SavedProject("Clock", TIMER, MADE),)
+    assert saved.removed(other) == SavedProjects(hidden=frozenset({TIMER}))
