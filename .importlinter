@@ -170,7 +170,7 @@ type = protected
 protected_modules =
     asyncio
 allowed_importers =
-    thoth.engine.adapters.acp
+    thoth.engine.adapters.acp_engine
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP

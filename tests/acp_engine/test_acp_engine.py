@@ -24,7 +24,7 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.engine.adapters.acp import AcpEngine, AgentCli, connect
+from thoth.engine.adapters.acp_engine import AcpEngine, AgentCli, connect
 
 FAKE = Path(__file__).with_name("fake_agent.py")
 

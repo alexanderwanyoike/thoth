@@ -6,7 +6,7 @@ import queue
 from typing import Any
 
 from thoth.engine import Event
-from thoth.engine.adapters.acp.updates import UpdateReader
+from thoth.engine.adapters.acp_engine.updates import UpdateReader
 
 
 class ThothClient:

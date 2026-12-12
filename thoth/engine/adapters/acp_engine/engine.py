@@ -16,11 +16,11 @@ from acp.schema import TextContentBlock
 from osiris.platform import ChildProcess, ChildProcesses
 
 from thoth.engine import Event, Finished, Past, Stopped
-from thoth.engine.adapters.acp.agent_cli import AgentCli
-from thoth.engine.adapters.acp.loop_thread import LoopThread
-from thoth.engine.adapters.acp.pipes import streams
-from thoth.engine.adapters.acp.thoth_client import ThothClient
-from thoth.engine.adapters.acp.updates import UpdateReader
+from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
+from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
+from thoth.engine.adapters.acp_engine.pipes import streams
+from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
+from thoth.engine.adapters.acp_engine.updates import UpdateReader
 
 
 class Log(Protocol):
