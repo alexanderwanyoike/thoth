@@ -71,3 +71,11 @@ def test_choosing_another_folder_replaces_the_name_filled_from_the_first() -> No
     choose_folder(dialog)
 
     assert name_entry(dialog).get_text() == "timer"
+
+
+def test_choosing_a_folder_turns_create_on() -> None:
+    dialog = new_project_dialog(choosing(POMODORO))
+
+    choose_folder(dialog)
+
+    assert dialog.get_response_enabled("create")
