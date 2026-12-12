@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from thoth.accounts import FEATURED, ModelInfo
 from thoth.engine import ModelRef
 
@@ -56,3 +58,17 @@ def narrowed(
         m for m in models if m not in starts and any(wanted in w for w in words(m))
     ]
     return starts + contains
+
+
+@dataclass(frozen=True)
+class ButtonFace:
+    """What the model button shows of the model in use."""
+
+    name: str
+    maker: str | None
+
+
+def button_face(in_use: ModelRef | None, models: list[ModelInfo]) -> ButtonFace:
+    """The model in use as its row in the menu names it."""
+    info = next(m for m in models if m.ref == in_use)
+    return ButtonFace(info.name, maker_of(info.family))
