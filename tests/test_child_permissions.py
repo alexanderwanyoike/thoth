@@ -4,7 +4,9 @@ import pytest
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
 from tests.test_opencode import SESSION, URL, engine, stream
-from thoth.engine import Action, ToolRequested
+from tests.test_harness import harness as make_harness
+from thoth.conversations import Conversation
+from thoth.engine import Action, Finished, Reply, ToolRequested
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Allowed, Answer, Asking, AskThePerson, AutoMode
@@ -115,3 +117,31 @@ def test_reconnect_finds_a_waiting_descendant_even_when_the_parent_is_idle() -> 
         )
     ]
     assert not any("foreign/permission" in url for _, url, _ in http.requests)
+
+
+def test_child_card_remains_answerable_after_the_parent_finishes() -> None:
+    subject, backend, _ = make_harness()
+    session, _ = subject.ask(None, "check")
+    talk = Conversation(session=session)
+    first = talk.asked("check")
+    request = ToolRequested(
+        session, "per_child", Action.OUTSIDE_FOLDER, (FOLDER,), reply_session="child"
+    )
+    card = subject.handle(request)
+    assert isinstance(card, Asking)
+    talk.apply(card)
+    ended = subject.handle(Finished(session))
+    assert isinstance(ended, Finished)
+    talk.apply(ended)
+    assert not talk.busy
+    assert first.asking == card and first.held is not None
+    assert subject.restore_waiting(request) is None
+
+    latest = talk.asked("what happened?")
+    assert first.asking is None and first.held is None
+    assert latest.asking == card and latest.held is not None
+    decision = subject.answer(session, card.request, Answer.ONCE)
+    assert isinstance(decision, Allowed)
+    talk.apply(decision)
+    assert not talk.waits_for_person
+    assert backend.replies == [("child", "per_child", Reply.ONCE, "")]
