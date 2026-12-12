@@ -1059,6 +1059,29 @@ def test_the_model_button_shows_the_models_name_and_its_makers_icon() -> None:
     assert composer.model_menu.get_tooltip_text() == "OpenAI, gpt-6-sol"
 
 
+def test_the_model_button_names_the_provider_when_two_offer_the_model() -> None:
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    routed = ModelInfo(ModelRef("openrouter", "gpt-6-sol"), "GPT-6 Sol")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol, routed],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert "OpenAI" in texts(window.composer.model_menu)
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
