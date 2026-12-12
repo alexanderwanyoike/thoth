@@ -35,6 +35,8 @@ class Waiting:
         """Answer each of the session's requests as cancelled."""
         for key in [key for key in self._held if key[0] == session]:
             answered, _ = self._held.pop(key)
+            if answered.done():  # Withdrawn: its hold goes a step later.
+                continue
             answered.set_result(
                 RequestPermissionResponse(outcome=DeniedOutcome(outcome="cancelled"))
             )
@@ -43,7 +45,8 @@ class Waiting:
         """Choose the request's option of that kind or, if the agent offers
         none, the nearest that grants no more; with neither, the request is
         cancelled, so the agent never waits."""
-        if (session, request) not in self._held:
+        held = self._held.get((session, request))
+        if held is None or held[0].done():
             raise LookupError(f"no request {request} waits in {session}")
         answered, options = self._held.pop((session, request))
         offered = taken(options)
