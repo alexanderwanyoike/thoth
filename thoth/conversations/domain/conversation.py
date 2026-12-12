@@ -117,6 +117,8 @@ class Conversation:
 
     def asked(self, question: str) -> Turn:
         turn = Turn(question)
+        if self.turns:
+            self.turns[-1].keep_child_cards(turn)
         self.turns.append(turn)
         return turn
 
