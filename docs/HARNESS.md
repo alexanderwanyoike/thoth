@@ -66,6 +66,16 @@ and the agent loop are rented from an **Engine**, opencode first.
   as stopped, keeping what it had said, and is logged (`cut-in`); the Harness
   keeps the session working through that stop, since opencode resumes it.
   With nothing working, Send now sends without cutting in.
+- **In a Claude or Gemini Conversation** (the ACP Engine) a message sent while
+  Osiris answers waits in the ACP Engine itself, as an agent CLI cannot give
+  one back, and goes when the answer ends; after a Stop the person makes,
+  none goes. Send now steers what waits into the answer through ACP's steering
+  extension when the agent CLI has it, as Claude Code does: it takes the
+  message in at its next step, and the step under way goes on. An agent CLI
+  without it has its answer stopped, and everything that waits goes as one
+  message. `cut_in` tells the Harness which, since only a stop is followed by
+  `Stopped`. A message the agent CLI takes in before the window hears it was
+  queued still starts its question.
 - **Files and skills can be picked into a message.** `@` or `/` at the start
   of a word opens a card docked over the message box, as wide as it: `@` lists
   the Project's files, `/` the skills a session in that folder can load
