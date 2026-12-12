@@ -129,3 +129,27 @@ def test_workspace_label_of_delegates_to_its_catalog() -> None:
     client = WorkspaceReads(SimpleNamespace(catalog=lambda: catalog))
     assert client.label_of("timer") == expected
     assert calls == [("timer",)]
+
+
+def test_the_window_the_engine_reports_wins_over_the_models() -> None:
+    """An agent CLI says how big its window is; the model's details may not."""
+    from thoth.context import ContextUse
+    from thoth.conversations import Conversation, LiveConversations
+
+    live = LiveConversations()
+    live.keep("ses_1", Conversation())
+    client = WorkspaceReads(
+        SimpleNamespace(
+            home=HOME,
+            folder=lambda _: PROJECT,
+            conversation=live.get,
+            runner=lambda: SimpleNamespace(capture=lambda *_: "main"),
+            connector_states=lambda _: {},
+            contexts=lambda: SimpleNamespace(
+                context_use=lambda _: ContextUse({}, 100, window=500)
+            ),
+            models=lambda: [],
+            default_model=lambda: None,
+        )
+    )
+    assert client.panel("ses_1", None).window == 500
