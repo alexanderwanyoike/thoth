@@ -44,6 +44,7 @@ class ThothClient:
 
     async def cancel(self, session: str) -> None:
         self._permissions.cancel(session)
+        self._forms.cancel(session)
         for key in [key for key in self._offered if key[0] == session]:
             del self._offered[key]
 
