@@ -9,6 +9,7 @@ from pathlib import Path
 class SidebarActions:
     open_past: Callable[[str], None]
     new: Callable[[], None]
+    new_project: Callable[[], None]
     new_in: Callable[[Path], None]
     archive: Callable[[str], None]
     delete: Callable[[str, str], None]

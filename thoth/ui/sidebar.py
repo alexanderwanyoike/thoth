@@ -34,6 +34,7 @@ class Sidebar(Gtk.Box):
     def show_history(self, view: SidebarView) -> None:
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
+        self._row("New project", icon="folder-new-symbolic", action="new-project")
         if view.projects:
             self._heading("Projects")
             for project in view.projects:
@@ -103,5 +104,7 @@ class Sidebar(Gtk.Box):
             return
         if row.action == "new":
             self._actions.new()
+        elif row.action == "new-project":
+            self._actions.new_project()
         elif row.action is not None:
             self._actions.open_past(row.action)
