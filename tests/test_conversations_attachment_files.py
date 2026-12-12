@@ -30,3 +30,12 @@ def test_a_kept_file_is_copied_into_thoths_data(tmp_path: Path) -> None:
         len(PNG + b"pixels"),
     )
     assert source.exists()
+
+
+def test_the_head_is_the_files_first_bytes(tmp_path: Path) -> None:
+    source = tmp_path / "shot.png"
+    source.write_bytes(PNG + b"pixels" * 100)
+
+    head = AttachmentFiles(RealFileSystem(), tmp_path).head(source)
+
+    assert head == PNG
