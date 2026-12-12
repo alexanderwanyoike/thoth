@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from osiris.platform import ChildProcess, SubprocessChildren
 
+from thoth.context import ContextUse
 from thoth.engine import (
     Action,
     Choice,
@@ -988,3 +989,16 @@ def test_a_message_the_agent_fails_to_steer_in_still_waits(
     with pytest.raises(EngineError, match="Session ended"):
         engine.cut_in(session)
     engine.withdraw(session, second)
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": [{"usage": {"used": 2000, "size": 200000}}]}], indirect=True
+)
+def test_the_context_in_use_is_what_the_agent_last_reported(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "How full are you?")
+    until(seen, Finished(session))
+    assert engine.context_use(session) == ContextUse({}, 2000, window=200000)

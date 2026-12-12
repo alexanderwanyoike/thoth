@@ -36,6 +36,7 @@ from acp.schema import (
     ToolCallProgress,
     ToolCallStart,
     ToolCallUpdate,
+    UsageUpdate,
 )
 
 
@@ -149,6 +150,13 @@ class FakeAgent:
         for step in self._script.get("answer", ()):
             if isinstance(step, str):
                 await self._say(session_id, step)
+            elif "usage" in step:
+                await self._client.session_update(
+                    session_id=session_id,
+                    update=UsageUpdate.model_validate(
+                        {"sessionUpdate": "usage_update", **step["usage"]}
+                    ),
+                )
             elif "fail" in step:
                 raise RequestError(-32000, step["fail"])
             elif "form" in step:
