@@ -22,6 +22,7 @@ from thoth.engine import (
     Failed,
     Finished,
     Past,
+    Reply,
     Stopped,
     Text,
     ToolCalled,
@@ -436,3 +437,20 @@ def test_a_permission_request_waits_for_the_harness(
     assert seen.get(timeout=10) == ToolRequested(
         session, "call-1", Action.COMMAND, ("ls",), "call-1"
     )
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+@pytest.mark.parametrize(
+    ("reply", "option"),
+    [(Reply.ONCE, "allow_once"), (Reply.REJECT, "reject_once")],
+)
+def test_allow_and_deny_answer_with_the_agents_options(
+    engine: AcpEngine, tmp_path: Path, reply: Reply, option: str
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.reply(session, "call-1", reply, "")
+    assert seen.get(timeout=10) == Text(session, option)
