@@ -1,0 +1,83 @@
+"""The ACP Engine."""
+
+from __future__ import annotations
+
+import queue
+import uuid
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any, cast
+
+from acp import PROTOCOL_VERSION, Client, connect_to_agent
+from acp.client.connection import ClientSideConnection
+from acp.connection import StreamEvent
+from acp.schema import TextContentBlock
+from osiris.platform import ChildProcess, ChildProcesses
+
+from thoth.engine import Event, Finished
+from thoth.engine.adapters.acp.agent_cli import AgentCli
+from thoth.engine.adapters.acp.loop_thread import LoopThread
+from thoth.engine.adapters.acp.pipes import streams
+from thoth.engine.adapters.acp.thoth_client import ThothClient
+
+#: Writes one message to or from the Agent CLI to the Thoth log.
+Record = Callable[[str, dict[str, Any]], None]
+
+
+class AcpEngine:
+    def __init__(
+        self,
+        child: ChildProcess,
+        loop: LoopThread,
+        connection: ClientSideConnection,
+        events: queue.Queue[Event],
+    ) -> None:
+        self._child = child
+        self._loop = loop
+        self._connection = connection
+        self._events = events
+
+    def start(self, directory: Path | None = None) -> str:
+        opened = self._loop.call(
+            self._connection.new_session(cwd=str(directory or Path.cwd()))
+        )
+        return opened.session_id
+
+    def send(self, session: str, text: str) -> str:
+        self._loop.submit(self._prompt(session, text))
+        return uuid.uuid4().hex
+
+    async def _prompt(self, session: str, text: str) -> None:
+        await self._connection.prompt(
+            session_id=session, prompt=[TextContentBlock(type="text", text=text)]
+        )
+        self._events.put(Finished(session))
+
+    def events(self) -> Iterator[Event]:
+        while True:
+            yield self._events.get()
+
+    def close(self) -> None:
+        self._loop.call(self._connection.close())
+        self._loop.stop()
+        self._child.stop()
+
+
+def connect(cli: AgentCli, children: ChildProcesses, record: Record) -> AcpEngine:
+    """Start the Agent CLI and open ACP with it."""
+    child = children.start(*cli.command)
+    loop = LoopThread()
+    events: queue.Queue[Event] = queue.Queue()
+
+    def observe(event: StreamEvent) -> None:
+        record(event.direction.value, event.message)
+
+    async def opened() -> ClientSideConnection:
+        reader, writer = await streams(child)
+        connection = connect_to_agent(
+            cast(Client, ThothClient(events)), writer, reader, observers=[observe]
+        )
+        await connection.initialize(protocol_version=PROTOCOL_VERSION)
+        return connection
+
+    return AcpEngine(child, loop, loop.call(opened()), events)
