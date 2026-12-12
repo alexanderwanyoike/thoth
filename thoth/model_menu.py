@@ -69,6 +69,11 @@ class ButtonFace:
 
 
 def button_face(in_use: ModelRef | None, models: list[ModelInfo]) -> ButtonFace:
-    """The model in use as its row in the menu names it."""
-    info = next(m for m in models if m.ref == in_use)
+    """The model in use as its row in the menu names it; one the accounts no
+    longer list, by its id alone."""
+    if in_use is None:
+        return ButtonFace("Default model", None)
+    info = next((m for m in models if m.ref == in_use), None)
+    if info is None:
+        return ButtonFace(in_use.model, None)
     return ButtonFace(info.name, maker_of(info.family))
