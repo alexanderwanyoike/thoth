@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gi.repository import Gtk
 
-from thoth.conversations import SavedProjects
+from thoth.conversations import SavedProject, SavedProjects
 from thoth.engine import Past
 from thoth.status import Status
 from thoth.ui.history_presenter import sidebar_view
@@ -32,6 +32,8 @@ class Opened:
 def sidebar(
     current: str | None = None,
     statuses: Mapping[str, Status] | None = None,
+    pasts: list[Past] | None = None,
+    saved: SavedProjects | None = None,
 ) -> tuple[Sidebar, Opened]:
     opened = Opened()
     widget = Sidebar(
@@ -43,9 +45,9 @@ def sidebar(
     )
     widget.show_history(
         sidebar_view(
-            [TIMER, THEME],
+            [TIMER, THEME] if pasts is None else pasts,
             HOME,
-            SavedProjects(),
+            saved or SavedProjects(),
             current=current,
             statuses=statuses or {},
         )
@@ -172,21 +174,11 @@ def test_a_saved_project_with_no_conversation_draws_its_new_conversation_button(
 ):
     """Review of PR 153: only the presenter was tested for this, and the
     card asks for the drawn line."""
-    from thoth.conversations import SavedProject
-
     recipes = HOME / "Code" / "recipes"
-    opened = Opened()
-    widget = Sidebar(
-        on_open=opened.sessions.append,
-        on_new=lambda: _new(opened),
-        on_new_in=opened.new_in.append,
-        on_archive=opened.archived.append,
-        on_delete=lambda session, title: opened.deleted.append((session, title)),
-    )
     saved = SavedProjects(
         (SavedProject("Recipe book", recipes, "2026-12-12T10:00:00+00:00"),)
     )
-    widget.show_history(sidebar_view([], HOME, saved, current=None, statuses={}))
+    widget, opened = sidebar(pasts=[], saved=saved)
 
     start = next(
         w
