@@ -135,6 +135,9 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
     assert TIMER.title not in texts(widget) and THEME.title not in texts(widget)
     history.open_past(TIMER.session)
     assert TIMER.title in texts(widget) and THEME.title not in texts(widget)
+    selected = widget.list.get_selected_row()
+    history.open_past(TIMER.session)
+    assert widget.list.get_selected_row() is selected
     row_with(widget, "Conversations").emit("activate")
     assert THEME.title in texts(widget)
 
