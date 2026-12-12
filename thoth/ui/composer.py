@@ -106,7 +106,8 @@ class Composer(Gtk.Box):
         )
         self._in_use: ModelRef | None = None
         self._known = KnownModels()
-        self._gathered = False
+        # Set while a read is out, so a refresh per event asks once.
+        self._gathering = False
         self.model_menu = self._model_button()
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
@@ -181,6 +182,9 @@ class Composer(Gtk.Box):
         # Settings may have turned it; following is not turning it again.
         with self.allow_everything.handler_block(self._allowing):
             self.allow_everything.set_active(auto_mode)
+        if available and not self._available:
+            # A read that failed while the service was away never returned.
+            self._gathering = False
         self._available = available
         for control in (
             self.send,
@@ -196,16 +200,17 @@ class Composer(Gtk.Box):
         self.send_now.set_visible(busy)
         self._in_use = model
         self._draw_model()
-        if not self._gathered:
-            self._gathered = True
+        if not self._known.models and not self._gathering:
             self._gather(lambda _known: None)
 
     def _gather(self, done: Callable[[KnownModels], None]) -> None:
         """The models the accounts reach and each Provider's name, kept for
         the button and handed to ``done``."""
         accounts = self._app.accounts
+        self._gathering = True
 
         def found(known: KnownModels) -> None:
+            self._gathering = False
             self._known = known
             self._draw_model()
             done(known)
