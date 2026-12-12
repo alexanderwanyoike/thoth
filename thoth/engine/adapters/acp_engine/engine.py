@@ -13,9 +13,17 @@ from typing import Protocol, cast
 from acp import PROTOCOL_VERSION, Client, connect_to_agent
 from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
-from osiris.platform import ChildProcesses
+from osiris.platform import ChildProcess, ChildProcesses
 
-from thoth.engine import Event, Failed, Finished, ModelRef, Past, Stopped
+from thoth.engine import (
+    EngineError,
+    Event,
+    Failed,
+    Finished,
+    ModelRef,
+    Past,
+    Stopped,
+)
 from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
 from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
 from thoth.engine.adapters.acp_engine.pipes import streams
@@ -23,6 +31,9 @@ from thoth.engine.adapters.acp_engine.running_agent import RunningAgent
 from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.picker import Reference
+
+#: How long the Agent CLI has to start and open ACP.
+_OPEN_SECONDS = 30
 
 
 class Log(Protocol):
@@ -136,15 +147,19 @@ class AcpEngine:
 
 
 def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
-    """Start the Agent CLI and open ACP with it."""
-    child = children.start(*cli.command)
+    """Start the Agent CLI and open ACP with it. The process starts on the
+    loop thread, which lives as long as the Engine: the process port ends it
+    when the thread that started it ends."""
     loop = LoopThread()
+    started: list[ChildProcess] = []
     events: queue.Queue[Event | None] = queue.Queue()
 
     def observe(event: StreamEvent) -> None:
         log.write("acp", direction=event.direction.value, message=event.message)
 
     async def opened() -> RunningAgent:
+        child = children.start(*cli.command)
+        started.append(child)
         reader, writer, ended = await streams(child)
         connection = connect_to_agent(
             cast(Client, ThothClient(events, UpdateReader(cli.names))),
@@ -155,7 +170,14 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
         return RunningAgent(child, connection, writer, ended)
 
-    return AcpEngine(cli.name, loop, loop.call(opened()), events)
+    try:
+        agent = loop.call(asyncio.wait_for(opened(), _OPEN_SECONDS))
+    except Exception as error:  # Whatever kept ACP from opening, nothing is left.
+        loop.stop()
+        for child in started:
+            child.stop()
+        raise EngineError(f"{cli.name} did not start: {error}") from error
+    return AcpEngine(cli.name, loop, agent, events)
 
 
 def _seconds(updated: str | None) -> float:
