@@ -12,17 +12,20 @@ class Projects:
     def __init__(self, repository: ProjectRepository, now: Callable[[], str]) -> None:
         self._repository = repository
         self._now = now
-        # Each Screen's call runs on its own worker, and a change is a read
-        # then a write of the whole file.
+        # Each Screen's call runs on its own worker, a change is a read then
+        # a write of the whole file, and a write empties it before it fills it.
         self._changing = threading.Lock()
 
     def read(self) -> SavedProjects:
-        return self._repository.read()
+        with self._changing:
+            return self._repository.read()
 
     def create(self, name: str, folder: Path) -> None:
         with self._changing:
-            self._repository.keep(self.read().created(name, folder, self._now()))
+            self._repository.keep(
+                self._repository.read().created(name, folder, self._now())
+            )
 
     def remove(self, folder: Path) -> None:
         with self._changing:
-            self._repository.keep(self.read().removed(folder))
+            self._repository.keep(self._repository.read().removed(folder))
