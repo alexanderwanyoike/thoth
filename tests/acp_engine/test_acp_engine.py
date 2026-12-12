@@ -737,3 +737,24 @@ def test_a_question_to_the_person_shows_as_a_form(
             (Choice("Red", "Red", "Warm"), Choice("Blue", "Blue")),
         ),
     )
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": [{"form": COLOUR}, "Painted"]}], indirect=True
+)
+def test_the_persons_answer_reaches_the_agent_and_it_goes_on(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    asked = seen.get(timeout=10)
+    assert isinstance(asked, FormAsked)
+    engine.answer_form(session, asked.form, {"question_0": "Blue"})
+    said = seen.get(timeout=10)
+    assert isinstance(said, Text)
+    assert json.loads(said.delta) == {
+        "action": "accept",
+        "content": {"question_0": "Blue"},
+    }
+    assert seen.get(timeout=10) == Text(session, "Painted")
