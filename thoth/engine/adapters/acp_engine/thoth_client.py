@@ -38,6 +38,10 @@ class ThothClient:
         **_: Any,
     ) -> RequestPermissionResponse:
         """Held until the Harness answers the request."""
+        if tool_call.kind == "switch_mode":
+            # Always here switches the agent's mode instead of saving a rule;
+            # Thoth's Auto mode stays Thoth's.
+            options = [option for option in options if option.kind != "allow_always"]
         requested = self._reader.requested(session_id, tool_call, options)
         answered = self._waiting.hold(session_id, requested.request, options)
         self._events.put(requested)
