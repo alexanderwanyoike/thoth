@@ -10,7 +10,7 @@ from gi.repository import Gtk
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import HistoryRead
-from thoth.engine import Past
+from thoth.engine import ModelRef, Past
 from thoth.status import Status
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.history_presenter import sidebar_view
@@ -62,6 +62,28 @@ def rows(widget: Sidebar) -> list[Gtk.ListBoxRow]:
 
 def row_with(widget: Sidebar, text: str) -> Gtk.ListBoxRow:
     return next(row for row in rows(widget) if text in texts(row))
+
+
+def test_maker_marks_leave_titles_aligned_even_without_a_known_maker() -> None:
+    widget, _ = sidebar()
+    known = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
+    unknown = Past("u", "Unknown", HOME, 2, ModelRef("relay", "other"))
+    widget.show_history(
+        sidebar_view([known, unknown, THEME], HOME, current=None, statuses={})
+    )
+    for past, icon, tooltip in (
+        (known, "osiris-provider-openai-symbolic", "gpt-5"),
+        (unknown, None, "other"),
+        (THEME, None, None),
+    ):
+        row = row_with(widget, past.title)
+        slot = row.get_child().get_first_child()
+        assert slot.measure(Gtk.Orientation.HORIZONTAL, -1).minimum == 16
+        images = [w for w in widgets(slot) if isinstance(w, Gtk.Image)]
+        assert [image.get_icon_name() for image in images if image.get_icon_name()] == (
+            [icon] if icon else []
+        )
+        assert row.get_tooltip_text() == tooltip
 
 
 def test_projects_come_first_with_their_conversations_then_the_rest() -> None:

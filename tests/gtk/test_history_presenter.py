@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from thoth.engine import Past
+from thoth.accounts import ModelInfo
+from thoth.engine import ModelRef, Past
+from thoth.model_menu import KnownModels
 from thoth.status import Status
 from thoth.ui.history_presenter import (
     ConversationRow,
@@ -20,6 +22,15 @@ POMODORO = HOME / "Code" / "pomodoro"
 TIMER = Past("ses_timer", "Build a pomodoro timer", POMODORO, 30)
 THEME = Past("ses_theme", "Make me a calm theme", HOME, 20)
 BLANK = Past("ses_blank", "", HOME, 10)
+
+
+def test_maker_follows_the_model_id_and_the_name_uses_the_matching_provider() -> None:
+    model = ModelRef("relay", "gpt-5")
+    past = Past("session", "Theme", HOME, 1, model)
+    row = sidebar_view([past], HOME, current=None, statuses={}).loose[0]
+    assert row.maker == "openai"
+    assert row.model_name(KnownModels()) == "gpt-5"
+    assert row.model_name(KnownModels((ModelInfo(model, "GPT 5"),))) == "GPT 5"
 
 
 def test_folding_keeps_the_headings_but_hides_both_groups_contents() -> None:

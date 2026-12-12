@@ -67,11 +67,13 @@ class Composer(Gtk.Box):
         *,
         on_refresh: Callable[[], None],
         on_providers: Callable[[], None],
+        on_models: Callable[[KnownModels], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self._app = app
         self._on_refresh = on_refresh
         self._on_providers = on_providers
+        self._on_models = on_models
         self._available = True
         self.entry = Gtk.TextView(
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
@@ -226,6 +228,7 @@ class Composer(Gtk.Box):
 
     def _keep(self, known: KnownModels) -> None:
         self._known = known
+        self._on_models(known)
         self._draw_model()
 
     def _draw_model(self) -> None:

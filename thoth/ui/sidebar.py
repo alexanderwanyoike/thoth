@@ -5,7 +5,9 @@ from pathlib import Path
 
 from gi.repository import Gtk
 
+from thoth.model_menu import KnownModels
 from thoth.ui.history_presenter import ConversationRow, SidebarView
+from thoth.ui.maker_icon import maker_icon
 from thoth.ui.sidebar_line import SidebarLine
 
 
@@ -27,6 +29,8 @@ class Sidebar(Gtk.Box):
         self._on_delete = on_delete
         self._on_fold = on_fold
         self._headings: dict[Gtk.ListBoxRow, Path | None] = {}
+        self._known = KnownModels()
+        self._conversations: dict[SidebarLine, ConversationRow] = {}
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("navigation-sidebar")
         self.list.connect("row-activated", self._activated)
@@ -37,8 +41,14 @@ class Sidebar(Gtk.Box):
         )
         self.show_history(SidebarView((), ()))
 
+    def show_models(self, known: KnownModels) -> None:
+        self._known = known
+        for row, conversation in self._conversations.items():
+            row.set_tooltip_text(conversation.model_name(known))
+
     def show_history(self, view: SidebarView) -> None:
         self._headings.clear()
+        self._conversations.clear()
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
         for project in view.projects:
@@ -73,6 +83,15 @@ class Sidebar(Gtk.Box):
     def _conversation(self, conversation: ConversationRow) -> None:
         title, session = conversation.title, conversation.session
         row = self._row(title, icon=None, action=session)
+        self._conversations[row] = conversation
+        row.set_tooltip_text(conversation.model_name(self._known))
+        row.box.prepend(
+            Gtk.Image(
+                icon_name=maker_icon(conversation.maker),
+                pixel_size=16,
+                width_request=16,
+            )
+        )
         row.add_css_class("harness-sidebar-conversation")
         status = conversation.status
         if conversation.unread:
