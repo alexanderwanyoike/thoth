@@ -193,3 +193,22 @@ def test_an_error_from_the_agent_fails_the_answer(
     (failed,) = answer(engine, session)
     assert isinstance(failed, Failed)
     assert "Plan limit reached" in failed.message
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_an_agent_that_dies_fails_its_answers_and_ends_the_events(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    seen: list[Event] = []
+    reader = threading.Thread(
+        target=lambda: seen.extend(engine.events()), daemon=True
+    )
+    reader.start()
+    reader.join(timeout=10)
+    assert not reader.is_alive(), "the events did not end"
+    assert seen[0] == Text(session, "Working")
+    assert [type(event) for event in seen[1:]] == [Failed]

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from typing import Any, cast
 from uuid import uuid4
@@ -77,6 +78,8 @@ class FakeAgent:
                 await self._say(session_id, step)
             else:
                 await self._call(session_id, step)
+        if self._script.get("die"):
+            os._exit(1)
         if self._script.get("hold"):
             await self._cancelled.wait()
             return PromptResponse(stop_reason="cancelled")
