@@ -29,7 +29,7 @@ class UpdateReader:
                 return ToolFinished(session, update.tool_call_id, _text(update))
             case ToolCallProgress(status="failed"):
                 return ToolFinished(
-                    session, update.tool_call_id, "", error=_text(update)
+                    session, update.tool_call_id, "", error=_text(update) or "failed"
                 )
         return None
 
