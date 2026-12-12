@@ -1270,6 +1270,7 @@ def waiting_in(
     return FakeHttpClient(
         replies={
             ("GET", f"{session}/permission"): {"data": requests},
+            ("GET", f"{URL}/api/session/active"): {"data": {}},
             ("GET", f"{session}/form"): {"data": forms},
         }
     )

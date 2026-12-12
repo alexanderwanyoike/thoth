@@ -239,12 +239,29 @@ class OpencodeEngine:
 
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
-        requests: Any = self._get(f"/api/session/{session}/permission")
+        requests = self._permissions(session, session)
+        active = self._recovery.active if self._recovery else self._active()
+        for child in active.get(session, []):
+            requests.extend(self._permissions(session, child))
         forms: Any = self._get(f"/api/session/{session}/form")
+        return [*requests, *(form_asked(form) for form in forms["data"])]
+
+    def _permissions(self, session: str, owner: str) -> list[ToolRequested]:
+        try:
+            requests = self._get(f"/api/session/{owner}/permission")["data"]
+        except HttpError as error:
+            if error.status != 404 or owner == session:
+                raise
+            return []
         return [
-            *(tool_requested(session, request) for request in requests["data"]),
-            *(form_asked(form) for form in forms["data"]),
+            self._route(session, tool_requested(owner, request)) for request in requests
         ]
+
+    @staticmethod
+    def _route(session: str, event: ToolRequested) -> ToolRequested:
+        if session == event.session:
+            return event
+        return replace(event, session=session, reply_session=event.session)
 
     def skills(self, directory: Path) -> list[Entry]:
         reply: Any = self._get(f"/api/skill{in_folder(directory)}")
@@ -273,11 +290,24 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/move", {"directory": str(directory)})
 
     def active_sessions(self) -> frozenset[str]:
-        return frozenset(
-            session
-            for session in self._get("/api/session/active")["data"]
-            if self._owned_active(session)
-        )
+        active = self._active()
+        if self._recovery is not None:
+            self._recovery.active = active
+        return frozenset(active)
+
+    def _active(self) -> dict[str, list[str]]:
+        active: dict[str, list[str]] = {}
+        for session in self._get("/api/session/active")["data"]:
+            root = self._root(session)
+            if root is None:
+                continue
+            conversation, record = root
+            if conversation not in active and not self._owned(conversation, record):
+                continue
+            children = active.setdefault(conversation, [])
+            if session != conversation:
+                children.append(session)
+        return active
 
     def _root(self, session: str) -> tuple[str, dict[str, Any]] | None:
         seen: set[str] = set()
@@ -293,17 +323,9 @@ class OpencodeEngine:
                 raise
         return None
 
-    def _owned_active(self, session: str) -> bool:
-        root = self._root(session)
-        if root is None or root[0] != session:
-            return False
-        record = root[1]
-        return (
-            (record.get("metadata") or {}).get("osiris") == MINE["osiris"]
-            or (
-                record.get("title") == UNMARKED_TITLE
-                and self._adopt(session) is not None
-            )
+    def _owned(self, session: str, record: dict[str, Any]) -> bool:
+        return (record.get("metadata") or {}).get("osiris") == MINE["osiris"] or (
+            record.get("title") == UNMARKED_TITLE and self._adopt(session) is not None
         )
 
     def conversations(self) -> list[Past]:
@@ -389,7 +411,6 @@ class OpencodeEngine:
                 root = self._root(event.session)
                 if root is None:
                     continue
-                if root[0] != event.session:
-                    event = replace(event, session=root[0], reply_session=event.session)
+                event = self._route(root[0], event)
             if event is not None:
                 yield event
