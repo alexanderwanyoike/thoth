@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from osiris.platform import FileSystem
 
-from thoth.conversations.domain import Attachment
+from thoth.conversations.domain import NOT_ATTACHABLE, Attachment
 
 #: Relative to the home: the person's attached images and videos.
 ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
@@ -31,7 +31,7 @@ class AttachmentFiles:
         descriptor = os.open(source, os.O_RDONLY | os.O_NONBLOCK)
         with os.fdopen(descriptor, "rb") as file:
             if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                raise ValueError("Thoth can attach images and videos only")
+                raise ValueError(NOT_ATTACHABLE)
             return file.read(_HEAD)
 
     def keep(self, source: Path, mime: str, name: str) -> Attachment:

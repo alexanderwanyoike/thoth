@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from thoth.conversations.domain import Attachment, media_type_of
+from thoth.conversations.domain import NOT_ATTACHABLE, Attachment, media_type_of
 from thoth.conversations.ports import AttachmentStore
 
 
@@ -13,5 +13,5 @@ class KeepAttachment:
     def keep(self, source: Path, name: str) -> Attachment:
         media_type = media_type_of(self._store.head(source))
         if media_type is None:
-            raise ValueError("Thoth can attach images and videos only")
+            raise ValueError(NOT_ATTACHABLE)
         return self._store.keep(source, media_type, name)

@@ -5,6 +5,9 @@ Written here, not taken from a library: the few kinds Thoth attaches have
 fixed signatures, and the libraries that know every kind need libmagic or
 have not been released in years."""
 
+#: Why a file was not attached, whoever finds out.
+NOT_ATTACHABLE = "Thoth can attach images and videos only"
+
 _STARTS = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),
     (b"\xff\xd8\xff", "image/jpeg"),
