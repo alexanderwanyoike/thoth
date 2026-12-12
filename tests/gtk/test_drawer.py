@@ -1143,8 +1143,14 @@ def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
     from thoth.ui.drawer import Drawer
 
     window = Drawer(app)
+    window.show_history(
+        SidebarView((), (ConversationRow("old", "Timer", model=sol.ref),))
+    )
+    past = window.sidebar.list.get_row_at_index(2)
     window.refresh()
+    assert past.get_tooltip_text() == "gpt-6-sol"
     window.refresh()
+    assert past.get_tooltip_text() == "GPT-6 Sol"
     assert window.composer.model_label.get_text() == "GPT-6 Sol"
 
 
