@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from osiris.platform import SubprocessChildren
+from osiris.platform import ChildProcess, SubprocessChildren
 
 from thoth.engine import (
     Action,
@@ -157,3 +157,16 @@ def test_every_message_with_the_agent_cli_is_in_the_log(
     ]
     assert ("outgoing", "session/prompt") in methods
     assert ("incoming", "session/update") in methods
+
+
+def test_closing_the_engine_stops_the_agent_cli(log: Log) -> None:
+    started: list[ChildProcess] = []
+
+    class Watched:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            started.append(SubprocessChildren().start(*argv, **given))
+            return started[-1]
+
+    cli = AgentCli("fake", (sys.executable, str(FAKE), "{}"))
+    connect(cli, Watched(), log).close()
+    assert not started[0].running
