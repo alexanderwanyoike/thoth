@@ -18,7 +18,13 @@ from acp import (
     run_agent,
 )
 from acp.interfaces import Client
-from acp.schema import AgentMessageChunk, TextContentBlock
+from acp.schema import (
+    AgentMessageChunk,
+    ContentToolCallContent,
+    TextContentBlock,
+    ToolCallProgress,
+    ToolCallStart,
+)
 
 
 class FakeAgent:
@@ -41,15 +47,52 @@ class FakeAgent:
     async def prompt(
         self, session_id: str, prompt: list[Any], **_: Any
     ) -> PromptResponse:
-        for text in self._script.get("answer", ()):
-            await self._client.session_update(
-                session_id=session_id,
-                update=AgentMessageChunk(
-                    session_update="agent_message_chunk",
-                    content=TextContentBlock(type="text", text=text),
-                ),
-            )
+        for step in self._script.get("answer", ()):
+            if isinstance(step, str):
+                await self._say(session_id, step)
+            else:
+                await self._call(session_id, step)
         return PromptResponse(stop_reason="end_turn")
+
+    async def _say(self, session_id: str, text: str) -> None:
+        await self._client.session_update(
+            session_id=session_id,
+            update=AgentMessageChunk(
+                session_update="agent_message_chunk",
+                content=TextContentBlock(type="text", text=text),
+            ),
+        )
+
+    async def _call(self, session_id: str, tool: dict[str, Any]) -> None:
+        """A tool call, as an agent reports one: started, then done."""
+        await self._client.session_update(
+            session_id=session_id,
+            update=ToolCallStart(
+                session_update="tool_call",
+                tool_call_id=tool["id"],
+                title=tool.get("title", ""),
+                name=tool.get("name"),
+                kind=tool.get("kind", "other"),
+                status="in_progress",
+                raw_input=tool.get("input", {}),
+            ),
+        )
+        await self._client.session_update(
+            session_id=session_id,
+            update=ToolCallProgress(
+                session_update="tool_call_update",
+                tool_call_id=tool["id"],
+                status="completed",
+                content=[
+                    ContentToolCallContent(
+                        type="content",
+                        content=TextContentBlock(
+                            type="text", text=tool.get("output", "")
+                        ),
+                    )
+                ],
+            ),
+        )
 
 
 if __name__ == "__main__":

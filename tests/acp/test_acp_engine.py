@@ -13,7 +13,16 @@ from typing import Any
 import pytest
 from osiris.platform import SubprocessChildren
 
-from thoth.engine import Event, Failed, Finished, Stopped, Text
+from thoth.engine import (
+    Action,
+    Event,
+    Failed,
+    Finished,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
 from thoth.engine.adapters.acp import AcpEngine, AgentCli, connect
 
 FAKE = Path(__file__).with_name("fake_agent.py")
@@ -22,7 +31,11 @@ FAKE = Path(__file__).with_name("fake_agent.py")
 @pytest.fixture
 def engine(request: pytest.FixtureRequest) -> Iterator[AcpEngine]:
     script: dict[str, Any] = getattr(request, "param", {})
-    cli = AgentCli("fake", (sys.executable, str(FAKE), json.dumps(script)))
+    cli = AgentCli(
+        "fake",
+        (sys.executable, str(FAKE), json.dumps(script)),
+        names={"Shell": Action.COMMAND},
+    )
     connected = connect(cli, SubprocessChildren(), lambda *_a, **_k: None)
     yield connected
     connected.close()
@@ -52,3 +65,35 @@ def test_a_question_gets_the_answer_text(engine: AcpEngine, tmp_path: Path) -> N
         Text(session, " there"),
         Finished(session),
     ]
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {
+                    "id": "call-1",
+                    "name": "Shell",
+                    "kind": "execute",
+                    "input": {"command": "ls"},
+                    "output": "notes.txt",
+                }
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_a_tool_call_is_a_step_named_by_osiris(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "What is here?")
+    called, finished, _ = answer(engine, session)
+    assert isinstance(called, ToolCalled)
+    assert (called.call, called.name, called.input) == (
+        "call-1",
+        Action.COMMAND,
+        {"command": "ls"},
+    )
+    assert finished == ToolFinished(session, "call-1", "notes.txt")
