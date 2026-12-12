@@ -105,3 +105,8 @@ def test_an_odd_entry_among_the_unsent_copies_does_not_stop_the_sweep(
 
     assert not old.exists()
     assert (unsent / "folder").is_dir()
+
+
+def test_a_folder_is_refused_as_not_attachable(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
+        AttachmentFiles(RealFileSystem(), tmp_path).head(tmp_path)
