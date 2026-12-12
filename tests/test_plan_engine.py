@@ -101,3 +101,15 @@ def test_an_answer_to_a_card_reaches_a_plan_engine() -> None:
     routed.reply(session, "per_1", Reply.ONCE, "")
     routed.answer_form(session, "form_1", {"q": "yes"})
     assert refused == []
+
+
+def test_a_refusal_the_log_cannot_keep_is_still_refused() -> None:
+    def full_disk(**_fields: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    routed = EngineRouter(full_disk)
+    claude = ClaudeEngine()
+    routed.use("claude", claude, plan=True)
+    with pytest.raises(EngineError, match="only a person's question"):
+        routed.start(CLAUDE)
+    assert claude.started == []
