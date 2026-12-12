@@ -83,3 +83,14 @@ def test_the_model_button_names_the_model_in_use_as_its_menu_row_does() -> None:
     face = button_face(in_use, [PICKLE, sol])
     assert face.name == "GPT-6.2 Sol"
     assert face.maker == "openai"
+
+
+def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
+    """A signed-out Provider's model is still readable, not blank."""
+    face = button_face(ModelRef("openai", "gpt-6.2-sol"), [PICKLE])
+    assert face.name == "gpt-6.2-sol"
+    assert face.maker is None
+
+
+def test_with_no_model_chosen_the_button_says_default_model() -> None:
+    assert button_face(None, [PICKLE]).name == "Default model"
