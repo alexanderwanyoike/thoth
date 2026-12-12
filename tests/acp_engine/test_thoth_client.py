@@ -73,7 +73,9 @@ def test_a_click_on_a_request_just_withdrawn_says_it_does_not_wait() -> None:
 
 
 def test_stop_answers_what_waits_after_the_agent_withdraws_a_form() -> None:
-    schema = ElicitationSchema.model_validate({"type": "object", "properties": {}})
+    schema = ElicitationSchema.model_validate(
+        {"type": "object", "properties": {"name": {"type": "string"}}}
+    )
 
     async def run() -> object:
         client = ThothClient(queue.Queue(), UpdateReader({}))
