@@ -42,6 +42,18 @@ def test_a_saved_project_shows_its_saved_name_over_its_folders() -> None:
     assert projects == [Project("Pomodoro timer", POMODORO, [timer])]
 
 
+def test_projects_with_no_conversation_come_first_the_newest_first() -> None:
+    timer = past("timer", POMODORO, 30)
+    saved = SavedProjects(
+        (
+            SavedProject("Notes", HOME / "Code" / "notes", MADE),
+            SavedProject("Clock", HOME / "Code" / "clock", "2026-12-12T11:00:00+00:00"),
+        )
+    )
+    projects, _ = group([timer], HOME, saved)
+    assert [p.name for p in projects] == ["Clock", "Notes", "pomodoro"]
+
+
 def test_a_conversation_that_made_a_program_but_has_no_project_is_misplaced() -> None:
     timer = past("timer", HOME, 30)
     notes = past("notes", HOME, 20)
