@@ -33,6 +33,7 @@ def group(
     Both keep the order given, newest first, so a Project's place is that of
     its most recent Conversation.
     """
+    names = {created.folder: created.name for created in saved.projects}
     projects: dict[Path, Project] = {}
     loose: list[Past] = []
     for past in pasts:
@@ -40,7 +41,8 @@ def group(
             loose.append(past)
             continue
         project = projects.setdefault(
-            past.directory, Project(past.directory.name, past.directory)
+            past.directory,
+            Project(names.get(past.directory, past.directory.name), past.directory),
         )
         project.conversations.append(past)
     for created in saved.projects:
