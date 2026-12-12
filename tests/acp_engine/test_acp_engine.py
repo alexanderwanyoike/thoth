@@ -563,3 +563,30 @@ def test_stopping_the_loop_cancels_its_unfinished_work() -> None:
     waiting = loop.submit(asyncio.Event().wait())
     loop.stop()
     assert waiting.cancelled()
+
+
+def _asks(*kinds: str) -> dict[str, Any]:
+    return {
+        "answer": [{"id": "call-1", "name": "Shell", "title": "ls", "ask": list(kinds)}]
+    }
+
+
+@pytest.mark.parametrize(
+    ("engine", "reply", "option"),
+    [
+        (_asks("allow_once", "reject_once"), Reply.ALWAYS, "allow_once"),
+        (_asks("allow_always", "reject_always"), Reply.REJECT, "reject_always"),
+        (_asks("allow_always", "reject_always"), Reply.ONCE, "cancelled"),
+    ],
+    indirect=["engine"],
+)
+def test_a_reply_the_agent_did_not_offer_still_answers_it(
+    engine: AcpEngine, tmp_path: Path, reply: Reply, option: str
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.reply(session, "call-1", reply, "")
+    assert seen.get(timeout=10) == Text(session, option)
