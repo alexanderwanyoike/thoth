@@ -48,3 +48,11 @@ def test_a_field_with_no_choices_is_typed() -> None:
 def test_a_field_the_card_cannot_draw_is_refused() -> None:
     with pytest.raises(TypeError, match="no form card field"):
         _fields({"age": {"type": "integer", "title": "Age"}})
+
+
+def test_an_mcp_servers_plain_enum_is_a_choice() -> None:
+    """Claude Code passes an MCP server's question on as the server wrote it."""
+    fields = _fields(
+        {"env": {"type": "string", "title": "Env", "enum": ["dev", "prod"]}}
+    )
+    assert fields[0].choices == (Choice("dev", "dev"), Choice("prod", "prod"))
