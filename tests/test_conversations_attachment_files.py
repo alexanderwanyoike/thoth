@@ -3,6 +3,7 @@ data and not in their Project."""
 
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -85,8 +86,18 @@ def test_a_file_that_is_not_a_regular_file_is_refused_at_once(tmp_path: Path) ->
     pipe = tmp_path / "pipe"
     os.mkfifo(pipe)
 
-    with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
-        AttachmentFiles(RealFileSystem(), tmp_path).head(pipe)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        reading = worker.submit(AttachmentFiles(RealFileSystem(), tmp_path).head, pipe)
+        try:
+            with pytest.raises(
+                ValueError, match=r"^Thoth can attach images and videos only$"
+            ):
+                reading.result(timeout=5)
+        finally:
+            if reading.running():
+                # Let a head that waits on the pipe go, so the test fails
+                # rather than hangs.
+                os.close(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK))
 
 
 def test_an_odd_entry_among_the_unsent_copies_does_not_stop_the_sweep(
