@@ -66,3 +66,26 @@ def test_projects_created_on_two_screens_at_once_are_both_kept() -> None:
         thread.join()
 
     assert {project.folder for project in repository.kept.projects} == set(folders)
+
+
+class HalfWrittenRepository(SlowRepository):
+    """Empties the file before it fills it, as a real write does."""
+
+    def keep(self, projects: SavedProjects) -> None:
+        self.kept = SavedProjects()
+        time.sleep(0.05)
+        self.kept = projects
+
+
+def test_a_read_while_a_project_is_created_sees_the_kept_projects() -> None:
+    repository = HalfWrittenRepository()
+    repository.kept = SavedProjects((SavedProject("Notes", HOME / "notes", MADE),))
+    projects = Projects(repository, lambda: MADE)
+    creating = Thread(target=projects.create, args=("Timer", TIMER))
+    creating.start()
+    time.sleep(0.07)
+
+    read = projects.read()
+    creating.join()
+
+    assert len(read.projects) == 2
