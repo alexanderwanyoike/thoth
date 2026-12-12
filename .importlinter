@@ -167,8 +167,10 @@ allowed_importers =
 [importlinter:contract:asyncio-is-confined]
 name = Only the ACP Engine runs asyncio, on its own loop thread
 type = protected
+# The ACP library runs asyncio too, so it is held to the same place.
 protected_modules =
     asyncio
+    acp
 allowed_importers =
     thoth.engine.adapters.acp_engine
 
