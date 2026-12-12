@@ -165,3 +165,34 @@ def test_a_conversation_done_and_unread_stands_out_until_read() -> None:
     assert status(row) == "Done"
     assert title.has_css_class("harness-unread")
     assert status(row_with(widget, "Build a pomodoro timer")) is None
+
+
+def test_a_saved_project_with_no_conversation_draws_its_new_conversation_button() -> (
+    None
+):
+    """Review of PR 153: only the presenter was tested for this, and the
+    card asks for the drawn line."""
+    from thoth.conversations import SavedProject
+
+    recipes = HOME / "Code" / "recipes"
+    opened = Opened()
+    widget = Sidebar(
+        on_open=opened.sessions.append,
+        on_new=lambda: _new(opened),
+        on_new_in=opened.new_in.append,
+        on_archive=opened.archived.append,
+        on_delete=lambda session, title: opened.deleted.append((session, title)),
+    )
+    saved = SavedProjects(
+        (SavedProject("Recipe book", recipes, "2026-12-12T10:00:00+00:00"),)
+    )
+    widget.show_history(sidebar_view([], HOME, saved, current=None, statuses={}))
+
+    start = next(
+        w
+        for w in widgets(widget)
+        if isinstance(w, Gtk.Button)
+        and w.get_tooltip_text() == "New conversation in Recipe book"
+    )
+    start.emit("clicked")
+    assert opened.new_in == [recipes]
