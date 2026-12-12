@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from threading import Thread
 
+import pytest
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import Projects, SavedProject, SavedProjects
@@ -99,3 +100,12 @@ def test_one_folder_written_two_ways_is_one_project() -> None:
     projects.create("Clock", TIMER)
 
     assert projects.read().projects == (SavedProject("Clock", TIMER, MADE),)
+
+
+def test_a_folder_that_is_not_absolute_is_refused() -> None:
+    projects = Projects(ProjectsFile(FakeFileSystem(), HOME), lambda: MADE)
+
+    with pytest.raises(ValueError, match="absolute"):
+        projects.create("Timer", Path("Code/timer"))
+    with pytest.raises(ValueError, match="absolute"):
+        projects.remove(Path("Code/timer"))
