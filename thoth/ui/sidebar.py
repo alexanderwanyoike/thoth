@@ -7,8 +7,8 @@ from gi.repository import Gtk
 
 from thoth.model_menu import KnownModels
 from thoth.ui.history_presenter import ConversationRow, SidebarView
-from thoth.ui.maker_icon import maker_icon
 from thoth.ui.sidebar_line import SidebarLine
+from thoth.ui.sidebar_mark import conversation_mark
 
 
 class Sidebar(Gtk.Box):
@@ -44,7 +44,7 @@ class Sidebar(Gtk.Box):
     def show_models(self, known: KnownModels) -> None:
         self._known = known
         for row, conversation in self._conversations.items():
-            row.set_tooltip_text(conversation.model_name(known))
+            row.describe(conversation.model_name(known), conversation.status)
 
     def show_history(self, view: SidebarView) -> None:
         self._headings.clear()
@@ -84,23 +84,11 @@ class Sidebar(Gtk.Box):
         title, session = conversation.title, conversation.session
         row = self._row(title, icon=None, action=session)
         self._conversations[row] = conversation
-        row.set_tooltip_text(conversation.model_name(self._known))
-        row.box.prepend(
-            Gtk.Image(
-                icon_name=maker_icon(conversation.maker),
-                pixel_size=16,
-                width_request=16,
-            )
-        )
+        row.describe(conversation.model_name(self._known), conversation.status)
+        row.box.prepend(conversation_mark(conversation))
         row.add_css_class("harness-sidebar-conversation")
-        status = conversation.status
         if conversation.unread:
             row.title.add_css_class("harness-unread")
-        if status is not None:
-            shown = Gtk.Label(label=status.value, valign=Gtk.Align.CENTER)
-            shown.add_css_class("harness-status")
-            shown.add_css_class(status.name.lower())
-            row.box.append(shown)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, act in (
             ("Archive", lambda: self._on_archive(session)),

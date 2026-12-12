@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
-from gi.repository import Gtk
+from gi.repository import Adw, Gtk
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import HistoryRead
@@ -254,27 +254,56 @@ def test_a_conversation_can_be_deleted() -> None:
     assert opened.deleted == [("ses_theme", "Make me a calm theme")]
 
 
-def status(row: Gtk.Widget) -> str | None:
-    shown = [
-        w.get_text()
-        for w in widgets(row)
-        if isinstance(w, Gtk.Label) and w.has_css_class("harness-status")
-    ]
-    return shown[0] if shown else None
+def status(row: Gtk.Widget) -> Gtk.Widget | None:
+    return next((w for w in widgets(row) if w.has_css_class("harness-status")), None)
+
+
+def test_status_badges_keep_the_model_visible_and_name_both() -> None:
+    widget, _ = sidebar()
+    past = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
+    for state in Status:
+        widget.show_history(
+            sidebar_view([past], HOME, current=None, statuses={"g": state})
+        )
+        row = row_with(widget, past.title)
+        mark = row.get_child().get_first_child()
+        assert isinstance(mark, Gtk.Overlay)
+        assert mark.get_child().get_icon_name() == "osiris-provider-openai-symbolic"
+        badge = status(mark)
+        assert badge.get_halign() == badge.get_valign() == Gtk.Align.END
+        assert badge.measure(Gtk.Orientation.HORIZONTAL, -1).minimum >= 12
+        assert row.get_tooltip_text() == f"gpt-5, {state.value}"
+        assert Gtk.test_accessible_has_property(row, Gtk.AccessibleProperty.LABEL)
 
 
 def test_each_conversation_says_how_it_stands() -> None:
     widget, _ = sidebar(
         statuses={"ses_timer": Status.WORKING, "ses_theme": Status.WAITING}
     )
-    assert status(row_with(widget, "Build a pomodoro timer")) == "Working"
-    assert status(row_with(widget, "Make me a calm theme")) == "Waiting for you"
+    working = row_with(widget, TIMER.title)
+    waiting = row_with(widget, THEME.title)
+    spinner = status(working)
+    assert isinstance(spinner, Gtk.Image)
+    animation = spinner.get_paintable()
+    assert isinstance(animation, Adw.SpinnerPaintable)
+    assert animation.get_widget() is spinner
+    question = status(waiting)
+    assert isinstance(question, Gtk.Image)
+    assert question.get_icon_name() == "osiris-waiting-symbolic"
+    for row, words in ((working, "Working"), (waiting, "Waiting for you")):
+        assert words not in texts(row)
+        assert row.get_tooltip_text() == words
+        assert Gtk.test_accessible_has_property(row, Gtk.AccessibleProperty.LABEL)
+        assert row.get_child().get_first_child() is status(row)
 
 
 def test_a_conversation_done_and_unread_stands_out_until_read() -> None:
     widget, _ = sidebar(statuses={"ses_theme": Status.DONE})
     row = row_with(widget, "Make me a calm theme")
     title = next(w for w in widgets(row) if isinstance(w, Gtk.Label))
-    assert status(row) == "Done"
+    tick = status(row)
+    assert isinstance(tick, Gtk.Image)
+    assert tick.get_icon_name() == "osiris-done-symbolic"
+    assert row.get_tooltip_text() == "Done"
     assert title.has_css_class("harness-unread")
     assert status(row_with(widget, "Build a pomodoro timer")) is None

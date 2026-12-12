@@ -358,17 +358,17 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     font-size: 0.9em;
 }
 
-/* How a Conversation stands, in words at the end of its row. */
-.harness-status {
-    font-size: 0.75em;
-    padding: 1px 7px;
-    border-radius: 999px;
-    color: @harness_muted;
-    background-color: alpha(@harness_fg, 0.06);
+.harness-status.working { color: @harness_muted; }
+.harness-status.waiting { color: @harness_warning; }
+.harness-status.done { color: @harness_accent; }
+.harness-status.badge:dir(rtl) { transform: translate(-5px, 5px); }
+.harness-status.badge {
+    transform: translate(5px, 5px);
+    -gtk-icon-size: 12px;
+    border-radius: 50%;
+    background-color: @harness_bg;
+    box-shadow: 0 0 0 1px @harness_bg;
 }
-.harness-status.working { color: @harness_fg; }
-.harness-status.waiting { color: @harness_on_accent; background-color: @harness_accent; }
-.harness-status.done { color: @harness_accent; background-color: alpha(@harness_accent, 0.14); }
 
 /* The Engine's task list: a ring to do, filled with the accent under way,
    filled and struck through done, faded dropped. */

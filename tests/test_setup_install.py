@@ -44,6 +44,8 @@ def test_the_package_and_the_window_are_laid_down_under_the_root(
         assert (tmp_path / "usr/share/cinnamon" / kind / name).is_dir()
     icons = tmp_path / "usr/share/icons/hicolor/scalable/apps"
     assert (icons / "osiris-ask-symbolic.svg").is_file()
+    assert (icons / "osiris-waiting-symbolic.svg").is_file()
+    assert (icons / "osiris-done-symbolic.svg").is_file()
 
 
 def test_the_launcher_and_its_service_files_are_written_under_the_root(
