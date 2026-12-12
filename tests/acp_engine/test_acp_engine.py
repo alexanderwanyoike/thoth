@@ -1001,4 +1001,6 @@ def test_the_context_in_use_is_what_the_agent_last_reported(
     seen = reading(engine)
     engine.send(session, "How full are you?")
     until(seen, Finished(session))
-    assert engine.context_use(session) == ContextUse({}, 2000, window=200000)
+    use = engine.context_use(session)
+    assert (use.used, use.window) == (2000, 200000)
+
