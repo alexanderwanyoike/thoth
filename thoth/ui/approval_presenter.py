@@ -38,8 +38,14 @@ class ApprovalView:
     choices: tuple[ApprovalChoice, ...]
 
 
-def approval_view(held: Step) -> ApprovalView:
-    return ApprovalView(held.question, detail(held), CHOICES)
+def approval_view(held: Step, *, always: bool = True) -> ApprovalView:
+    """``always``: whether the Engine takes Always allow for this request."""
+    choices = (
+        CHOICES
+        if always
+        else tuple(choice for choice in CHOICES if choice.answer != Answer.ALWAYS)
+    )
+    return ApprovalView(held.question, detail(held), choices)
 
 
 def typed_reply(text: str) -> tuple[Answer, str] | None:
