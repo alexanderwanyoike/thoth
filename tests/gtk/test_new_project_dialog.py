@@ -135,6 +135,13 @@ def system_chooser() -> Gtk.FileChooserDialog | None:
     )
 
 
+def in_folder(chooser: Gtk.FileChooserDialog) -> Path | None:
+    """The chooser moves to a folder only once it has read it."""
+    folder = chooser.get_current_folder()
+    path = folder.get_path() if folder is not None else None
+    return Path(path) if path is not None else None
+
+
 def test_the_system_folder_chooser_hands_on_the_folder_picked(tmp_path: Path) -> None:
     window = Gtk.Window()
     picked: list[Path] = []
@@ -144,6 +151,7 @@ def test_the_system_folder_chooser_hands_on_the_folder_picked(tmp_path: Path) ->
     chooser = system_chooser()
     assert chooser is not None
     chooser.set_current_folder(Gio.File.new_for_path(str(tmp_path)))
+    assert settle(lambda: in_folder(chooser) == tmp_path)
     chooser.response(Gtk.ResponseType.ACCEPT)
 
     assert settle(lambda: picked == [tmp_path])
