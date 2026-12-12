@@ -1,6 +1,11 @@
 from typing import Literal
 
 from thoth.activity import Step
+from thoth.way_in.action_fields_form import (
+    ActionFieldsForm,
+    decode_action_fields,
+    encode_action_fields,
+)
 from thoth.way_in.typed_form import TypedForm
 
 
@@ -14,6 +19,7 @@ class StepForm(TypedForm[Literal["step"]]):
     error: str
     exit: int | None
     refused_by: str
+    fields: ActionFieldsForm
 
 
 def encode_step(step: Step) -> StepForm:
@@ -28,6 +34,7 @@ def encode_step(step: Step) -> StepForm:
         "error": step.error,
         "exit": step.exit,
         "refused_by": step.refused_by,
+        "fields": encode_action_fields(step.fields),
     }
 
 
@@ -42,4 +49,5 @@ def decode_step(form: StepForm) -> Step:
         error=form["error"],
         exit=form["exit"],
         refused_by=form["refused_by"],
+        fields=decode_action_fields(form["fields"]),
     )

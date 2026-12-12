@@ -39,7 +39,7 @@ class ConversationsView:
         current.tokens_spent = talk.tokens_spent
         current.waiting = talk.waiting
         current.step_ended = talk.step_ended
-        current.inputs = talk.inputs
+        current.calls = talk.calls
         return current
 
     def snapshot(

@@ -12,12 +12,17 @@ Engine has to fit it.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from thoth.engine.domain import Action as Action
+from thoth.engine.domain import (
+    Action as Action,
+    ActionFields as ActionFields,
+    Progress as Progress,
+    Task as Task,
+)
 from thoth.picker import Reference
 
 
@@ -63,6 +68,8 @@ class ToolCalled:
     executed: bool
     #: The tool as the Engine names it, which may differ from its action.
     name: str = ""
+    #: What it works on, filled by the Engine's adapter from ``input``.
+    fields: ActionFields = field(default_factory=ActionFields)
 
 
 @dataclass(frozen=True)

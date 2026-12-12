@@ -3,9 +3,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import ModelRef, Past
+from thoth.engine import ActionFields, ModelRef, Past
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
@@ -33,6 +34,13 @@ def test_step_survives_a_json_round_trip() -> None:
         error="not found",
         exit=1,
         refused_by="rule",
+        fields=ActionFields(
+            command="ls",
+            path="/a",
+            old_text="x",
+            new_text="y",
+            tasks=(Task("Edit a.txt", Progress.UNDER_WAY),),
+        ),
     )
 
     form = encode_step(step)
@@ -133,12 +141,11 @@ def test_a_paragraph_break_still_comes_after_a_decoded_conversation() -> None:
 
 
 def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
-    from thoth.engine import ToolCalled
     from thoth.permissions import Refused
 
     talk = Conversation(session="ses_1")
     talk.asked("question")
-    talk.apply(ToolCalled("ses_1", "call_1", {"command": "rm -rf build"}, False))
+    talk.apply(opencode_call("ses_1", "call_1", {"command": "rm -rf build"}, False))
     service, screen = _replayed(talk, Refused("ses_1", "command", ("rm",), "call_1"))
     assert screen.turns[-1].steps[-1].input == {"command": "rm -rf build"}
     assert screen.turns[-1].steps == service.turns[-1].steps

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    ActionFields,
     Answered,
     Delivered,
     Event,
@@ -37,29 +37,41 @@ from thoth.permissions import (
 )
 from thoth.proposals import Proposal
 from thoth.status import Status
-from thoth.tasks import TASK_TOOL, tasks_of
+from thoth.tasks import TASK_TOOL
 from thoth.titles import title_of
 
-#: The input naming what a tool works on, in the order looked for.
-_SUBJECT = (
-    "command",
-    "path",
-    "filePath",
-    "file_path",
-    "pattern",
-    "url",
-    "query",
-    "agent",
-)
+
+def _subject(fields: ActionFields) -> str:
+    """What a tool works on, as a step names it."""
+    named = (
+        fields.command
+        or fields.path
+        or fields.pattern
+        or fields.url
+        or fields.query
+        or fields.agent
+    )
+    return named or patched_file(fields.patch) or ""
 
 
-def _ran(name: str, call: str, arguments: Mapping[str, object]) -> Step:
+def _ran(name: str, event: ToolCalled) -> Step:
     """A tool the Engine ran without asking, as the step it would have been."""
-    subject = next((arguments[key] for key in _SUBJECT if key in arguments), None)
-    if subject is None and isinstance(patch := arguments.get("patchText"), str):
-        subject = patched_file(patch)
-    resources = (str(subject),) if subject is not None else ()
-    return Step(name, resources, True, call, arguments)
+    subject = _subject(event.fields)
+    resources = (subject,) if subject else ()
+    return _step_of(name, resources, True, event.call, event)
+
+
+def _step_of(
+    action: str,
+    resources: tuple[str, ...],
+    allowed: bool,
+    call: str,
+    called: ToolCalled | None,
+) -> Step:
+    """A step, with what its tool call gave it when the call was seen."""
+    if called is None:
+        return Step(action, resources, allowed, call)
+    return Step(action, resources, allowed, call, called.input, fields=called.fields)
 
 
 class Conversation:
@@ -73,8 +85,8 @@ class Conversation:
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
-        #: What the model gave each tool call, kept until a decision names it.
-        self.inputs: dict[str, Mapping[str, object]] = {}
+        #: Each tool call, kept until a decision names it.
+        self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
 
@@ -246,19 +258,19 @@ class Conversation:
         if self.turns:
             self.turns[-1].proposals = proposals
 
-    def _input(self, call: str) -> Mapping[str, object] | None:
-        return self.inputs.pop(call, None) if call else None
+    def _call(self, call: str) -> ToolCalled | None:
+        return self.calls.pop(call, None) if call else None
 
     def _called(self, turn: Turn, event: ToolCalled) -> None:
         """A tool call: the task list, or a step the Engine ran without asking."""
-        call, arguments, name = event.call, event.input, event.name
+        call, name = event.call, event.name
         if name == TASK_TOOL:
-            turn.tasks = tasks_of(arguments)
+            turn.tasks = list(event.fields.tasks)
             return
-        self.inputs[call] = arguments
+        self.calls[call] = event
         # The catalogue's code is no step: the tool servers report what they ran.
         if name and name != "execute":
-            turn.steps.append(_ran(name, call, arguments))
+            turn.steps.append(_ran(name, event))
             turn.doing = turn.steps[-1].doing
 
     def _step(
@@ -285,17 +297,13 @@ class Conversation:
             case Allowed(_, action, resources, call):
                 if not any(step.call == call for step in turn.steps if call):
                     turn.steps.append(
-                        Step(action, resources, True, call, self._input(call))
+                        _step_of(action, resources, True, call, self._call(call))
                     )
                 turn.doing = turn.steps[-1].doing
             case Refused(_, action, resources, call, reason):
                 turn.steps.append(
-                    Step(
-                        action,
-                        resources,
-                        False,
-                        call,
-                        self._input(call),
+                    replace(
+                        _step_of(action, resources, False, call, self._call(call)),
                         refused_by=reason,
                     )
                 )
@@ -306,12 +314,8 @@ class Conversation:
         screen, and never twice."""
         turn.steps = [step for step in turn.steps if step.call != event.call]
         turn.doing = Status.WAITING.value
-        held = Step(
-            event.action,
-            event.resources,
-            call=event.call,
-            input=self.inputs.get(event.call),
-        )
+        called = self.calls.get(event.call)
+        held = _step_of(event.action, event.resources, True, event.call, called)
         waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
         if any(w is not None and w.request == event.request for w in waiting):
             return
