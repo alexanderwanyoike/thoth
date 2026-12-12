@@ -64,6 +64,29 @@ def row_with(widget: Sidebar, text: str) -> Gtk.ListBoxRow:
     return next(row for row in rows(widget) if text in texts(row))
 
 
+def test_catalogue_restores_the_maker_under_a_waiting_badge() -> None:
+    from thoth.accounts import ModelInfo
+    from thoth.model_menu import KnownModels
+
+    widget, _ = sidebar()
+    model = ModelRef("relay", "openai/gpt-6.2-sol")
+    past = Past("g", "Known", HOME, 3, model)
+    view = sidebar_view([past], HOME, current="g", statuses={"g": Status.WAITING})
+    widget.show_history(view)
+    row = widget.list.get_selected_row()
+    assert status(row) is row.get_child().get_first_child()
+    widget.show_models(KnownModels((ModelInfo(model, "Sol", family="gpt-6"),)))
+    assert widget.list.get_selected_row() is row
+    for _ in range(2):
+        row = widget.list.get_selected_row()
+        mark = row.get_child().get_first_child()
+        assert isinstance(mark, Gtk.Overlay)
+        assert mark.get_child().get_icon_name() == "osiris-provider-openai-symbolic"
+        assert status(mark).has_css_class("waiting")
+        assert row.get_tooltip_text() == "Sol, Waiting for you"
+        widget.show_history(view)
+
+
 def test_maker_marks_leave_titles_aligned_even_without_a_known_maker() -> None:
     widget, _ = sidebar()
     known = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))

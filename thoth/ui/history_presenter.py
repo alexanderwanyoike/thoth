@@ -20,12 +20,11 @@ class ConversationRow:
     unread: bool = False
     model: ModelRef | None = None
 
-    @property
-    def maker(self) -> str | None:
-        return maker_of(self.model.model) if self.model else None
-
-    def model_name(self, known: KnownModels) -> str | None:
-        return button_face(self.model, known).name if self.model else None
+    def model_details(self, known: KnownModels) -> tuple[str | None, str | None]:
+        if self.model is None:
+            return None, None
+        face = button_face(self.model, known)
+        return face.name, face.maker or maker_of(self.model.model)
 
 
 @dataclass(frozen=True)
