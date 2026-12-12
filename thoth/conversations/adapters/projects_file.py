@@ -22,11 +22,17 @@ class ProjectsFile:
         try:
             return _decoded(self._files.read(self._path))
         except ValueError, KeyError, TypeError:
-            self._files.copy(
-                self._path, self._path.with_name(f"{self._path.name}.broken")
-            )
+            self._files.copy(self._path, self._aside())
             self.keep(SavedProjects())
             return SavedProjects()
+
+    def _aside(self) -> Path:
+        aside = self._path.with_name(f"{self._path.name}.broken")
+        count = 0
+        while self._files.exists(aside):
+            count += 1
+            aside = self._path.with_name(f"{self._path.name}.broken.{count}")
+        return aside
 
     def keep(self, projects: SavedProjects) -> None:
         self._files.write(
