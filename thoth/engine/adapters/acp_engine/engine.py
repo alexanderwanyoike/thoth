@@ -23,6 +23,7 @@ from thoth.engine import (
     Finished,
     ModelRef,
     Past,
+    Reply,
     Stopped,
 )
 from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
@@ -37,6 +38,13 @@ from thoth.picker import Reference
 _OPEN_SECONDS = 30
 #: How long it has to answer a call; the Harness's own calls wait as long.
 _CALL_SECONDS = 30
+
+
+#: Each answer, as the kind of option ACP chooses.
+_KINDS = {
+    Reply.ONCE: "allow_once",
+    Reply.REJECT: "reject_once",
+}
 
 
 class Log(Protocol):
@@ -106,6 +114,10 @@ class AcpEngine:
             self._events.put(Stopped(session))
         else:
             self._events.put(Finished(session))
+
+    def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
+        del message  # ACP passes no message with an answer.
+        self._ask(self._agent.client.answer(session, request, _KINDS[answer]))
 
     def stop(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
@@ -189,17 +201,19 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             **({"session": session} if session else {}),
         )
 
+    client = ThothClient(events, UpdateReader(cli.names))
+
     async def opened() -> RunningAgent:
         child = children.start(*cli.command)
         started.append(child)
         pipes = await streams(child)
         connection = connect_to_agent(
-            cast(Client, ThothClient(events, UpdateReader(cli.names))),
+            cast(Client, client),
             pipes.writer,
             pipes.reader,
             observers=[observe],
         )
-        return RunningAgent(child, connection, pipes)
+        return RunningAgent(child, connection, client, pipes)
 
     try:
         agent = loop.call(opened())

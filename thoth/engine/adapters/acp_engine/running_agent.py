@@ -10,6 +10,7 @@ from acp.client.connection import ClientSideConnection
 from osiris.platform import ChildProcess
 
 from thoth.engine.adapters.acp_engine.pipes import Streams
+from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 
 #: How long a closed agent has to end its output before it is stopped.
 _END_SECONDS = 5
@@ -19,6 +20,8 @@ _END_SECONDS = 5
 class RunningAgent:
     child: ChildProcess
     connection: ClientSideConnection
+    #: Thoth's side of the connection.
+    client: ThothClient
     pipes: Streams
 
     @property

@@ -2,31 +2,40 @@
 
 from __future__ import annotations
 
-import asyncio
 import queue
 from typing import Any
 
-from acp.schema import RequestPermissionResponse, ToolCallUpdate
+from acp.schema import PermissionOption, RequestPermissionResponse, ToolCallUpdate
 
 from thoth.engine import Event
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
+from thoth.engine.adapters.acp_engine.waiting import Waiting
 
 
 class ThothClient:
+    """Also holds the permission requests that wait for the Harness."""
+
     def __init__(self, events: queue.Queue[Event | None], reader: UpdateReader) -> None:
         self._events = events
         self._reader = reader
+        self._waiting = Waiting()
+
+    async def answer(self, session: str, request: str, kind: str) -> None:
+        await self._waiting.answer(session, request, kind)
 
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
             self._events.put(event)
 
     async def request_permission(
-        self, session_id: str, tool_call: ToolCallUpdate, **_: Any
+        self,
+        session_id: str,
+        tool_call: ToolCallUpdate,
+        options: list[PermissionOption],
+        **_: Any,
     ) -> RequestPermissionResponse:
         """Held until the Harness answers the request."""
-        self._events.put(self._reader.requested(session_id, tool_call))
-        answered: asyncio.Future[RequestPermissionResponse] = (
-            asyncio.get_running_loop().create_future()
-        )
+        requested = self._reader.requested(session_id, tool_call)
+        answered = self._waiting.hold(session_id, requested.request, options)
+        self._events.put(requested)
         return await answered
