@@ -182,9 +182,6 @@ class Composer(Gtk.Box):
         # Settings may have turned it; following is not turning it again.
         with self.allow_everything.handler_block(self._allowing):
             self.allow_everything.set_active(auto_mode)
-        if available and not self._available:
-            # A read that failed while the service was away never returned.
-            self._gathering = False
         self._available = available
         for control in (
             self.send,
@@ -201,27 +198,32 @@ class Composer(Gtk.Box):
         self._in_use = model
         self._draw_model()
         if not self._known.models and not self._gathering:
-            self._gather(lambda _known: None)
+            self._read_for_button()
 
-    def _gather(self, done: Callable[[KnownModels], None]) -> None:
-        """The models the accounts reach and each Provider's name, kept for
-        the button and handed to ``done``."""
+    def _read_for_button(self) -> None:
+        """Read the models for the button, again at the next refresh until
+        some come back."""
         accounts = self._app.accounts
         self._gathering = True
 
+        def quietly() -> KnownModels:
+            try:
+                return _known_models(accounts)
+            except Exception:
+                # The button keeps the id meanwhile; the menu's own read
+                # reports what goes wrong.
+                return KnownModels()
+
         def found(known: KnownModels) -> None:
             self._gathering = False
-            self._known = known
-            self._draw_model()
-            done(known)
+            self._keep(known)
 
-        self._app.background(
-            lambda: KnownModels(
-                tuple(accounts.models()),
-                tuple((p.id, p.name) for p in accounts.providers()),
-            ),
-            found,
-        )
+        self._app.background(quietly, found)
+
+    def _keep(self, known: KnownModels) -> None:
+        if known.models:
+            self._known = known
+        self._draw_model()
 
     def _draw_model(self) -> None:
         face = button_face(self._in_use, self._known)
@@ -303,11 +305,15 @@ class Composer(Gtk.Box):
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
         in_use = self._app.conversation.model_in_play(self._app.models.default)
-        self._gather(
-            lambda known: self.model_list.show_models(
+        accounts = self._app.accounts
+
+        def found(known: KnownModels) -> None:
+            self._keep(known)
+            self.model_list.show_models(
                 list(known.models), in_use, dict(known.providers)
             )
-        )
+
+        self._app.background(lambda: _known_models(accounts), found)
 
     def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()
@@ -317,3 +323,10 @@ class Composer(Gtk.Box):
     def _providers_chosen(self) -> None:
         self.model_menu.popdown()
         self._on_providers()
+
+
+def _known_models(accounts: AccountsClient) -> KnownModels:
+    return KnownModels(
+        tuple(accounts.models()),
+        tuple((p.id, p.name) for p in accounts.providers()),
+    )
