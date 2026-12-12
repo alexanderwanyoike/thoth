@@ -923,3 +923,19 @@ def test_a_stop_the_person_makes_sends_nothing_that_waits(
     engine.send(session, "third")
     events = until(seen, Text(session, "heard: third"))
     assert Text(session, "heard: second") not in events
+
+
+@pytest.mark.parametrize("engine", [HOLDS], indirect=True)
+def test_send_now_with_nothing_waiting_leaves_the_answer_alone(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    """The message was sent as its own answer as the last one ended; a stop
+    now would cut off its answer instead."""
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert not engine.cut_in(session)
+    engine.send(session, "second")
+    engine.stop(session)
+    assert until(seen, Stopped(session)) == [Stopped(session)]
