@@ -1,0 +1,33 @@
+"""What the window shows of the history it reads."""
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from thoth.conversations import HistoryRead, SavedProject, SavedProjects
+from thoth.ui.conversation_history import ConversationHistory
+from thoth.ui.history_presenter import ProjectRow
+
+HOME = Path("/home/tester")
+TIMER = HOME / "Code" / "timer"
+MADE = "2026-12-12T10:00:00+00:00"
+
+
+def shown_after_reading(read):
+    shown = []
+    host = SimpleNamespace(
+        home=HOME,
+        session=None,
+        window=lambda: SimpleNamespace(show_history=shown.append),
+        background=lambda work, done: done(work()),
+    )
+    client = SimpleNamespace(load_history=lambda: read, history_statuses=dict)
+    ConversationHistory(host, client).load()
+    return shown
+
+
+def test_a_created_project_with_no_conversations_is_shown():
+    saved = SavedProjects((SavedProject("Timer", TIMER, MADE),))
+
+    shown = shown_after_reading(HistoryRead([], frozenset(), saved))
+
+    assert [view.projects for view in shown] == [(ProjectRow("Timer", TIMER, ()),)]

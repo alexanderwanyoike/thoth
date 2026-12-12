@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from thoth.conversations import SavedProjects
 from thoth.engine import Past
 from thoth.status import Status
 from thoth.ui.history_presenter import (
@@ -23,7 +24,9 @@ BLANK = Past("ses_blank", "", HOME, 10)
 
 
 def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
-    view = sidebar_view([TIMER, THEME], HOME, current=None, statuses={})
+    view = sidebar_view(
+        [TIMER, THEME], HOME, SavedProjects(), current=None, statuses={}
+    )
 
     assert view == SidebarView(
         projects=(
@@ -38,7 +41,7 @@ def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
 
 
 def test_a_conversation_with_no_title_is_untitled() -> None:
-    view = sidebar_view([BLANK], HOME, current=None, statuses={})
+    view = sidebar_view([BLANK], HOME, SavedProjects(), current=None, statuses={})
 
     assert view.loose == (ConversationRow("ses_blank", "Untitled"),)
 
@@ -47,6 +50,7 @@ def test_each_conversation_says_how_it_stands_and_which_is_on_screen() -> None:
     view = sidebar_view(
         [THEME, BLANK],
         HOME,
+        SavedProjects(),
         current="ses_theme",
         statuses={"ses_theme": Status.WAITING, "ses_blank": Status.DONE},
     )
