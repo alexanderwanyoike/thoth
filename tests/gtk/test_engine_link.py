@@ -36,6 +36,7 @@ from thoth.conversations import (
     LoadHistory,
     OpenPast,
     Queue,
+    SavedProjects,
     ScreenPresence,
     Stop,
     TakeBack,
@@ -208,7 +209,13 @@ def given(**fakes: object) -> Given:
                     stop=Stop(harness),
                 ),
                 HistoryJobs(
-                    load=LoadHistory(harness, log, files.exists, HOME),
+                    load=LoadHistory(
+                        harness,
+                        log,
+                        files.exists,
+                        HOME,
+                        SimpleNamespace(read=SavedProjects),
+                    ),
                     open=OpenPast(harness, notices),
                     archive=Archive(harness, notices),
                     delete=Delete(harness, notices),

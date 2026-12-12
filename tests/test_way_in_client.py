@@ -89,6 +89,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         LiveConversations,
         LoadHistory,
         OpenPast,
+        SavedProjects,
         Unread,
     )
     from thoth.engine import PastTurn
@@ -107,7 +108,13 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         InProcessParts(
             SimpleNamespace(take_back=SimpleNamespace(take_back=lambda *_: None)),
             HistoryJobs(
-                LoadHistory(engine, log, lambda _: True, home),
+                LoadHistory(
+                    engine,
+                    log,
+                    lambda _: True,
+                    home,
+                    SimpleNamespace(read=SavedProjects),
+                ),
                 OpenPast(engine, unread),
                 Archive(engine, unread),
                 Delete(engine, unread),

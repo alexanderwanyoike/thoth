@@ -91,10 +91,12 @@ class UnreadRecord(Protocol):
     def keep(self, sessions: frozenset[str]) -> None: ...
 
 
-class ProjectRepository(Protocol):
-    """Where the Projects the person created are kept between runs."""
-
+class ProjectsRead(Protocol):
     def read(self) -> SavedProjects: ...
+
+
+class ProjectRepository(ProjectsRead, Protocol):
+    """Where the Projects the person created are kept between runs."""
 
     def keep(self, projects: SavedProjects) -> None: ...
 

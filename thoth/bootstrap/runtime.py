@@ -4,6 +4,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from osiris.apps import tools_command
@@ -43,6 +44,7 @@ from thoth.conversations import (
     LoadHistory,
     Notices,
     OpenPast,
+    Projects,
     Queue,
     RecoverConversations,
     RestoreWaiting,
@@ -53,6 +55,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef, Stopped
 from thoth.glib_loop import call_on_main_loop, on_main_loop
@@ -113,6 +116,11 @@ HARNESS_TOOL_SERVER = str(
     if _TOOL_SERVER_IN_REPO.exists()
     else Path("/usr/share/osiris/harness/harness_tools.py")
 )
+
+
+def made_now() -> str:
+    """When a Project is made, as an ISO time."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def harness(
@@ -305,7 +313,13 @@ def build_runtime(
                 stop=Stop(the_harness),
             ),
             HistoryJobs(
-                load=LoadHistory(the_harness, log, files.exists, home),
+                load=LoadHistory(
+                    the_harness,
+                    log,
+                    files.exists,
+                    home,
+                    Projects(ProjectsFile(files, home), made_now),
+                ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
                 delete=Delete(the_harness, notices),
