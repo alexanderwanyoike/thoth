@@ -338,3 +338,16 @@ def test_sending_to_a_dead_agent_is_an_engine_error(
     list(engine.events())
     with pytest.raises(EngineError):
         engine.send(session, "Are you there?")
+
+
+def test_an_agent_that_never_opens_acp_times_out_cleanly(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(acp_engine_module, "_OPEN_SECONDS", 0.5)
+    cli = AgentCli("fake", (sys.executable, str(FAKE), '{"silent_start": true}'))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(EngineError, match=r"did not open ACP in 0\.5 seconds"):
+            connect(cli, SubprocessChildren(), log)
+        gc.collect()
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]

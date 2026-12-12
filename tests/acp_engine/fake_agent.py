@@ -48,6 +48,8 @@ class FakeAgent:
         self._client = conn
 
     async def initialize(self, protocol_version: int, **_: Any) -> InitializeResponse:
+        if self._script.get("silent_start"):
+            await asyncio.Event().wait()
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
