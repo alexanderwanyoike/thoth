@@ -17,6 +17,7 @@ from thoth.conversations import (
     LiveConversations,
     LoadHistory,
     OpenPast,
+    SavedProjects,
     ScreenPresence,
     Unread,
 )
@@ -94,6 +95,21 @@ def test_with_nothing_to_move_the_history_is_read_once() -> None:
 
     assert read == HistoryRead([Past("ses_1", "Make a theme", HOME, 10)], frozenset())
     assert engine.read == 1
+
+
+def test_the_history_carries_the_projects_the_person_created() -> None:
+    """So the sidebar draws its Projects and Conversations from one read."""
+    saved = SavedProjects().created("Timer", TIMER, "2026-12-12T10:00:00+00:00")
+
+    read = LoadHistory(
+        Engine(),
+        Log(),
+        FakeFileSystem().exists,
+        HOME,
+        SimpleNamespace(read=lambda: saved),
+    ).load()
+
+    assert read.projects == saved
 
 
 def test_opening_a_past_conversation_resumes_it_and_marks_it_read() -> None:
