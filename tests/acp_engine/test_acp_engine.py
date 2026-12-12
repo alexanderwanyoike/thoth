@@ -18,10 +18,13 @@ from osiris.platform import ChildProcess, SubprocessChildren
 
 from thoth.engine import (
     Action,
+    Choice,
     EngineError,
     Event,
     Failed,
     Finished,
+    FormAsked,
+    FormField,
     Past,
     Reply,
     Stopped,
@@ -696,3 +699,41 @@ def test_thoth_tells_the_agent_it_can_show_forms(
     seen = reading(engine)
     engine.send(session, "Can you ask me things?")
     assert seen.get(timeout=10) == Text(session, "forms")
+
+
+COLOUR = {
+    "message": "Which colour?",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "question_0": {
+                "type": "string",
+                "title": "Colour",
+                "oneOf": [
+                    {"const": "Red", "title": "Red", "description": "Warm"},
+                    {"const": "Blue", "title": "Blue"},
+                ],
+            }
+        },
+    },
+}
+
+
+@pytest.mark.parametrize("engine", [{"answer": [{"form": COLOUR}]}], indirect=True)
+def test_a_question_to_the_person_shows_as_a_form(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    asked = seen.get(timeout=10)
+    assert isinstance(asked, FormAsked)
+    assert asked.session == session
+    assert asked.fields == (
+        FormField(
+            "question_0",
+            "Colour",
+            "Which colour?",
+            (Choice("Red", "Red", "Warm"), Choice("Blue", "Blue")),
+        ),
+    )

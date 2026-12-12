@@ -27,6 +27,8 @@ from acp.schema import (
     AllowedOutcome,
     ClientCapabilities,
     ContentToolCallContent,
+    ElicitationFormSessionMode,
+    ElicitationSchema,
     ListSessionsResponse,
     PermissionOption,
     SessionInfo,
@@ -98,6 +100,10 @@ class FakeAgent:
         for step in self._script.get("answer", ()):
             if isinstance(step, str):
                 await self._say(session_id, step)
+            elif "form" in step:
+                await self._say(
+                    session_id, await self._formed(session_id, step["form"])
+                )
             else:
                 await self._call(session_id, step)
         if self._script.get("die"):
@@ -117,6 +123,19 @@ class FakeAgent:
         )
         outcome = answered.outcome
         return outcome.option_id if isinstance(outcome, AllowedOutcome) else "cancelled"
+
+    async def _formed(self, session_id: str, form: dict[str, Any]) -> str:
+        """Asks the person through a form, and says the answer as JSON."""
+        answered = await self._client.create_elicitation(
+            message=form["message"],
+            mode=ElicitationFormSessionMode(
+                session_id=session_id,
+                requested_schema=ElicitationSchema.model_validate(form["schema"]),
+            ),
+        )
+        return json.dumps(
+            {"action": answered.action, "content": getattr(answered, "content", None)}
+        )
 
     async def cancel(self, session_id: str, **_: Any) -> None:
         self._cancelled.set()
