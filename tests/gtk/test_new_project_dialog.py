@@ -61,3 +61,13 @@ def test_choosing_a_folder_keeps_a_typed_name() -> None:
     choose_folder(dialog)
 
     assert name_entry(dialog).get_text() == "Timer"
+
+
+def test_choosing_another_folder_replaces_the_name_filled_from_the_first() -> None:
+    folders = iter([POMODORO, POMODORO.with_name("timer")])
+    dialog = new_project_dialog(lambda chosen: chosen(next(folders)))
+
+    choose_folder(dialog)
+    choose_folder(dialog)
+
+    assert name_entry(dialog).get_text() == "timer"
