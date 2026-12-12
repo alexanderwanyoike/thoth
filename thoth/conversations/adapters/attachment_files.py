@@ -1,3 +1,5 @@
+import os
+import stat
 from pathlib import Path
 from uuid import uuid4
 
@@ -25,7 +27,11 @@ class AttachmentFiles:
         self._unsent = home / ATTACHMENTS / "unsent"
 
     def head(self, source: Path) -> bytes:
-        with source.open("rb") as file:
+        # Not blocking, so a pipe or a device is refused rather than waited on.
+        descriptor = os.open(source, os.O_RDONLY | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as file:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise ValueError("Thoth can attach images and videos only")
             return file.read(_HEAD)
 
     def keep(self, source: Path, mime: str, name: str) -> Attachment:
