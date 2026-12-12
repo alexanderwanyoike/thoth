@@ -77,3 +77,11 @@ def test_a_conversation_in_a_programs_folder_is_about_that_program() -> None:
     assert project_program(HOME, HOME) is None
     assert project_program(HOME / "Documents", HOME) is None
     assert project_program(POMODORO / "src", HOME) is None
+
+
+def test_the_home_folder_is_never_a_project_even_when_saved_or_hidden() -> None:
+    """Review of PR 153: a Project saved at home showed empty while its
+    Conversations stayed loose, and hiding home hid every loose one."""
+    theme = past("theme", HOME, 25)
+    saved = SavedProjects((SavedProject("Home", HOME, MADE),), frozenset({HOME}))
+    assert group([theme], HOME, saved) == ([], [theme])
