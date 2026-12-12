@@ -114,3 +114,15 @@ def test_the_model_buttons_tooltip_gives_the_provider_and_the_id() -> None:
     # A Provider the accounts do not name is shown by its id.
     unnamed = button_face(ModelRef("x", "y"), KnownModels((), tuple(PROVIDERS.items())))
     assert unnamed.tooltip == "x, y"
+
+
+def test_the_provider_shows_only_when_another_provider_offers_the_model() -> None:
+    """The card: the Provider's name shows only when the same model is
+    offered by more than one Provider."""
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    names = (("openai", "OpenAI"), ("openrouter", "OpenRouter"))
+    assert button_face(in_use, KnownModels((sol, PICKLE), names)).provider == ""
+    routed = ModelInfo(ModelRef("openrouter", "gpt-6.2-sol"), "GPT-6.2 Sol")
+    both = KnownModels((sol, routed), names)
+    assert button_face(in_use, both).provider == "OpenAI"
