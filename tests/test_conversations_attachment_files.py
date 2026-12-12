@@ -24,5 +24,9 @@ def test_a_kept_file_is_copied_into_thoths_data(tmp_path: Path) -> None:
     assert kept.path.parent == home / ATTACHMENTS / "unsent"
     assert kept.path.name == kept.id
     assert kept.path.read_bytes() == PNG + b"pixels"
-    assert (kept.media_type, kept.name, kept.size) == ("image/png", "shot.png", 21)
+    assert (kept.media_type, kept.name, kept.size) == (
+        "image/png",
+        "shot.png",
+        len(PNG + b"pixels"),
+    )
     assert source.exists()
