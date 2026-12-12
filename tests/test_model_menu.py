@@ -5,7 +5,13 @@ from __future__ import annotations
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import button_face, in_menu_order, maker_of, narrowed
+from thoth.model_menu import (
+    KnownModels,
+    button_face,
+    in_menu_order,
+    maker_of,
+    narrowed,
+)
 
 
 def model(provider: str, name: str, family: str = "") -> ModelInfo:
@@ -80,26 +86,27 @@ def test_the_model_button_names_the_model_in_use_as_its_menu_row_does() -> None:
     """Its name in the maker's own casing and its maker, not the ids."""
     in_use = ModelRef("openai", "gpt-6.2-sol")
     sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
-    face = button_face(in_use, [PICKLE, sol])
+    face = button_face(in_use, KnownModels((PICKLE, sol)))
     assert face.name == "GPT-6.2 Sol"
     assert face.maker == "openai"
 
 
 def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
     """A signed-out Provider's model is still readable, not blank."""
-    face = button_face(ModelRef("openai", "gpt-6.2-sol"), [PICKLE])
+    face = button_face(ModelRef("openai", "gpt-6.2-sol"), KnownModels((PICKLE,)))
     assert face.name == "gpt-6.2-sol"
     assert face.maker is None
 
 
 def test_with_no_model_chosen_the_button_says_default_model() -> None:
-    assert button_face(None, [PICKLE]).name == "Default model"
+    assert button_face(None, KnownModels((PICKLE,))).name == "Default model"
 
 
 def test_the_model_buttons_tooltip_gives_the_provider_and_the_id() -> None:
     in_use = ModelRef("openai", "gpt-6.2-sol")
     sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
-    assert button_face(in_use, [sol], PROVIDERS).tooltip == "OpenAI, gpt-6.2-sol"
+    known = KnownModels((sol,), tuple(PROVIDERS.items()))
+    assert button_face(in_use, known).tooltip == "OpenAI, gpt-6.2-sol"
     # A Provider the accounts do not name is shown by its id.
-    unnamed = button_face(ModelRef("x", "y"), [], PROVIDERS)
+    unnamed = button_face(ModelRef("x", "y"), KnownModels((), tuple(PROVIDERS.items())))
     assert unnamed.tooltip == "x, y"

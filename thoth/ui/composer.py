@@ -6,10 +6,9 @@ from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
-from thoth.accounts import ModelInfo
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
-from thoth.model_menu import button_face
+from thoth.model_menu import KnownModels, button_face
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
@@ -106,7 +105,7 @@ class Composer(Gtk.Box):
             on_close=lambda: self.model_menu.popdown(),
         )
         self._in_use: ModelRef | None = None
-        self._known: tuple[list[ModelInfo], dict[str, str]] = ([], {})
+        self._known = KnownModels()
         self._gathered = False
         self.model_menu = self._model_button()
         self.send = Gtk.Button(
@@ -198,26 +197,26 @@ class Composer(Gtk.Box):
             self._gathered = True
             self._gather(lambda _known: None)
 
-    def _gather(
-        self, done: Callable[[tuple[list[ModelInfo], dict[str, str]]], None]
-    ) -> None:
+    def _gather(self, done: Callable[[KnownModels], None]) -> None:
         """The models the accounts reach and each Provider's name, kept for
         the button and handed to ``done``."""
         accounts = self._app.accounts
 
-        def found(gathered: tuple[list[ModelInfo], dict[str, str]]) -> None:
-            self._known = gathered
+        def found(known: KnownModels) -> None:
+            self._known = known
             self._draw_model()
-            done(gathered)
+            done(known)
 
         self._app.background(
-            lambda: (accounts.models(), {p.id: p.name for p in accounts.providers()}),
+            lambda: KnownModels(
+                tuple(accounts.models()),
+                tuple((p.id, p.name) for p in accounts.providers()),
+            ),
             found,
         )
 
     def _draw_model(self) -> None:
-        models, providers = self._known
-        face = button_face(self._in_use, models, providers)
+        face = button_face(self._in_use, self._known)
         self.model_label.set_text(face.name)
         self.model_menu.set_tooltip_text(face.tooltip or "Model")
         mark = badge(ICONS.get(face.maker or ""), face.name, 16)
@@ -291,7 +290,9 @@ class Composer(Gtk.Box):
         self.model_list.search.grab_focus()
         in_use = self._app.conversation.model or self._app.models.default
         self._gather(
-            lambda known: self.model_list.show_models(known[0], in_use, known[1])
+            lambda known: self.model_list.show_models(
+                list(known.models), in_use, dict(known.providers)
+            )
         )
 
     def _model_chosen(self, chosen: ModelRef) -> None:
