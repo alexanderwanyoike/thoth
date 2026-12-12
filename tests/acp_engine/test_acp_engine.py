@@ -654,3 +654,35 @@ def test_always_allow_is_not_taken_when_the_agent_offers_two(
     assert not requested.always
     engine.reply(session, "call-1", Reply.ALWAYS, "")
     assert seen.get(timeout=10) == Text(session, "allow_once")
+
+
+LEAVE_PLAN = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "ExitPlanMode",
+            "title": "Ready to code?",
+            "kind": "switch_mode",
+            "ask": [
+                "allow_once",
+                {"id": "exit-plan-bypass", "kind": "allow_always"},
+                "reject_once",
+            ],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [LEAVE_PLAN], indirect=True)
+def test_always_allow_is_not_taken_for_a_switch_of_mode(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Make a plan")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert not requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_once")

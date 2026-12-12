@@ -102,7 +102,7 @@ class FakeAgent:
         one chosen, or that the client cancelled."""
         answered = await self._client.request_permission(
             session_id=session_id,
-            tool_call=ToolCallUpdate(tool_call_id=tool["id"]),
+            tool_call=ToolCallUpdate(tool_call_id=tool["id"], kind=tool.get("kind")),
             options=[_option(option) for option in tool["ask"]],
         )
         outcome = answered.outcome
