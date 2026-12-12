@@ -5,6 +5,7 @@ import os
 import time
 from pathlib import Path
 
+import pytest
 from osiris.platform import RealFileSystem
 
 from thoth.conversations.adapters.attachment_files import (
@@ -76,3 +77,13 @@ def test_an_old_file_attached_now_is_not_forgotten(tmp_path: Path) -> None:
     store.forget_old_unsent(time.time())
 
     assert kept.path.exists()
+
+
+def test_a_file_that_is_not_a_regular_file_is_refused_at_once(tmp_path: Path) -> None:
+    """Reading a pipe waits for a writer that may never come, and the
+    service's worker would wait with it."""
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+
+    with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
+        AttachmentFiles(RealFileSystem(), tmp_path).head(pipe)
