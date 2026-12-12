@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import queue
 import sys
 import threading
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -204,11 +206,19 @@ def test_an_agent_that_dies_fails_its_answers_and_ends_the_events(
     session = engine.start(directory=tmp_path)
     engine.send(session, "Hi")
     seen: list[Event] = []
-    reader = threading.Thread(
-        target=lambda: seen.extend(engine.events()), daemon=True
-    )
+    reader = threading.Thread(target=lambda: seen.extend(engine.events()), daemon=True)
     reader.start()
     reader.join(timeout=10)
     assert not reader.is_alive(), "the events did not end"
     assert seen[0] == Text(session, "Working")
     assert [type(event) for event in seen[1:]] == [Failed]
+
+
+def test_closing_the_engine_leaves_no_thread_or_pipe_open(log: Log) -> None:
+    cli = AgentCli("fake", (sys.executable, str(FAKE), "{}"))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        connect(cli, SubprocessChildren(), log).close()
+        gc.collect()
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
