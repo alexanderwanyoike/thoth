@@ -1147,6 +1147,38 @@ def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
     assert window.composer.model_label.get_text() == "GPT-6 Sol"
 
 
+def test_a_refresh_with_the_same_model_leaves_the_button_as_it_is() -> None:
+    """Review of PR 150, round 2: each word streamed in refreshes the
+    drawer, and the maker's mark was made again every time."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+
+    def marks() -> list[Gtk.Widget]:
+        return [
+            w for w in widgets(window.composer.model_menu) if isinstance(w, Gtk.Image)
+        ]
+
+    before = marks()
+    window.refresh()
+    assert all(a is b for a, b in zip(marks(), before, strict=True))
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
