@@ -19,10 +19,14 @@ _STARTS = (
 #: HEIF and camera raw files use the same box, so only video brands count.
 _BRANDS = {
     **dict.fromkeys(
-        (b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42"),
+        (b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42"),
         "video/mp4",
     ),
-    **dict.fromkeys((b"avc1", b"M4V ", b"dash", b"mmp4", b"MSNV"), "video/mp4"),
+    **dict.fromkeys(
+        (b"avc1", b"M4V ", b"M4VP", b"dash", b"mmp4", b"MSNV"), "video/mp4"
+    ),
+    **dict.fromkeys((b"3gp4", b"3gp5", b"3gp6"), "video/3gpp"),
+    b"3g2a": "video/3gpp2",
     b"qt  ": "video/quicktime",
 }
 
