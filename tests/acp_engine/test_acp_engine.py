@@ -27,7 +27,13 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.engine.adapters.acp_engine import AcpEngine, AgentCli, connect, running_agent
+from thoth.engine.adapters.acp_engine import (
+    AcpEngine,
+    AgentCli,
+    connect,
+    engine as acp_engine_module,
+    running_agent,
+)
 
 FAKE = Path(__file__).with_name("fake_agent.py")
 
@@ -310,3 +316,12 @@ def test_close_ends_when_the_agents_output_outlives_it(
     closing.start()
     closing.join(timeout=10)
     assert not closing.is_alive(), "close did not end"
+
+
+@pytest.mark.parametrize("engine", [{"silent": True}], indirect=True)
+def test_a_call_the_agent_does_not_answer_is_an_engine_error_in_time(
+    engine: AcpEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(acp_engine_module, "_CALL_SECONDS", 0.5)
+    with pytest.raises(EngineError, match="did not answer"):
+        engine.conversations()

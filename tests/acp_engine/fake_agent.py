@@ -57,6 +57,8 @@ class FakeAgent:
 
     async def list_sessions(self, **_: Any) -> ListSessionsResponse:
         """Every session, titled as the script says, last changed at noon."""
+        if self._script.get("silent"):
+            await asyncio.Event().wait()
         return ListSessionsResponse(
             sessions=[
                 SessionInfo(
