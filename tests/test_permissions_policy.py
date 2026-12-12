@@ -100,6 +100,17 @@ def test_asking_the_person_holds_the_request_for_them_and_logs_it() -> None:
     ]
 
 
+def test_a_held_request_says_whether_the_engine_takes_always_allow() -> None:
+    no_always = ToolRequested(
+        "ses_1", "per_1", Action.COMMAND, ("ls /etc",), "call_1", always=False
+    )
+
+    decision = AskThePerson(Log()).request(no_always)
+
+    assert isinstance(decision, Asking)
+    assert not decision.always
+
+
 class Setting:
     def __init__(self, on: bool) -> None:
         self.on = on
