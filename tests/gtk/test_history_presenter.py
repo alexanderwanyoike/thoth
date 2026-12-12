@@ -86,3 +86,7 @@ def test_choosing_another_folder_replaces_a_name_filled_from_the_first() -> None
     chosen = NewProject().with_folder(POMODORO).with_folder(timer)
 
     assert chosen == NewProject("timer", timer)
+
+
+def test_choosing_a_folder_keeps_a_name_the_person_typed() -> None:
+    assert NewProject("Timer").with_folder(POMODORO) == NewProject("Timer", POMODORO)
