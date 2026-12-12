@@ -64,3 +64,23 @@ def test_a_broken_file_is_set_aside_and_read_as_no_projects(broken: str) -> None
     assert files.read(path.with_name("projects.json.broken")) == broken
     assert ProjectsFile(files, HOME).read() == SavedProjects()
     assert files.read(path.with_name("projects.json.broken")) == broken
+
+
+class NotText(FakeFileSystem):
+    """A file system whose projects file holds bytes that are not UTF-8."""
+
+    def read(self, path: Path) -> str:
+        if path == HOME / PROJECTS_FILE:
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        return super().read(path)
+
+
+def test_a_projects_file_that_is_not_text_is_set_aside() -> None:
+    """Review of PR 151: the read was outside the guard, so the error went
+    up through the history and the sidebar."""
+    files = NotText()
+    path = HOME / PROJECTS_FILE
+    files.write_bytes(path, b"\xff\xfe")
+
+    assert ProjectsFile(files, HOME).read() == SavedProjects()
+    assert files.blobs[path.with_name("projects.json.broken")] == b"\xff\xfe"
