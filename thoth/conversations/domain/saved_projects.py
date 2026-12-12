@@ -12,6 +12,7 @@ class SavedProjects:
     hidden: frozenset[Path] = frozenset()
 
     def created(self, name: str, folder: Path, made: str) -> SavedProjects:
+        named = name if name.strip() else folder.name
         return SavedProjects(
-            (*self.projects, SavedProject(name, folder, made)), self.hidden
+            (*self.projects, SavedProject(named, folder, made)), self.hidden
         )
