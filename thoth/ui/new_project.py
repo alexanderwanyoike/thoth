@@ -12,6 +12,7 @@ type ChooseFolder = Callable[[Callable[[Path], None]], None]
 
 
 def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
+    held = NewProject()
     dialog = Adw.AlertDialog(heading="New project")
     name = Adw.EntryRow(title="Name")
     folder = Adw.ActionRow(title="Folder", subtitle="None chosen")
@@ -27,10 +28,12 @@ def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
     dialog.add_response("create", "Create")
     dialog.set_response_appearance("create", Adw.ResponseAppearance.SUGGESTED)
     dialog.set_close_response("cancel")
-    dialog.set_response_enabled("create", NewProject().can_create)
+    dialog.set_response_enabled("create", held.can_create)
 
     def chosen(path: Path) -> None:
-        name.set_text(NewProject(name.get_text()).with_folder(path).name)
+        nonlocal held
+        held = NewProject(name.get_text(), held.folder).with_folder(path)
+        name.set_text(held.name)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
     return dialog
