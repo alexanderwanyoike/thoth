@@ -153,7 +153,8 @@ class Harness:
     def send_now(
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
-        """Send while a Conversation works, stopping its step at once."""
+        """Send while a Conversation works, going on with it at once: the
+        Engine stops the step under way or steers the message into it."""
         working = session in self._running
         _, message = self.ask(session, text, references)
         if working:
