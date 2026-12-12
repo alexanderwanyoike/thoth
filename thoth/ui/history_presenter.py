@@ -4,8 +4,9 @@ from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from pathlib import Path
 
-from thoth.engine import Past
+from thoth.engine import ModelRef, Past
 from thoth.history import group
+from thoth.model_menu import KnownModels, button_face, maker_of
 from thoth.status import Status
 
 
@@ -17,6 +18,14 @@ class ConversationRow:
     current: bool = False
     #: Done while the person was away, so it stands out until read.
     unread: bool = False
+    model: ModelRef | None = None
+
+    @property
+    def maker(self) -> str | None:
+        return maker_of(self.model.model) if self.model else None
+
+    def model_name(self, known: KnownModels) -> str | None:
+        return button_face(self.model, known).name if self.model else None
 
 
 @dataclass(frozen=True)
@@ -50,6 +59,7 @@ def sidebar_view(
             status,
             current=past.session == current,
             unread=status is Status.DONE,
+            model=past.model,
         )
 
     def visible(folder: Path, items: list[Past]) -> tuple[ConversationRow, ...]:
