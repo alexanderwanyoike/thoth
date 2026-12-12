@@ -22,6 +22,7 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
+from thoth.engine.adapters.acp_engine.waiting import taken
 
 
 class UpdateReader:
@@ -56,7 +57,7 @@ class UpdateReader:
             action,
             (title,),
             call.tool_call_id,
-            always=any(option.kind == "allow_always" for option in options),
+            always="allow_always" in taken(options),
             named=named,
         )
 

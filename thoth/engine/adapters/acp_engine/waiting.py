@@ -4,6 +4,7 @@ thread only."""
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 
 from acp.schema import (
     AllowedOutcome,
@@ -42,7 +43,7 @@ class Waiting:
         if (session, request) not in self._held:
             raise LookupError(f"no request {request} waits in {session}")
         answered, options = self._held.pop((session, request))
-        offered = {option.kind: option.option_id for option in options}
+        offered = taken(options)
         chosen = next((offered[k] for k in _NEAREST[kind] if k in offered), None)
         outcome = (
             AllowedOutcome(outcome="selected", option_id=chosen)
@@ -50,6 +51,13 @@ class Waiting:
             else DeniedOutcome(outcome="cancelled")
         )
         answered.set_result(RequestPermissionResponse(outcome=outcome))
+
+
+def taken(options: list[PermissionOption]) -> dict[str, str]:
+    """Each kind the agent offers once, with its option. A kind offered more
+    than once is not taken: Thoth cannot say which of them the person means."""
+    kinds = Counter(option.kind for option in options)
+    return {o.kind: o.option_id for o in options if kinds[o.kind] == 1}
 
 
 #: Each kind, then the kinds that stand for it when it is not offered.
