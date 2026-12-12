@@ -7,6 +7,9 @@ from thoth.conversations.domain import Attachment
 
 #: Relative to the home: the person's attached images and videos.
 ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
+#: How long a copy that was never sent is kept, in seconds: past any composer
+#: draft the person could still send.
+_UNSENT_FOR = 24 * 60 * 60
 #: Enough bytes for every kind Thoth reads; see media_type_of.
 _HEAD = 16
 
@@ -31,3 +34,10 @@ class AttachmentFiles:
         self._files.make_directory(self._unsent)
         self._files.copy(source, path)
         return Attachment(id_, media_type, name, path, path.stat().st_size)
+
+    def forget_old_unsent(self, now: float) -> None:
+        if not self._files.exists(self._unsent):
+            return
+        for path in self._files.list_directory(self._unsent):
+            if path.stat().st_mtime < now - _UNSENT_FOR:
+                self._files.remove(path)
