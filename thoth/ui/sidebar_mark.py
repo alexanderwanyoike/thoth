@@ -23,6 +23,16 @@ def status_icon(status: Status, size: int = 16) -> Gtk.Widget:
 
 
 def conversation_mark(row: ConversationRow) -> Gtk.Widget:
-    if row.status is not None:
+    maker = maker_icon(row.maker)
+    if maker is None and row.status is not None:
         return status_icon(row.status)
-    return Gtk.Image(icon_name=maker_icon(row.maker), pixel_size=16, width_request=16)
+    image = Gtk.Image(icon_name=maker, pixel_size=16, width_request=16)
+    if row.status is None:
+        return image
+    mark = Gtk.Overlay(child=image, valign=Gtk.Align.CENTER)
+    badge = status_icon(row.status, 12)
+    badge.set_halign(Gtk.Align.END)
+    badge.set_valign(Gtk.Align.END)
+    badge.add_css_class("badge")
+    mark.add_overlay(badge)
+    return mark
