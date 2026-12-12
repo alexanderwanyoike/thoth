@@ -695,6 +695,20 @@ class TestEvents:
 
 
 class TestHistory:
+    def test_session_list_supplies_models_without_reading_messages(self) -> None:
+        base = {
+            "location": {"directory": "/home/tester"},
+            "metadata": {"osiris": "harness"},
+            "time": {"updated": 1000},
+        }
+        model = {"providerID": "openai", "id": "gpt-5", "variant": "high"}
+        rows = [{**base, "id": "a", "model": model}, {**base, "id": "b"}]
+        url = f"{URL}/api/session?limit=200"
+        http = FakeHttpClient(replies={("GET", url): {"data": rows}})
+        pasts = engine(http).conversations()
+        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5"), None]
+        assert http.requests == [("GET", url, None)]
+
     def test_the_harnesss_sessions_are_marked_as_its_own(self) -> None:
         http = FakeHttpClient(
             replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
