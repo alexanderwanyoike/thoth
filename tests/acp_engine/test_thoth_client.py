@@ -33,3 +33,22 @@ def test_stop_answers_what_waits_after_the_agent_withdraws_a_request() -> None:
 
     answered = asyncio.run(run())
     assert answered.outcome == DeniedOutcome(outcome="cancelled")
+
+
+def test_stop_in_the_same_turn_as_a_withdrawal_still_answers_the_rest() -> None:
+    async def run() -> RequestPermissionResponse:
+        events: queue.Queue[Event | None] = queue.Queue()
+        client = ThothClient(events, UpdateReader({}))
+        withdrawn = asyncio.create_task(
+            client.request_permission("s", ToolCallUpdate(tool_call_id="c1"), ALLOW)
+        )
+        waiting = asyncio.create_task(
+            client.request_permission("s", ToolCallUpdate(tool_call_id="c2"), ALLOW)
+        )
+        await asyncio.sleep(0)
+        withdrawn.cancel()
+        await client.cancel("s")
+        return await asyncio.wait_for(waiting, 5)
+
+    answered = asyncio.run(run())
+    assert answered.outcome == DeniedOutcome(outcome="cancelled")
