@@ -798,3 +798,32 @@ def test_a_message_sent_during_an_answer_waits_until_it_ends(
     engine.reply(session, "call-1", Reply.ONCE, "")
     events = until(seen, Text(session, "heard: second"))
     assert events.index(Finished(session)) < events.index(Delivered(session, second))
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "echo": True,
+            "answer": [
+                {"id": "call-1", "ask": ["allow_once"]},
+                {"fail": "Rate limited"},
+            ],
+        }
+    ],
+    indirect=True,
+)
+def test_a_message_that_waits_is_sent_when_the_answer_fails(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
+    second = engine.send(session, "second")
+    engine.reply(session, "call-1", Reply.ONCE, "")
+    events = until(seen, Text(session, "heard: second"))
+    failed = Failed(session, "Rate limited")
+    assert events.index(failed) < events.index(Delivered(session, second))

@@ -99,21 +99,27 @@ class FakeAgent:
         if self._script.get("deaf"):
             # Blocks the agent's loop, so it reads no more of its input.
             time.sleep(30)
-        for step in self._script.get("answer", ()):
-            if isinstance(step, str):
-                await self._say(session_id, step)
-            elif "form" in step:
-                await self._say(
-                    session_id, await self._formed(session_id, step["form"])
-                )
-            else:
-                await self._call(session_id, step)
+        await self._steps(session_id)
         if self._script.get("die"):
             os._exit(1)
         if self._script.get("hold"):
             await self._cancelled.wait()
             return PromptResponse(stop_reason="cancelled")
         return PromptResponse(stop_reason="end_turn")
+
+    async def _steps(self, session_id: str) -> None:
+        """The answer's steps, in the order the script gives them."""
+        for step in self._script.get("answer", ()):
+            if isinstance(step, str):
+                await self._say(session_id, step)
+            elif "fail" in step:
+                raise RequestError(-32000, step["fail"])
+            elif "form" in step:
+                await self._say(
+                    session_id, await self._formed(session_id, step["form"])
+                )
+            else:
+                await self._call(session_id, step)
 
     async def _asked(self, session_id: str, tool: dict[str, Any]) -> str:
         """Asks permission with the options the script gives, and says the
