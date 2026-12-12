@@ -79,3 +79,16 @@ def test_choosing_a_folder_turns_create_on() -> None:
     choose_folder(dialog)
 
     assert dialog.get_response_enabled("create")
+
+
+def test_the_folder_row_shows_the_chosen_folder() -> None:
+    dialog = new_project_dialog(choosing(POMODORO))
+
+    choose_folder(dialog)
+
+    folder = next(
+        w
+        for w in widgets(drawn(dialog))
+        if isinstance(w, Adw.ActionRow) and w.get_title() == "Folder"
+    )
+    assert folder.get_subtitle() == str(POMODORO)
