@@ -1,0 +1,35 @@
+import asyncio
+import queue
+
+from acp.schema import (
+    DeniedOutcome,
+    PermissionOption,
+    RequestPermissionResponse,
+    ToolCallUpdate,
+)
+
+from thoth.engine import Event
+from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
+from thoth.engine.adapters.acp_engine.updates import UpdateReader
+
+ALLOW = [PermissionOption(option_id="a", name="Allow", kind="allow_once")]
+
+
+def test_stop_answers_what_waits_after_the_agent_withdraws_a_request() -> None:
+    async def run() -> RequestPermissionResponse:
+        events: queue.Queue[Event | None] = queue.Queue()
+        client = ThothClient(events, UpdateReader({}))
+        withdrawn = asyncio.create_task(
+            client.request_permission("s", ToolCallUpdate(tool_call_id="c1"), ALLOW)
+        )
+        waiting = asyncio.create_task(
+            client.request_permission("s", ToolCallUpdate(tool_call_id="c2"), ALLOW)
+        )
+        await asyncio.sleep(0)
+        withdrawn.cancel()  # As the library does on the agent's $/cancel_request.
+        await asyncio.sleep(0)
+        await client.cancel("s")
+        return await asyncio.wait_for(waiting, 5)
+
+    answered = asyncio.run(run())
+    assert answered.outcome == DeniedOutcome(outcome="cancelled")
