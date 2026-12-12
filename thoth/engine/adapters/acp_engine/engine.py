@@ -15,7 +15,7 @@ from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
 from osiris.platform import ChildProcess, ChildProcesses
 
-from thoth.engine import Event, Finished, ModelRef, Past, Stopped
+from thoth.engine import Event, Failed, Finished, ModelRef, Past, Stopped
 from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
 from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
 from thoth.engine.adapters.acp_engine.pipes import streams
@@ -62,9 +62,13 @@ class AcpEngine:
         return uuid.uuid4().hex
 
     async def _prompt(self, session: str, text: str) -> None:
-        answered = await self._connection.prompt(
-            session_id=session, prompt=[TextContentBlock(type="text", text=text)]
-        )
+        try:
+            answered = await self._connection.prompt(
+                session_id=session, prompt=[TextContentBlock(type="text", text=text)]
+            )
+        except Exception as error:  # Any error ends the answer; none is lost.
+            self._events.put(Failed(session, str(error)))
+            return
         if answered.stop_reason == "cancelled":
             self._events.put(Stopped(session))
         else:
