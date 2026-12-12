@@ -54,6 +54,13 @@ def test_projects_with_no_conversation_come_first_the_newest_first() -> None:
     assert [p.name for p in projects] == ["Clock", "Notes", "pomodoro"]
 
 
+def test_a_hidden_folder_shows_no_project_and_none_of_its_conversations() -> None:
+    timer = past("timer", POMODORO, 30)
+    theme = past("theme", HOME, 25)
+    saved = SavedProjects(hidden=frozenset({POMODORO}))
+    assert group([timer, theme], HOME, saved) == ([], [theme])
+
+
 def test_a_conversation_that_made_a_program_but_has_no_project_is_misplaced() -> None:
     timer = past("timer", HOME, 30)
     notes = past("notes", HOME, 20)
