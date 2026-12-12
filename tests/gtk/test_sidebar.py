@@ -109,6 +109,11 @@ def test_new_project_asks_for_one() -> None:
     assert opened.new_project == 1
 
 
+def test_new_project_is_never_marked_as_the_one_on_screen() -> None:
+    widget, _ = sidebar()
+    assert not row_with(widget, "New project").get_selectable()
+
+
 def test_the_conversation_on_screen_is_marked() -> None:
     widget, _ = sidebar(current="ses_timer")
     assert widget.list.get_selected_row() is row_with(widget, "Build a pomodoro timer")
