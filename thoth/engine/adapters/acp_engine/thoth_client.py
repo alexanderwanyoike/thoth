@@ -23,6 +23,9 @@ class ThothClient:
     async def answer(self, session: str, request: str, kind: str) -> None:
         await self._waiting.answer(session, request, kind)
 
+    async def cancel(self, session: str) -> None:
+        await self._waiting.cancel(session)
+
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:
             self._events.put(event)

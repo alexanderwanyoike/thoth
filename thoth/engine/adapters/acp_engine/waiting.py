@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import asyncio
 
-from acp.schema import AllowedOutcome, PermissionOption, RequestPermissionResponse
+from acp.schema import (
+    AllowedOutcome,
+    DeniedOutcome,
+    PermissionOption,
+    RequestPermissionResponse,
+)
 
 
 class Waiting:
@@ -21,6 +26,14 @@ class Waiting:
         answered = asyncio.get_running_loop().create_future()
         self._held[session, request] = (answered, options)
         return answered
+
+    async def cancel(self, session: str) -> None:
+        """Answer each of the session's requests as cancelled."""
+        for key in [key for key in self._held if key[0] == session]:
+            answered, _ = self._held.pop(key)
+            answered.set_result(
+                RequestPermissionResponse(outcome=DeniedOutcome(outcome="cancelled"))
+            )
 
     async def answer(self, session: str, request: str, kind: str) -> None:
         """Choose the request's option of that kind."""
