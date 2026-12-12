@@ -123,8 +123,8 @@ class AcpEngine:
     def stop(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
         it was cancelled. ACP has the client answer what waits as cancelled."""
-        self._ask(self._agent.client.cancel(session))
         self._ask(self._connection.cancel(session_id=session))
+        self._ask(self._agent.client.cancel(session))
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
