@@ -28,6 +28,7 @@ from thoth.engine import (
     FormAsked,
     FormField,
     Past,
+    PlanUsed,
     Reply,
     Stopped,
     Text,
@@ -69,6 +70,7 @@ def engine(request: pytest.FixtureRequest, log: Log) -> Iterator[AcpEngine]:
         "fake",
         (sys.executable, str(FAKE), json.dumps(script)),
         names={"Shell": Action.COMMAND},
+        plan_limits="_claude/rateLimit",
     )
     connected = connect(cli, SubprocessChildren(), log)
     yield connected
@@ -1041,3 +1043,37 @@ def test_what_a_tool_gives_back_counts_as_tools(
     engine.send(session, "")
     until(seen, Finished(session))
     assert engine.context_use(session).sizes["tools"] == 10
+
+
+FIVE_HOURS = {"rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": 1700000000}
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {
+                    "usage": {
+                        "used": 2,
+                        "size": 200000,
+                        "cost": {"amount": 0.25, "currency": "USD"},
+                        "_meta": {"_claude/rateLimit": FIVE_HOURS},
+                    }
+                }
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_a_plan_limit_the_agent_reports_is_an_event_and_its_cost_is_not(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "How much is left?")
+    events = until(seen, Finished(session))
+    assert events == [
+        PlanUsed(session, "five_hour", 0.9, 1700000000.0),
+        Finished(session),
+    ]
