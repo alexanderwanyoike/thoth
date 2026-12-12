@@ -214,27 +214,35 @@ def test_a_conversation_can_be_deleted() -> None:
     assert opened.deleted == [("ses_theme", "Make me a calm theme")]
 
 
-def status(row: Gtk.Widget) -> str | None:
-    shown = [
-        w.get_text()
-        for w in widgets(row)
-        if isinstance(w, Gtk.Label) and w.has_css_class("harness-status")
-    ]
-    return shown[0] if shown else None
+def status(row: Gtk.Widget) -> Gtk.Widget | None:
+    return next((w for w in widgets(row) if w.has_css_class("harness-status")), None)
 
 
 def test_each_conversation_says_how_it_stands() -> None:
     widget, _ = sidebar(
         statuses={"ses_timer": Status.WORKING, "ses_theme": Status.WAITING}
     )
-    assert status(row_with(widget, "Build a pomodoro timer")) == "Working"
-    assert status(row_with(widget, "Make me a calm theme")) == "Waiting for you"
+    working = row_with(widget, TIMER.title)
+    waiting = row_with(widget, THEME.title)
+    spinner = status(working)
+    assert isinstance(spinner, Gtk.Spinner) and spinner.get_spinning()
+    question = status(waiting)
+    assert isinstance(question, Gtk.Image)
+    assert question.get_icon_name() == "osiris-waiting-symbolic"
+    for row, words in ((working, "Working"), (waiting, "Waiting for you")):
+        assert words not in texts(row)
+        assert row.get_tooltip_text() == words
+        assert Gtk.test_accessible_has_property(row, Gtk.AccessibleProperty.LABEL)
+        assert row.get_child().get_first_child() is status(row)
 
 
 def test_a_conversation_done_and_unread_stands_out_until_read() -> None:
     widget, _ = sidebar(statuses={"ses_theme": Status.DONE})
     row = row_with(widget, "Make me a calm theme")
     title = next(w for w in widgets(row) if isinstance(w, Gtk.Label))
-    assert status(row) == "Done"
+    tick = status(row)
+    assert isinstance(tick, Gtk.Image)
+    assert tick.get_icon_name() == "osiris-done-symbolic"
+    assert row.get_tooltip_text() == "Done"
     assert title.has_css_class("harness-unread")
     assert status(row_with(widget, "Build a pomodoro timer")) is None

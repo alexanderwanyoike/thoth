@@ -98,6 +98,17 @@ def test_a_skin_styles_every_part_of_the_drawer(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", SKINS)
+def test_sidebar_status_uses_themes_colours_without_a_pill(name: str) -> None:
+    text = stylesheet(name)
+    for status, colour in (
+        ("waiting", "warning"),
+        ("working", "muted"),
+        ("done", "accent"),
+    ):
+        assert f".harness-status.{status} {{ color: @harness_{colour}; }}" in text
+
+
+@pytest.mark.parametrize("name", SKINS)
 def test_the_window_itself_is_transparent_so_the_surface_can_float(name: str) -> None:
     """The drawer's shape is its surface; the window around it must not paint, or
     the rounded corners show a square behind them."""
