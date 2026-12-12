@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 
 from gi.repository import Gtk
+from osiris.platform import FakeFileSystem
 
+from thoth.conversations import HistoryRead
 from thoth.engine import Past
 from thoth.status import Status
+from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.history_presenter import sidebar_view
 from thoth.ui.sidebar import Sidebar
 
@@ -90,6 +94,47 @@ def test_choosing_a_conversation_opens_it() -> None:
     widget, opened = sidebar()
     widget.list.emit("row-activated", row_with(widget, "Make me a calm theme"))
     assert opened.sessions == ["ses_theme"]
+
+
+def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    files = FakeFileSystem()
+
+    def start():
+        host = SimpleNamespace(
+            session=TIMER.session,
+            home=HOME,
+            background=lambda work, done: done(work()),
+            window=lambda: widget,
+        )
+        client = SimpleNamespace(
+            load_history=lambda: HistoryRead([TIMER, THEME], frozenset()),
+            history_statuses=lambda: {},
+        )
+        history = ConversationHistory(host, client, SidebarFolds(files, HOME))
+        widget = Sidebar(
+            on_open=history.open_past,
+            on_new=print,
+            on_new_in=print,
+            on_archive=print,
+            on_delete=print,
+            on_fold=history.toggle,
+        )
+        history.load()
+        return widget, history
+
+    widget, history = start()
+    for heading in ("pomodoro", "Conversations"):
+        row_with(widget, heading).emit("activate")
+    history.load()
+    assert TIMER.title not in texts(widget) and THEME.title not in texts(widget)
+    widget, history = start()
+    assert TIMER.title not in texts(widget) and THEME.title not in texts(widget)
+    history.open_past(TIMER.session)
+    assert TIMER.title in texts(widget) and THEME.title not in texts(widget)
+    row_with(widget, "Conversations").emit("activate")
+    assert THEME.title in texts(widget)
 
 
 def test_new_conversation_starts_one() -> None:
