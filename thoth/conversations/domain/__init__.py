@@ -10,6 +10,7 @@ from thoth.conversations.domain.conversation_refreshed import ConversationRefres
 from thoth.conversations.domain.form_resolved import FormResolved
 from thoth.conversations.domain.form_submitting import FormSubmitting
 from thoth.conversations.domain.history_read import HistoryRead
+from thoth.conversations.domain.media_type import media_type_of
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.conversations.domain.not_sent import NotSent
 from thoth.conversations.domain.notice import Notice, notice_of
@@ -52,5 +53,6 @@ __all__ = [
     "Waiting",
     "WorkspaceLocation",
     "becomes_unread",
+    "media_type_of",
     "notice_of",
 ]

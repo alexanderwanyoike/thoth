@@ -57,6 +57,7 @@ from thoth.conversations.domain import (
     Waiting,
     WorkspaceLocation,
     becomes_unread,
+    media_type_of,
     notice_of,
 )
 from thoth.conversations.ports import (
@@ -140,5 +141,6 @@ __all__ = [
     "WorkspaceReads",
     "becomes_unread",
     "credit_shell_commits",
+    "media_type_of",
     "notice_of",
 ]
