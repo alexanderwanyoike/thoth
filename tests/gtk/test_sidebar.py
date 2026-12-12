@@ -25,6 +25,7 @@ class Opened:
     def __init__(self) -> None:
         self.sessions: list[str] = []
         self.new = 0
+        self.new_project = 0
         self.new_in: list[Path] = []
         self.archived: list[str] = []
         self.deleted: list[tuple[str, str]] = []
@@ -39,6 +40,7 @@ def sidebar(
         SidebarActions(
             open_past=opened.sessions.append,
             new=lambda: _new(opened),
+            new_project=lambda: _new_project(opened),
             new_in=opened.new_in.append,
             archive=opened.archived.append,
             delete=lambda session, title: opened.deleted.append((session, title)),
@@ -58,6 +60,10 @@ def sidebar(
 
 def _new(opened: Opened) -> None:
     opened.new += 1
+
+
+def _new_project(opened: Opened) -> None:
+    opened.new_project += 1
 
 
 def rows(widget: Sidebar) -> list[Gtk.ListBoxRow]:
@@ -95,6 +101,12 @@ def test_new_conversation_starts_one() -> None:
     widget, opened = sidebar()
     widget.list.emit("row-activated", row_with(widget, "New conversation"))
     assert opened.new == 1
+
+
+def test_new_project_asks_for_one() -> None:
+    widget, opened = sidebar()
+    widget.list.emit("row-activated", row_with(widget, "New project"))
+    assert opened.new_project == 1
 
 
 def test_the_conversation_on_screen_is_marked() -> None:

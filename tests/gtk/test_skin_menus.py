@@ -38,7 +38,12 @@ def hiding(sheet: Path) -> list[str]:
 def menu_buttons() -> list[Gtk.Button]:
     widget = Sidebar(
         SidebarActions(
-            open_past=print, new=print, new_in=print, archive=print, delete=print
+            open_past=print,
+            new=print,
+            new_project=print,
+            new_in=print,
+            archive=print,
+            delete=print,
         )
     )
     widget.show_history(

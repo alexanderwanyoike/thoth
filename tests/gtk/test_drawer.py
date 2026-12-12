@@ -508,6 +508,18 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     assert window.app.opened == ["ses_theme"]
 
 
+def test_new_project_in_the_sidebar_asks_the_application_for_one() -> None:
+    window, _ = drawer()
+    asked: list[str] = []
+    window.app.history = SimpleNamespace(
+        ask_to_create_project=lambda: asked.append("new project")
+    )
+
+    window.sidebar.list.emit("row-activated", sidebar_row(window, "New project"))
+
+    assert asked == ["new project"]
+
+
 def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar() -> (
     None
 ):
