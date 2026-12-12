@@ -123,6 +123,7 @@ def test_the_provider_shows_only_when_another_provider_offers_the_model() -> Non
     sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
     names = (("openai", "OpenAI"), ("openrouter", "OpenRouter"))
     assert button_face(in_use, KnownModels((sol, PICKLE), names)).provider == ""
-    routed = ModelInfo(ModelRef("openrouter", "gpt-6.2-sol"), "GPT-6.2 Sol")
+    # A routing Provider prefixes the maker's id; the rows' names agree.
+    routed = ModelInfo(ModelRef("openrouter", "openai/gpt-6.2-sol"), "GPT-6.2 Sol")
     both = KnownModels((sol, routed), names)
     assert button_face(in_use, both).provider == "OpenAI"
