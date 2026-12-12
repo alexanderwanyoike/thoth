@@ -404,7 +404,10 @@ class TestGoingBack:
 
 class TestEvents:
     def events(self, *recorded: dict[str, object]) -> list[object]:
-        http = FakeHttpClient(streams={f"{URL}/api/event": stream(*recorded)})
+        http = FakeHttpClient(
+            streams={f"{URL}/api/event": stream(*recorded)},
+            replies={("GET", f"{URL}/api/session/{SESSION}"): {"data": {}}},
+        )
         return list(engine(http).events())
 
     def test_an_answer_streams_as_text_then_names_its_model_and_tokens(self) -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -278,14 +279,26 @@ class OpencodeEngine:
             if self._owned_active(session)
         )
 
-    def _owned_active(self, session: str) -> bool:
+    def _root(self, session: str) -> tuple[str, dict[str, Any]] | None:
+        seen: set[str] = set()
         try:
-            record = self._get(f"/api/session/{session}")["data"]
+            while session not in seen:
+                seen.add(session)
+                record = self._get(f"/api/session/{session}")["data"]
+                if not record.get("parentID"):
+                    return session, record
+                session = record["parentID"]
         except HttpError as error:
-            if error.status == 404:
-                return False
-            raise
-        return not record.get("parentID") and (
+            if error.status != 404:
+                raise
+        return None
+
+    def _owned_active(self, session: str) -> bool:
+        root = self._root(session)
+        if root is None or root[0] != session:
+            return False
+        record = root[1]
+        return (
             (record.get("metadata") or {}).get("osiris") == MINE["osiris"]
             or (
                 record.get("title") == UNMARKED_TITLE
@@ -372,5 +385,11 @@ class OpencodeEngine:
             if boundary.includes(packet):
                 continue
             event = reader.read(packet)
+            if isinstance(event, ToolRequested):
+                root = self._root(event.session)
+                if root is None:
+                    continue
+                if root[0] != event.session:
+                    event = replace(event, session=root[0], reply_session=event.session)
             if event is not None:
                 yield event
