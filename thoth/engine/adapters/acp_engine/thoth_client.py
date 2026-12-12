@@ -63,7 +63,9 @@ class ThothClient:
         self, message: str, mode: object, **_: Any
     ) -> FormAnswered:
         """A question to the person, held until the Harness answers its form."""
-        assert isinstance(mode, ElicitationFormSessionMode)
+        if not isinstance(mode, ElicitationFormSessionMode):
+            # Thoth does not offer the others: a web page, or a form for a request.
+            raise TypeError(f"no form card for {type(mode).__name__}")
         form = uuid.uuid4().hex
         fields = form_fields(message, mode.requested_schema)
         answered = self._forms.hold(mode.session_id, form, _FORM_CANCELLED)
