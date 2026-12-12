@@ -41,6 +41,9 @@ from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.picker import Reference
 
+#: The steering call of ACP's steering extension, without its leading "_".
+_STEERING = "session/steering"
+
 #: How long the Agent CLI has to start and open ACP.
 _OPEN_SECONDS = 30
 #: How long it has to answer a call; the Harness's own calls wait as long.
@@ -72,8 +75,11 @@ class AcpEngine:
         loop: LoopThread,
         agent: RunningAgent,
         events: queue.Queue[Event | None],
+        steers: bool = False,
     ) -> None:
         self._name = name
+        #: Whether the agent takes a message into the answer under way.
+        self._steers = steers
         self._loop = loop
         self._agent = agent
         self._connection = agent.connection
@@ -174,8 +180,26 @@ class AcpEngine:
         self._ask(self._agent.client.cancel(session))
 
     def cut_in(self, session: str) -> None:
-        """The answer stops, and what waits is then sent as it would be."""
-        self.stop(session)
+        """What waits goes into the answer under way, if the agent can take
+        it; if not, the answer stops, and what waits is then sent."""
+        if self._steers:
+            self._ask(self._steered(session))
+        else:
+            self.stop(session)
+
+    async def _steered(self, session: str) -> None:
+        held = self._held.get(session, [])
+        while held:
+            message, text = held.pop(0)
+            await self._connection.ext_method(
+                _STEERING,
+                {
+                    "sessionId": session,
+                    "prompt": [{"type": "text", "text": text}],
+                    "_meta": {"steering": {"idleBehavior": "promptRequired"}},
+                },
+            )
+            self._events.put(Delivered(session, message))
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
@@ -281,7 +305,7 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             child.stop()
         raise EngineError(f"{cli.name} did not start: {error}") from error
     try:
-        loop.call(
+        opening = loop.call(
             agent.connection.initialize(
                 protocol_version=PROTOCOL_VERSION, client_capabilities=_CAPABILITIES
             ),
@@ -290,7 +314,9 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     except Exception as error:  # Whatever kept ACP from opening, nothing is left.
         _abandoned(loop, agent)
         raise _not_opened(cli.name, error) from error
-    return AcpEngine(cli.name, loop, agent, events)
+    meta = opening.field_meta or {}
+    steering = meta.get("steering") or {}
+    return AcpEngine(cli.name, loop, agent, events, bool(steering.get("supported")))
 
 
 def _abandoned(loop: LoopThread, agent: RunningAgent) -> None:
