@@ -15,9 +15,9 @@ from thoth.engine import Choice, FormField
 
 def form_fields(message: str, schema: ElicitationSchema) -> tuple[FormField, ...]:
     """Each field asks its own question when it has one, else the form's."""
-    return tuple(
-        _field(key, message, part) for key, part in (schema.properties or {}).items()
-    )
+    if not schema.properties:
+        raise TypeError(f"the form has no fields: {message}")
+    return tuple(_field(key, message, part) for key, part in schema.properties.items())
 
 
 def _field(key: str, message: str, part: object) -> FormField:
