@@ -6,11 +6,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gio, Gtk
 
-from thoth.ui.new_project import ChooseFolder, new_project_dialog
+from thoth.ui.new_project import ChooseFolder, folder_chooser, new_project_dialog
 
-from .conftest import find, widgets
+from .conftest import find, settle, widgets
 
 POMODORO = Path("/home/tester/Code/pomodoro")
 
@@ -121,3 +121,29 @@ def test_cancel_creates_nothing() -> None:
     dialog.emit("response", "cancel")
 
     assert created == []
+
+
+def system_chooser() -> Gtk.FileChooserDialog | None:
+    """With no portal, as under Xvfb, GTK draws its own chooser window."""
+    return next(
+        (
+            w
+            for w in Gtk.Window.list_toplevels()
+            if isinstance(w, Gtk.FileChooserDialog)
+        ),
+        None,
+    )
+
+
+def test_the_system_folder_chooser_hands_on_the_folder_picked(tmp_path: Path) -> None:
+    window = Gtk.Window()
+    picked: list[Path] = []
+
+    folder_chooser(window)(picked.append)
+    assert settle(lambda: system_chooser() is not None)
+    chooser = system_chooser()
+    assert chooser is not None
+    chooser.set_current_folder(Gio.File.new_for_path(str(tmp_path)))
+    chooser.response(Gtk.ResponseType.ACCEPT)
+
+    assert settle(lambda: picked == [tmp_path])
