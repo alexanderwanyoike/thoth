@@ -86,3 +86,14 @@ def test_a_file_that_is_not_an_image_or_a_video_is_refused_and_not_copied() -> N
         KeepAttachment(store).keep(Path("/run/notes"), "notes.txt")
 
     assert store.kept == []
+
+
+def test_a_path_that_is_not_absolute_is_refused_before_it_is_read() -> None:
+    """The service's own folder is not the Screen's, so a relative path would
+    name another file than the one the person attached."""
+    store = FakeStore({})
+
+    with pytest.raises(ValueError, match=r"^Attach a file by its full path$"):
+        KeepAttachment(store).keep(Path("shot.png"), "shot.png")
+
+    assert store.kept == []
