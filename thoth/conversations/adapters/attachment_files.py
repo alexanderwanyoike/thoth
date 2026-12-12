@@ -45,5 +45,8 @@ class AttachmentFiles:
         if not self._files.exists(self._unsent):
             return
         for path in self._files.list_directory(self._unsent):
-            if path.stat().st_mtime < now - _UNSENT_FOR:
+            # Only regular files are copies this store wrote; a link or a
+            # folder here is left alone rather than stop the service starting.
+            status = path.lstat()
+            if stat.S_ISREG(status.st_mode) and status.st_mtime < now - _UNSENT_FOR:
                 self._files.remove(path)
