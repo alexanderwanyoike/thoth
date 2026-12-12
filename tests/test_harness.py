@@ -90,6 +90,7 @@ class FakeEngine:
     past: list[PastTurn] = field(default_factory=list)
     referenced: list[tuple[str, tuple[Reference, ...]]] = field(default_factory=list)
     stream: list[Event] = field(default_factory=list)
+    pictures: list[tuple[str, tuple[Attachment, ...]]] = field(default_factory=list)
     #: Why the Engine will not take an attachment, by its id.
     refusals: dict[str, str] = field(default_factory=dict)
     asked_about: list[tuple[str, ModelRef | None]] = field(default_factory=list)
@@ -105,6 +106,8 @@ class FakeEngine:
         self.sent.append((session, question.text))
         if question.references:
             self.referenced.append((session, question.references))
+        if question.attachments:
+            self.pictures.append((session, question.attachments))
         return f"msg_{len(self.sent)}"
 
     def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
