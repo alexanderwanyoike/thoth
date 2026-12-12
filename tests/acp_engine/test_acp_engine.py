@@ -238,3 +238,21 @@ def test_an_agent_that_will_not_open_acp_is_an_engine_error(log: Log) -> None:
         connect(cli, Watched(), log)
     assert not started[0].running
     assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_each_message_of_a_session_is_logged_with_its_session(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    prompts = [
+        fields
+        for kind, fields in log.entries
+        if kind == "acp"
+        and isinstance(fields["message"], dict)
+        and fields["message"].get("method") in ("session/prompt", "session/update")
+    ]
+    assert prompts
+    assert all(fields.get("session") == session for fields in prompts)
