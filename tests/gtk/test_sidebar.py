@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
-from gi.repository import Gtk
+from gi.repository import Adw, Gtk
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import HistoryRead
@@ -283,7 +283,10 @@ def test_each_conversation_says_how_it_stands() -> None:
     working = row_with(widget, TIMER.title)
     waiting = row_with(widget, THEME.title)
     spinner = status(working)
-    assert isinstance(spinner, Gtk.Spinner) and spinner.get_spinning()
+    assert isinstance(spinner, Gtk.Image)
+    animation = spinner.get_paintable()
+    assert isinstance(animation, Adw.SpinnerPaintable)
+    assert animation.get_widget() is spinner
     question = status(waiting)
     assert isinstance(question, Gtk.Image)
     assert question.get_icon_name() == "osiris-waiting-symbolic"
