@@ -10,6 +10,7 @@ from pathlib import Path
 
 from thoth.engine import (
     Action,
+    Delivered,
     EngineBusy,
     EngineCalls,
     EngineError,
@@ -468,6 +469,8 @@ class Harness:
                 self._called(event)
             case ToolFinished():
                 self._sudo_calls.pop((event.session, event.call), None)
+            case Delivered():
+                self._running.add(event.session)
             case ToolRequested():
                 return self._requested(event)
             case FormAsked() if not self._first_card(
