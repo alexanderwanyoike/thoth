@@ -38,9 +38,11 @@ def sidebar(
 ) -> tuple[Sidebar, Opened]:
     opened = Opened()
     widget = Sidebar(
+        on_fold=print,
         on_open=opened.sessions.append,
-        on_new=lambda: _new(opened),
-        on_new_in=opened.new_in.append,
+        on_new=lambda folder: (
+            _new(opened) if folder is None else opened.new_in.append(folder)
+        ),
         on_archive=opened.archived.append,
         on_delete=lambda session, title: opened.deleted.append((session, title)),
     )
@@ -103,6 +105,7 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
 
     def start():
         host = SimpleNamespace(
+            folds=SidebarFolds(files, HOME),
             session=TIMER.session,
             home=HOME,
             background=lambda work, done: done(work()),
@@ -112,11 +115,10 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
             load_history=lambda: HistoryRead([TIMER, THEME], frozenset()),
             history_statuses=lambda: {},
         )
-        history = ConversationHistory(host, client, SidebarFolds(files, HOME))
+        history = ConversationHistory(host, client)
         widget = Sidebar(
             on_open=history.open_past,
             on_new=print,
-            on_new_in=print,
             on_archive=print,
             on_delete=print,
             on_fold=history.toggle,

@@ -36,7 +36,7 @@ def hiding(sheet: Path) -> list[str]:
 
 def menu_buttons() -> list[Gtk.Button]:
     widget = Sidebar(
-        on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
+        on_fold=print, on_open=print, on_new=print, on_archive=print, on_delete=print
     )
     widget.show_history(
         SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))

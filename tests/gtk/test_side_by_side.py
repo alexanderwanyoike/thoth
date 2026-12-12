@@ -450,6 +450,9 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.refresh,
         stand_in._failed,
     )
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    stand_in.folds = SidebarFolds(files, HOME)
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(
         stand_in.client.programs, stand_in.client, stand_in

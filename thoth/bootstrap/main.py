@@ -20,6 +20,7 @@ from thoth.ui.cinnamon_extension import CinnamonExtension, session_bus
 from thoth.ui.given import Given
 from thoth.ui.launcher import GioLauncher
 from thoth.ui.look_parts import LookParts
+from thoth.ui.sidebar_folds import SidebarFolds
 from thoth.way_in.socket_client import SocketClient
 
 
@@ -44,6 +45,7 @@ def build(files: FileSystem, identity: Identity) -> Application:
     client = SocketClient(runtime_socket(), on_main_loop, reconnect=True, home=home)
     given = Given(
         home=home,
+        folds=SidebarFolds(files, home),
         upgrades=watched_upgrades(files),
         user_css=UserCss(home / ".config" / "gtk-4.0" / "gtk.css"),
         look_parts=osiris_look_parts(),

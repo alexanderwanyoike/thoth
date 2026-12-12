@@ -192,7 +192,10 @@ def given(**fakes: object) -> Given:
             lambda: accounts.settings().default,
         )
     )
+    from thoth.ui.sidebar_folds import SidebarFolds
+
     return Given(
+        folds=SidebarFolds(files, HOME),
         home=HOME,
         upgrades=(),
         user_css=UserCss(HOME / "gtk.css"),

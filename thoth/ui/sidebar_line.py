@@ -22,6 +22,5 @@ class SidebarLine(Gtk.ListBoxRow):
         super().__init__(
             child=self.box,
             selectable=action not in (None, "new"),
-            activatable=action is not None,
         )
         self.action = action

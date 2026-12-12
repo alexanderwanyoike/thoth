@@ -14,18 +14,19 @@ class Sidebar(Gtk.Box):
         self,
         *,
         on_open: Callable[[str], None],
-        on_new: Callable[[], None],
-        on_new_in: Callable[[Path], None],
+        on_new: Callable[[Path | None], None],
         on_archive: Callable[[str], None],
         on_delete: Callable[[str, str], None],
+        on_fold: Callable[[Path | None], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.add_css_class("harness-sidebar")
         self._on_open = on_open
         self._on_new = on_new
-        self._on_new_in = on_new_in
         self._on_archive = on_archive
         self._on_delete = on_delete
+        self._on_fold = on_fold
+        self._headings: dict[Gtk.ListBoxRow, Path | None] = {}
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("navigation-sidebar")
         self.list.connect("row-activated", self._activated)
@@ -37,21 +38,22 @@ class Sidebar(Gtk.Box):
         self.show_history(SidebarView((), ()))
 
     def show_history(self, view: SidebarView) -> None:
+        self._headings.clear()
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
         for project in view.projects:
-            row = self._heading(project.name)
+            row = self._heading(project.name, project.folder, project.folded)
             start = Gtk.Button(
                 icon_name="list-add-symbolic",
                 tooltip_text=f"New conversation in {project.name}",
             )
             start.add_css_class("flat")
-            start.connect("clicked", lambda _b, f=project.folder: self._on_new_in(f))
+            start.connect("clicked", lambda _b, f=project.folder: self._on_new(f))
             row.box.append(start)
             for conversation in project.conversations:
                 self._conversation(conversation)
-        if view.loose:
-            self._heading("Conversations")
+        if view.loose or view.loose_folded:
+            self._heading("Conversations", None, view.loose_folded)
             for conversation in view.loose:
                 self._conversation(conversation)
 
@@ -60,8 +62,11 @@ class Sidebar(Gtk.Box):
         self.list.append(row)
         return row
 
-    def _heading(self, text: str) -> SidebarLine:
-        row = self._row(text, icon="pan-down-symbolic", action=None)
+    def _heading(self, text: str, folder: Path | None, folded: bool) -> SidebarLine:
+        icon = "pan-end-symbolic" if folded else "pan-down-symbolic"
+        row = self._row(text, icon=icon, action=None)
+        self._headings[row] = folder
+        row.update_state([Gtk.AccessibleState.EXPANDED], [int(not folded)])
         row.add_css_class("harness-sidebar-heading")
         return row
 
@@ -99,7 +104,14 @@ class Sidebar(Gtk.Box):
     def _activated(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
         if not isinstance(row, SidebarLine):
             return
-        if row.action == "new":
-            self._on_new()
+        if row in self._headings:
+            folder = self._headings[row]
+            self._on_fold(folder)
+            for heading, group in self._headings.items():
+                if group == folder:
+                    heading.grab_focus()
+                    break
+        elif row.action == "new":
+            self._on_new(None)
         elif row.action is not None:
             self._on_open(row.action)
