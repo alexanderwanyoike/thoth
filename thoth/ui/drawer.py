@@ -192,9 +192,9 @@ class Drawer(Gtk.ApplicationWindow):
         """The pages beside the sidebar of past Conversations, which the
         sidebar toggle shows and hides."""
         self.sidebar = Sidebar(
+            on_fold=lambda folder: self.app.history.toggle(folder),
             on_open=lambda session: self._chosen(self.app.open_past, session),
-            on_new=lambda: self._chosen(self.app.new_conversation),
-            on_new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
+            on_new=lambda folder: self._chosen(self.app.new_conversation, folder),
             on_archive=lambda session: self.app.history.archive(session),
             on_delete=lambda session, title: self.app.history.ask_to_delete(
                 session, title

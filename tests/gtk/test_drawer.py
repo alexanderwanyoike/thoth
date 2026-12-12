@@ -3,6 +3,7 @@ back."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
@@ -200,7 +201,7 @@ class FakeApp(Adw.Application):
         self.unqueued.append(message)
         return self.conversation.unqueued(message)
 
-    def new_conversation(self) -> None:
+    def new_conversation(self, folder: Path | None = None) -> None:
         self.new_conversations += 1
         self.conversation = Conversation()
 
