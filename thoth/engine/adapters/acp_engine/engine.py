@@ -191,7 +191,7 @@ class AcpEngine:
         held = self._held.get(session, [])
         while held:
             message, text = held.pop(0)
-            await self._connection.ext_method(
+            steered = await self._connection.ext_method(
                 _STEERING,
                 {
                     "sessionId": session,
@@ -199,7 +199,11 @@ class AcpEngine:
                     "_meta": {"steering": {"idleBehavior": "promptRequired"}},
                 },
             )
-            self._events.put(Delivered(session, message))
+            if steered.get("outcome") == "injected":
+                self._events.put(Delivered(session, message))
+            else:  # The answer has ended: sent as any message that waits.
+                held.insert(0, (message, text))
+                return
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
