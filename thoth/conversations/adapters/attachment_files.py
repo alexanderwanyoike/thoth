@@ -29,10 +29,12 @@ class AttachmentFiles:
     def head(self, source: Path) -> bytes:
         # Not blocking, so a pipe or a device is refused rather than waited on.
         descriptor = os.open(source, os.O_RDONLY | os.O_NONBLOCK)
-        with os.fdopen(descriptor, "rb") as file:
+        try:
             if not stat.S_ISREG(os.fstat(descriptor).st_mode):
                 raise ValueError(NOT_ATTACHABLE)
-            return file.read(_HEAD)
+            return os.read(descriptor, _HEAD)
+        finally:
+            os.close(descriptor)
 
     def keep(self, source: Path, mime: str, name: str) -> Attachment:
         id_ = uuid4().hex
