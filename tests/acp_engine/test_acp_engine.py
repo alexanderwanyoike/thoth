@@ -622,3 +622,35 @@ def test_a_reply_to_a_request_that_does_not_wait_says_so(
     session = engine.start(directory=tmp_path)
     with pytest.raises(EngineError, match="no request call-9 waits"):
         engine.reply(session, "call-9", Reply.ONCE, "")
+
+
+TWO_ALWAYS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "ask": [
+                "allow_once",
+                {"id": "always-auto", "kind": "allow_always"},
+                {"id": "always-bypass", "kind": "allow_always"},
+                "reject_once",
+            ],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [TWO_ALWAYS], indirect=True)
+def test_always_allow_is_not_taken_when_the_agent_offers_two(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert not requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_once")

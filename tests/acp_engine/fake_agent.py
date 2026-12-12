@@ -103,10 +103,7 @@ class FakeAgent:
         answered = await self._client.request_permission(
             session_id=session_id,
             tool_call=ToolCallUpdate(tool_call_id=tool["id"]),
-            options=[
-                PermissionOption(option_id=option, name=option, kind=option)
-                for option in tool["ask"]
-            ],
+            options=[_option(option) for option in tool["ask"]],
         )
         outcome = answered.outcome
         return outcome.option_id if isinstance(outcome, AllowedOutcome) else "cancelled"
@@ -156,6 +153,13 @@ class FakeAgent:
                 ],
             ),
         )
+
+
+def _option(option: str | dict[str, str]) -> PermissionOption:
+    """A kind alone is also its id; a dict gives both."""
+    given = {"id": option, "kind": option} if isinstance(option, str) else option
+    kind: Any = given["kind"]  # A script's kind is what ACP names it.
+    return PermissionOption(option_id=given["id"], name=given["id"], kind=kind)
 
 
 if __name__ == "__main__":
