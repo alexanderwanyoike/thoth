@@ -864,7 +864,7 @@ def test_send_now_stops_the_answer_and_sends_when_the_agent_cannot_steer(
     engine.send(session, "first")
     until(seen, Text(session, "heard: first"))
     second = engine.send(session, "second")
-    engine.cut_in(session)
+    assert engine.cut_in(session)  # A Stopped follows.
     events = until(seen, Text(session, "heard: second"))
     assert events.index(Stopped(session)) < events.index(Delivered(session, second))
 
@@ -881,7 +881,7 @@ def test_send_now_steers_the_answer_when_the_agent_can(
     engine.send(session, "first")
     until(seen, Text(session, "heard: first"))
     second = engine.send(session, "second")
-    engine.cut_in(session)
+    assert not engine.cut_in(session)  # No Stopped follows.
     events = until(seen, Delivered(session, second))
     assert Text(session, "steered: second") in events
     assert Stopped(session) not in events
