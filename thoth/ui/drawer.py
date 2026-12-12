@@ -63,7 +63,10 @@ class Drawer(Gtk.ApplicationWindow):
             turns=lambda: self.app.conversation.turns, readable=READABLE
         )
         composer = self.composer = Composer(
-            app, on_refresh=self.refresh, on_providers=self.show_providers
+            app,
+            on_refresh=self.refresh,
+            on_providers=self.show_providers,
+            on_models=lambda known: self.sidebar.show_models(known),
         )
         # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker
