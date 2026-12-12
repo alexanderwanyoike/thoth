@@ -52,11 +52,13 @@ class ConversationHistory:
         self._host = host
         self._client = client
         self._read = HistoryRead([], frozenset())
+        self._statuses: dict[str, Status] = {}
         self._reveal: str | None = None
 
     def load(self) -> None:
         def show(read: HistoryRead) -> None:
             self._read = read
+            self._statuses = self.statuses()
             if self._reveal is not None:
                 self._unfold(self._reveal)
                 self._reveal = None
@@ -72,7 +74,7 @@ class ConversationHistory:
                 self._read.pasts,
                 self._host.home,
                 current=self._host.session,
-                statuses=self.statuses(),
+                statuses=self._statuses,
                 folded=self._host.folds.folders,
             )
         )
