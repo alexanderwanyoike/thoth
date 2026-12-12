@@ -3,14 +3,27 @@
 from __future__ import annotations
 
 import queue
+import uuid
 from typing import Any
 
-from acp.schema import PermissionOption, RequestPermissionResponse, ToolCallUpdate
+from acp.schema import (
+    AcceptElicitationResponse,
+    CancelElicitationResponse,
+    ElicitationFormSessionMode,
+    PermissionOption,
+    RequestPermissionResponse,
+    ToolCallUpdate,
+)
 
-from thoth.engine import Event
+from thoth.engine import Event, FormAsked
+from thoth.engine.adapters.acp_engine.forms import form_fields
 from thoth.engine.adapters.acp_engine.permission_choice import CANCELLED, chosen
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.engine.adapters.acp_engine.waiting import Waiting
+
+type FormAnswered = AcceptElicitationResponse | CancelElicitationResponse
+
+_FORM_CANCELLED = CancelElicitationResponse(action="cancel")
 
 
 class ThothClient:
@@ -20,6 +33,7 @@ class ThothClient:
         self._events = events
         self._reader = reader
         self._permissions: Waiting[RequestPermissionResponse] = Waiting()
+        self._forms: Waiting[FormAnswered] = Waiting()
         #: The options each waiting permission request offers.
         self._offered: dict[tuple[str, str], list[PermissionOption]] = {}
 
@@ -31,6 +45,17 @@ class ThothClient:
         self._permissions.cancel(session)
         for key in [key for key in self._offered if key[0] == session]:
             del self._offered[key]
+
+    async def create_elicitation(
+        self, message: str, mode: object, **_: Any
+    ) -> FormAnswered:
+        """A question to the person, held until the Harness answers its form."""
+        assert isinstance(mode, ElicitationFormSessionMode)
+        form = uuid.uuid4().hex
+        fields = form_fields(message, mode.requested_schema)
+        answered = self._forms.hold(mode.session_id, form, _FORM_CANCELLED)
+        self._events.put(FormAsked(mode.session_id, form, fields))
+        return await answered
 
     async def session_update(self, session_id: str, update: Any, **_: Any) -> None:
         if (event := self._reader.read(session_id, update)) is not None:

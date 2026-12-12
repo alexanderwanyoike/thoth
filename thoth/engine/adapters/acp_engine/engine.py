@@ -226,6 +226,8 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             pipes.writer,
             pipes.reader,
             observers=[observe],
+            # Questions to the person (elicitation) are still unstable in ACP.
+            use_unstable_protocol=True,
         )
         return RunningAgent(child, connection, client, pipes)
 
