@@ -1,23 +1,8 @@
 """What a tool request and its approval card both carry on the wire."""
 
-from typing import Protocol, TypedDict
+from typing import TypedDict
 
-
-class Request(Protocol):
-    @property
-    def session(self) -> str: ...
-    @property
-    def request(self) -> str: ...
-    @property
-    def action(self) -> str: ...
-    @property
-    def resources(self) -> tuple[str, ...]: ...
-    @property
-    def call(self) -> str: ...
-    @property
-    def patterns(self) -> tuple[str, ...]: ...
-    @property
-    def always(self) -> bool: ...
+from thoth.engine import PermissionRequest
 
 
 class RequestFields(TypedDict):
@@ -33,7 +18,7 @@ class RequestFields(TypedDict):
 type RequestArgs = tuple[str, str, str, tuple[str, ...], str, tuple[str, ...], bool]
 
 
-def encode_request(request: Request) -> RequestFields:
+def encode_request(request: PermissionRequest) -> RequestFields:
     return {
         "session": request.session,
         "request": request.request,
