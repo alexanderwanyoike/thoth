@@ -41,6 +41,25 @@ def test_folding_keeps_the_headings_but_hides_both_groups_contents() -> None:
     assert view.loose_folded and not view.loose
 
 
+def test_only_folded_headings_report_their_own_most_urgent_status() -> None:
+    pause = Past("pause", "Pause", POMODORO, 5)
+    pasts = [TIMER, pause, BLANK, THEME]
+    statuses = {
+        TIMER.session: Status.WORKING,
+        pause.session: Status.WAITING,
+        BLANK.session: Status.DONE,
+        THEME.session: Status.WORKING,
+    }
+    folded = sidebar_view(
+        pasts, HOME, current=None, statuses=statuses, folded={HOME, POMODORO}
+    )
+    assert folded.projects[0].status is Status.WAITING
+    assert folded.loose_status is Status.WORKING
+    expanded = sidebar_view(pasts, HOME, current=None, statuses=statuses)
+    assert expanded.projects[0].status is None
+    assert expanded.loose_status is None
+
+
 def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
     view = sidebar_view([TIMER, THEME], HOME, current=None, statuses={})
 
