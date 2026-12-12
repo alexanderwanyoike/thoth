@@ -22,6 +22,7 @@ from thoth.engine import (
     FormAsked,
     ModelRef,
     PastTurn,
+    PlanUsed,
     Stopped,
     Text,
     ToolCalled,
@@ -86,6 +87,8 @@ class Conversation:
         self.model: ModelRef | None = None
         self.engine = OPENCODE
         self.tokens_spent = 0
+        #: The latest use of each of the person's plan limits, by its name.
+        self.plan: dict[str, PlanUsed] = {}
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
         #: Each tool call, kept until a decision names it.
@@ -379,6 +382,8 @@ class Conversation:
         match event:
             case Text(_, delta):
                 self._streamed(turn, delta)
+            case PlanUsed():
+                self.plan[event.window] = event
             case Answered(_, model, tokens, _):
                 turn.model = self.model = model
                 turn.doing = THINKING
