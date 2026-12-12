@@ -35,4 +35,6 @@ class Projects:
 def _plain(folder: Path) -> Path:
     """The folder written one way. Links are not followed, as no code here
     reads the folder."""
+    if not folder.is_absolute():
+        raise ValueError(f"A Project's folder must be absolute: {folder}")
     return Path(os.path.normpath(folder))
