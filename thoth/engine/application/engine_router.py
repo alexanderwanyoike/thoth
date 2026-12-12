@@ -63,8 +63,10 @@ class EngineRouter:
 
     def _for_a_person(self, call: str, name: str) -> None:
         if name in self._plans and not asked_by_a_person():
-            self._refused(call=call, engine=name, caller=_caller())
-            raise EngineError(PLAN_REFUSED)
+            try:
+                self._refused(call=call, engine=name, caller=_caller())
+            finally:
+                raise EngineError(PLAN_REFUSED)
 
     def engine_of(self, session: str) -> str:
         """The Engine a Conversation is on; one not seen is on the default,
