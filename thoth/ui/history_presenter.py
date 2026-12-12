@@ -90,4 +90,4 @@ class NewProject:
     folder: Path | None = None
 
     def with_folder(self, folder: Path) -> NewProject:
-        return NewProject(self.name or folder.name, folder)
+        return NewProject(folder.name, folder)
