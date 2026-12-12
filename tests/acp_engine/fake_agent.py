@@ -50,6 +50,8 @@ class FakeAgent:
         #: Set when the client cancels the turn under way.
         self._cancelled = asyncio.Event()
         self._client: Client
+        #: Whether a turn is under way, which steering goes into.
+        self._answering = False
 
     def on_connect(self, conn: Client) -> None:
         self._client = conn
@@ -64,7 +66,24 @@ class FakeAgent:
             await asyncio.Event().wait()
         elicitation = client_capabilities and client_capabilities.elicitation
         self._forms = bool(elicitation and elicitation.form)
-        return InitializeResponse(protocol_version=PROTOCOL_VERSION)
+        steering = {"steering": {"supported": True}}
+        return InitializeResponse.model_validate(
+            {
+                "protocolVersion": PROTOCOL_VERSION,
+                **({"_meta": steering} if self._script.get("steering") else {}),
+            }
+        )
+
+    async def ext_method(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Steering, as Claude Code takes it: into the turn under way, or,
+        with none, back to the client to send as a prompt."""
+        if method != "session/steering" or not self._script.get("steering"):
+            raise RequestError.method_not_found(f"_{method}")
+        # "late" stands for a turn that ended as the steering call was sent.
+        if not self._answering or self._script["steering"] == "late":
+            return {"outcome": "promptRequired", "reason": "noRunningTurn"}
+        await self._say(params["sessionId"], f"steered: {params['prompt'][0]['text']}")
+        return {"outcome": "injected"}
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
         session_id = uuid4().hex
@@ -92,26 +111,41 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        self._answering = True
+        try:
+            return await self._answer(session_id, prompt)
+        finally:
+            self._answering = False
+
+    async def _answer(self, session_id: str, prompt: list[Any]) -> PromptResponse:
+        if self._script.get("echo"):
+            await self._say(session_id, f"heard: {prompt[0].text}")
         if self._script.get("say_forms"):
             await self._say(session_id, "forms" if self._forms else "no forms")
         if self._script.get("deaf"):
             # Blocks the agent's loop, so it reads no more of its input.
             time.sleep(30)
-        for step in self._script.get("answer", ()):
-            if isinstance(step, str):
-                await self._say(session_id, step)
-            elif "form" in step:
-                await self._say(
-                    session_id, await self._formed(session_id, step["form"])
-                )
-            else:
-                await self._call(session_id, step)
+        await self._steps(session_id)
         if self._script.get("die"):
             os._exit(1)
         if self._script.get("hold"):
             await self._cancelled.wait()
             return PromptResponse(stop_reason="cancelled")
         return PromptResponse(stop_reason="end_turn")
+
+    async def _steps(self, session_id: str) -> None:
+        """The answer's steps, in the order the script gives them."""
+        for step in self._script.get("answer", ()):
+            if isinstance(step, str):
+                await self._say(session_id, step)
+            elif "fail" in step:
+                raise RequestError(-32000, step["fail"])
+            elif "form" in step:
+                await self._say(
+                    session_id, await self._formed(session_id, step["form"])
+                )
+            else:
+                await self._call(session_id, step)
 
     async def _asked(self, session_id: str, tool: dict[str, Any]) -> str:
         """Asks permission with the options the script gives, and says the

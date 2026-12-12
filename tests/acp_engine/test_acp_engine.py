@@ -19,6 +19,7 @@ from osiris.platform import ChildProcess, SubprocessChildren
 from thoth.engine import (
     Action,
     Choice,
+    Delivered,
     EngineError,
     Event,
     Failed,
@@ -770,3 +771,132 @@ def test_stop_cancels_a_waiting_form(engine: AcpEngine, tmp_path: Path) -> None:
     said = seen.get(timeout=10)
     assert isinstance(said, Text)
     assert json.loads(said.delta) == {"action": "cancel", "content": None}
+
+
+def until(seen: queue.Queue[Event], last: Event) -> list[Event]:
+    """The events read, up to and with ``last``."""
+    events = [seen.get(timeout=10)]
+    while events[-1] != last:
+        events.append(seen.get(timeout=10))
+    return events
+
+
+QUEUE = {"echo": True, "answer": [{"id": "call-1", "ask": ["allow_once"]}]}
+
+
+@pytest.mark.parametrize("engine", [QUEUE], indirect=True)
+def test_a_message_sent_during_an_answer_waits_until_it_ends(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
+    second = engine.send(session, "second")
+    engine.reply(session, "call-1", Reply.ONCE, "")
+    events = until(seen, Text(session, "heard: second"))
+    assert events.index(Finished(session)) < events.index(Delivered(session, second))
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "echo": True,
+            "answer": [
+                {"id": "call-1", "ask": ["allow_once"]},
+                {"fail": "Rate limited"},
+            ],
+        }
+    ],
+    indirect=True,
+)
+def test_a_message_that_waits_is_sent_when_the_answer_fails(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
+    second = engine.send(session, "second")
+    engine.reply(session, "call-1", Reply.ONCE, "")
+    events = until(seen, Text(session, "heard: second"))
+    failed = Failed(session, "Rate limited")
+    assert events.index(failed) < events.index(Delivered(session, second))
+
+
+@pytest.mark.parametrize("engine", [QUEUE], indirect=True)
+def test_a_message_taken_back_before_the_answer_ends_is_never_sent(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
+    engine.withdraw(session, engine.send(session, "second"))
+    engine.reply(session, "call-1", Reply.ONCE, "")
+    until(seen, Finished(session))
+    engine.send(session, "third")
+    events = until(seen, Text(session, "heard: third"))
+    assert Text(session, "heard: second") not in events
+
+
+def test_taking_back_a_message_that_no_longer_waits_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    with pytest.raises(EngineError, match="no longer waits"):
+        engine.withdraw(session, "gone")
+
+
+@pytest.mark.parametrize("engine", [{"echo": True, "hold": True}], indirect=True)
+def test_send_now_stops_the_answer_and_sends_when_the_agent_cannot_steer(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    assert engine.cut_in(session)  # A Stopped follows.
+    events = until(seen, Text(session, "heard: second"))
+    assert events.index(Stopped(session)) < events.index(Delivered(session, second))
+
+
+STEERS = {"echo": True, "hold": True, "steering": True}
+
+
+@pytest.mark.parametrize("engine", [STEERS], indirect=True)
+def test_send_now_steers_the_answer_when_the_agent_can(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    assert not engine.cut_in(session)  # No Stopped follows.
+    events = until(seen, Delivered(session, second))
+    assert Text(session, "steered: second") in events
+    assert Stopped(session) not in events
+
+
+@pytest.mark.parametrize("engine", [{**STEERS, "steering": "late"}], indirect=True)
+def test_a_message_steered_too_late_is_sent_when_the_answer_ends(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    engine.cut_in(session)
+    engine.stop(session)
+    events = until(seen, Text(session, "heard: second"))
+    assert events.index(Stopped(session)) < events.index(Delivered(session, second))

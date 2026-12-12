@@ -22,6 +22,7 @@ from acp.schema import (
 from osiris.platform import ChildProcess, ChildProcesses
 
 from thoth.engine import (
+    Delivered,
     EngineError,
     Event,
     Failed,
@@ -39,6 +40,9 @@ from thoth.engine.adapters.acp_engine.running_agent import RunningAgent
 from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.picker import Reference
+
+#: The steering call of ACP's steering extension, without its leading "_".
+_STEERING = "session/steering"
 
 #: How long the Agent CLI has to start and open ACP.
 _OPEN_SECONDS = 30
@@ -71,8 +75,11 @@ class AcpEngine:
         loop: LoopThread,
         agent: RunningAgent,
         events: queue.Queue[Event | None],
+        steers: bool = False,
     ) -> None:
         self._name = name
+        #: Whether the agent takes a message into the answer under way.
+        self._steers = steers
         self._loop = loop
         self._agent = agent
         self._connection = agent.connection
@@ -80,6 +87,9 @@ class AcpEngine:
         self._events = events
         #: The answers under way; used on the loop thread only.
         self._answers: set[asyncio.Task[None]] = set()
+        #: The messages that wait for each answering session's answer to
+        #: end, held by Thoth so each can still be taken back; loop only.
+        self._held: dict[str, list[tuple[str, str]]] = {}
         self._watching = loop.call(self._watched())
         #: Taken by the first close and never given back.
         self._closing = threading.Lock()
@@ -97,34 +107,62 @@ class AcpEngine:
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
         del references  # Sent as ACP resource links by a later card.
-        self._ask(self._begun(session, text))
-        return uuid.uuid4().hex
+        message = uuid.uuid4().hex
+        self._ask(self._sent(session, message, text))
+        return message
 
-    async def _begun(self, session: str, text: str) -> None:
-        """Start an answer, counted at once, so the end of the events waits
-        for it; an agent that has ended takes none."""
+    async def _sent(self, session: str, message: str, text: str) -> None:
         if self._agent.ended.is_set():
             raise ConnectionError(f"{self._name} has stopped")
+        if session in self._held:
+            self._held[session].append((message, text))
+        else:
+            self._held[session] = []
+            self._begin(session, text)
+
+    def _begin(self, session: str, text: str) -> None:
+        """Start an answer, counted at once, so the end of the events waits
+        for it."""
         answering = asyncio.create_task(self._answered(session, text))
         self._answers.add(answering)
         answering.add_done_callback(self._answers.discard)
 
     async def _answered(self, session: str, text: str) -> None:
+        self._events.put(await self._ended(session, text))
+        self._next(session)
+
+    async def _ended(self, session: str, text: str) -> Event:
+        """How the answer ended; any error ends it, and none is lost."""
         try:
             answered = await self._connection.prompt(
                 session_id=session, prompt=[TextContentBlock(type="text", text=text)]
             )
-        except Exception as error:  # Any error ends the answer; none is lost.
+        except Exception as error:  # Each is the agent's reason, shown as it is.
             # Cut off by close, it was ended by Thoth, not failed by the agent.
             closed = self._closing.locked()
-            self._events.put(
-                Stopped(session) if closed else Failed(session, str(error))
-            )
-            return
+            return Stopped(session) if closed else Failed(session, str(error))
         if answered.stop_reason == "cancelled":
-            self._events.put(Stopped(session))
-        else:
-            self._events.put(Finished(session))
+            return Stopped(session)
+        return Finished(session)
+
+    def _next(self, session: str) -> None:
+        """Once an answer ends, the first message that waited for it is sent."""
+        if not self._held[session]:
+            del self._held[session]
+            return
+        message, text = self._held[session].pop(0)
+        self._events.put(Delivered(session, message))
+        self._begin(session, text)
+
+    def withdraw(self, session: str, message: str) -> None:
+        self._ask(self._withdrawn(session, message))
+
+    async def _withdrawn(self, session: str, message: str) -> None:
+        held = self._held.get(session, [])
+        waiting = next((each for each in held if each[0] == message), None)
+        if waiting is None:
+            raise LookupError(f"message {message} no longer waits in {session}")
+        held.remove(waiting)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
@@ -140,6 +178,33 @@ class AcpEngine:
         it was cancelled. ACP has the client answer what waits as cancelled."""
         self._ask(self._connection.cancel(session_id=session))
         self._ask(self._agent.client.cancel(session))
+
+    def cut_in(self, session: str) -> bool:
+        """What waits goes into the answer under way, if the agent can take
+        it; if not, the answer stops, and what waits is then sent."""
+        if self._steers:
+            self._ask(self._steered(session))
+        else:
+            self.stop(session)
+        return not self._steers
+
+    async def _steered(self, session: str) -> None:
+        held = self._held.get(session, [])
+        while held:
+            message, text = held.pop(0)
+            steered = await self._connection.ext_method(
+                _STEERING,
+                {
+                    "sessionId": session,
+                    "prompt": [{"type": "text", "text": text}],
+                    "_meta": {"steering": {"idleBehavior": "promptRequired"}},
+                },
+            )
+            if steered.get("outcome") == "injected":
+                self._events.put(Delivered(session, message))
+            else:  # The answer has ended: sent as any message that waits.
+                held.insert(0, (message, text))
+                return
 
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
@@ -245,7 +310,7 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             child.stop()
         raise EngineError(f"{cli.name} did not start: {error}") from error
     try:
-        loop.call(
+        opening = loop.call(
             agent.connection.initialize(
                 protocol_version=PROTOCOL_VERSION, client_capabilities=_CAPABILITIES
             ),
@@ -254,7 +319,9 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     except Exception as error:  # Whatever kept ACP from opening, nothing is left.
         _abandoned(loop, agent)
         raise _not_opened(cli.name, error) from error
-    return AcpEngine(cli.name, loop, agent, events)
+    meta = opening.field_meta or {}
+    steering = meta.get("steering") or {}
+    return AcpEngine(cli.name, loop, agent, events, bool(steering.get("supported")))
 
 
 def _abandoned(loop: LoopThread, agent: RunningAgent) -> None:

@@ -117,9 +117,10 @@ class LoggedEngine:
     def stop(self, session: str) -> None:
         self._engine.stop(session)
 
-    def cut_in(self, session: str) -> None:
-        self._engine.cut_in(session)
+    def cut_in(self, session: str) -> bool:
+        stops = self._engine.cut_in(session)
         self._log.write("cut-in", session=session)
+        return stops
 
     def switch_model(self, session: str, model: ModelRef) -> None:
         self._engine.switch_model(session, model)
