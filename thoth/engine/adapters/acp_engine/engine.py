@@ -11,15 +11,15 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from acp import PROTOCOL_VERSION, Client, connect_to_agent
-from acp.client.connection import ClientSideConnection
 from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
-from osiris.platform import ChildProcess, ChildProcesses
+from osiris.platform import ChildProcesses
 
 from thoth.engine import Event, Failed, Finished, ModelRef, Past, Stopped
 from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
 from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
 from thoth.engine.adapters.acp_engine.pipes import streams
+from thoth.engine.adapters.acp_engine.running_agent import RunningAgent
 from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
 from thoth.picker import Reference
@@ -35,19 +35,19 @@ class AcpEngine:
     def __init__(
         self,
         name: str,
-        child: ChildProcess,
         loop: LoopThread,
-        connection: ClientSideConnection,
+        agent: RunningAgent,
         events: queue.Queue[Event | None],
     ) -> None:
         self._name = name
-        self._child = child
         self._loop = loop
-        self._connection = connection
+        self._agent = agent
+        self._connection = agent.connection
         #: None ends events().
         self._events = events
         #: The answers under way; used on the loop thread only.
         self._answers: set[asyncio.Task[None]] = set()
+        self._watching = loop.call(self._watched())
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -113,17 +113,26 @@ class AcpEngine:
         while (event := self._events.get()) is not None:
             yield event
 
-    async def watch(self, ended: asyncio.Event) -> None:
+    async def _watched(self) -> asyncio.Task[None]:
+        return asyncio.create_task(self._watch())
+
+    async def _watch(self) -> None:
         """Once the agent's output closes, the library fails each answer under
         way; when they have all ended, so do the events."""
-        await ended.wait()
+        await self._agent.ended.wait()
         await asyncio.gather(*self._answers)
         self._events.put(None)
 
     def close(self) -> None:
-        self._loop.call(self._connection.close())
-        self._loop.stop()
-        self._child.stop()
+        try:
+            self._loop.call(self._closed())
+        finally:
+            self._loop.stop()
+            self._agent.child.stop()
+
+    async def _closed(self) -> None:
+        await self._agent.end()
+        await self._watching
 
 
 def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
@@ -135,7 +144,7 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     def observe(event: StreamEvent) -> None:
         log.write("acp", direction=event.direction.value, message=event.message)
 
-    async def opened() -> tuple[ClientSideConnection, asyncio.Event]:
+    async def opened() -> RunningAgent:
         reader, writer, ended = await streams(child)
         connection = connect_to_agent(
             cast(Client, ThothClient(events, UpdateReader(cli.names))),
@@ -144,12 +153,9 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             observers=[observe],
         )
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
-        return connection, ended
+        return RunningAgent(child, connection, writer, ended)
 
-    connection, ended = loop.call(opened())
-    engine = AcpEngine(cli.name, child, loop, connection, events)
-    loop.submit(engine.watch(ended))
-    return engine
+    return AcpEngine(cli.name, loop, loop.call(opened()), events)
 
 
 def _seconds(updated: str | None) -> float:
