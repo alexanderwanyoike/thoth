@@ -501,3 +501,16 @@ def test_a_request_for_a_tool_osiris_cannot_name_says_so(
     requested = seen.get(timeout=10)
     assert isinstance(requested, ToolRequested)
     assert (requested.action, requested.named) == ("Teleport", False)
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_stop_answers_a_waiting_request_as_cancelled(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    seen.get(timeout=10)
+    engine.stop(session)
+    assert seen.get(timeout=10) == Text(session, "cancelled")
