@@ -77,6 +77,8 @@ class ToolRequested:
     call: str = ""
     #: Patterns the Engine suggests for allowing it again without asking.
     patterns: tuple[str, ...] = ()
+    #: A child owns the reply even though its Conversation owns the card.
+    reply_session: str | None = None
 
 
 @dataclass(frozen=True)

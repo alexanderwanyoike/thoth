@@ -96,7 +96,7 @@ class Harness:
         #: Sessions cut in on: the stop that follows resumes at once.
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
-        self._waiting: dict[tuple[str, str], Asking] = {}
+        self._waiting: dict[tuple[str, str], ToolRequested] = {}
         self._seen_requests: dict[str, set[tuple[str, str]]] = {}
         self._failed_replies: dict[str, set[str]] = {}
         self._request_lock = threading.Lock()
@@ -309,15 +309,17 @@ class Harness:
         self._sudo_noted += 1
         self._sudo_calls[(session, call)] = self._sudo_noted
 
-    def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
+    def _reply(self, asked: ToolRequested, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
         # The logged Engine records a refused reply (Thoth ADR 0006).
         try:
-            self._engine.reply(session, request, answer, message)
+            self._engine.reply(
+                asked.reply_session or asked.session, asked.request, answer, message
+            )
         except HttpError:
             with self._request_lock:
-                self._failed_replies.setdefault(session, set()).add(request)
+                self._failed_replies.setdefault(asked.session, set()).add(asked.request)
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -335,10 +337,10 @@ class Harness:
             return None
         allow = answer is not Answer.DENY and not reply
         if not allow:
-            self._reply(session, request, Reply.REJECT, reply or REFUSED)
+            self._reply(asking, Reply.REJECT, reply or REFUSED)
         else:
             always = answer is Answer.ALWAYS
-            self._reply(session, request, Reply.ALWAYS if always else Reply.ONCE, "")
+            self._reply(asking, Reply.ALWAYS if always else Reply.ONCE, "")
         if allow:
             return Allowed(session, asking.action, asking.resources, asking.call)
         reason = f"You replied: {reply}" if reply else DENIED
@@ -379,7 +381,7 @@ class Harness:
                 self._seen_requests.get(requested.session, set()).discard(key)
             raise
         if isinstance(decision, Asking):
-            self._waiting[(decision.session, decision.request)] = decision
+            self._waiting[(decision.session, decision.request)] = requested
         return decision
 
     def _first_card(self, session: str, key: tuple[str, str]) -> bool:
@@ -395,7 +397,7 @@ class Harness:
         sudo finds its session as soon as it starts."""
         if requested.action == Action.COMMAND and requested.call:
             self._noted_sudo(requested.session, requested.call, requested.resources)
-        self._reply(requested.session, requested.request, Reply.ONCE, "")
+        self._reply(requested, Reply.ONCE, "")
 
     def _ended(self, event: Event) -> None:
         """A session that ends is no longer running, unless it was cut in on:
