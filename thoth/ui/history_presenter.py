@@ -90,4 +90,6 @@ class NewProject:
     folder: Path | None = None
 
     def with_folder(self, folder: Path) -> NewProject:
-        return NewProject(folder.name, folder)
+        filled = self.folder.name if self.folder else ""
+        typed = self.name not in ("", filled)
+        return NewProject(self.name if typed else folder.name, folder)
