@@ -468,7 +468,7 @@ def test_the_model_in_play_is_a_menu_in_the_composer() -> None:
     window, _ = drawer()
     window.refresh()
     menus = [w for w in widgets(window) if isinstance(w, Gtk.MenuButton)]
-    assert any("default model" in texts(m) for m in menus)
+    assert any("Default model" in texts(m) for m in menus)
 
 
 def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
