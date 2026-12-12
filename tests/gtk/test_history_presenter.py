@@ -78,3 +78,11 @@ def test_deleting_asks_first_and_says_what_stays_done() -> None:
 
 def test_choosing_a_folder_fills_a_blank_name_with_the_folders_name() -> None:
     assert NewProject().with_folder(POMODORO) == NewProject("pomodoro", POMODORO)
+
+
+def test_choosing_another_folder_replaces_a_name_filled_from_the_first() -> None:
+    timer = HOME / "Code" / "timer"
+
+    chosen = NewProject().with_folder(POMODORO).with_folder(timer)
+
+    assert chosen == NewProject("timer", timer)
