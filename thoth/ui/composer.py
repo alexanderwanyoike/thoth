@@ -13,7 +13,8 @@ from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
-from thoth.ui.model_menu import ICONS, ModelMenu
+from thoth.ui.maker_icon import maker_icon
+from thoth.ui.model_menu import ModelMenu
 from thoth.way_in import AccountsClient
 
 
@@ -237,9 +238,7 @@ class Composer(Gtk.Box):
         self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)
         mark = (
-            badge(ICONS.get(face.maker or ""), face.name, 16)
-            if face.marked
-            else Gtk.Box()
+            badge(maker_icon(face.maker), face.name, 16) if face.marked else Gtk.Box()
         )
         self._model_face.insert_child_after(mark, self._maker_mark)
         self._model_face.remove(self._maker_mark)
