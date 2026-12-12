@@ -27,3 +27,18 @@ def test_a_question_with_several_answers_takes_several() -> None:
             "question_0", "Sides", "Which sides?", (Choice("North", "North"),), True
         ),
     )
+
+
+def test_a_field_with_no_choices_is_typed() -> None:
+    fields = _fields(
+        {
+            "question_0_custom": {
+                "type": "string",
+                "title": "Other",
+                "description": "Type your own answer.",
+            }
+        }
+    )
+    assert fields == (
+        FormField("question_0_custom", "Other", "Type your own answer.", custom=True),
+    )
