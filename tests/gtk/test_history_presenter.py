@@ -28,9 +28,9 @@ def test_maker_follows_the_model_id_and_the_name_uses_the_matching_provider() ->
     model = ModelRef("relay", "gpt-5")
     past = Past("session", "Theme", HOME, 1, model)
     row = sidebar_view([past], HOME, current=None, statuses={}).loose[0]
-    assert row.maker == "openai"
-    assert row.model_name(KnownModels()) == "gpt-5"
-    assert row.model_name(KnownModels((ModelInfo(model, "GPT 5"),))) == "GPT 5"
+    assert row.model_details(KnownModels()) == ("gpt-5", "openai")
+    known = KnownModels((ModelInfo(model, "GPT 5"),))
+    assert row.model_details(known) == ("GPT 5", "openai")
 
 
 def test_folding_keeps_the_headings_but_hides_both_groups_contents() -> None:

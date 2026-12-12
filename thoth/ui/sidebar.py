@@ -45,7 +45,15 @@ class Sidebar(Gtk.Box):
     def show_models(self, known: KnownModels) -> None:
         self._known = known
         for row, conversation in self._conversations.items():
-            row.describe(conversation.model_name(known), conversation.status)
+            mark = row.box.get_first_child()
+            assert mark is not None
+            row.box.remove(mark)
+            self._show_model(row, conversation)
+
+    def _show_model(self, row: SidebarLine, conversation: ConversationRow) -> None:
+        name, maker = conversation.model_details(self._known)
+        row.describe(name, conversation.status)
+        row.box.prepend(conversation_mark(maker, conversation.status))
 
     def show_history(self, view: SidebarView) -> None:
         self._headings.clear()
@@ -96,8 +104,7 @@ class Sidebar(Gtk.Box):
         title, session = conversation.title, conversation.session
         row = self._row(title, icon=None, action=session)
         self._conversations[row] = conversation
-        row.describe(conversation.model_name(self._known), conversation.status)
-        row.box.prepend(conversation_mark(conversation))
+        self._show_model(row, conversation)
         row.add_css_class("harness-sidebar-conversation")
         if conversation.unread:
             row.title.add_css_class("harness-unread")
