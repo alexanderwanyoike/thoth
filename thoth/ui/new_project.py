@@ -11,7 +11,9 @@ from thoth.ui.history_presenter import NewProject
 type ChooseFolder = Callable[[Callable[[Path], None]], None]
 
 
-def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
+def new_project_dialog(
+    choose_folder: ChooseFolder, create: Callable[[str, Path], None]
+) -> Adw.AlertDialog:
     held = NewProject()
     dialog = Adw.AlertDialog(heading="New project")
     name = Adw.EntryRow(title="Name")
@@ -37,5 +39,10 @@ def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
         folder.set_subtitle(str(path))
         dialog.set_response_enabled("create", held.can_create)
 
+    def answered(_dialog: Adw.AlertDialog, _response: str) -> None:
+        if held.folder is not None:
+            create(name.get_text(), held.folder)
+
     choose.connect("clicked", lambda _b: choose_folder(chosen))
+    dialog.connect("response", answered)
     return dialog
