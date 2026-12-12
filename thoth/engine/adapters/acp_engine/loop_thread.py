@@ -40,11 +40,9 @@ class LoopThread:
             )
 
     def stop(self) -> None:
-        """Stop the loop once; work handed over before it ends cancelled, as
+        """Stop the loop; work handed over before it ends cancelled, as
         ``asyncio.run`` ends its own, so no caller waits on it forever."""
         with self._handing:
-            if self._stopped:
-                return
             self._stopped = True
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join()
