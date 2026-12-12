@@ -45,7 +45,15 @@ def test_what_is_kept_survives_a_restart_of_the_service() -> None:
 
 @pytest.mark.parametrize(
     "broken",
-    ["{not json", "[]", '{"projects": [{"name": "Timer"}], "hidden": []}'],
+    [
+        "{not json",
+        "[]",
+        '{"projects": [{"name": "Timer"}], "hidden": []}',
+        # Review of PR 151: values of the wrong type were taken as they came.
+        '{"projects": [], "hidden": "ab"}',
+        '{"projects": [{"name": 3, "folder": "/x", "made": "t"}], "hidden": []}',
+        '{"projects": [{"name": "T", "folder": "x", "made": "t"}], "hidden": []}',
+    ],
 )
 def test_a_broken_file_is_set_aside_and_read_as_no_projects(broken: str) -> None:
     files = FakeFileSystem()
