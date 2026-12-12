@@ -56,3 +56,9 @@ def test_an_mcp_servers_plain_enum_is_a_choice() -> None:
         {"env": {"type": "string", "title": "Env", "enum": ["dev", "prod"]}}
     )
     assert fields[0].choices == (Choice("dev", "dev"), Choice("prod", "prod"))
+
+
+def test_a_form_with_no_fields_is_refused() -> None:
+    """The card would show the person nothing to answer."""
+    with pytest.raises(TypeError, match="no fields"):
+        _fields({})
