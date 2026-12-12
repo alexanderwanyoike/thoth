@@ -20,3 +20,19 @@ def test_a_created_project_is_kept_with_the_time_it_was_made() -> None:
     assert Projects(ProjectsFile(files, HOME), lambda: MADE).read() == SavedProjects(
         (SavedProject("Timer", TIMER, MADE),)
     )
+
+
+def test_removing_a_project_hides_its_folder_and_never_touches_the_folder() -> None:
+    files = FakeFileSystem()
+    files.write(TIMER / "main.py", "print('tick')\n")
+    projects = Projects(ProjectsFile(files, HOME), lambda: MADE)
+    projects.create("Timer", TIMER)
+    before = {path: text for path, text in files.files.items() if TIMER in path.parents}
+
+    projects.remove(TIMER)
+
+    assert projects.read() == SavedProjects((), frozenset({TIMER}))
+    assert {
+        path: text for path, text in files.files.items() if TIMER in path.parents
+    } == before
+    assert TIMER in files.directories
