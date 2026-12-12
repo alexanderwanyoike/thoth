@@ -17,22 +17,27 @@ from thoth.engine import (
 )
 from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.permissions import Answer, Asking
+from thoth.picker import Entry, Reference
 from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
 
+REVIEW = Reference(Entry("skill", "review", "review", ""), start=0, end=7)
+
 
 def queue_and_withdraw(call, screen, conversation, asking, service_parts):
     service, engine = service_parts
-    call(screen.queue, conversation, Question("follow up"))
+    call(screen.queue, conversation, Question("follow up", (REVIEW,)))
     assert pump_until(lambda: len(asking) == 3)
     assert asking[-1] == Queued(conversation, "msg_2", "follow up")
-    call(screen.send_now, conversation, Question("now"))
+    call(screen.send_now, conversation, Question("now", (REVIEW,)))
     assert pump_until(lambda: len(asking) == 4)
     assert asking[-1] == Queued(conversation, "msg_3", "now")
     call(screen.take_back, "ses_1", "msg_2")
     assert engine.withdrawn == [("ses_1", "msg_2")]
+    # The ask before these carried the same reference.
+    assert engine.referenced == [("ses_1", (REVIEW,))] * 3
     assert [message.message for message in conversation.waiting] == ["msg_3"]
     assert [message.message for message in service.conversation("ses_1").waiting] == [
         "msg_3"
@@ -80,7 +85,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             ]
             conversation = Conversation()
             turn = conversation.asked("hello")
-            call(screen.ask, conversation, turn, Question("hello"))
+            call(screen.ask, conversation, turn, Question("hello", (REVIEW,)))
             assert pump_until(lambda: len(asking) == 2)
             assert asking == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
             assert engine.sent == [("ses_1", "hello")]
