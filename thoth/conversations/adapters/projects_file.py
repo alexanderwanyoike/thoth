@@ -19,11 +19,12 @@ class ProjectsFile:
     def read(self) -> SavedProjects:
         if not self._files.exists(self._path):
             return SavedProjects()
-        text = self._files.read(self._path)
         try:
-            return _decoded(text)
+            return _decoded(self._files.read(self._path))
         except ValueError, KeyError, TypeError:
-            self._files.write(self._path.with_name(f"{self._path.name}.broken"), text)
+            self._files.copy(
+                self._path, self._path.with_name(f"{self._path.name}.broken")
+            )
             self.keep(SavedProjects())
             return SavedProjects()
 
