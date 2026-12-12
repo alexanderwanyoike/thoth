@@ -18,6 +18,7 @@ from thoth.engine import (
     Event,
     Failed,
     Finished,
+    Past,
     Stopped,
     Text,
     ToolCalled,
@@ -97,3 +98,13 @@ def test_a_tool_call_is_a_step_named_by_osiris(
         {"command": "ls"},
     )
     assert finished == ToolFinished(session, "call-1", "notes.txt")
+
+
+@pytest.mark.parametrize("engine", [{"title": "Files here"}], indirect=True)
+def test_a_conversation_has_the_title_the_agent_gives(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    assert engine.conversations() == [
+        Past(session, "Files here", tmp_path, 1797076800.0, "fake")
+    ]

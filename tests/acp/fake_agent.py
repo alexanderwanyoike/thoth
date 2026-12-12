@@ -21,6 +21,8 @@ from acp.interfaces import Client
 from acp.schema import (
     AgentMessageChunk,
     ContentToolCallContent,
+    ListSessionsResponse,
+    SessionInfo,
     TextContentBlock,
     ToolCallProgress,
     ToolCallStart,
@@ -33,6 +35,8 @@ class FakeAgent:
 
     def __init__(self, script: dict[str, Any]) -> None:
         self._script = script
+        #: Each session's folder, by its id.
+        self._sessions: dict[str, str] = {}
         self._client: Client
 
     def on_connect(self, conn: Client) -> None:
@@ -42,7 +46,23 @@ class FakeAgent:
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
-        return NewSessionResponse(session_id=uuid4().hex)
+        session_id = uuid4().hex
+        self._sessions[session_id] = cwd
+        return NewSessionResponse(session_id=session_id)
+
+    async def list_sessions(self, **_: Any) -> ListSessionsResponse:
+        """Every session, titled as the script says, last changed at noon."""
+        return ListSessionsResponse(
+            sessions=[
+                SessionInfo(
+                    session_id=session_id,
+                    cwd=cwd,
+                    title=self._script.get("title"),
+                    updated_at="2026-12-12T12:00:00Z",
+                )
+                for session_id, cwd in self._sessions.items()
+            ]
+        )
 
     async def prompt(
         self, session_id: str, prompt: list[Any], **_: Any
