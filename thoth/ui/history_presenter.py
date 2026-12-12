@@ -7,7 +7,7 @@ from pathlib import Path
 from thoth.engine import ModelRef, Past
 from thoth.history import group
 from thoth.model_menu import KnownModels, button_face, maker_of
-from thoth.status import Status
+from thoth.status import Status, most_urgent
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class ProjectRow:
     folder: Path
     conversations: tuple[ConversationRow, ...]
     folded: bool = False
+    status: Status | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class SidebarView:
     projects: tuple[ProjectRow, ...]
     loose: tuple[ConversationRow, ...]
     loose_folded: bool = False
+    loose_status: Status | None = None
 
 
 def sidebar_view(
@@ -65,16 +67,26 @@ def sidebar_view(
     def visible(folder: Path, items: list[Past]) -> tuple[ConversationRow, ...]:
         return () if folder in folded else tuple(row(item) for item in items)
 
+    def hidden_status(folder: Path, items: list[Past]) -> Status | None:
+        if folder not in folded:
+            return None
+        return most_urgent(statuses.get(item.session) for item in items)
+
     projects, loose = group(list(pasts), home)
     return SidebarView(
         tuple(
             ProjectRow(
-                p.name, p.folder, visible(p.folder, p.conversations), p.folder in folded
+                p.name,
+                p.folder,
+                visible(p.folder, p.conversations),
+                folded=p.folder in folded,
+                status=hidden_status(p.folder, p.conversations),
             )
             for p in projects
         ),
         visible(home, loose),
         loose_folded=bool(loose) and home in folded,
+        loose_status=hidden_status(home, loose),
     )
 
 
