@@ -12,8 +12,16 @@ _STARTS = (
     (b"GIF89a", "image/gif"),
     (b"\x1a\x45\xdf\xa3", "video/webm"),
 )
-#: ISO base media files say their brand after "ftyp", at byte 4.
-_BRANDS = {b"qt  ": "video/quicktime", b"avif": None, b"avis": None, b"heic": None}
+#: ISO base media files say their brand after "ftyp", at byte 4. Audio,
+#: HEIF and camera raw files use the same box, so only video brands count.
+_BRANDS = {
+    **dict.fromkeys(
+        (b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42"),
+        "video/mp4",
+    ),
+    **dict.fromkeys((b"avc1", b"M4V ", b"dash", b"mmp4", b"MSNV"), "video/mp4"),
+    b"qt  ": "video/quicktime",
+}
 
 
 def media_type_of(head: bytes) -> str | None:
@@ -25,5 +33,5 @@ def media_type_of(head: bytes) -> str | None:
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "image/webp"
     if head[4:8] == b"ftyp":
-        return _BRANDS.get(head[8:12], "video/mp4")
+        return _BRANDS.get(head[8:12])
     return None
