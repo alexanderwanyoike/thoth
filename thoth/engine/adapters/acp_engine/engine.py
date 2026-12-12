@@ -175,15 +175,15 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     async def opened() -> RunningAgent:
         child = children.start(*cli.command)
         started.append(child)
-        reader, writer, ended = await streams(child)
+        pipes = await streams(child)
         connection = connect_to_agent(
             cast(Client, ThothClient(events, UpdateReader(cli.names))),
-            writer,
-            reader,
+            pipes.writer,
+            pipes.reader,
             observers=[observe],
         )
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
-        return RunningAgent(child, connection, writer, ended)
+        return RunningAgent(child, connection, pipes)
 
     try:
         agent = loop.call(asyncio.wait_for(opened(), _OPEN_SECONDS))

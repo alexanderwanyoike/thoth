@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from asyncio.streams import FlowControlMixin
+from dataclasses import dataclass
 
 from osiris.platform import ChildProcess
 
@@ -23,15 +24,25 @@ class _Reading(asyncio.StreamReaderProtocol):
         self._ended.set()
 
 
-async def streams(
-    child: ChildProcess,
-) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, asyncio.Event]:
-    """The reader, the writer, and an event set once the output closes."""
+@dataclass(frozen=True)
+class Streams:
+    reader: asyncio.StreamReader
+    writer: asyncio.StreamWriter
+    #: The output's own transport, for closing it on the loop.
+    reading: asyncio.ReadTransport
+    #: Set once the output closes.
+    ended: asyncio.Event
+
+
+async def streams(child: ChildProcess) -> Streams:
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=_LIMIT)
     ended = asyncio.Event()
-    await loop.connect_read_pipe(lambda: _Reading(reader, ended), child.stdout)
+    reading, _ = await loop.connect_read_pipe(
+        lambda: _Reading(reader, ended), child.stdout
+    )
     transport, protocol = await loop.connect_write_pipe(
         lambda: FlowControlMixin(loop=loop), child.stdin
     )
-    return reader, asyncio.StreamWriter(transport, protocol, None, loop), ended
+    writer = asyncio.StreamWriter(transport, protocol, None, loop)
+    return Streams(reader, writer, reading, ended)
