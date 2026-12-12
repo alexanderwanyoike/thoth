@@ -11,6 +11,7 @@ from gi.repository import Gdk, Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 
 from .conftest import widgets
 
@@ -36,7 +37,9 @@ def hiding(sheet: Path) -> list[str]:
 
 def menu_buttons() -> list[Gtk.Button]:
     widget = Sidebar(
-        on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
+        SidebarActions(
+            open_past=print, new=print, new_in=print, archive=print, delete=print
+        )
     )
     widget.show_history(
         SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))

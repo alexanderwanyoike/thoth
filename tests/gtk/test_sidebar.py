@@ -12,6 +12,7 @@ from thoth.engine import Past
 from thoth.status import Status
 from thoth.ui.history_presenter import sidebar_view
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 
 from .conftest import texts, widgets
 
@@ -35,11 +36,13 @@ def sidebar(
 ) -> tuple[Sidebar, Opened]:
     opened = Opened()
     widget = Sidebar(
-        on_open=opened.sessions.append,
-        on_new=lambda: _new(opened),
-        on_new_in=opened.new_in.append,
-        on_archive=opened.archived.append,
-        on_delete=lambda session, title: opened.deleted.append((session, title)),
+        SidebarActions(
+            open_past=opened.sessions.append,
+            new=lambda: _new(opened),
+            new_in=opened.new_in.append,
+            archive=opened.archived.append,
+            delete=lambda session, title: opened.deleted.append((session, title)),
+        )
     )
     widget.show_history(
         sidebar_view(

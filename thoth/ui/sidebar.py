@@ -6,12 +6,10 @@ What it shows is decided in thoth/ui/history_presenter.py, where it is
 tested.
 """
 
-from collections.abc import Callable
-from pathlib import Path
-
 from gi.repository import Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
+from thoth.ui.sidebar_actions import SidebarActions
 from thoth.ui.sidebar_line import SidebarLine
 
 #: How far a Conversation is set in under its Project.
@@ -19,22 +17,10 @@ INDENT = 26
 
 
 class Sidebar(Gtk.Box):
-    def __init__(
-        self,
-        *,
-        on_open: Callable[[str], None],
-        on_new: Callable[[], None],
-        on_new_in: Callable[[Path], None],
-        on_archive: Callable[[str], None],
-        on_delete: Callable[[str, str], None],
-    ):
+    def __init__(self, actions: SidebarActions):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.add_css_class("harness-sidebar")
-        self._on_open = on_open
-        self._on_new = on_new
-        self._on_new_in = on_new_in
-        self._on_archive = on_archive
-        self._on_delete = on_delete
+        self._actions = actions
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("navigation-sidebar")
         self.list.connect("row-activated", self._activated)
@@ -58,7 +44,7 @@ class Sidebar(Gtk.Box):
                 )
                 start.add_css_class("flat")
                 start.connect(
-                    "clicked", lambda _b, f=project.folder: self._on_new_in(f)
+                    "clicked", lambda _b, f=project.folder: self._actions.new_in(f)
                 )
                 row.box.append(start)
                 for conversation in project.conversations:
@@ -95,8 +81,8 @@ class Sidebar(Gtk.Box):
             row.box.append(shown)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, act in (
-            ("Archive", lambda: self._on_archive(session)),
-            ("Delete…", lambda: self._on_delete(session, title)),
+            ("Archive", lambda: self._actions.archive(session)),
+            ("Delete…", lambda: self._actions.delete(session, title)),
         ):
             choice = Gtk.Button(label=label)
             choice.add_css_class("flat")
@@ -116,6 +102,6 @@ class Sidebar(Gtk.Box):
         if not isinstance(row, SidebarLine):
             return
         if row.action == "new":
-            self._on_new()
+            self._actions.new()
         elif row.action is not None:
-            self._on_open(row.action)
+            self._actions.open_past(row.action)
