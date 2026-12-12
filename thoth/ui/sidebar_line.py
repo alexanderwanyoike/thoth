@@ -2,6 +2,8 @@
 
 from gi.repository import Gtk, Pango
 
+from thoth.status import Status
+
 
 class SidebarLine(Gtk.ListBoxRow):
     """``action`` is a session to open, "new", or None for a Project's line;
@@ -24,3 +26,9 @@ class SidebarLine(Gtk.ListBoxRow):
             selectable=action not in (None, "new"),
         )
         self.action = action
+
+    def describe(self, model: str | None, status: Status | None) -> None:
+        details = [s for s in (model, status.value if status else None) if s]
+        self.set_tooltip_text(", ".join(details) or None)
+        name = ", ".join([self.title.get_text(), *details])
+        self.update_property([Gtk.AccessibleProperty.LABEL], [name])
