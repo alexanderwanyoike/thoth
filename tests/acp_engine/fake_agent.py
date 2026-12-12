@@ -116,7 +116,7 @@ class FakeAgent:
             update=ToolCallProgress(
                 session_update="tool_call_update",
                 tool_call_id=tool["id"],
-                status="completed",
+                status="failed" if tool.get("fails") else "completed",
                 content=[
                     ContentToolCallContent(
                         type="content",

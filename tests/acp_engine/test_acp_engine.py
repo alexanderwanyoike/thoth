@@ -256,3 +256,28 @@ def test_each_message_of_a_session_is_logged_with_its_session(
     ]
     assert prompts
     assert all(fields.get("session") == session for fields in prompts)
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {
+                    "id": "call-1",
+                    "name": "Shell",
+                    "output": "No such file",
+                    "fails": True,
+                }
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_a_failed_tool_call_ends_its_step_with_the_error(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Read it")
+    _, finished, _ = answer(engine, session)
+    assert finished == ToolFinished(session, "call-1", "", error="No such file")
