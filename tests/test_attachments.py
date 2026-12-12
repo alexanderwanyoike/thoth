@@ -74,3 +74,12 @@ def test_a_kept_image_comes_back_as_an_attachment() -> None:
 
     assert kept == Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
     assert store.kept == [Path("/run/shot")]
+
+
+def test_a_file_that_is_not_an_image_or_a_video_is_refused_and_not_copied() -> None:
+    store = FakeStore({Path("/run/notes"): b"hello"})
+
+    with pytest.raises(ValueError, match="^Thoth can attach images and videos only$"):
+        KeepAttachment(store).keep(Path("/run/notes"), "notes.txt")
+
+    assert store.kept == []
