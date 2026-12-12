@@ -60,6 +60,7 @@ class UpdateReader:
             case ToolCallStart():
                 return self._called(session, update)
             case ToolCallProgress(status="completed"):
+                self._count(session, "tools", _text(update))
                 return ToolFinished(session, update.tool_call_id, _text(update))
             case UsageUpdate(used=used, size=size):
                 self._used[session] = (used, size)
