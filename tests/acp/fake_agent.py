@@ -37,6 +37,8 @@ class FakeAgent:
         self._script = script
         #: Each session's folder, by its id.
         self._sessions: dict[str, str] = {}
+        #: Set when the client cancels the turn under way.
+        self._cancelled = asyncio.Event()
         self._client: Client
 
     def on_connect(self, conn: Client) -> None:
@@ -72,7 +74,13 @@ class FakeAgent:
                 await self._say(session_id, step)
             else:
                 await self._call(session_id, step)
+        if self._script.get("hold"):
+            await self._cancelled.wait()
+            return PromptResponse(stop_reason="cancelled")
         return PromptResponse(stop_reason="end_turn")
+
+    async def cancel(self, session_id: str, **_: Any) -> None:
+        self._cancelled.set()
 
     async def _say(self, session_id: str, text: str) -> None:
         await self._client.session_update(

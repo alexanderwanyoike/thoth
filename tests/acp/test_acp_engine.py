@@ -108,3 +108,18 @@ def test_a_conversation_has_the_title_the_agent_gives(
     assert engine.conversations() == [
         Past(session, "Files here", tmp_path, 1797076800.0, "fake")
     ]
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "hold": True}], indirect=True
+)
+def test_stop_ends_a_running_answer(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    seen: queue.Queue[Event] = queue.Queue()
+    threading.Thread(
+        target=lambda: [seen.put(event) for event in engine.events()], daemon=True
+    ).start()
+    engine.send(session, "Count to a million")
+    assert seen.get(timeout=10) == Text(session, "Working")
+    engine.stop(session)
+    assert seen.get(timeout=10) == Stopped(session)
