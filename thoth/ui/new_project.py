@@ -34,6 +34,7 @@ def new_project_dialog(choose_folder: ChooseFolder) -> Adw.AlertDialog:
         nonlocal held
         held = NewProject(name.get_text(), held.folder).with_folder(path)
         name.set_text(held.name)
+        folder.set_subtitle(str(path))
         dialog.set_response_enabled("create", held.can_create)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
