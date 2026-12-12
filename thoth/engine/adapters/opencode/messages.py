@@ -79,6 +79,10 @@ def attachments(question: Question) -> dict[str, list[dict[str, Any]]]:
             found.setdefault("skills", []).append(
                 {"id": ref.entry.key, "mention": mention}
             )
+    for attachment in question.attachments:
+        found.setdefault("files", []).append(
+            {"uri": attachment.path.as_uri(), "name": attachment.name}
+        )
     return found
 
 

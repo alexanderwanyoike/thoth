@@ -189,10 +189,12 @@ class Past:
 
 @dataclass(frozen=True)
 class Question:
-    """What the person sends: the text and what they picked in it."""
+    """What the person sends: the text, what they picked in it and the images
+    and videos they attached."""
 
     text: str
     references: tuple[Reference, ...] = ()
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
