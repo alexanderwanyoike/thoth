@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -12,6 +13,7 @@ class SavedProjects:
     hidden: frozenset[Path] = frozenset()
 
     def created(self, name: str, folder: Path, made: str) -> SavedProjects:
+        folder = _plain(folder)
         named = name if name.strip() else folder.name
         shown = self.hidden - {folder}
         if any(project.folder == folder for project in self.projects):
@@ -27,7 +29,16 @@ class SavedProjects:
         return SavedProjects((*self.projects, SavedProject(named, folder, made)), shown)
 
     def removed(self, folder: Path) -> SavedProjects:
+        folder = _plain(folder)
         return SavedProjects(
             tuple(project for project in self.projects if project.folder != folder),
             self.hidden | {folder},
         )
+
+
+def _plain(folder: Path) -> Path:
+    """The folder written one way. Links are not followed, as no code here
+    reads the folder."""
+    if not folder.is_absolute():
+        raise ValueError(f"A Project's folder must be absolute: {folder}")
+    return Path(os.path.normpath(folder))
