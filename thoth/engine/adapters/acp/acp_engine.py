@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import queue
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Protocol, cast
 
 from acp import PROTOCOL_VERSION, Client, connect_to_agent
 from acp.client.connection import ClientSideConnection
@@ -22,8 +22,11 @@ from thoth.engine.adapters.acp.pipes import streams
 from thoth.engine.adapters.acp.thoth_client import ThothClient
 from thoth.engine.adapters.acp.updates import UpdateReader
 
-#: Writes one message to or from the Agent CLI to the Thoth log.
-Record = Callable[[str, dict[str, Any]], None]
+
+class Log(Protocol):
+    """The Thoth log, where each message to and from the Agent CLI goes."""
+
+    def write(self, kind: str, **fields: object) -> None: ...
 
 
 class AcpEngine:
@@ -89,14 +92,14 @@ class AcpEngine:
         self._child.stop()
 
 
-def connect(cli: AgentCli, children: ChildProcesses, record: Record) -> AcpEngine:
+def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
     """Start the Agent CLI and open ACP with it."""
     child = children.start(*cli.command)
     loop = LoopThread()
     events: queue.Queue[Event] = queue.Queue()
 
     def observe(event: StreamEvent) -> None:
-        record(event.direction.value, event.message)
+        log.write("acp", direction=event.direction.value, message=event.message)
 
     async def opened() -> ClientSideConnection:
         reader, writer = await streams(child)
