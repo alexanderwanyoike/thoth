@@ -101,6 +101,10 @@ class Conversation:
         """A card is open on its latest answer."""
         return bool(self.turns) and self.turns[-1].waits_for_person
 
+    def model_in_play(self, default: ModelRef | None) -> ModelRef | None:
+        """The last model that answered, else the one chosen."""
+        return self.model or default
+
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: it was sent,
         and nothing is answering, which the Engine would refuse."""
