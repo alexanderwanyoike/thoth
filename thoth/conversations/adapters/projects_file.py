@@ -51,8 +51,37 @@ def _decoded(text: str) -> SavedProjects:
     kept = json.loads(text)
     return SavedProjects(
         tuple(
-            SavedProject(project["name"], Path(project["folder"]), project["made"])
-            for project in kept["projects"]
+            SavedProject(
+                _text(project["name"]),
+                _folder(project["folder"]),
+                _text(project["made"]),
+            )
+            for project in map(_entry, _list(kept["projects"]))
         ),
-        frozenset(Path(folder) for folder in kept["hidden"]),
+        frozenset(_folder(folder) for folder in _list(kept["hidden"])),
     )
+
+
+def _list(value: object) -> list[object]:
+    if not isinstance(value, list):
+        raise TypeError(value)
+    return value
+
+
+def _entry(value: object) -> dict[str, object]:
+    if not isinstance(value, dict):
+        raise TypeError(value)
+    return value
+
+
+def _text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(value)
+    return value
+
+
+def _folder(value: object) -> Path:
+    folder = Path(_text(value))
+    if not folder.is_absolute():
+        raise ValueError(value)
+    return folder
