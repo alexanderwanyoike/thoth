@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from osiris.platform import (
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
     Choice,
     Delivered,
     Failed,
@@ -44,6 +46,8 @@ from thoth.picker import Entry, Reference
 
 URL = "http://127.0.0.1:49374"
 SESSION = "ses_eb47d80feffe3d0JrczUcoVEMq"
+GPT5 = ModelRef("openai", "gpt-5")
+PICTURE = Attachment("a1", "image/png", "shot.png", Path("/home/tester/kept/a1"), 2048)
 STEP = "msg_14b827f39001PUnYctEeCQ7CBJ"
 PICKLE = {"id": "big-pickle", "providerID": "opencode"}
 
@@ -234,14 +238,9 @@ class TestSessions:
     def test_an_attached_picture_goes_as_a_file_of_the_message(self) -> None:
         """As opencode 2.2.4 takes a file: by its URI and name; a picture has
         no mention, as the text does not name it."""
-        from thoth.engine import Attachment
-
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {}}})
-        shot = Attachment(
-            "a1", "image/png", "shot.png", Path("/home/tester/kept/a1"), 2048
-        )
-        engine(http).send(SESSION, Question("what is this?", attachments=(shot,)))
+        engine(http).send(SESSION, Question("what is this?", attachments=(PICTURE,)))
         assert http.requests == [
             (
                 "POST",
@@ -254,6 +253,47 @@ class TestSessions:
                 },
             )
         ]
+
+    MODELS = f"{URL}/api/model"
+
+    def models_reply(self, *inputs: str) -> dict[tuple[str, str], object]:
+        """As opencode 2.2.4 lists a model: what it takes in, by kind."""
+        model = {
+            "providerID": "openai",
+            "id": "gpt-5",
+            "name": "GPT-5",
+            "capabilities": {"tools": True, "input": list(inputs), "output": ["text"]},
+        }
+        return {("GET", self.MODELS): {"data": [model]}}
+
+    def test_a_picture_goes_to_a_model_that_can_see_pictures(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        assert engine(http).refusal(PICTURE, GPT5) is None
+
+    def test_a_picture_is_refused_for_a_model_that_cannot_see_pictures(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text"))
+        assert engine(http).refusal(PICTURE, GPT5) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def test_a_picture_larger_than_opencode_takes_is_refused(self) -> None:
+        """opencode 2.2.4 reads a file of up to 20 MiB into a message."""
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        large = replace(PICTURE, size=20 * 1024 * 1024 + 1)
+        assert engine(http).refusal(large, GPT5) == (
+            "This picture is larger than 20 MB, the most opencode can send."
+        )
+
+    def test_with_the_engines_own_model_a_picture_goes(self) -> None:
+        """With no model chosen, opencode picks one Thoth cannot name, so the
+        model's answer is the one that counts."""
+        assert engine(FakeHttpClient()).refusal(PICTURE, None) is None
+
+    def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
+        assert engine(http).refusal(video, GPT5) == "Videos cannot be sent yet."
 
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
