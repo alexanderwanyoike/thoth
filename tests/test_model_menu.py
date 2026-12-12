@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import in_menu_order, maker_of, narrowed
+from thoth.model_menu import button_face, in_menu_order, maker_of, narrowed
 
 
 def model(provider: str, name: str, family: str = "") -> ModelInfo:
@@ -74,3 +74,12 @@ def test_a_model_starting_with_what_was_typed_comes_before_one_containing_it() -
 
 def test_with_nothing_typed_every_model_is_listed() -> None:
     assert narrowed([PICKLE, SOL], "", PROVIDERS) == [PICKLE, SOL]
+
+
+def test_the_model_button_names_the_model_in_use_as_its_menu_row_does() -> None:
+    """Its name in the maker's own casing and its maker, not the ids."""
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    face = button_face(in_use, [PICKLE, sol])
+    assert face.name == "GPT-6.2 Sol"
+    assert face.maker == "openai"
