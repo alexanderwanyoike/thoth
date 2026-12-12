@@ -170,3 +170,15 @@ def test_closing_the_engine_stops_the_agent_cli(log: Log) -> None:
     cli = AgentCli("fake", (sys.executable, str(FAKE), "{}"))
     connect(cli, Watched(), log).close()
     assert not started[0].running
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_it_takes_the_calls_as_the_engine_port_makes_them(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    ready: list[bool] = []
+    events = engine.events(lambda: ready.append(True))
+    session = engine.start(None, tmp_path)
+    engine.send(session, "Hi", ())
+    assert next(events) == Text(session, "Hello")
+    assert ready == [True]
