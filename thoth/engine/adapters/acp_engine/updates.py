@@ -27,6 +27,10 @@ class UpdateReader:
                 return self._called(session, update)
             case ToolCallProgress(status="completed"):
                 return ToolFinished(session, update.tool_call_id, _text(update))
+            case ToolCallProgress(status="failed"):
+                return ToolFinished(
+                    session, update.tool_call_id, "", error=_text(update)
+                )
         return None
 
     def _called(self, session: str, start: ToolCallStart) -> ToolCalled:
