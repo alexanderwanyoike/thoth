@@ -23,12 +23,15 @@ from acp import (
 from acp.interfaces import Client
 from acp.schema import (
     AgentMessageChunk,
+    AllowedOutcome,
     ContentToolCallContent,
     ListSessionsResponse,
+    PermissionOption,
     SessionInfo,
     TextContentBlock,
     ToolCallProgress,
     ToolCallStart,
+    ToolCallUpdate,
 )
 
 
@@ -90,6 +93,20 @@ class FakeAgent:
             return PromptResponse(stop_reason="cancelled")
         return PromptResponse(stop_reason="end_turn")
 
+    async def _asked(self, session_id: str, tool: dict[str, Any]) -> str:
+        """Asks permission with the options the script gives, and says the
+        one chosen, or that the client cancelled."""
+        answered = await self._client.request_permission(
+            session_id=session_id,
+            tool_call=ToolCallUpdate(tool_call_id=tool["id"]),
+            options=[
+                PermissionOption(option_id=option, name=option, kind=option)
+                for option in tool["ask"]
+            ],
+        )
+        outcome = answered.outcome
+        return outcome.option_id if isinstance(outcome, AllowedOutcome) else "cancelled"
+
     async def cancel(self, session_id: str, **_: Any) -> None:
         self._cancelled.set()
 
@@ -103,7 +120,8 @@ class FakeAgent:
         )
 
     async def _call(self, session_id: str, tool: dict[str, Any]) -> None:
-        """A tool call, as an agent reports one: started, then done."""
+        """A tool call, as an agent reports one: started, asked about if the
+        script says so, then done."""
         await self._client.session_update(
             session_id=session_id,
             update=ToolCallStart(
@@ -116,6 +134,8 @@ class FakeAgent:
                 raw_input=tool.get("input", {}),
             ),
         )
+        if "ask" in tool:
+            await self._say(session_id, await self._asked(session_id, tool))
         await self._client.session_update(
             session_id=session_id,
             update=ToolCallProgress(

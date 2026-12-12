@@ -26,6 +26,7 @@ from thoth.engine import (
     Text,
     ToolCalled,
     ToolFinished,
+    ToolRequested,
 )
 from thoth.engine.adapters.acp_engine import (
     AcpEngine,
@@ -409,3 +410,29 @@ def test_a_process_that_cannot_be_started_is_an_engine_error(log: Log) -> None:
     with pytest.raises(EngineError, match="fake did not start: no processes left"):
         connect(AgentCli("fake", ("agent",)), Refusing(), log)
     assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+ASKS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "kind": "execute",
+            "ask": ["allow_once", "reject_once"],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [ASKS], indirect=True)
+def test_a_permission_request_waits_for_the_harness(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert seen.get(timeout=10) == ToolRequested(
+        session, "call-1", Action.COMMAND, ("ls",), "call-1"
+    )
