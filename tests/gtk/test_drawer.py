@@ -10,6 +10,7 @@ from gi.repository import Adw, GLib, Gtk
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import Conversation
+from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
@@ -118,10 +119,10 @@ class FakeApp(Adw.Application):
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
-    def ask(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.asked.append(text)
-        self.referenced.append(references)
-        self.conversation.asked(text)
+    def ask(self, question: Question) -> None:
+        self.asked.append(question.text)
+        self.referenced.append(question.references)
+        self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
         return self.offers[sign]
@@ -160,9 +161,9 @@ class FakeApp(Adw.Application):
             show_all_changes=lambda: None,
         )
 
-    def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.sent_now.append(text)
-        self.referenced.append(references)
+    def send_now(self, question: Question) -> None:
+        self.sent_now.append(question.text)
+        self.referenced.append(question.references)
 
     @property
     def program_cards(self) -> object:

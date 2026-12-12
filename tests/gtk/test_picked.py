@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 
 from tests.test_harness import asking_the_person
+from thoth.engine import Question
 from thoth.picker import Entry, Reference
 
 from .test_side_by_side import app, asked
@@ -22,7 +23,7 @@ def sent_off() -> None:
 
 def test_what_was_picked_goes_with_a_question() -> None:
     stand_in, engine = app()
-    stand_in.ask("/review the timer", (REVIEW,))
+    stand_in.ask(Question("/review the timer", (REVIEW,)))
     sent_off()
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
@@ -30,14 +31,14 @@ def test_what_was_picked_goes_with_a_question() -> None:
 def test_what_was_picked_goes_with_a_message_sent_while_osiris_works() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
-    stand_in.ask("/review the timer", (REVIEW,))
+    stand_in.ask(Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
 
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
-    stand_in.send_now("/review the timer", (REVIEW,))
+    stand_in.send_now(Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
 

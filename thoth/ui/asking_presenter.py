@@ -9,7 +9,7 @@ from thoth.conversations import (
     NotSent,
     Sent,
 )
-from thoth.picker import Reference
+from thoth.engine import Question
 from thoth.ui.question_sequence import QuestionRun, QuestionSequence
 from thoth.way_in import AskingClient
 
@@ -30,36 +30,30 @@ class AskingPresenter:
         self._on_screen = on_screen
         self._sequence = QuestionSequence(run, failed)
 
-    def ask(self, text: str, references: tuple[Reference, ...]) -> None:
+    def ask(self, question: Question) -> None:
         conversation = self._on_screen()
         self._sequence.submit(
-            conversation, lambda: self._queued_work(conversation, text, references)
+            conversation, lambda: self._queued_work(conversation, question)
         )
 
     def _ask_work(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
+        self, conversation: Conversation, question: Question
     ) -> Callable[[], None]:
-        turn = conversation.asked(text)
-        return partial(self._client.ask, conversation, turn, references)
+        turn = conversation.asked(question.text)
+        return partial(self._client.ask, conversation, turn, question)
 
     def _queued_work(
-        self,
-        conversation: Conversation,
-        text: str,
-        references: tuple[Reference, ...],
-        *,
-        now: bool = False,
+        self, conversation: Conversation, question: Question, *, now: bool = False
     ) -> Callable[[], None]:
         if conversation.session is None or not conversation.busy:
-            return self._ask_work(conversation, text, references)
+            return self._ask_work(conversation, question)
         send = self._client.send_now if now else self._client.queue
-        return partial(send, conversation, text, references)
+        return partial(send, conversation, question)
 
-    def send_now(self, text: str, references: tuple[Reference, ...]) -> None:
+    def send_now(self, question: Question) -> None:
         conversation = self._on_screen()
         self._sequence.submit(
-            conversation,
-            lambda: self._queued_work(conversation, text, references, now=True),
+            conversation, lambda: self._queued_work(conversation, question, now=True)
         )
 
     def waiting(self, conversation: Conversation) -> bool:
