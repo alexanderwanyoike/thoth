@@ -1,3 +1,4 @@
+import pytest
 from acp.schema import ElicitationSchema
 
 from thoth.engine import Choice, FormField
@@ -42,3 +43,8 @@ def test_a_field_with_no_choices_is_typed() -> None:
     assert fields == (
         FormField("question_0_custom", "Other", "Type your own answer.", custom=True),
     )
+
+
+def test_a_field_the_card_cannot_draw_is_refused() -> None:
+    with pytest.raises(TypeError, match="no form card field"):
+        _fields({"age": {"type": "integer", "title": "Age"}})
