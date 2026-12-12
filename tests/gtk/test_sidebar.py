@@ -42,6 +42,7 @@ def sidebar(
             new=lambda: _new(opened),
             new_project=lambda: _new_project(opened),
             new_in=opened.new_in.append,
+            remove_project=print,
             archive=opened.archived.append,
             delete=lambda session, title: opened.deleted.append((session, title)),
         )

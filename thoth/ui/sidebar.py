@@ -7,6 +7,7 @@ tested.
 """
 
 from collections.abc import Callable
+from functools import partial
 
 from gi.repository import Gtk
 
@@ -50,6 +51,13 @@ class Sidebar(Gtk.Box):
                     "clicked", lambda _b, f=project.folder: self._actions.new_in(f)
                 )
                 row.box.append(start)
+                _more(
+                    row,
+                    (
+                        "Remove from sidebar",
+                        partial(self._actions.remove_project, project.folder),
+                    ),
+                )
                 for conversation in project.conversations:
                     self._conversation(conversation, indent=INDENT)
         if view.loose:

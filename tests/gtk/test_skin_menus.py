@@ -42,6 +42,7 @@ def menu_buttons() -> list[Gtk.Button]:
             new=print,
             new_project=print,
             new_in=print,
+            remove_project=print,
             archive=print,
             delete=print,
         )

@@ -198,6 +198,7 @@ class Drawer(Gtk.ApplicationWindow):
                 new=lambda: self._chosen(self.app.new_conversation),
                 new_project=lambda: self.app.history.ask_to_create_project(),
                 new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
+                remove_project=lambda folder: self.app.history.remove_project(folder),
                 archive=lambda session: self.app.history.archive(session),
                 delete=lambda session, title: self.app.history.ask_to_delete(
                     session, title
