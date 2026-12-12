@@ -27,7 +27,7 @@ from thoth.engine import (
     ToolCalled,
     ToolFinished,
 )
-from thoth.engine.adapters.acp_engine import AcpEngine, AgentCli, connect
+from thoth.engine.adapters.acp_engine import AcpEngine, AgentCli, connect, running_agent
 
 FAKE = Path(__file__).with_name("fake_agent.py")
 
@@ -298,3 +298,15 @@ def test_calls_to_a_dead_agent_are_engine_errors(
         engine.stop(session)
     with pytest.raises(EngineError):
         engine.start(directory=tmp_path)
+
+
+def test_close_ends_when_the_agents_output_outlives_it(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(running_agent, "_END_SECONDS", 0.5)
+    cli = AgentCli("fake", (sys.executable, str(FAKE), json.dumps({"linger": True})))
+    engine = connect(cli, SubprocessChildren(), log)
+    closing = threading.Thread(target=engine.close, daemon=True)
+    closing.start()
+    closing.join(timeout=10)
+    assert not closing.is_alive(), "close did not end"

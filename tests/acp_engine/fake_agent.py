@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import sys
 from typing import Any, cast
 from uuid import uuid4
@@ -130,4 +131,8 @@ class FakeAgent:
 
 
 if __name__ == "__main__":
+    if json.loads(sys.argv[1]).get("linger"):
+        # A program of its own session keeps the agent's output open after
+        # the agent ends, as a tool's background process might.
+        subprocess.Popen(["sleep", "20"], start_new_session=True)
     asyncio.run(run_agent(cast(Agent, FakeAgent(json.loads(sys.argv[1])))))
