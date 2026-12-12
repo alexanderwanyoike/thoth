@@ -161,6 +161,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 .harness-status.working { color: @harness_muted; }
 .harness-status.waiting { color: @harness_warning; }
 .harness-status.done { color: @harness_accent; }
+.harness-status.badge:dir(rtl) { transform: translate(-5px, 5px); }
 .harness-status.badge {
     transform: translate(5px, 5px);
     -gtk-icon-size: 12px;
