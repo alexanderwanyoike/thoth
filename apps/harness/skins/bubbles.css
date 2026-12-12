@@ -186,6 +186,9 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 .harness-sidebar list { background-color: transparent; }
 .harness-sidebar row { min-height: 32px; margin: 0 6px; padding: 0 6px; border-radius: 10px; font-size: 0.94em; }
 .harness-sidebar row.harness-sidebar-heading { margin-top: 6px; color: @harness_muted; font-size: 0.86em; font-weight: 600; }
+.harness-sidebar row > box { border-spacing: 6px; }
+.harness-sidebar-conversation > box:dir(ltr) { margin-left: 12px; }
+.harness-sidebar-conversation > box:dir(rtl) { margin-right: 12px; }
 .harness-sidebar row:selected { background-color: alpha(@harness_glass_edge, 0.32); }
 .harness-sidebar row:hover { background-color: alpha(@harness_glass_edge, 0.18); }
 .harness-unread { font-weight: 700; }
