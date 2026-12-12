@@ -3,12 +3,31 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from thoth.ui.history_presenter import NewProject
 
 #: Asks the person for a folder and hands it on once one is chosen.
 type ChooseFolder = Callable[[Callable[[Path], None]], None]
+
+
+def folder_chooser(parent: Gtk.Window) -> ChooseFolder:
+    """The system's folder chooser, over the window."""
+
+    def choose(chosen: Callable[[Path], None]) -> None:
+        def finished(dialog: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                picked = dialog.select_folder_finish(result)
+            except GLib.Error:
+                return
+            if picked is not None and (path := picked.get_path()) is not None:
+                chosen(Path(path))
+
+        Gtk.FileDialog(title="Choose the project's folder").select_folder(
+            parent, None, finished
+        )
+
+    return choose
 
 
 def new_project_dialog(
