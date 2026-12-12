@@ -26,6 +26,9 @@ def attachment(mime: str) -> Attachment:
         (b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00", "video/mp4"),
         (b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00", "video/quicktime"),
         (b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01", "video/webm"),
+        (b"\x00\x00\x00\x18ftyp3gp4\x00\x00\x02\x00", "video/3gpp"),
+        (b"\x00\x00\x00\x18ftyp3g2a\x00\x00\x00\x00", "video/3gpp2"),
+        (b"\x00\x00\x00\x18ftypM4VP\x00\x00\x00\x00", "video/mp4"),
     ),
 )
 def test_an_image_or_a_video_is_known_by_its_first_bytes(
