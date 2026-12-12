@@ -109,3 +109,15 @@ def test_create_hands_on_the_name_and_folder_shown() -> None:
     dialog.emit("response", "create")
 
     assert created == [("Timer", POMODORO)]
+
+
+def test_cancel_creates_nothing() -> None:
+    created: list[tuple[str, Path]] = []
+    dialog = new_project_dialog(
+        choosing(POMODORO), lambda name, folder: created.append((name, folder))
+    )
+    choose_folder(dialog)
+
+    dialog.emit("response", "cancel")
+
+    assert created == []
