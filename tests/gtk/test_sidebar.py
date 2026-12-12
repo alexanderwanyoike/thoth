@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gi.repository import Gtk
 
+from thoth.conversations import SavedProjects
 from thoth.engine import Past
 from thoth.status import Status
 from thoth.ui.history_presenter import sidebar_view
@@ -41,7 +42,13 @@ def sidebar(
         on_delete=lambda session, title: opened.deleted.append((session, title)),
     )
     widget.show_history(
-        sidebar_view([TIMER, THEME], HOME, current=current, statuses=statuses or {})
+        sidebar_view(
+            [TIMER, THEME],
+            HOME,
+            SavedProjects(),
+            current=current,
+            statuses=statuses or {},
+        )
     )
     return widget, opened
 

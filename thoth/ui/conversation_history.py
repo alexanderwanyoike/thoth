@@ -56,6 +56,7 @@ class ConversationHistory:
                 sidebar_view(
                     read.pasts,
                     self._host.home,
+                    read.projects,
                     current=self._host.session,
                     statuses=self.statuses(),
                 )

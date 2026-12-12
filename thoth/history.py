@@ -6,8 +6,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from thoth.engine import Past
+
+if TYPE_CHECKING:
+    # Only for the type checker: the conversations module imports this one.
+    from thoth.conversations import SavedProjects
 
 #: Where Programs, and so their Projects, live in a home (ADR 0017).
 CODE_DIR = "Code"
@@ -20,7 +25,9 @@ class Project:
     conversations: list[Past] = field(default_factory=list)
 
 
-def group(pasts: list[Past], home: Path) -> tuple[list[Project], list[Past]]:
+def group(
+    pasts: list[Past], home: Path, saved: SavedProjects
+) -> tuple[list[Project], list[Past]]:
     """Projects with their Conversations, and the Conversations with none.
 
     Both keep the order given, newest first, so a Project's place is that of
@@ -36,6 +43,8 @@ def group(pasts: list[Past], home: Path) -> tuple[list[Project], list[Past]]:
             past.directory, Project(past.directory.name, past.directory)
         )
         project.conversations.append(past)
+    for created in saved.projects:
+        projects.setdefault(created.folder, Project(created.name, created.folder))
     return list(projects.values()), loose
 
 

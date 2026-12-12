@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from thoth.conversations import SavedProjects
 from thoth.engine import Past
 from thoth.history import group
 from thoth.status import Status
@@ -35,6 +36,7 @@ class SidebarView:
 def sidebar_view(
     pasts: Sequence[Past],
     home: Path,
+    saved: SavedProjects,
     *,
     current: str | None,
     statuses: Mapping[str, Status],
@@ -49,7 +51,7 @@ def sidebar_view(
             unread=status is Status.DONE,
         )
 
-    projects, loose = group(list(pasts), home)
+    projects, loose = group(list(pasts), home, saved)
     return SidebarView(
         tuple(
             ProjectRow(p.name, p.folder, tuple(row(c) for c in p.conversations))

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from thoth.conversations import SavedProjects
 from thoth.engine import Past
 from thoth.history import Project, group, misplaced, project_program
 
@@ -21,7 +22,7 @@ def test_conversations_in_a_projects_folder_are_grouped_under_it() -> None:
     timer = past("timer", POMODORO, 30)
     pause = past("pause", POMODORO, 20)
     theme = past("theme", HOME, 25)
-    projects, loose = group([timer, theme, pause], HOME)
+    projects, loose = group([timer, theme, pause], HOME, SavedProjects())
     assert projects == [Project("pomodoro", POMODORO, [timer, pause])]
     assert loose == [theme]
 
@@ -29,7 +30,7 @@ def test_conversations_in_a_projects_folder_are_grouped_under_it() -> None:
 def test_the_project_worked_in_most_recently_comes_first() -> None:
     old = past("old", OSIRIS, 10)
     new = past("new", POMODORO, 40)
-    projects, _ = group([new, old], HOME)
+    projects, _ = group([new, old], HOME, SavedProjects())
     assert [p.name for p in projects] == ["pomodoro", "osiris"]
 
 
