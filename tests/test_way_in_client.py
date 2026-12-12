@@ -26,6 +26,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.engine import Past, Text
+from thoth.history import Project, group
 from thoth.way_in import Client
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_parts import InProcessParts
@@ -198,3 +199,26 @@ def test_projects_are_created_and_removed_through_the_client() -> None:
         (SavedProject("Timer", HOME / "Code" / "timer", MADE),),
         frozenset({HOME / "Music"}),
     )
+
+
+def test_a_removed_project_comes_back_with_its_conversations_when_created_again() -> (
+    None
+):
+    timer = HOME / "Code" / "timer"
+    files = FakeFileSystem()
+    files.write(timer / "main.py", "print('tick')\n")
+    tick = Past("ses_tick", "Make it tick", timer, 1.0)
+    client = projects_client(files, tick)
+    client.create_project("Timer", str(timer))
+
+    client.remove_project(str(timer))
+    hidden = client.load_history()
+    client.create_project("Timer", str(timer))
+    shown = client.load_history()
+
+    assert group(hidden.pasts, HOME, hidden.projects) == ([], [])
+    assert group(shown.pasts, HOME, shown.projects) == (
+        [Project("Timer", timer, [tick])],
+        [],
+    )
+    assert files.read(timer / "main.py") == "print('tick')\n"
