@@ -190,6 +190,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 .harness-sidebar-conversation > box:dir(ltr) { margin-left: 12px; }
 .harness-sidebar-conversation > box:dir(rtl) { margin-right: 12px; }
 .harness-sidebar row:selected { background-color: alpha(@harness_glass_edge, 0.32); }
+.harness-sidebar row:selected label { color: @harness_fg; }
 .harness-sidebar row:hover { background-color: alpha(@harness_glass_edge, 0.18); }
 .harness-unread { font-weight: 700; }
 
