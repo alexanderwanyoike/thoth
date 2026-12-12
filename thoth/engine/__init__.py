@@ -188,6 +188,14 @@ class Past:
 
 
 @dataclass(frozen=True)
+class Question:
+    """What the person sends: the text and what they picked in it."""
+
+    text: str
+    references: tuple[Reference, ...] = ()
+
+
+@dataclass(frozen=True)
 class PastTurn:
     question: str
     answer: str
@@ -228,9 +236,7 @@ class Engine(Protocol):
         model, or its own folder."""
         ...
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send(self, session: str, question: Question) -> str:
         """Send a message, with the files and skills picked in it; while the
         session is busy it waits and steers the model at its next step.
         Answers where it waits."""

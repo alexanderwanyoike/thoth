@@ -43,7 +43,7 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Action, Event, Finished, PastTurn, Text
+from thoth.engine import Action, Event, Finished, PastTurn, Question, Text
 from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -370,12 +370,10 @@ def app() -> tuple[App, FakeEngine]:
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
-        ask=lambda session, text, refs=(), **kwargs: stand_in.harness.ask(
-            session, text, refs, **kwargs
+        ask=lambda session, question, **kwargs: stand_in.harness.ask(
+            session, question, **kwargs
         ),
-        send_now=lambda session, text, refs=(): stand_in.harness.send_now(
-            session, text, refs
-        ),
+        send_now=lambda session, question: stand_in.harness.send_now(session, question),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
     )
@@ -489,7 +487,7 @@ def asked(stand_in: App, text: str) -> Conversation:
     """A question sent on the Conversation on screen, as the drawer sends it."""
     stand_in.conversation.asked(text)
     stand_in.conversation.session, _ = stand_in.harness.ask(
-        stand_in.session, text, directory=stand_in.directory
+        stand_in.session, Question(text), directory=stand_in.directory
     )
     stand_in.conversation = stand_in.conversation
     return stand_in.conversation
@@ -572,7 +570,7 @@ def test_the_sidebar_is_refreshed_once_a_question_has_its_session_working() -> N
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.ask("make it calm")
+    stand_in.ask(Question("make it calm"))
     context, deadline = GLib.MainContext.default(), time.monotonic() + 2
     while stand_in.histories == 0 and time.monotonic() < deadline:
         context.iteration(False)
@@ -621,7 +619,7 @@ def test_a_question_sent_now_names_its_message_so_it_can_be_gone_back_to() -> No
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.ask("make it calm")
+    stand_in.ask(Question("make it calm"))
     turn = stand_in.conversation.turns[-1]
     context = GLib.MainContext.default()
     for _ in range(50):
@@ -845,7 +843,7 @@ def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
 def test_a_message_sent_now_waits_shown_while_the_engine_cuts_in() -> None:
     stand_in, engine = app()
     asked(stand_in, "count to sixty")
-    stand_in.send_now("stop, count to ten")
+    stand_in.send_now(Question("stop, count to ten"))
     assert engine.cut == ["ses_1"]
     assert [w.text for w in stand_in.conversation.waiting] == ["stop, count to ten"]
 

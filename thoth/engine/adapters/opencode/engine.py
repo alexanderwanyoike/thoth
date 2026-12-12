@@ -19,6 +19,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     ToolRequested,
@@ -38,7 +39,7 @@ from thoth.engine.adapters.opencode.messages import (
 )
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import Service, in_folder
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
 from thoth.titles import title_of
@@ -86,12 +87,10 @@ class OpencodeEngine:
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the
         model's next step if it is busy, and answers with the item."""
-        body: dict[str, Any] = {"text": text, **attachments(text, references)}
+        body: dict[str, Any] = {"text": question.text, **attachments(question)}
         item = self._post(f"/api/session/{session}/prompt", body)
         return str((item or {}).get("data", {}).get("id", ""))
 

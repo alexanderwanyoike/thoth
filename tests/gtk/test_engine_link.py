@@ -45,7 +45,7 @@ from thoth.conversations import (
     WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Action, FormAsked, PastTurn
+from thoth.engine import Action, FormAsked, PastTurn, Question
 from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
@@ -841,7 +841,7 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
     )
     app = history_window(client)
     app.start_waiting = lambda: False
-    app.ask("Make a timer")
+    app.ask(Question("Make a timer"))
 
     assert sent == ["Make a timer"]
     assert app.session == "ses_1"

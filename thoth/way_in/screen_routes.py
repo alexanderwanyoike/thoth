@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from thoth.engine import Question
 from thoth.picker import Reference
 from thoth.way_in.route import Route
 from thoth.way_in.screen_subscriptions import ScreenSubscriptions
@@ -16,19 +17,19 @@ def screen_routes(
         ),
         "conversation.ask": Route(
             lambda session, folder, text, refs, token: questions.ask(
-                session, folder, text, refs, (screen, token)
+                session, folder, Question(text, refs), (screen, token)
             ),
             (str | None, Path | None, str, tuple[Reference, ...], str),
         ),
         "conversation.queue": Route(
             lambda session, text, refs, token: questions.queue(
-                session, text, refs, (screen, token)
+                session, Question(text, refs), (screen, token)
             ),
             (str, str, tuple[Reference, ...], str),
         ),
         "conversation.send_now": Route(
             lambda session, text, refs, token: questions.send_now(
-                session, text, refs, (screen, token)
+                session, Question(text, refs), (screen, token)
             ),
             (str, str, tuple[Reference, ...], str),
         ),

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from thoth.conversations import Conversation, Turn
+from thoth.engine import Question
 from thoth.programs import ChangesRead, WentBack
 from thoth.review import comment
 from thoth.ui.changes_presenter import (
@@ -35,7 +36,7 @@ class ChangesHost(Protocol):
 
     def window(self) -> Drawer: ...
 
-    def ask(self, text: str) -> None: ...
+    def ask(self, question: Question) -> None: ...
 
     def back_to(self, session: str) -> None:
         """Put the Conversation back as it was before a question, from the
@@ -61,7 +62,7 @@ class QuestionChanges:
 
     def _show(self, turns: list[Turn]) -> None:
         def commented(path: str, lines: tuple[int, int], text: str) -> None:
-            self._host.ask(comment(path, lines, text))
+            self._host.ask(Question(comment(path, lines, text)))
 
         changes = self._changes
         # Read off the main loop: another Conversation may be on screen by then.
@@ -114,7 +115,7 @@ class QuestionChanges:
             elif result.past is not None:
                 self._host.back_to(session)
                 if again:
-                    self._host.ask(turn.question)
+                    self._host.ask(Question(turn.question))
                 else:
                     self._host.window().draft(turn.question)
             self._host.window().refresh()

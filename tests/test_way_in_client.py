@@ -15,7 +15,7 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import Text
+from thoth.engine import Question, Text
 from thoth.way_in import Client
 from thoth.way_in.in_process import InProcessClient
 from thoth.way_in.in_process_parts import InProcessParts
@@ -67,7 +67,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client.subscribe_changes(heard.append)
     conversation = Conversation()
     turn = conversation.asked("hello")
-    client.ask(conversation, turn, ())
+    client.ask(conversation, turn, Question("hello"))
 
     assert engine.sent == [("ses_1", "hello")]
     assert received[0] == Opened(conversation, "ses_1")

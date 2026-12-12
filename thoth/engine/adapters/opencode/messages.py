@@ -10,9 +10,10 @@ from thoth.engine import (
     FileChange,
     ModelRef,
     PastTurn,
+    Question,
 )
 from thoth.markdown import next_step
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 
 
 def context_parts(message: dict[str, Any]) -> list[tuple[str, str]]:
@@ -55,13 +56,12 @@ def _uri(entry: Entry) -> str:
     return f"file://{entry.key}" if entry.kind == "file" else entry.key
 
 
-def attachments(
-    text: str, references: tuple[Reference, ...]
-) -> dict[str, list[dict[str, Any]]]:
+def attachments(question: Question) -> dict[str, list[dict[str, Any]]]:
     """Picked files, resources and skills, each with where the text mentions
     it; a picked server is only named in the text."""
+    text = question.text
     found: dict[str, list[dict[str, Any]]] = {}
-    for ref in references:
+    for ref in question.references:
         mention = {
             "start": ref.start,
             "end": ref.end,
