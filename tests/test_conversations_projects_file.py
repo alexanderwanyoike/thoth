@@ -4,6 +4,7 @@ restart of the service keeps them."""
 import json
 from pathlib import Path
 
+import pytest
 from osiris.platform import FakeFileSystem
 
 from thoth.conversations import SavedProjects
@@ -40,3 +41,18 @@ def test_what_is_kept_survives_a_restart_of_the_service() -> None:
         ],
         "hidden": ["/home/tester/Music"],
     }
+
+
+@pytest.mark.parametrize(
+    "broken",
+    ["{not json", "[]", '{"projects": [{"name": "Timer"}], "hidden": []}'],
+)
+def test_a_broken_file_is_set_aside_and_read_as_no_projects(broken: str) -> None:
+    files = FakeFileSystem()
+    path = HOME / PROJECTS_FILE
+    files.write(path, broken)
+
+    assert ProjectsFile(files, HOME).read() == SavedProjects()
+    assert files.read(path.with_name("projects.json.broken")) == broken
+    assert ProjectsFile(files, HOME).read() == SavedProjects()
+    assert files.read(path.with_name("projects.json.broken")) == broken
