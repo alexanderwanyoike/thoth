@@ -217,13 +217,14 @@ class Composer(Gtk.Box):
 
         def found(known: KnownModels) -> None:
             self._gathering = False
-            self._keep(known)
+            # Empty here may be a failed read, so the list known is kept.
+            if known.models:
+                self._keep(known)
 
         self._app.background(quietly, found)
 
     def _keep(self, known: KnownModels) -> None:
-        if known.models:
-            self._known = known
+        self._known = known
         self._draw_model()
 
     def _draw_model(self) -> None:
