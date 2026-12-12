@@ -3,10 +3,47 @@ history presenter holds; the folder comes from a chooser it is given."""
 
 from __future__ import annotations
 
-from thoth.ui.new_project import new_project_dialog
+from collections.abc import Callable
+from pathlib import Path
+
+from gi.repository import Adw, Gtk
+
+from thoth.ui.new_project import ChooseFolder, new_project_dialog
+
+from .conftest import find, widgets
+
+POMODORO = Path("/home/tester/Code/pomodoro")
+
+
+def never_chosen(_chosen: Callable[[Path], None]) -> None:
+    pass
+
+
+def choosing(folder: Path) -> ChooseFolder:
+    return lambda chosen: chosen(folder)
+
+
+def name_entry(dialog: Adw.AlertDialog) -> Adw.EntryRow:
+    return next(
+        w
+        for w in widgets(dialog)
+        if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
+    )
+
+
+def choose_folder(dialog: Adw.AlertDialog) -> None:
+    find(dialog, Gtk.Button, "Choose…").emit("clicked")
 
 
 def test_create_is_off_before_a_folder_is_chosen() -> None:
-    dialog = new_project_dialog()
+    dialog = new_project_dialog(never_chosen)
 
     assert not dialog.get_response_enabled("create")
+
+
+def test_choosing_a_folder_fills_a_blank_name() -> None:
+    dialog = new_project_dialog(choosing(POMODORO))
+
+    choose_folder(dialog)
+
+    assert name_entry(dialog).get_text() == "pomodoro"
