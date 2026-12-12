@@ -92,6 +92,8 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        if self._script.get("echo"):
+            await self._say(session_id, f"heard: {prompt[0].text}")
         if self._script.get("say_forms"):
             await self._say(session_id, "forms" if self._forms else "no forms")
         if self._script.get("deaf"):

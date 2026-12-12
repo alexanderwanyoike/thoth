@@ -19,6 +19,7 @@ from osiris.platform import ChildProcess, SubprocessChildren
 from thoth.engine import (
     Action,
     Choice,
+    Delivered,
     EngineError,
     Event,
     Failed,
@@ -770,3 +771,30 @@ def test_stop_cancels_a_waiting_form(engine: AcpEngine, tmp_path: Path) -> None:
     said = seen.get(timeout=10)
     assert isinstance(said, Text)
     assert json.loads(said.delta) == {"action": "cancel", "content": None}
+
+
+def until(seen: queue.Queue[Event], last: Event) -> list[Event]:
+    """The events read, up to and with ``last``."""
+    events = [seen.get(timeout=10)]
+    while events[-1] != last:
+        events.append(seen.get(timeout=10))
+    return events
+
+
+QUEUE = {"echo": True, "answer": [{"id": "call-1", "ask": ["allow_once"]}]}
+
+
+@pytest.mark.parametrize("engine", [QUEUE], indirect=True)
+def test_a_message_sent_during_an_answer_waits_until_it_ends(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    assert isinstance(seen.get(timeout=10), ToolCalled)
+    assert isinstance(seen.get(timeout=10), ToolRequested)
+    second = engine.send(session, "second")
+    engine.reply(session, "call-1", Reply.ONCE, "")
+    events = until(seen, Text(session, "heard: second"))
+    assert events.index(Finished(session)) < events.index(Delivered(session, second))
