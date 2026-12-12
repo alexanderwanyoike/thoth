@@ -231,6 +231,30 @@ class TestSessions:
             )
         ]
 
+    def test_an_attached_picture_goes_as_a_file_of_the_message(self) -> None:
+        """As opencode 2.2.4 takes a file: by its URI and name; a picture has
+        no mention, as the text does not name it."""
+        from thoth.engine import Attachment
+
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        shot = Attachment(
+            "a1", "image/png", "shot.png", Path("/home/tester/kept/a1"), 2048
+        )
+        engine(http).send(SESSION, Question("what is this?", attachments=(shot,)))
+        assert http.requests == [
+            (
+                "POST",
+                path,
+                {
+                    "text": "what is this?",
+                    "files": [
+                        {"uri": "file:///home/tester/kept/a1", "name": "shot.png"}
+                    ],
+                },
+            )
+        ]
+
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
         path = f"{URL}/api/session/{SESSION}/prompt"
