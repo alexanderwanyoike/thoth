@@ -65,7 +65,6 @@ def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
         shown.index(t)
         for t in (
             "New conversation",
-            "Projects",
             "pomodoro",
             "Build a pomodoro timer",
             "Conversations",
@@ -73,6 +72,18 @@ def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
         )
     ]
     assert order == sorted(order)
+
+
+def test_each_group_has_its_own_heading_and_no_extra_projects_row() -> None:
+    widget, _ = sidebar()
+    assert "Projects" not in texts(widget)
+    for name in ("pomodoro", "Conversations"):
+        row = row_with(widget, name)
+        assert row.has_css_class("harness-sidebar-heading")
+        assert any(
+            isinstance(w, Gtk.Image) and w.get_icon_name() == "pan-down-symbolic"
+            for w in widgets(row)
+        )
 
 
 def test_choosing_a_conversation_opens_it() -> None:

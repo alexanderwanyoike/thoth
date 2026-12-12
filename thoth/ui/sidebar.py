@@ -1,10 +1,4 @@
-"""The sidebar of Expanded: past Conversations grouped by Project.
-Quiet on purpose: no counts or previews, only a spinner while Osiris works
-and a dot for an answer not yet seen.
-
-What it shows is decided in thoth/ui/history_presenter.py, where it is
-tested.
-"""
+"""The sidebar of Expanded: past Conversations grouped by Project."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -13,9 +7,6 @@ from gi.repository import Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar_line import SidebarLine
-
-#: How far a Conversation is set in under its Project.
-INDENT = 26
 
 
 class Sidebar(Gtk.Box):
@@ -48,43 +39,36 @@ class Sidebar(Gtk.Box):
     def show_history(self, view: SidebarView) -> None:
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
-        if view.projects:
-            self._heading("Projects")
-            for project in view.projects:
-                row = self._row(project.name, icon="folder-symbolic", action=None)
-                start = Gtk.Button(
-                    icon_name="list-add-symbolic",
-                    tooltip_text=f"New conversation in {project.name}",
-                )
-                start.add_css_class("flat")
-                start.connect(
-                    "clicked", lambda _b, f=project.folder: self._on_new_in(f)
-                )
-                row.box.append(start)
-                for conversation in project.conversations:
-                    self._conversation(conversation, indent=INDENT)
+        for project in view.projects:
+            row = self._heading(project.name)
+            start = Gtk.Button(
+                icon_name="list-add-symbolic",
+                tooltip_text=f"New conversation in {project.name}",
+            )
+            start.add_css_class("flat")
+            start.connect("clicked", lambda _b, f=project.folder: self._on_new_in(f))
+            row.box.append(start)
+            for conversation in project.conversations:
+                self._conversation(conversation)
         if view.loose:
             self._heading("Conversations")
             for conversation in view.loose:
-                self._conversation(conversation, indent=0)
+                self._conversation(conversation)
 
-    def _row(
-        self, text: str, *, icon: str | None, action: str | None, indent: int = 0
-    ) -> SidebarLine:
-        row = SidebarLine(text, icon=icon, action=action, indent=indent)
+    def _row(self, text: str, *, icon: str | None, action: str | None) -> SidebarLine:
+        row = SidebarLine(text, icon=icon, action=action)
         self.list.append(row)
         return row
 
-    def _heading(self, text: str) -> None:
-        label = Gtk.Label(label=text, xalign=0)
-        label.add_css_class("harness-meta")
-        row = Gtk.ListBoxRow(child=label, selectable=False, activatable=False)
+    def _heading(self, text: str) -> SidebarLine:
+        row = self._row(text, icon="pan-down-symbolic", action=None)
         row.add_css_class("harness-sidebar-heading")
-        self.list.append(row)
+        return row
 
-    def _conversation(self, conversation: ConversationRow, *, indent: int) -> None:
+    def _conversation(self, conversation: ConversationRow) -> None:
         title, session = conversation.title, conversation.session
-        row = self._row(title, icon=None, action=session, indent=indent)
+        row = self._row(title, icon=None, action=session)
+        row.add_css_class("harness-sidebar-conversation")
         status = conversation.status
         if conversation.unread:
             row.title.add_css_class("harness-unread")
