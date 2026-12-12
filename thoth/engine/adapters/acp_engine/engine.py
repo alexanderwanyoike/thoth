@@ -189,17 +189,40 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             pipes.reader,
             observers=[observe],
         )
-        await connection.initialize(protocol_version=PROTOCOL_VERSION)
         return RunningAgent(child, connection, pipes)
 
     try:
-        agent = loop.call(asyncio.wait_for(opened(), _OPEN_SECONDS))
-    except Exception as error:  # Whatever kept ACP from opening, nothing is left.
+        agent = loop.call(opened())
+    except Exception as error:  # Whatever kept it from starting, nothing is left.
         loop.stop()
         for child in started:
             child.stop()
         raise EngineError(f"{cli.name} did not start: {error}") from error
+    try:
+        loop.call(
+            asyncio.wait_for(
+                agent.connection.initialize(protocol_version=PROTOCOL_VERSION),
+                _OPEN_SECONDS,
+            )
+        )
+    except Exception as error:  # Whatever kept ACP from opening, nothing is left.
+        _abandoned(loop, agent)
+        raise _not_opened(cli.name, error) from error
     return AcpEngine(cli.name, loop, agent, events)
+
+
+def _abandoned(loop: LoopThread, agent: RunningAgent) -> None:
+    """Ended in the agent's own order, on the loop, then the loop too."""
+    try:
+        loop.call(agent.end())
+    finally:
+        loop.stop()
+
+
+def _not_opened(name: str, error: Exception) -> EngineError:
+    if isinstance(error, TimeoutError):
+        return EngineError(f"{name} did not open ACP in {_OPEN_SECONDS} seconds")
+    return EngineError(f"{name} did not start: {error}")
 
 
 def _seconds(updated: str | None) -> float:
