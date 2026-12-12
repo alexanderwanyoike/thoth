@@ -45,7 +45,9 @@ class Sidebar(Gtk.Box):
     def show_models(self, known: KnownModels) -> None:
         self._known = known
         for row, conversation in self._conversations.items():
-            row.box.remove(row.box.get_first_child())
+            mark = row.box.get_first_child()
+            assert mark is not None
+            row.box.remove(mark)
             self._show_model(row, conversation)
 
     def _show_model(self, row: SidebarLine, conversation: ConversationRow) -> None:
