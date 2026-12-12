@@ -3,13 +3,14 @@ from pathlib import Path
 import pytest
 from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
-from tests.test_opencode import SESSION, URL, engine, stream
 from tests.test_harness import harness as make_harness
+from tests.test_opencode import SESSION, URL, engine, stream
 from thoth.conversations import Conversation
 from thoth.engine import Action, Finished, Reply, ToolRequested
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Allowed, Answer, Asking, AskThePerson, AutoMode
+from thoth.way_in.approval import decode_approval, encode_approval
 
 BASE = f"{URL}/api/session"
 HOME = Path("/home/tester")
@@ -63,10 +64,22 @@ def test_only_our_children_ask_in_the_moved_conversation(auto: bool) -> None:
         assert decisions == [
             None,
             Asking(
-                SESSION, "per_first", Action.OUTSIDE_FOLDER, (FOLDER,), "", (FOLDER,)
+                SESSION,
+                "per_first",
+                Action.OUTSIDE_FOLDER,
+                (FOLDER,),
+                "",
+                (FOLDER,),
+                child=True,
             ),
             Asking(
-                SESSION, "per_second", Action.OUTSIDE_FOLDER, (FOLDER,), "", (FOLDER,)
+                SESSION,
+                "per_second",
+                Action.OUTSIDE_FOLDER,
+                (FOLDER,),
+                "",
+                (FOLDER,),
+                child=True,
             ),
             None,
         ]
@@ -129,7 +142,7 @@ def test_child_card_remains_answerable_after_the_parent_finishes() -> None:
     )
     card = subject.handle(request)
     assert isinstance(card, Asking)
-    talk.apply(card)
+    talk.apply(decode_approval(encode_approval(card)))
     ended = subject.handle(Finished(session))
     assert isinstance(ended, Finished)
     talk.apply(ended)

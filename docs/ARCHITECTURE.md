@@ -184,6 +184,8 @@ to look again.
   Each card belongs to the root, but only the requesting session can take
   the reply. The Harness keeps that address off the Screen and uses it for
   both the person's answer and Auto mode.
+  A child can outlive the parent's answer. The card carries a child flag
+  so it stays open when that answer ends and follows the next question.
   Repeated request identities from the stream do not reopen the cards. If
   an approval reply fails, the service reads the Engine's pending requests
   again and reopens the card if it still waits. Reconnect can recover one

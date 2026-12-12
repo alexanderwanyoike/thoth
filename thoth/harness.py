@@ -404,11 +404,7 @@ class Harness:
         the Engine goes on with the message at once."""
         if not isinstance(event, Finished | Stopped | Failed):
             return
-        with self._request_lock:
-            self._seen_requests.pop(event.session, None)
-            self._failed_replies.pop(event.session, None)
-        for held in [key for key in self._waiting if key[0] == event.session]:
-            del self._waiting[held]
+        self._end_requests(event.session)
         for call in [key for key in self._sudo_calls if key[0] == event.session]:
             del self._sudo_calls[call]
         cut_in = event.session in self._cutting_in
@@ -418,6 +414,22 @@ class Harness:
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
+
+    def _end_requests(self, session: str) -> None:
+        pending = set()
+        for key, asked in self._waiting.copy().items():
+            if asked.session != session:
+                continue
+            if asked.reply_session is None:
+                self._waiting.pop(key, None)
+            else:
+                pending.add(("approval", asked.request))
+        with self._request_lock:
+            self._failed_replies.pop(session, None)
+            if pending:
+                self._seen_requests[session] = pending
+            else:
+                self._seen_requests.pop(session, None)
 
     def reply_failed(self, session: str, request: str) -> bool:
         with self._request_lock:
