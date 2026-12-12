@@ -6,14 +6,19 @@ import asyncio
 import queue
 import threading
 import uuid
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Callable, Coroutine, Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
 from acp import PROTOCOL_VERSION, Client, connect_to_agent
 from acp.connection import StreamEvent
-from acp.schema import TextContentBlock
+from acp.schema import (
+    ClientCapabilities,
+    ElicitationCapabilities,
+    ElicitationFormCapabilities,
+    TextContentBlock,
+)
 from osiris.platform import ChildProcess, ChildProcesses
 
 from thoth.engine import (
@@ -21,6 +26,7 @@ from thoth.engine import (
     Event,
     Failed,
     Finished,
+    FormAnswer,
     ModelRef,
     Past,
     Reply,
@@ -38,6 +44,10 @@ from thoth.picker import Reference
 _OPEN_SECONDS = 30
 #: How long it has to answer a call; the Harness's own calls wait as long.
 _CALL_SECONDS = 30
+#: What Thoth can do for the agent: show forms, which its questions need.
+_CAPABILITIES = ClientCapabilities(
+    elicitation=ElicitationCapabilities(form=ElicitationFormCapabilities())
+)
 
 
 #: Each answer, as the kind of option ACP chooses.
@@ -119,6 +129,11 @@ class AcpEngine:
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
         self._ask(self._agent.client.answer(session, request, _KINDS[answer]))
+
+    def answer_form(
+        self, session: str, form: str, answers: Mapping[str, FormAnswer]
+    ) -> None:
+        self._ask(self._agent.client.answer_form(session, form, answers))
 
     def stop(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
@@ -217,6 +232,8 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
             pipes.writer,
             pipes.reader,
             observers=[observe],
+            # Questions to the person (elicitation) are still unstable in ACP.
+            use_unstable_protocol=True,
         )
         return RunningAgent(child, connection, client, pipes)
 
@@ -229,7 +246,9 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
         raise EngineError(f"{cli.name} did not start: {error}") from error
     try:
         loop.call(
-            agent.connection.initialize(protocol_version=PROTOCOL_VERSION),
+            agent.connection.initialize(
+                protocol_version=PROTOCOL_VERSION, client_capabilities=_CAPABILITIES
+            ),
             _OPEN_SECONDS,
         )
     except Exception as error:  # Whatever kept ACP from opening, nothing is left.

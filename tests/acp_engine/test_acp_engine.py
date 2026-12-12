@@ -18,10 +18,13 @@ from osiris.platform import ChildProcess, SubprocessChildren
 
 from thoth.engine import (
     Action,
+    Choice,
     EngineError,
     Event,
     Failed,
     Finished,
+    FormAsked,
+    FormField,
     Past,
     Reply,
     Stopped,
@@ -686,3 +689,84 @@ def test_always_allow_is_not_taken_for_a_switch_of_mode(
     assert not requested.always
     engine.reply(session, "call-1", Reply.ALWAYS, "")
     assert seen.get(timeout=10) == Text(session, "allow_once")
+
+
+@pytest.mark.parametrize("engine", [{"say_forms": True}], indirect=True)
+def test_thoth_tells_the_agent_it_can_show_forms(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Can you ask me things?")
+    assert seen.get(timeout=10) == Text(session, "forms")
+
+
+COLOUR = {
+    "message": "Which colour?",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "question_0": {
+                "type": "string",
+                "title": "Colour",
+                "oneOf": [
+                    {"const": "Red", "title": "Red", "description": "Warm"},
+                    {"const": "Blue", "title": "Blue"},
+                ],
+            }
+        },
+    },
+}
+
+
+@pytest.mark.parametrize("engine", [{"answer": [{"form": COLOUR}]}], indirect=True)
+def test_a_question_to_the_person_shows_as_a_form(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    asked = seen.get(timeout=10)
+    assert isinstance(asked, FormAsked)
+    assert asked.session == session
+    assert asked.fields == (
+        FormField(
+            "question_0",
+            "Colour",
+            "Which colour?",
+            (Choice("Red", "Red", "Warm"), Choice("Blue", "Blue")),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": [{"form": COLOUR}, "Painted"]}], indirect=True
+)
+def test_the_persons_answer_reaches_the_agent_and_it_goes_on(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    asked = seen.get(timeout=10)
+    assert isinstance(asked, FormAsked)
+    engine.answer_form(session, asked.form, {"question_0": "Blue"})
+    said = seen.get(timeout=10)
+    assert isinstance(said, Text)
+    assert json.loads(said.delta) == {
+        "action": "accept",
+        "content": {"question_0": "Blue"},
+    }
+    assert seen.get(timeout=10) == Text(session, "Painted")
+
+
+@pytest.mark.parametrize("engine", [{"answer": [{"form": COLOUR}]}], indirect=True)
+def test_stop_cancels_a_waiting_form(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    assert isinstance(seen.get(timeout=10), FormAsked)
+    engine.stop(session)
+    said = seen.get(timeout=10)
+    assert isinstance(said, Text)
+    assert json.loads(said.delta) == {"action": "cancel", "content": None}

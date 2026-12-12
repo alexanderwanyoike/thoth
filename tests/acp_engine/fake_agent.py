@@ -25,7 +25,10 @@ from acp.interfaces import Client
 from acp.schema import (
     AgentMessageChunk,
     AllowedOutcome,
+    ClientCapabilities,
     ContentToolCallContent,
+    ElicitationFormSessionMode,
+    ElicitationSchema,
     ListSessionsResponse,
     PermissionOption,
     SessionInfo,
@@ -51,9 +54,16 @@ class FakeAgent:
     def on_connect(self, conn: Client) -> None:
         self._client = conn
 
-    async def initialize(self, protocol_version: int, **_: Any) -> InitializeResponse:
+    async def initialize(
+        self,
+        protocol_version: int,
+        client_capabilities: ClientCapabilities | None = None,
+        **_: Any,
+    ) -> InitializeResponse:
         if self._script.get("silent_start"):
             await asyncio.Event().wait()
+        elicitation = client_capabilities and client_capabilities.elicitation
+        self._forms = bool(elicitation and elicitation.form)
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
 
     async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
@@ -82,12 +92,18 @@ class FakeAgent:
     ) -> PromptResponse:
         if "error" in self._script:
             raise RequestError(-32000, self._script["error"])
+        if self._script.get("say_forms"):
+            await self._say(session_id, "forms" if self._forms else "no forms")
         if self._script.get("deaf"):
             # Blocks the agent's loop, so it reads no more of its input.
             time.sleep(30)
         for step in self._script.get("answer", ()):
             if isinstance(step, str):
                 await self._say(session_id, step)
+            elif "form" in step:
+                await self._say(
+                    session_id, await self._formed(session_id, step["form"])
+                )
             else:
                 await self._call(session_id, step)
         if self._script.get("die"):
@@ -107,6 +123,19 @@ class FakeAgent:
         )
         outcome = answered.outcome
         return outcome.option_id if isinstance(outcome, AllowedOutcome) else "cancelled"
+
+    async def _formed(self, session_id: str, form: dict[str, Any]) -> str:
+        """Asks the person through a form, and says the answer as JSON."""
+        answered = await self._client.create_elicitation(
+            message=form["message"],
+            mode=ElicitationFormSessionMode(
+                session_id=session_id,
+                requested_schema=ElicitationSchema.model_validate(form["schema"]),
+            ),
+        )
+        return json.dumps(
+            {"action": answered.action, "content": getattr(answered, "content", None)}
+        )
 
     async def cancel(self, session_id: str, **_: Any) -> None:
         self._cancelled.set()

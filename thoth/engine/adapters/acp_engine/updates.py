@@ -22,7 +22,7 @@ from thoth.engine import (
     ToolFinished,
     ToolRequested,
 )
-from thoth.engine.adapters.acp_engine.waiting import taken
+from thoth.engine.adapters.acp_engine.permission_choice import taken
 
 
 class UpdateReader:

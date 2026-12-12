@@ -100,3 +100,16 @@ def test_a_question_left_unanswered_is_left_out() -> None:
     choice(widget, "Wallpaper").set_active(True)
     send(widget)
     assert answers == [{"q1": ("Wallpaper",)}]
+
+
+def test_a_question_and_its_other_field_from_claude_answer_apart() -> None:
+    """Claude Code sends its Other box as a field of its own, with no choices."""
+    colour = FormField("question_0", "Colour", "Which colour?", (Choice("Red", "Red"),))
+    other = FormField(
+        "question_0_custom", "Other", "Type your own answer.", custom=True
+    )
+    widget, answers = card(colour, other)
+    choice(widget, "Red").set_active(True)
+    find(widget, Gtk.Entry, "Or type your own answer").set_text("Brick red")
+    send(widget)
+    assert answers == [{"question_0": "Red", "question_0_custom": "Brick red"}]
