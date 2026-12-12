@@ -1,3 +1,4 @@
+import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -23,9 +24,15 @@ class Projects:
     def create(self, name: str, folder: Path) -> None:
         with self._changing:
             self._repository.keep(
-                self._repository.read().created(name, folder, self._now())
+                self._repository.read().created(name, _plain(folder), self._now())
             )
 
     def remove(self, folder: Path) -> None:
         with self._changing:
-            self._repository.keep(self._repository.read().removed(folder))
+            self._repository.keep(self._repository.read().removed(_plain(folder)))
+
+
+def _plain(folder: Path) -> Path:
+    """The folder written one way. Links are not followed, as no code here
+    reads the folder."""
+    return Path(os.path.normpath(folder))
