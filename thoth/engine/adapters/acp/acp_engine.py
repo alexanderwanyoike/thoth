@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -14,7 +15,7 @@ from acp.connection import StreamEvent
 from acp.schema import TextContentBlock
 from osiris.platform import ChildProcess, ChildProcesses
 
-from thoth.engine import Event, Finished
+from thoth.engine import Event, Finished, Past
 from thoth.engine.adapters.acp.agent_cli import AgentCli
 from thoth.engine.adapters.acp.loop_thread import LoopThread
 from thoth.engine.adapters.acp.pipes import streams
@@ -28,11 +29,13 @@ Record = Callable[[str, dict[str, Any]], None]
 class AcpEngine:
     def __init__(
         self,
+        name: str,
         child: ChildProcess,
         loop: LoopThread,
         connection: ClientSideConnection,
         events: queue.Queue[Event],
     ) -> None:
+        self._name = name
         self._child = child
         self._loop = loop
         self._connection = connection
@@ -53,6 +56,20 @@ class AcpEngine:
             session_id=session, prompt=[TextContentBlock(type="text", text=text)]
         )
         self._events.put(Finished(session))
+
+    def conversations(self) -> list[Past]:
+        listed = self._loop.call(self._connection.list_sessions())
+        pasts = [
+            Past(
+                session.session_id,
+                session.title or "",
+                Path(session.cwd),
+                _seconds(session.updated_at),
+                self._name,
+            )
+            for session in listed.sessions
+        ]
+        return sorted(pasts, key=lambda past: past.updated, reverse=True)
 
     def events(self) -> Iterator[Event]:
         while True:
@@ -84,4 +101,9 @@ def connect(cli: AgentCli, children: ChildProcesses, record: Record) -> AcpEngin
         await connection.initialize(protocol_version=PROTOCOL_VERSION)
         return connection
 
-    return AcpEngine(child, loop, loop.call(opened()), events)
+    return AcpEngine(cli.name, child, loop, loop.call(opened()), events)
+
+
+def _seconds(updated: str | None) -> float:
+    """An ACP time, which is ISO 8601, in seconds since the epoch."""
+    return datetime.fromisoformat(updated).timestamp() if updated else 0.0
