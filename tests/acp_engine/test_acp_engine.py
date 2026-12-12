@@ -392,3 +392,10 @@ def test_an_answer_cut_off_by_close_is_stopped(
     assert seen.get(timeout=10) == Text(session, "Working")
     engine.close()
     assert seen.get(timeout=10) == Stopped(session)
+
+
+def test_an_agent_cli_that_is_not_installed_did_not_start(log: Log) -> None:
+    cli = AgentCli("fake", ("/nonexistent/agent",))
+    with pytest.raises(EngineError, match="fake did not start"):
+        connect(cli, SubprocessChildren(), log)
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
