@@ -1109,6 +1109,44 @@ def test_the_model_button_reads_the_models_again_until_it_has_them() -> None:
     assert window.composer.model_label.get_text() == "GPT-6 Sol"
 
 
+def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
+    """Review of PR 150, round 2: background work that fails never calls
+    back, and the service can be reached while the Engine's read fails."""
+    from types import SimpleNamespace
+
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    reads = [OSError("timed out")]
+
+    def models() -> list[ModelInfo]:
+        if reads:
+            raise reads.pop()
+        return [sol]
+
+    def background(work, done) -> None:
+        try:
+            result = work()
+        except OSError:
+            return
+        done(result)
+
+    app = FakeApp()
+    app.background = background
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=models,
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    window.refresh()
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
