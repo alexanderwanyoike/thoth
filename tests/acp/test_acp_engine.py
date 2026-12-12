@@ -42,8 +42,8 @@ def engine(request: pytest.FixtureRequest) -> Iterator[AcpEngine]:
     connected.close()
 
 
-def answer(engine: AcpEngine, session: str) -> list[Event]:
-    """The events of one answer, up to its end, read as the Harness reads them."""
+def reading(engine: AcpEngine) -> queue.Queue[Event]:
+    """The Engine's events, read on their own thread as the Harness reads them."""
     seen: queue.Queue[Event] = queue.Queue()
 
     def read() -> None:
@@ -51,6 +51,12 @@ def answer(engine: AcpEngine, session: str) -> list[Event]:
             seen.put(event)
 
     threading.Thread(target=read, daemon=True).start()
+    return seen
+
+
+def answer(engine: AcpEngine, session: str) -> list[Event]:
+    """The events of one answer, up to its end."""
+    seen = reading(engine)
     events: list[Event] = []
     while not events or not isinstance(events[-1], Finished | Stopped | Failed):
         events.append(seen.get(timeout=10))
@@ -115,10 +121,7 @@ def test_a_conversation_has_the_title_the_agent_gives(
 )
 def test_stop_ends_a_running_answer(engine: AcpEngine, tmp_path: Path) -> None:
     session = engine.start(directory=tmp_path)
-    seen: queue.Queue[Event] = queue.Queue()
-    threading.Thread(
-        target=lambda: [seen.put(event) for event in engine.events()], daemon=True
-    ).start()
+    seen = reading(engine)
     engine.send(session, "Count to a million")
     assert seen.get(timeout=10) == Text(session, "Working")
     engine.stop(session)
