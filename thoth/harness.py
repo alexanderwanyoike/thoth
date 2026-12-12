@@ -158,8 +158,12 @@ class Harness:
         if working:
             # Marked first: the Stopped can come before cut_in returns.
             self._cutting_in.add(session)
-            if not self._engine.cut_in(session):
-                self._cutting_in.discard(session)
+            stops = False
+            try:
+                stops = self._engine.cut_in(session)
+            finally:
+                if not stops:
+                    self._cutting_in.discard(session)
         return message
 
     def withdraw(self, session: str, message: str) -> None:
