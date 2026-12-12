@@ -89,3 +89,13 @@ def test_a_read_while_a_project_is_created_sees_the_kept_projects() -> None:
     creating.join()
 
     assert len(read.projects) == 2
+
+
+def test_one_folder_written_two_ways_is_one_project() -> None:
+    """Review of PR 151: paths were compared as written, so a second form
+    of a saved folder made a second entry, and a remove could miss it."""
+    projects = Projects(ProjectsFile(FakeFileSystem(), HOME), lambda: MADE)
+    projects.create("Timer", HOME / "Code" / "other" / ".." / "timer")
+    projects.create("Clock", TIMER)
+
+    assert projects.read().projects == (SavedProject("Clock", TIMER, MADE),)
