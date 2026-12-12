@@ -604,6 +604,18 @@ def test_a_message_sent_while_busy_waits_until_it_reaches_thoth() -> None:
     assert first.state is State.DONE
 
 
+def test_a_message_delivered_before_it_shows_as_queued_still_starts() -> None:
+    """Send now: the Engine can take the message in before the window hears
+    that it was queued."""
+    talk = Conversation()
+    first = talk.asked("count to sixty")
+    talk.apply(Delivered(S, "msg_2"))
+    talk.queued("msg_2", "stop at ten")
+    assert talk.waiting == []
+    assert talk.turns[-1].question == "stop at ten"
+    assert first.state is State.DONE
+
+
 def test_a_cut_in_that_stops_the_delivered_question_goes_on_with_it() -> None:
     """The Engine takes the message in, the stop meant for the first answer
     lands on the new one, and the Engine resumes it at once."""
