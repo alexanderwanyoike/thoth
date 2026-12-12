@@ -139,6 +139,30 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
     assert THEME.title in texts(widget)
 
 
+def test_toggling_a_group_reuses_loaded_statuses():
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    views = []
+    host = SimpleNamespace(
+        session=None,
+        home=HOME,
+        folds=SidebarFolds(FakeFileSystem(), HOME),
+        background=lambda work, done: done(work()),
+        window=lambda: SimpleNamespace(show_history=views.append),
+    )
+    reads = []
+    client = SimpleNamespace(
+        load_history=lambda: HistoryRead([THEME], frozenset()),
+        history_statuses=lambda: reads.append(True) or {THEME.session: Status.WAITING},
+    )
+    history = ConversationHistory(host, client)
+    history.load()
+    history.toggle(None)
+    history.toggle(None)
+    assert views[-1].loose[0].status is Status.WAITING
+    assert len(reads) == 1
+
+
 def test_new_conversation_starts_one() -> None:
     widget, opened = sidebar()
     widget.list.emit("row-activated", row_with(widget, "New conversation"))
