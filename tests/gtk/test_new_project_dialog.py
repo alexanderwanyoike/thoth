@@ -23,16 +23,21 @@ def choosing(folder: Path) -> ChooseFolder:
     return lambda chosen: chosen(folder)
 
 
+def drawn(dialog: Adw.AlertDialog) -> Gtk.Widget:
+    """An alert dialog holds its extra child apart until it is presented."""
+    return dialog.get_extra_child()
+
+
 def name_entry(dialog: Adw.AlertDialog) -> Adw.EntryRow:
     return next(
         w
-        for w in widgets(dialog)
+        for w in widgets(drawn(dialog))
         if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
     )
 
 
 def choose_folder(dialog: Adw.AlertDialog) -> None:
-    find(dialog, Gtk.Button, "Choose…").emit("clicked")
+    find(drawn(dialog), Gtk.Button, "Choose…").emit("clicked")
 
 
 def test_create_is_off_before_a_folder_is_chosen() -> None:
