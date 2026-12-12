@@ -206,7 +206,8 @@ def build_runtime(
         on_connected=on_connected,
     )
     auto_mode = AutoModeFile(files, home)
-    policies = Policies(auto_mode, AutoMode(the_harness, log), AskThePerson(log))
+    ask = AskThePerson(log)
+    policies = Policies(auto_mode, AutoMode(the_harness, log, ask), ask)
     engine_config = EngineConfigFile(files, home)
     programs = Programs(files, runner, home)
     catalog = OsirisPrograms(programs)
