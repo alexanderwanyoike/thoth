@@ -32,6 +32,11 @@ def test_the_card_shows_the_exact_action_and_three_answers() -> None:
     )
 
 
+def test_the_card_leaves_out_always_allow_when_the_engine_does_not_take_it() -> None:
+    answers = [choice.answer for choice in approval_view(HELD, always=False).choices]
+    assert answers == [Answer.ONCE, Answer.DENY]
+
+
 def test_what_the_person_types_refuses_the_action_and_says_what_to_do() -> None:
     assert typed_reply("  use ls instead  ") == (Answer.DENY, "use ls instead")
     assert typed_reply("   ") is None
