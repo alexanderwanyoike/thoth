@@ -1,7 +1,9 @@
 """Creating and removing Projects is a use case over the projects
 repository and a clock."""
 
+import time
 from pathlib import Path
+from threading import Thread
 
 from osiris.platform import FakeFileSystem
 
@@ -36,3 +38,31 @@ def test_removing_a_project_hides_its_folder_and_never_touches_the_folder() -> N
         path: text for path, text in files.files.items() if TIMER in path.parents
     } == before
     assert TIMER in files.directories
+
+
+class SlowRepository:
+    """Reads slowly, so two Screens' changes overlap."""
+
+    def __init__(self) -> None:
+        self.kept = SavedProjects()
+
+    def read(self) -> SavedProjects:
+        kept = self.kept
+        time.sleep(0.05)
+        return kept
+
+    def keep(self, projects: SavedProjects) -> None:
+        self.kept = projects
+
+
+def test_projects_created_on_two_screens_at_once_are_both_kept() -> None:
+    repository = SlowRepository()
+    projects = Projects(repository, lambda: MADE)
+    folders = [HOME / "Code" / name for name in ("timer", "notes")]
+    threads = [Thread(target=projects.create, args=("", folder)) for folder in folders]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert {project.folder for project in repository.kept.projects} == set(folders)
