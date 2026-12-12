@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from acp.schema import ElicitationSchema, ElicitationStringPropertySchema
+from acp.schema import (
+    ElicitationMultiSelectPropertySchema,
+    ElicitationSchema,
+    ElicitationStringPropertySchema,
+    EnumOption,
+    TitledMultiSelectItems,
+)
 
 from thoth.engine import Choice, FormField
 
@@ -15,13 +21,21 @@ def form_fields(message: str, schema: ElicitationSchema) -> tuple[FormField, ...
 
 
 def _field(key: str, message: str, part: object) -> FormField:
-    assert isinstance(part, ElicitationStringPropertySchema)
+    match part:
+        case ElicitationStringPropertySchema():
+            options, several = part.one_of or [], False
+        case ElicitationMultiSelectPropertySchema(items=TitledMultiSelectItems()):
+            options, several = part.items.any_of, True
+        case _:
+            raise TypeError(f"no form card field for {type(part).__name__}")
     return FormField(
         key,
         part.title or key,
         part.description or message,
-        tuple(
-            Choice(option.const, option.title or option.const, option.description or "")
-            for option in part.one_of or ()
-        ),
+        tuple(_choice(option) for option in options),
+        several,
     )
+
+
+def _choice(option: EnumOption) -> Choice:
+    return Choice(option.const, option.title or option.const, option.description or "")
