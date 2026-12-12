@@ -758,3 +758,15 @@ def test_the_persons_answer_reaches_the_agent_and_it_goes_on(
         "content": {"question_0": "Blue"},
     }
     assert seen.get(timeout=10) == Text(session, "Painted")
+
+
+@pytest.mark.parametrize("engine", [{"answer": [{"form": COLOUR}]}], indirect=True)
+def test_stop_cancels_a_waiting_form(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Paint the shed")
+    assert isinstance(seen.get(timeout=10), FormAsked)
+    engine.stop(session)
+    said = seen.get(timeout=10)
+    assert isinstance(said, Text)
+    assert json.loads(said.delta) == {"action": "cancel", "content": None}
