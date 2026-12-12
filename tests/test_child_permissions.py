@@ -1,10 +1,10 @@
 from pathlib import Path
 
 import pytest
-from osiris.platform import FakeFileSystem, FakeHttpClient
+from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 
 from tests.test_opencode import SESSION, URL, engine, stream
-from thoth.engine import Action
+from thoth.engine import Action, ToolRequested
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Allowed, Answer, Asking, AskThePerson, AutoMode
@@ -80,3 +80,38 @@ def test_only_our_children_ask_in_the_moved_conversation(auto: bool) -> None:
         ),
         ("POST", f"{BASE}/second/permission/per_second/reply", once),
     ]
+
+
+def test_reconnect_finds_a_waiting_descendant_even_when_the_parent_is_idle() -> None:
+    http = FakeHttpClient(
+        replies={
+            ("GET", f"{BASE}/active"): {
+                "data": {key: {} for key in ("gone", "child", "foreign", "loop")}
+            },
+            ("GET", f"{BASE}/loop"): {"data": {"parentID": "loop"}},
+            ("GET", f"{BASE}/foreign"): {"data": {"parentID": "other"}},
+            ("GET", f"{BASE}/other"): {"data": {}},
+            ("GET", f"{BASE}/gone"): {"data": {"parentID": SESSION}},
+            ("GET", f"{BASE}/gone/permission"): HttpError(404, "gone"),
+            ("GET", f"{BASE}/child"): {"data": {"parentID": "middle"}},
+            ("GET", f"{BASE}/middle"): {"data": {"parentID": SESSION}},
+            ("GET", f"{BASE}/{SESSION}"): {"data": {"metadata": {"osiris": "harness"}}},
+            ("GET", f"{BASE}/{SESSION}/form"): {"data": []},
+            ("GET", f"{BASE}/{SESSION}/permission"): {"data": []},
+            ("GET", f"{BASE}/child/permission"): {"data": [permission("child")]},
+        }
+    )
+    adapter = engine(http)
+    assert adapter.active_sessions() == {SESSION}
+    assert adapter.waiting(SESSION) == [
+        ToolRequested(
+            SESSION,
+            "per_child",
+            Action.OUTSIDE_FOLDER,
+            (FOLDER,),
+            "",
+            (FOLDER,),
+            "child",
+        )
+    ]
+    assert not any("foreign/permission" in url for _, url, _ in http.requests)
