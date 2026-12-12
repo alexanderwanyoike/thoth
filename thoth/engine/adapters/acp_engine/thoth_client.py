@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import queue
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 from acp.schema import (
@@ -15,7 +16,7 @@ from acp.schema import (
     ToolCallUpdate,
 )
 
-from thoth.engine import Event, FormAsked
+from thoth.engine import Event, FormAnswer, FormAsked
 from thoth.engine.adapters.acp_engine.forms import form_fields
 from thoth.engine.adapters.acp_engine.permission_choice import CANCELLED, chosen
 from thoth.engine.adapters.acp_engine.updates import UpdateReader
@@ -45,6 +46,17 @@ class ThothClient:
         self._permissions.cancel(session)
         for key in [key for key in self._offered if key[0] == session]:
             del self._offered[key]
+
+    async def answer_form(
+        self, session: str, form: str, answers: Mapping[str, FormAnswer]
+    ) -> None:
+        content: dict[str, str | int | float | bool | list[str]] = {
+            key: list(answer) if isinstance(answer, tuple) else answer
+            for key, answer in answers.items()
+        }
+        self._forms.give(
+            session, form, AcceptElicitationResponse(action="accept", content=content)
+        )
 
     async def create_elicitation(
         self, message: str, mode: object, **_: Any

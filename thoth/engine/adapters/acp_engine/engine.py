@@ -6,7 +6,7 @@ import asyncio
 import queue
 import threading
 import uuid
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Callable, Coroutine, Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -26,6 +26,7 @@ from thoth.engine import (
     Event,
     Failed,
     Finished,
+    FormAnswer,
     ModelRef,
     Past,
     Reply,
@@ -128,6 +129,11 @@ class AcpEngine:
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
         self._ask(self._agent.client.answer(session, request, _KINDS[answer]))
+
+    def answer_form(
+        self, session: str, form: str, answers: Mapping[str, FormAnswer]
+    ) -> None:
+        self._ask(self._agent.client.answer_form(session, form, answers))
 
     def stop(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
