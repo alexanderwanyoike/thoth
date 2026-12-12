@@ -35,3 +35,9 @@ def test_creating_a_project_on_a_saved_folder_renames_that_entry() -> None:
         SavedProject("Clock", TIMER, MADE),
         SavedProject("Notes", other, MADE),
     )
+
+
+def test_removing_a_project_hides_its_folder_and_drops_its_entry() -> None:
+    removed = SavedProjects().created("Timer", TIMER, MADE).removed(TIMER)
+
+    assert removed == SavedProjects((), frozenset({TIMER}))
