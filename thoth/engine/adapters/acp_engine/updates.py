@@ -50,7 +50,8 @@ class UpdateReader:
         self, session: str, call: ToolCallUpdate, options: list[PermissionOption]
     ) -> ToolRequested:
         own = call.title or ""
-        action, title, named = self._calls.get(call.tool_call_id, (own, own, False))
+        action, started, named = self._calls.get(call.tool_call_id, (own, own, False))
+        title = own or started
         return ToolRequested(
             session,
             call.tool_call_id,
