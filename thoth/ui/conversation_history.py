@@ -75,6 +75,12 @@ class ConversationHistory:
 
         self._host.background(lambda: self._client.archive(session), archived)
 
+    def create_project(self, name: str, folder: Path) -> None:
+        self._host.background(
+            lambda: self._client.create_project(name, str(folder)),
+            lambda _r: self._host.load_history(),
+        )
+
     def ask_to_delete(self, session: str, title: str) -> None:
         dialog = deleting_dialog(deleting_view(title))
 
