@@ -974,3 +974,17 @@ def test_messages_steered_as_the_answer_ends_are_sent_in_order(
     assert events.index(Text(session, "heard: second")) < events.index(
         Delivered(session, third)
     )
+
+
+@pytest.mark.parametrize("engine", [{**STEERS, "steering": "fails"}], indirect=True)
+def test_a_message_the_agent_fails_to_steer_in_still_waits(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second = engine.send(session, "second")
+    with pytest.raises(EngineError, match="Session ended"):
+        engine.cut_in(session)
+    engine.withdraw(session, second)

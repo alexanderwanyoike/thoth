@@ -81,6 +81,8 @@ class FakeAgent:
         with none, back to the client to send as a prompt."""
         if method != "session/steering" or not self._script.get("steering"):
             raise RequestError.method_not_found(f"_{method}")
+        if self._script["steering"] == "fails":
+            raise RequestError(-32603, "Session ended")
         if self._script["steering"] == "ends":
             # The turn ends on its own, and its end reaches the client
             # before this call's answer does.
