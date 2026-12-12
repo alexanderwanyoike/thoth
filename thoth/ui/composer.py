@@ -218,8 +218,12 @@ class Composer(Gtk.Box):
     def _draw_model(self) -> None:
         face = button_face(self._in_use, self._known)
         self.model_label.set_text(face.name)
-        self.model_menu.set_tooltip_text(face.tooltip or "Model")
-        mark = badge(ICONS.get(face.maker or ""), face.name, 16)
+        self.model_menu.set_tooltip_text(face.tooltip)
+        mark = (
+            badge(ICONS.get(face.maker or ""), face.name, 16)
+            if face.marked
+            else Gtk.Box()
+        )
         self._model_face.insert_child_after(mark, self._maker_mark)
         self._model_face.remove(self._maker_mark)
         self._maker_mark = mark
