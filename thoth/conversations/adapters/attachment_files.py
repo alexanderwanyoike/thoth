@@ -28,12 +28,12 @@ class AttachmentFiles:
         with source.open("rb") as file:
             return file.read(_HEAD)
 
-    def keep(self, source: Path, media_type: str, name: str) -> Attachment:
+    def keep(self, source: Path, mime: str, name: str) -> Attachment:
         id_ = uuid4().hex
         path = self._unsent / id_
         self._files.make_directory(self._unsent)
         self._files.copy(source, path)
-        return Attachment(id_, media_type, name, path, path.stat().st_size)
+        return Attachment(id_, mime, name, path, path.stat().st_size)
 
     def forget_old_unsent(self, now: float) -> None:
         if not self._files.exists(self._unsent):

@@ -175,6 +175,6 @@ class AttachmentStore(Protocol):
         kind."""
         ...
 
-    def keep(self, source: Path, media_type: str, name: str) -> Attachment:
+    def keep(self, source: Path, mime: str, name: str) -> Attachment:
         """Copy the file into Thoth's own data, as a new attachment."""
         ...

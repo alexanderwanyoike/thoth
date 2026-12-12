@@ -10,12 +10,12 @@ from thoth.conversations import Attachment, KeepAttachment, media_type_of
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 
-def attachment(media_type: str) -> Attachment:
-    return Attachment("a1", media_type, "shot.png", Path("/kept/a1"), 2048)
+def attachment(mime: str) -> Attachment:
+    return Attachment("a1", mime, "shot.png", Path("/kept/a1"), 2048)
 
 
 @pytest.mark.parametrize(
-    ("head", "media_type"),
+    ("head", "mime"),
     (
         (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png"),
         (b"\xff\xd8\xff\xe0\x00\x10JFIF", "image/jpeg"),
@@ -29,9 +29,9 @@ def attachment(media_type: str) -> Attachment:
     ),
 )
 def test_an_image_or_a_video_is_known_by_its_first_bytes(
-    head: bytes, media_type: str
+    head: bytes, mime: str
 ) -> None:
-    assert media_type_of(head) == media_type
+    assert media_type_of(head) == mime
 
 
 @pytest.mark.parametrize(
@@ -62,9 +62,9 @@ class FakeStore:
     def head(self, source: Path) -> bytes:
         return self.heads[source]
 
-    def keep(self, source: Path, media_type: str, name: str) -> Attachment:
+    def keep(self, source: Path, mime: str, name: str) -> Attachment:
         self.kept.append(source)
-        return Attachment("a1", media_type, name, Path("/kept/a1"), 4)
+        return Attachment("a1", mime, name, Path("/kept/a1"), 4)
 
 
 def test_a_kept_image_comes_back_as_an_attachment() -> None:
