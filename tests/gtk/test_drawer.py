@@ -1025,6 +1025,37 @@ def test_opening_the_model_menu_lists_the_models_the_accounts_reach() -> None:
     assert focused is not None and (focused is search or focused.is_ancestor(search))
 
 
+def test_the_model_button_shows_the_models_name_and_its_makers_icon() -> None:
+    """As the model's row in the menu does, not "openai / gpt-6-sol"."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    composer = window.composer
+    assert composer.model_label.get_text() == "GPT-6 Sol"
+    icons = [
+        w.get_icon_name()
+        for w in widgets(composer.model_menu)
+        if isinstance(w, Gtk.Image)
+    ]
+    assert "osiris-provider-openai-symbolic" in icons
+    assert composer.model_menu.get_tooltip_text() == "OpenAI, gpt-6-sol"
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
