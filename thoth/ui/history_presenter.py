@@ -1,6 +1,6 @@
 """What the sidebar shows of the history, decided without GTK."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,12 +24,14 @@ class ProjectRow:
     name: str
     folder: Path
     conversations: tuple[ConversationRow, ...]
+    folded: bool = False
 
 
 @dataclass(frozen=True)
 class SidebarView:
     projects: tuple[ProjectRow, ...]
     loose: tuple[ConversationRow, ...]
+    loose_folded: bool = False
 
 
 def sidebar_view(
@@ -38,6 +40,7 @@ def sidebar_view(
     *,
     current: str | None,
     statuses: Mapping[str, Status],
+    folded: Set[Path] = frozenset(),
 ) -> SidebarView:
     def row(past: Past) -> ConversationRow:
         status = statuses.get(past.session)
@@ -49,13 +52,19 @@ def sidebar_view(
             unread=status is Status.DONE,
         )
 
+    def visible(folder: Path, items: list[Past]) -> tuple[ConversationRow, ...]:
+        return () if folder in folded else tuple(row(item) for item in items)
+
     projects, loose = group(list(pasts), home)
     return SidebarView(
         tuple(
-            ProjectRow(p.name, p.folder, tuple(row(c) for c in p.conversations))
+            ProjectRow(
+                p.name, p.folder, visible(p.folder, p.conversations), p.folder in folded
+            )
             for p in projects
         ),
-        tuple(row(past) for past in loose),
+        visible(home, loose),
+        loose_folded=bool(loose) and home in folded,
     )
 
 
