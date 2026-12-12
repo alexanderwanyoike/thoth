@@ -94,3 +94,12 @@ def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
 
 def test_with_no_model_chosen_the_button_says_default_model() -> None:
     assert button_face(None, [PICKLE]).name == "Default model"
+
+
+def test_the_model_buttons_tooltip_gives_the_provider_and_the_id() -> None:
+    in_use = ModelRef("openai", "gpt-6.2-sol")
+    sol = ModelInfo(in_use, "GPT-6.2 Sol", family="gpt-6.2")
+    assert button_face(in_use, [sol], PROVIDERS).tooltip == "OpenAI, gpt-6.2-sol"
+    # A Provider the accounts do not name is shown by its id.
+    unnamed = button_face(ModelRef("x", "y"), [], PROVIDERS)
+    assert unnamed.tooltip == "x, y"
