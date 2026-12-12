@@ -336,6 +336,7 @@ class OpencodeEngine:
                 if adopted is None:
                     continue
                 session = {**session, "title": adopted}
+            model = session.get("model")
             found.append(
                 Past(
                     session["id"],
@@ -343,6 +344,7 @@ class OpencodeEngine:
                     Path(session["location"]["directory"]),
                     # Renaming and moving touch "updated"; "idle" is the last work.
                     session["time"].get("idle", session["time"]["updated"]) / 1000,
+                    model=ModelRef(model["providerID"], model["id"]) if model else None,
                 )
             )
         return sorted(found, key=lambda past: past.updated, reverse=True)

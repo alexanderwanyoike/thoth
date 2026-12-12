@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from thoth.engine import Past
+from thoth.accounts import ModelInfo
+from thoth.engine import ModelRef, Past
+from thoth.model_menu import KnownModels
 from thoth.status import Status
 from thoth.ui.history_presenter import (
     ConversationRow,
@@ -20,6 +22,42 @@ POMODORO = HOME / "Code" / "pomodoro"
 TIMER = Past("ses_timer", "Build a pomodoro timer", POMODORO, 30)
 THEME = Past("ses_theme", "Make me a calm theme", HOME, 20)
 BLANK = Past("ses_blank", "", HOME, 10)
+
+
+def test_maker_follows_the_model_id_and_the_name_uses_the_matching_provider() -> None:
+    model = ModelRef("relay", "gpt-5")
+    past = Past("session", "Theme", HOME, 1, model)
+    row = sidebar_view([past], HOME, current=None, statuses={}).loose[0]
+    assert row.maker == "openai"
+    assert row.model_name(KnownModels()) == "gpt-5"
+    assert row.model_name(KnownModels((ModelInfo(model, "GPT 5"),))) == "GPT 5"
+
+
+def test_folding_keeps_the_headings_but_hides_both_groups_contents() -> None:
+    view = sidebar_view(
+        [TIMER, THEME], HOME, current=None, statuses={}, folded={POMODORO, HOME}
+    )
+    assert view.projects[0].folded and not view.projects[0].conversations
+    assert view.loose_folded and not view.loose
+
+
+def test_only_folded_headings_report_their_own_most_urgent_status() -> None:
+    pause = Past("pause", "Pause", POMODORO, 5)
+    pasts = [TIMER, pause, BLANK, THEME]
+    statuses = {
+        TIMER.session: Status.WORKING,
+        pause.session: Status.WAITING,
+        BLANK.session: Status.DONE,
+        THEME.session: Status.WORKING,
+    }
+    folded = sidebar_view(
+        pasts, HOME, current=None, statuses=statuses, folded={HOME, POMODORO}
+    )
+    assert folded.projects[0].status is Status.WAITING
+    assert folded.loose_status is Status.WORKING
+    expanded = sidebar_view(pasts, HOME, current=None, statuses=statuses)
+    assert expanded.projects[0].status is None
+    assert expanded.loose_status is None
 
 
 def test_projects_come_first_with_their_conversations_then_the_rest() -> None:

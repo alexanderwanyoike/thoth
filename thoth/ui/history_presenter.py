@@ -1,12 +1,13 @@
 """What the sidebar shows of the history, decided without GTK."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from pathlib import Path
 
-from thoth.engine import Past
+from thoth.engine import ModelRef, Past
 from thoth.history import group
-from thoth.status import Status
+from thoth.model_menu import KnownModels, button_face, maker_of
+from thoth.status import Status, most_urgent
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,14 @@ class ConversationRow:
     current: bool = False
     #: Done while the person was away, so it stands out until read.
     unread: bool = False
+    model: ModelRef | None = None
+
+    @property
+    def maker(self) -> str | None:
+        return maker_of(self.model.model) if self.model else None
+
+    def model_name(self, known: KnownModels) -> str | None:
+        return button_face(self.model, known).name if self.model else None
 
 
 @dataclass(frozen=True)
@@ -24,12 +33,16 @@ class ProjectRow:
     name: str
     folder: Path
     conversations: tuple[ConversationRow, ...]
+    folded: bool = False
+    status: Status | None = None
 
 
 @dataclass(frozen=True)
 class SidebarView:
     projects: tuple[ProjectRow, ...]
     loose: tuple[ConversationRow, ...]
+    loose_folded: bool = False
+    loose_status: Status | None = None
 
 
 def sidebar_view(
@@ -38,6 +51,7 @@ def sidebar_view(
     *,
     current: str | None,
     statuses: Mapping[str, Status],
+    folded: Set[Path] = frozenset(),
 ) -> SidebarView:
     def row(past: Past) -> ConversationRow:
         status = statuses.get(past.session)
@@ -47,15 +61,32 @@ def sidebar_view(
             status,
             current=past.session == current,
             unread=status is Status.DONE,
+            model=past.model,
         )
+
+    def visible(folder: Path, items: list[Past]) -> tuple[ConversationRow, ...]:
+        return () if folder in folded else tuple(row(item) for item in items)
+
+    def hidden_status(folder: Path, items: list[Past]) -> Status | None:
+        if folder not in folded:
+            return None
+        return most_urgent(statuses.get(item.session) for item in items)
 
     projects, loose = group(list(pasts), home)
     return SidebarView(
         tuple(
-            ProjectRow(p.name, p.folder, tuple(row(c) for c in p.conversations))
+            ProjectRow(
+                p.name,
+                p.folder,
+                visible(p.folder, p.conversations),
+                folded=p.folder in folded,
+                status=hidden_status(p.folder, p.conversations),
+            )
             for p in projects
         ),
-        tuple(row(past) for past in loose),
+        visible(home, loose),
+        loose_folded=bool(loose) and home in folded,
+        loose_status=hidden_status(home, loose),
     )
 
 

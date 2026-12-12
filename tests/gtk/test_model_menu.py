@@ -27,6 +27,15 @@ PROVIDERS = {
 }
 
 
+def test_models_share_their_makers_icon() -> None:
+    from thoth.model_menu import maker_of
+    from thoth.ui.maker_icon import maker_icon
+
+    assert maker_icon(maker_of("gpt-5")) == "osiris-provider-openai-symbolic"
+    assert maker_icon(maker_of("deepseek-v3")) == "osiris-maker-deepseek-symbolic"
+    assert maker_icon(maker_of("unknown")) is None
+
+
 def menu(models: list[ModelInfo] = MODELS) -> tuple[ModelMenu, list[object]]:
     chosen: list[object] = []
     widget = ModelMenu(

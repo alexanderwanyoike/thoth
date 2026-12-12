@@ -13,7 +13,8 @@ from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
-from thoth.ui.model_menu import ICONS, ModelMenu
+from thoth.ui.maker_icon import maker_icon
+from thoth.ui.model_menu import ModelMenu
 from thoth.way_in import AccountsClient
 
 
@@ -66,11 +67,13 @@ class Composer(Gtk.Box):
         *,
         on_refresh: Callable[[], None],
         on_providers: Callable[[], None],
+        on_models: Callable[[KnownModels], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self._app = app
         self._on_refresh = on_refresh
         self._on_providers = on_providers
+        self._on_models = on_models
         self._available = True
         self.entry = Gtk.TextView(
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
@@ -225,6 +228,7 @@ class Composer(Gtk.Box):
 
     def _keep(self, known: KnownModels) -> None:
         self._known = known
+        self._on_models(known)
         self._draw_model()
 
     def _draw_model(self) -> None:
@@ -237,9 +241,7 @@ class Composer(Gtk.Box):
         self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)
         mark = (
-            badge(ICONS.get(face.maker or ""), face.name, 16)
-            if face.marked
-            else Gtk.Box()
+            badge(maker_icon(face.maker), face.name, 16) if face.marked else Gtk.Box()
         )
         self._model_face.insert_child_after(mark, self._maker_mark)
         self._model_face.remove(self._maker_mark)

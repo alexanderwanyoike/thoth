@@ -194,6 +194,7 @@ class Past:
     directory: Path
     #: Seconds since the epoch.
     updated: float
+    model: ModelRef | None = None
 
 
 @dataclass(frozen=True)

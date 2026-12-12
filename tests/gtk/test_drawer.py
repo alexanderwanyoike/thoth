@@ -3,6 +3,7 @@ back."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
@@ -200,7 +201,7 @@ class FakeApp(Adw.Application):
         self.unqueued.append(message)
         return self.conversation.unqueued(message)
 
-    def new_conversation(self) -> None:
+    def new_conversation(self, folder: Path | None = None) -> None:
         self.new_conversations += 1
         self.conversation = Conversation()
 
@@ -1142,8 +1143,14 @@ def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
     from thoth.ui.drawer import Drawer
 
     window = Drawer(app)
+    window.show_history(
+        SidebarView((), (ConversationRow("old", "Timer", model=sol.ref),))
+    )
+    past = window.sidebar.list.get_row_at_index(2)
     window.refresh()
+    assert past.get_tooltip_text() == "gpt-6-sol"
     window.refresh()
+    assert past.get_tooltip_text() == "GPT-6 Sol"
     assert window.composer.model_label.get_text() == "GPT-6 Sol"
 
 
