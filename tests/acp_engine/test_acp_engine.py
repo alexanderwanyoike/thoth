@@ -435,7 +435,7 @@ def test_a_permission_request_waits_for_the_harness(
     engine.send(session, "What is here?")
     assert isinstance(seen.get(timeout=10), ToolCalled)
     assert seen.get(timeout=10) == ToolRequested(
-        session, "call-1", Action.COMMAND, ("ls",), "call-1"
+        session, "call-1", Action.COMMAND, ("ls",), "call-1", always=False
     )
 
 
@@ -454,3 +454,30 @@ def test_allow_and_deny_answer_with_the_agents_options(
     seen.get(timeout=10)
     engine.reply(session, "call-1", reply, "")
     assert seen.get(timeout=10) == Text(session, option)
+
+
+ASKS_ALWAYS = {
+    "answer": [
+        {
+            "id": "call-1",
+            "name": "Shell",
+            "title": "ls",
+            "ask": ["allow_once", "allow_always", "reject_once"],
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("engine", [ASKS_ALWAYS], indirect=True)
+def test_always_allow_is_offered_when_the_agent_offers_it(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "What is here?")
+    seen.get(timeout=10)
+    requested = seen.get(timeout=10)
+    assert isinstance(requested, ToolRequested)
+    assert requested.always
+    engine.reply(session, "call-1", Reply.ALWAYS, "")
+    assert seen.get(timeout=10) == Text(session, "allow_always")
