@@ -3,7 +3,6 @@
 from gi.repository import Adw, Gtk
 
 from thoth.status import Status
-from thoth.ui.history_presenter import ConversationRow
 from thoth.ui.maker_icon import maker_icon
 
 
@@ -20,15 +19,15 @@ def status_icon(status: Status, size: int = 16) -> Gtk.Widget:
     return icon
 
 
-def conversation_mark(row: ConversationRow) -> Gtk.Widget:
-    maker = maker_icon(row.maker)
-    if maker is None and row.status is not None:
-        return status_icon(row.status)
-    image = Gtk.Image(icon_name=maker, pixel_size=16, width_request=16)
-    if row.status is None:
+def conversation_mark(maker: str | None, status: Status | None) -> Gtk.Widget:
+    icon = maker_icon(maker)
+    if icon is None and status is not None:
+        return status_icon(status)
+    image = Gtk.Image(icon_name=icon, pixel_size=16, width_request=16)
+    if status is None:
         return image
     mark = Gtk.Overlay(child=image, valign=Gtk.Align.CENTER)
-    badge = status_icon(row.status, 12)
+    badge = status_icon(status, 12)
     badge.set_halign(Gtk.Align.END)
     badge.set_valign(Gtk.Align.END)
     badge.add_css_class("badge")

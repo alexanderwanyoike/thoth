@@ -48,7 +48,6 @@ def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
 
 @pytest.mark.parametrize("skin", SKINS)
 def test_badge_overhangs_the_trailing_edge_in_rtl(skin: Path) -> None:
-    from thoth.engine import ModelRef
     from thoth.status import Status
     from thoth.ui.sidebar_mark import conversation_mark
 
@@ -57,9 +56,7 @@ def test_badge_overhangs_the_trailing_edge_in_rtl(skin: Path) -> None:
     display = Gdk.Display.get_default()
     Gtk.StyleContext.add_provider_for_display(display, provider, 850)
     try:
-        mark = conversation_mark(
-            ConversationRow("a", "Title", Status.DONE, model=ModelRef("p", "gpt-5"))
-        )
+        mark = conversation_mark("openai", Status.DONE)
         badge = mark.get_last_child()
         badge.set_direction(Gtk.TextDirection.RTL)
         mark.set_direction(Gtk.TextDirection.RTL)
