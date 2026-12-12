@@ -17,6 +17,7 @@ from osiris.platform import ChildProcess, SubprocessChildren
 
 from thoth.engine import (
     Action,
+    EngineError,
     Event,
     Failed,
     Finished,
@@ -221,4 +222,19 @@ def test_closing_the_engine_leaves_no_thread_or_pipe_open(log: Log) -> None:
         connect(cli, SubprocessChildren(), log).close()
         gc.collect()
     assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+def test_an_agent_that_will_not_open_acp_is_an_engine_error(log: Log) -> None:
+    started: list[ChildProcess] = []
+
+    class Watched:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            started.append(SubprocessChildren().start(*argv, **given))
+            return started[-1]
+
+    cli = AgentCli("fake", (sys.executable, "-c", "pass"))
+    with pytest.raises(EngineError):
+        connect(cli, Watched(), log)
+    assert not started[0].running
     assert "acp" not in [thread.name for thread in threading.enumerate()]
