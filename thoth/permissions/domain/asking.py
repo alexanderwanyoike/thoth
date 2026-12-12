@@ -15,3 +15,5 @@ class Asking:
     patterns: tuple[str, ...] = ()
     #: Whether the Engine takes Always allow for it.
     always: bool = True
+    #: Whether its tool has an Osiris name; Auto mode never allows one without.
+    named: bool = True
