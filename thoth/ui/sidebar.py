@@ -6,9 +6,10 @@ from pathlib import Path
 from gi.repository import Gtk
 
 from thoth.model_menu import KnownModels
+from thoth.status import Status
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar_line import SidebarLine
-from thoth.ui.sidebar_mark import conversation_mark
+from thoth.ui.sidebar_mark import conversation_mark, status_icon
 
 
 class Sidebar(Gtk.Box):
@@ -52,7 +53,9 @@ class Sidebar(Gtk.Box):
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
         for project in view.projects:
-            row = self._heading(project.name, project.folder, project.folded)
+            row = self._heading(
+                project.name, project.folder, project.folded, project.status
+            )
             start = Gtk.Button(
                 icon_name="list-add-symbolic",
                 tooltip_text=f"New conversation in {project.name}",
@@ -63,7 +66,7 @@ class Sidebar(Gtk.Box):
             for conversation in project.conversations:
                 self._conversation(conversation)
         if view.loose or view.loose_folded:
-            self._heading("Conversations", None, view.loose_folded)
+            self._heading("Conversations", None, view.loose_folded, view.loose_status)
             for conversation in view.loose:
                 self._conversation(conversation)
 
@@ -72,12 +75,21 @@ class Sidebar(Gtk.Box):
         self.list.append(row)
         return row
 
-    def _heading(self, text: str, folder: Path | None, folded: bool) -> SidebarLine:
+    def _heading(
+        self, text: str, folder: Path | None, folded: bool, status: Status | None
+    ) -> SidebarLine:
         icon = "pan-end-symbolic" if folded else "pan-down-symbolic"
         row = self._row(text, icon=icon, action=None)
         self._headings[row] = folder
         row.update_state([Gtk.AccessibleState.EXPANDED], [int(not folded)])
         row.add_css_class("harness-sidebar-heading")
+        if status is not None:
+            row.describe(None, status)
+            row.title.set_hexpand(False)
+            mark = status_icon(status)
+            mark.set_hexpand(True)
+            mark.set_halign(Gtk.Align.START)
+            row.box.append(mark)
         return row
 
     def _conversation(self, conversation: ConversationRow) -> None:
