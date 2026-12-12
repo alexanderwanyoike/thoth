@@ -399,3 +399,13 @@ def test_an_agent_cli_that_is_not_installed_did_not_start(log: Log) -> None:
     with pytest.raises(EngineError, match="fake did not start"):
         connect(cli, SubprocessChildren(), log)
     assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+def test_a_process_that_cannot_be_started_is_an_engine_error(log: Log) -> None:
+    class Refusing:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            raise OSError("no processes left")
+
+    with pytest.raises(EngineError, match="fake did not start: no processes left"):
+        connect(AgentCli("fake", ("agent",)), Refusing(), log)
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
