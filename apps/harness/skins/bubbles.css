@@ -165,7 +165,8 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 
 /* Row controls appear where the pointer is, keeping the sidebar quiet. */
 .harness-sidebar row > box > button,
-.harness-sidebar row > box > menubutton > button { opacity: 0; }
+.harness-sidebar row > box > menubutton > button { opacity: 0; min-width: 28px; min-height: 28px; padding: 0; }
+.harness-sidebar row:focus-within > box > button, .harness-sidebar row:focus-within > box > menubutton > button,
 .harness-sidebar row:hover > box > button, .harness-sidebar row:hover > box > menubutton > button,
 .harness-sidebar row:selected > box > button, .harness-sidebar row:selected > box > menubutton > button,
 .harness-sidebar row > box > button:focus, .harness-sidebar row > box > menubutton > button:checked,
@@ -183,6 +184,9 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 }
 .harness-sidebar scrolledwindow, .harness-sidebar viewport,
 .harness-sidebar list { background-color: transparent; }
+.harness-sidebar row { min-height: 32px; margin: 0 6px; padding: 0 6px; border-radius: 10px; font-size: 0.94em; }
+.harness-sidebar row.harness-sidebar-heading { margin-top: 6px; color: @harness_muted; font-size: 0.86em; font-weight: 600; }
+.harness-sidebar-conversation > box { margin-left: 12px; }
 .harness-sidebar row:selected { background-color: alpha(@harness_glass_edge, 0.32); }
 .harness-sidebar row:hover { background-color: alpha(@harness_glass_edge, 0.18); }
 .harness-unread { font-weight: 700; }
