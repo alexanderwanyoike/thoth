@@ -2,6 +2,7 @@
 data and not in their Project."""
 
 import os
+import time
 from pathlib import Path
 
 from osiris.platform import RealFileSystem
@@ -63,3 +64,15 @@ def test_forgetting_before_anything_was_kept_does_nothing(tmp_path: Path) -> Non
     AttachmentFiles(RealFileSystem(), tmp_path).forget_old_unsent(0.0)
 
     assert not (tmp_path / ATTACHMENTS).exists()
+
+
+def test_an_old_file_attached_now_is_not_forgotten(tmp_path: Path) -> None:
+    source = tmp_path / "holiday.png"
+    source.write_bytes(PNG)
+    os.utime(source, (0, 0))
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+
+    kept = store.keep(source, "image/png", "holiday.png")
+    store.forget_old_unsent(time.time())
+
+    assert kept.path.exists()
