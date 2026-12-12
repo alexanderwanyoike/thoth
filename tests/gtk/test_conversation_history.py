@@ -31,3 +31,21 @@ def test_a_created_project_with_no_conversations_is_shown():
     shown = shown_after_reading(HistoryRead([], frozenset(), saved))
 
     assert [view.projects for view in shown] == [(ProjectRow("Timer", TIMER, ()),)]
+
+
+def test_creating_a_project_reaches_the_client_off_the_main_loop_then_reloads():
+    pending, done = [], []
+    host = SimpleNamespace(
+        background=lambda work, then: pending.append((work, then)),
+        load_history=lambda: done.append("reloaded"),
+    )
+    client = SimpleNamespace(
+        create_project=lambda name, folder: done.append((name, folder))
+    )
+
+    ConversationHistory(host, client).create_project("Timer", TIMER)
+    assert done == []
+    for work, then in pending:
+        then(work())
+
+    assert done == [("Timer", str(TIMER)), "reloaded"]
