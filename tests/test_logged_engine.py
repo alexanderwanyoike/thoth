@@ -17,6 +17,7 @@ from thoth.engine import (
     Engine,
     Event,
     Failed,
+    Question,
     Reply,
     Stopped,
     Text,
@@ -41,7 +42,7 @@ def entries(files: FakeFileSystem) -> list[dict[str, object]]:
 def test_a_question_sent_is_logged_with_the_time_and_passed_on() -> None:
     subject, engine, files = logged()
 
-    message = subject.send("ses_1", "hello")
+    message = subject.send("ses_1", Question("hello"))
 
     assert (message, engine.sent) == ("msg_1", [("ses_1", "hello")])
     assert entries(files) == [
@@ -150,7 +151,7 @@ def test_an_event_of_a_session_it_sent_on_is_logged_and_passed_on(
     event: Event, entry: dict[str, object]
 ) -> None:
     subject, engine, files = logged()
-    subject.send("ses_1", "hello")
+    subject.send("ses_1", Question("hello"))
     engine.stream = [event]
 
     assert list(subject.events()) == [event]
@@ -161,7 +162,7 @@ def test_streamed_text_and_requests_are_passed_on_but_not_logged() -> None:
     """Text comes piece by piece, and the request is logged by the policy
     that answers it."""
     subject, engine, files = logged()
-    subject.send("ses_1", "hello")
+    subject.send("ses_1", Question("hello"))
     engine.stream = [
         Text("ses_1", "hel"),
         ToolRequested("ses_1", "per_1", Action.READ, ("main.py",)),
@@ -287,8 +288,8 @@ def test_a_reply_the_engine_takes_is_left_to_whoever_decided_it() -> None:
 def test_deleting_erases_a_conversation_from_the_engine_and_the_log() -> None:
     """What it did stays done (CONTEXT.md)."""
     subject, engine, files = logged()
-    subject.send("ses_1", "hello")
-    subject.send("ses_2", "something else")
+    subject.send("ses_1", Question("hello"))
+    subject.send("ses_2", Question("something else"))
 
     subject.delete("ses_1")
 
@@ -299,7 +300,7 @@ def test_deleting_erases_a_conversation_from_the_engine_and_the_log() -> None:
 def test_a_deleted_conversation_stays_out_of_the_log() -> None:
     """The service may still report an answer it cut off."""
     subject, engine, files = logged()
-    subject.send("ses_1", "hello")
+    subject.send("ses_1", Question("hello"))
     subject.delete("ses_1")
     engine.stream = [Stopped("ses_1")]
 
@@ -336,7 +337,7 @@ def test_a_conversation_the_engine_fails_to_delete_is_still_logged(
 ) -> None:
     """The HTTP client can fail with more than HttpError, as on a timeout."""
     subject, engine, files = logged()
-    subject.send("ses_1", "hello")
+    subject.send("ses_1", Question("hello"))
 
     def busy(*_args: object) -> None:
         raise refusal

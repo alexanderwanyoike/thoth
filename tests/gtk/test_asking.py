@@ -79,9 +79,9 @@ def test_the_first_answer_reaches_its_conversation_before_send_returns() -> None
     stand_in, engine = app()
     send = engine.send
 
-    def heard_before_return(session, text, references=()):
+    def heard_before_return(session, question):
         heard(stand_in, Text(session, "answer"))
-        return send(session, text, references)
+        return send(session, question)
 
     engine.send = heard_before_return
     stand_in.ask("question")
@@ -204,9 +204,9 @@ def test_a_waiting_question_starts_its_own_answer_if_the_first_ends() -> None:
     stand_in.ask("second")
     send = engine.send
 
-    def finish_first(session, text, references=()):
-        message = send(session, text, references)
-        if text == "first":
+    def finish_first(session, question):
+        message = send(session, question)
+        if question.text == "first":
             stand_in.new_conversation()
             heard(stand_in, Finished(session))
         return message
@@ -270,9 +270,9 @@ def test_a_question_submitted_while_idle_is_queued_if_an_earlier_one_starts() ->
     stand_in.ask("second")
     send = engine.send
 
-    def finish_first(session, text, references=()):
-        message = send(session, text, references)
-        if text == "first":
+    def finish_first(session, question):
+        message = send(session, question)
+        if question.text == "first":
             heard(stand_in, Finished(session))
             stand_in.ask("third")
         return message

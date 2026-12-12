@@ -28,6 +28,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     Stopped,
@@ -95,12 +96,10 @@ class FakeEngine:
         self.directories.append(directory)
         return f"ses_{len(self.started)}"
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
-        self.sent.append((session, text))
-        if references:
-            self.referenced.append((session, references))
+    def send(self, session: str, question: Question) -> str:
+        self.sent.append((session, question.text))
+        if question.references:
+            self.referenced.append((session, question.references))
         return f"msg_{len(self.sent)}"
 
     def withdraw(self, session: str, message: str) -> None:

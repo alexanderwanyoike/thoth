@@ -28,6 +28,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     Stopped,
@@ -191,7 +192,7 @@ class TestSessions:
     def test_sending_posts_the_text_as_a_prompt(self) -> None:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {}}})
-        engine(http).send(SESSION, "hello")
+        engine(http).send(SESSION, Question("hello"))
         assert http.requests == [("POST", path, {"text": "hello"})]
 
     def test_files_and_skills_picked_go_with_the_text_as_attachments(self) -> None:
@@ -204,7 +205,8 @@ class TestSessions:
         review = Entry("skill", "review", "review", "Review a change")
         text = "/review @README.md please"
         engine(http).send(
-            SESSION, text, (Reference(review, 0, 7), Reference(readme, 8, 18))
+            SESSION,
+            Question(text, (Reference(review, 0, 7), Reference(readme, 8, 18))),
         )
         assert http.requests == [
             (
@@ -235,7 +237,7 @@ class TestSessions:
         http = FakeHttpClient(
             replies={("POST", path): {"data": {"id": "msg_1", "delivery": "steer"}}}
         )
-        assert engine(http).send(SESSION, "stop at ten") == "msg_1"
+        assert engine(http).send(SESSION, Question("stop at ten")) == "msg_1"
 
     def test_a_waiting_message_can_be_withdrawn(self) -> None:
         path = f"{URL}/api/session/{SESSION}/inbox/msg_1"
@@ -1126,7 +1128,9 @@ class TestConnectors:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {"id": "msg_1"}}})
         home = Entry("resource", "wiki://home", "Home page", "wiki")
-        engine(http).send(SESSION, "see @Home page", (Reference(home, 4, 14),))
+        engine(http).send(
+            SESSION, Question("see @Home page", (Reference(home, 4, 14),))
+        )
         _, _, body = http.requests[0]
         assert isinstance(body, dict)
         assert body["files"] == [
@@ -1141,7 +1145,7 @@ class TestConnectors:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {"id": "msg_1"}}})
         wiki = Entry("connector", "wiki", "wiki", "")
-        engine(http).send(SESSION, "ask @wiki", (Reference(wiki, 4, 9),))
+        engine(http).send(SESSION, Question("ask @wiki", (Reference(wiki, 4, 9),)))
         assert http.requests == [("POST", path, {"text": "ask @wiki"})]
 
 

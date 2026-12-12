@@ -11,11 +11,12 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     ToolRequested,
 )
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
 
@@ -30,9 +31,7 @@ class NotConnectedEngine:
     ) -> str:
         raise EngineNotConnected
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send(self, session: str, question: Question) -> str:
         raise EngineNotConnected
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

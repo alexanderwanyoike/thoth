@@ -11,7 +11,7 @@ from osiris.platform import FakeFileSystem
 from tests.test_harness import HOME, NOON, FakeEngine as Recording, asking_the_person
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.conversations import LoggedEngine
-from thoth.engine import Engine, Stopped
+from thoth.engine import Engine, Question, Stopped
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 
@@ -116,7 +116,7 @@ class FakeHarness:
 
     def reconnect(self, engine: Engine, *, restarted: bool) -> None:
         if not self.given:
-            engine.send("ses_1", "hello")
+            engine.send("ses_1", Question("hello"))
         self.given.append((engine, restarted))
 
 
