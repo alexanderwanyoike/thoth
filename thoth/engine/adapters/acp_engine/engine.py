@@ -22,6 +22,7 @@ from acp.schema import (
 from osiris.platform import ChildProcess, ChildProcesses
 
 from thoth.engine import (
+    Delivered,
     EngineError,
     Event,
     Failed,
@@ -80,6 +81,9 @@ class AcpEngine:
         self._events = events
         #: The answers under way; used on the loop thread only.
         self._answers: set[asyncio.Task[None]] = set()
+        #: The messages that wait for each answering session's answer to
+        #: end, held by Thoth so each can still be taken back; loop only.
+        self._held: dict[str, list[tuple[str, str]]] = {}
         self._watching = loop.call(self._watched())
         #: Taken by the first close and never given back.
         self._closing = threading.Lock()
@@ -97,14 +101,22 @@ class AcpEngine:
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
         del references  # Sent as ACP resource links by a later card.
-        self._ask(self._begun(session, text))
-        return uuid.uuid4().hex
+        message = uuid.uuid4().hex
+        self._ask(self._sent(session, message, text))
+        return message
 
-    async def _begun(self, session: str, text: str) -> None:
-        """Start an answer, counted at once, so the end of the events waits
-        for it; an agent that has ended takes none."""
+    async def _sent(self, session: str, message: str, text: str) -> None:
         if self._agent.ended.is_set():
             raise ConnectionError(f"{self._name} has stopped")
+        if session in self._held:
+            self._held[session].append((message, text))
+        else:
+            self._held[session] = []
+            self._begin(session, text)
+
+    def _begin(self, session: str, text: str) -> None:
+        """Start an answer, counted at once, so the end of the events waits
+        for it."""
         answering = asyncio.create_task(self._answered(session, text))
         self._answers.add(answering)
         answering.add_done_callback(self._answers.discard)
@@ -125,6 +137,16 @@ class AcpEngine:
             self._events.put(Stopped(session))
         else:
             self._events.put(Finished(session))
+        self._next(session)
+
+    def _next(self, session: str) -> None:
+        """Once an answer ends, the first message that waited for it is sent."""
+        if not self._held[session]:
+            del self._held[session]
+            return
+        message, text = self._held[session].pop(0)
+        self._events.put(Delivered(session, message))
+        self._begin(session, text)
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
