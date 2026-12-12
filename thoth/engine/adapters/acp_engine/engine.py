@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 import queue
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol, cast
+from typing import Any, Protocol, cast
 
 from acp import PROTOCOL_VERSION, Client, connect_to_agent
 from acp.connection import StreamEvent
@@ -64,7 +64,7 @@ class AcpEngine:
         self, model: ModelRef | None = None, directory: Path | None = None
     ) -> str:
         del model  # Each Conversation's model is set by a later card.
-        opened = self._loop.call(
+        opened = self._ask(
             self._connection.new_session(cwd=str(directory or Path.cwd()))
         )
         return opened.session_id
@@ -101,10 +101,10 @@ class AcpEngine:
     def stop(self, session: str) -> None:
         """Ask the agent to end the turn; its answer to the prompt then says
         it was cancelled."""
-        self._loop.call(self._connection.cancel(session_id=session))
+        self._ask(self._connection.cancel(session_id=session))
 
     def conversations(self) -> list[Past]:
-        listed = self._loop.call(self._connection.list_sessions())
+        listed = self._ask(self._connection.list_sessions())
         pasts = [
             Past(
                 session.session_id,
@@ -116,6 +116,14 @@ class AcpEngine:
             for session in listed.sessions
         ]
         return sorted(pasts, key=lambda past: past.updated, reverse=True)
+
+    def _ask[T](self, work: Coroutine[Any, Any, T]) -> T:
+        """Run a call on the loop; what the agent or the pipe fails with is
+        an Engine error, which the Harness catches."""
+        try:
+            return self._loop.call(work)
+        except Exception as error:  # Each is the agent's reason, shown as it is.
+            raise EngineError(str(error)) from error
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         """``on_ready`` is called at once: ``connect`` already opened ACP."""
