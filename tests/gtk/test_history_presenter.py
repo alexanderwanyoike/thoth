@@ -22,6 +22,14 @@ THEME = Past("ses_theme", "Make me a calm theme", HOME, 20)
 BLANK = Past("ses_blank", "", HOME, 10)
 
 
+def test_folding_keeps_the_headings_but_hides_both_groups_contents() -> None:
+    view = sidebar_view(
+        [TIMER, THEME], HOME, current=None, statuses={}, folded={POMODORO, HOME}
+    )
+    assert view.projects[0].folded and not view.projects[0].conversations
+    assert view.loose_folded and not view.loose
+
+
 def test_projects_come_first_with_their_conversations_then_the_rest() -> None:
     view = sidebar_view([TIMER, THEME], HOME, current=None, statuses={})
 
