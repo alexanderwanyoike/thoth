@@ -955,3 +955,22 @@ def test_send_now_that_stops_the_answer_sends_everything_that_waits(
     events = until(seen, Text(session, "heard: second + third"))
     delivered = [event for event in events if isinstance(event, Delivered)]
     assert delivered == [Delivered(session, second), Delivered(session, third)]
+
+
+@pytest.mark.parametrize("engine", [{**STEERS, "steering": "ends"}], indirect=True)
+def test_messages_steered_as_the_answer_ends_are_sent_in_order(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "first")
+    until(seen, Text(session, "heard: first"))
+    second, third = engine.send(session, "second"), engine.send(session, "third")
+    engine.cut_in(session)
+    events = until(seen, Text(session, "heard: third"))
+    assert events.index(Delivered(session, second)) < events.index(
+        Text(session, "heard: second")
+    )
+    assert events.index(Text(session, "heard: second")) < events.index(
+        Delivered(session, third)
+    )

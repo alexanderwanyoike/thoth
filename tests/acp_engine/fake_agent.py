@@ -47,8 +47,10 @@ class FakeAgent:
         self._script = script
         #: Each session's folder, by its id.
         self._sessions: dict[str, str] = {}
-        #: Set when the client cancels the turn under way.
-        self._cancelled = asyncio.Event()
+        #: Set when a held turn ends: the client cancels it, or a steering
+        #: call ends it first; with why, as its stop reason.
+        self._ending = asyncio.Event()
+        self._ended_as: Any = "cancelled"
         self._client: Client
         #: Whether a turn is under way, which steering goes into.
         self._answering = False
@@ -79,8 +81,14 @@ class FakeAgent:
         with none, back to the client to send as a prompt."""
         if method != "session/steering" or not self._script.get("steering"):
             raise RequestError.method_not_found(f"_{method}")
+        if self._script["steering"] == "ends":
+            # The turn ends on its own, and its end reaches the client
+            # before this call's answer does.
+            self._ended_as = "end_turn"
+            self._ending.set()
+            await asyncio.sleep(0.5)
         # "late" stands for a turn that ended as the steering call was sent.
-        if not self._answering or self._script["steering"] == "late":
+        if not self._answering or self._script["steering"] in ("late", "ends"):
             return {"outcome": "promptRequired", "reason": "noRunningTurn"}
         await self._say(params["sessionId"], f"steered: {params['prompt'][0]['text']}")
         return {"outcome": "injected"}
@@ -130,8 +138,8 @@ class FakeAgent:
         if self._script.get("die"):
             os._exit(1)
         if self._script.get("hold"):
-            await self._cancelled.wait()
-            return PromptResponse(stop_reason="cancelled")
+            await self._ending.wait()
+            return PromptResponse(stop_reason=self._ended_as)
         return PromptResponse(stop_reason="end_turn")
 
     async def _steps(self, session_id: str) -> None:
@@ -173,7 +181,7 @@ class FakeAgent:
         )
 
     async def cancel(self, session_id: str, **_: Any) -> None:
-        self._cancelled.set()
+        self._ending.set()
 
     async def _say(self, session_id: str, text: str) -> None:
         await self._client.session_update(
