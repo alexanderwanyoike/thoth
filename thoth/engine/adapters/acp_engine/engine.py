@@ -122,25 +122,26 @@ class AcpEngine:
             self._held.setdefault(session, []).append((message, text))
         else:
             self._answering.add(session)
-            self._begin(session, text)
+            self._begin(session, [text])
 
-    def _begin(self, session: str, text: str) -> None:
-        """Start an answer, counted at once, so the end of the events waits
-        for it."""
-        answering = asyncio.create_task(self._answered(session, text))
+    def _begin(self, session: str, texts: list[str]) -> None:
+        """Start an answer to one message or more, counted at once, so the
+        end of the events waits for it."""
+        answering = asyncio.create_task(self._answered(session, texts))
         self._answers.add(answering)
         answering.add_done_callback(self._answers.discard)
 
-    async def _answered(self, session: str, text: str) -> None:
-        ended = await self._ended(session, text)
+    async def _answered(self, session: str, texts: list[str]) -> None:
+        ended = await self._ended(session, texts)
         self._events.put(ended)
         self._next(session, ended)
 
-    async def _ended(self, session: str, text: str) -> Event:
+    async def _ended(self, session: str, texts: list[str]) -> Event:
         """How the answer ended; any error ends it, and none is lost."""
         try:
             answered = await self._connection.prompt(
-                session_id=session, prompt=[TextContentBlock(type="text", text=text)]
+                session_id=session,
+                prompt=[TextContentBlock(type="text", text=text) for text in texts],
             )
         except Exception as error:  # Each is the agent's reason, shown as it is.
             # Cut off by close, it was ended by Thoth, not failed by the agent.
@@ -151,19 +152,22 @@ class AcpEngine:
         return Finished(session)
 
     def _next(self, session: str, ended: Event) -> None:
-        """Once an answer ends, the first message that waited for it is sent;
-        after a stop the person made, none is: the window takes them back."""
+        """Once an answer ends, the first message that waited for it is sent,
+        or all of them after Send now's stop; after a stop the person made,
+        none is: the window takes them back."""
         cut = session in self._cut
         self._cut.discard(session)
         held = self._held.get(session, [])
         if not held or (isinstance(ended, Stopped) and not cut):
             self._answering.discard(session)
             return
-        message, text = held.pop(0)
+        sent = held[:] if cut else held[:1]
+        del held[: len(sent)]
         if not held:
             del self._held[session]
-        self._events.put(Delivered(session, message))
-        self._begin(session, text)
+        for message, _ in sent:
+            self._events.put(Delivered(session, message))
+        self._begin(session, [text for _, text in sent])
 
     def withdraw(self, session: str, message: str) -> None:
         self._ask(self._withdrawn(session, message))
