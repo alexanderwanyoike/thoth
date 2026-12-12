@@ -157,8 +157,48 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
     assert TIMER.title not in texts(widget) and THEME.title not in texts(widget)
     history.open_past(TIMER.session)
     assert TIMER.title in texts(widget) and THEME.title not in texts(widget)
+    selected = widget.list.get_selected_row()
+    history.open_past(TIMER.session)
+    assert widget.list.get_selected_row() is selected
     row_with(widget, "Conversations").emit("activate")
     assert THEME.title in texts(widget)
+
+
+def test_folds_still_toggle_on_a_read_only_screen(tmp_path):
+    from osiris.platform import RealFileSystem
+
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    (tmp_path / ".local").touch()
+    folds = SidebarFolds(RealFileSystem(), tmp_path)
+    folds.toggle(HOME)
+    assert HOME in folds.folders
+    folds.toggle(HOME)
+    assert HOME not in folds.folders
+
+
+def test_toggling_a_group_reuses_loaded_statuses():
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    views = []
+    host = SimpleNamespace(
+        session=None,
+        home=HOME,
+        folds=SidebarFolds(FakeFileSystem(), HOME),
+        background=lambda work, done: done(work()),
+        window=lambda: SimpleNamespace(show_history=views.append),
+    )
+    reads = []
+    client = SimpleNamespace(
+        load_history=lambda: HistoryRead([THEME], frozenset()),
+        history_statuses=lambda: reads.append(True) or {THEME.session: Status.WAITING},
+    )
+    history = ConversationHistory(host, client)
+    history.load()
+    history.toggle(None)
+    history.toggle(None)
+    assert views[-1].loose[0].status is Status.WAITING
+    assert len(reads) == 1
 
 
 def test_new_conversation_starts_one() -> None:

@@ -21,6 +21,31 @@ MARK = Gdk.RGBA()
 MARK.parse("rgb(1,2,3)")
 
 
+@pytest.mark.parametrize("skin", SKINS)
+def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_path(str(skin))
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        widget = Sidebar(
+            on_open=print,
+            on_new=print,
+            on_fold=print,
+            on_archive=print,
+            on_delete=print,
+        )
+        widget.show_history(SidebarView((), (ConversationRow("a", "Title"),)))
+        row = next(r for r in widget.list if r.action == "a")
+        row.box.set_direction(Gtk.TextDirection.RTL)
+        row.allocate(260, 36, -1, None)
+        left = row.box.translate_coordinates(row, 0, 0)[0]
+        right = row.get_width() - left - row.box.get_width()
+        assert right - left == 12
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+
+
 def hiding(sheet: Path) -> list[str]:
     """The selectors of the Skin's rules that make something invisible."""
     rules = re.findall(
