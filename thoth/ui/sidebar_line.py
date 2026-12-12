@@ -10,7 +10,7 @@ class SidebarLine(Gtk.ListBoxRow):
     what else the line shows is appended to ``box``."""
 
     def __init__(self, text: str, *, icon: str | None, action: str | None) -> None:
-        self.box = Gtk.Box(spacing=6)
+        self.box = Gtk.Box()
         if icon:
             self.box.append(Gtk.Image(icon_name=icon))
         self.title = Gtk.Label(

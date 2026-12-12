@@ -1,6 +1,6 @@
 """Maker and status symbols in the sidebar."""
 
-from gi.repository import Gtk
+from gi.repository import Adw, Gtk
 
 from thoth.status import Status
 from thoth.ui.history_presenter import ConversationRow
@@ -8,13 +8,11 @@ from thoth.ui.maker_icon import maker_icon
 
 
 def status_icon(status: Status, size: int = 16) -> Gtk.Widget:
-    icon: Gtk.Widget
+    icon = Gtk.Image(pixel_size=size)
     if status is Status.WORKING:
-        icon = Gtk.Spinner(spinning=True)
+        icon.set_from_paintable(Adw.SpinnerPaintable.new(icon))
     else:
-        icon = Gtk.Image(
-            icon_name=f"osiris-{status.name.lower()}-symbolic", pixel_size=size
-        )
+        icon.set_from_icon_name(f"osiris-{status.name.lower()}-symbolic")
     icon.set_size_request(size, size)
     icon.set_valign(Gtk.Align.CENTER)
     icon.add_css_class("harness-status")
