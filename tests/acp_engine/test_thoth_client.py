@@ -1,6 +1,7 @@
 import asyncio
 import queue
 
+import pytest
 from acp.schema import (
     DeniedOutcome,
     PermissionOption,
@@ -52,3 +53,17 @@ def test_stop_in_the_same_turn_as_a_withdrawal_still_answers_the_rest() -> None:
 
     answered = asyncio.run(run())
     assert answered.outcome == DeniedOutcome(outcome="cancelled")
+
+
+def test_a_click_on_a_request_just_withdrawn_says_it_does_not_wait() -> None:
+    async def run() -> None:
+        client = ThothClient(queue.Queue(), UpdateReader({}))
+        withdrawn = asyncio.create_task(
+            client.request_permission("s", ToolCallUpdate(tool_call_id="c1"), ALLOW)
+        )
+        await asyncio.sleep(0)
+        withdrawn.cancel()
+        await client.answer("s", "c1", "allow_once")
+
+    with pytest.raises(LookupError, match="no request c1 waits"):
+        asyncio.run(run())
