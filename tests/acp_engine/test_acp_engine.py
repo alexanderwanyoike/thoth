@@ -1,0 +1,460 @@
+"""The ACP Engine, against a fake Agent CLI."""
+
+from __future__ import annotations
+
+import asyncio
+import gc
+import json
+import queue
+import sys
+import threading
+import warnings
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from osiris.platform import ChildProcess, SubprocessChildren
+
+from thoth.engine import (
+    Action,
+    EngineError,
+    Event,
+    Failed,
+    Finished,
+    Past,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
+from thoth.engine.adapters.acp_engine import (
+    AcpEngine,
+    AgentCli,
+    connect,
+    engine as acp_engine_module,
+    loop_thread,
+    running_agent,
+)
+
+FAKE = Path(__file__).with_name("fake_agent.py")
+
+
+class Log:
+    """The Thoth log, as the Engine writes to it."""
+
+    def __init__(self) -> None:
+        self.entries: list[tuple[str, dict[str, object]]] = []
+
+    def write(self, kind: str, **fields: object) -> None:
+        self.entries.append((kind, fields))
+
+
+@pytest.fixture
+def log() -> Log:
+    return Log()
+
+
+@pytest.fixture
+def engine(request: pytest.FixtureRequest, log: Log) -> Iterator[AcpEngine]:
+    script: dict[str, Any] = getattr(request, "param", {})
+    cli = AgentCli(
+        "fake",
+        (sys.executable, str(FAKE), json.dumps(script)),
+        names={"Shell": Action.COMMAND},
+    )
+    connected = connect(cli, SubprocessChildren(), log)
+    yield connected
+    connected.close()
+
+
+def reading(engine: AcpEngine) -> queue.Queue[Event]:
+    """The Engine's events, read on their own thread as the Harness reads them."""
+    seen: queue.Queue[Event] = queue.Queue()
+
+    def read() -> None:
+        for event in engine.events():
+            seen.put(event)
+
+    threading.Thread(target=read, daemon=True).start()
+    return seen
+
+
+def answer(engine: AcpEngine, session: str) -> list[Event]:
+    """The events of one answer, up to its end."""
+    seen = reading(engine)
+    events: list[Event] = []
+    while not events or not isinstance(events[-1], Finished | Stopped | Failed):
+        events.append(seen.get(timeout=10))
+    return [event for event in events if event.session == session]
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello", " there"]}], indirect=True)
+def test_a_question_gets_the_answer_text(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    assert answer(engine, session) == [
+        Text(session, "Hello"),
+        Text(session, " there"),
+        Finished(session),
+    ]
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {
+                    "id": "call-1",
+                    "name": "Shell",
+                    "kind": "execute",
+                    "input": {"command": "ls"},
+                    "output": "notes.txt",
+                }
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_a_tool_call_is_a_step_named_by_osiris(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "What is here?")
+    called, finished, _ = answer(engine, session)
+    assert isinstance(called, ToolCalled)
+    assert (called.call, called.name, called.input) == (
+        "call-1",
+        Action.COMMAND,
+        {"command": "ls"},
+    )
+    assert finished == ToolFinished(session, "call-1", "notes.txt")
+
+
+@pytest.mark.parametrize("engine", [{"title": "Files here"}], indirect=True)
+def test_a_conversation_has_the_title_the_agent_gives(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    assert engine.conversations() == [
+        Past(session, "Files here", tmp_path, 1797076800.0, "fake")
+    ]
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "hold": True}], indirect=True
+)
+def test_stop_ends_a_running_answer(engine: AcpEngine, tmp_path: Path) -> None:
+    session = engine.start(directory=tmp_path)
+    seen = reading(engine)
+    engine.send(session, "Count to a million")
+    assert seen.get(timeout=10) == Text(session, "Working")
+    engine.stop(session)
+    assert seen.get(timeout=10) == Stopped(session)
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_every_message_with_the_agent_cli_is_in_the_log(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    methods = [
+        (fields["direction"], fields["message"].get("method"))
+        for kind, fields in log.entries
+        if kind == "acp" and isinstance(fields["message"], dict)
+    ]
+    assert ("outgoing", "session/prompt") in methods
+    assert ("incoming", "session/update") in methods
+
+
+def test_closing_the_engine_stops_the_agent_cli(log: Log) -> None:
+    started: list[ChildProcess] = []
+
+    class Watched:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            started.append(SubprocessChildren().start(*argv, **given))
+            return started[-1]
+
+    cli = AgentCli("fake", (sys.executable, str(FAKE), "{}"))
+    connect(cli, Watched(), log).close()
+    assert not started[0].running
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_it_takes_the_calls_as_the_engine_port_makes_them(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    ready: list[bool] = []
+    events = engine.events(lambda: ready.append(True))
+    session = engine.start(None, tmp_path)
+    engine.send(session, "Hi", ())
+    assert next(events) == Text(session, "Hello")
+    assert ready == [True]
+
+
+@pytest.mark.parametrize("engine", [{"error": "Plan limit reached"}], indirect=True)
+def test_an_error_from_the_agent_fails_the_answer(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    (failed,) = answer(engine, session)
+    assert isinstance(failed, Failed)
+    assert "Plan limit reached" in failed.message
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_an_agent_that_dies_fails_its_answers_and_ends_the_events(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    seen: list[Event] = []
+    reader = threading.Thread(target=lambda: seen.extend(engine.events()), daemon=True)
+    reader.start()
+    reader.join(timeout=10)
+    assert not reader.is_alive(), "the events did not end"
+    assert seen[0] == Text(session, "Working")
+    assert [type(event) for event in seen[1:]] == [Failed]
+
+
+def test_closing_the_engine_leaves_no_thread_or_pipe_open(log: Log) -> None:
+    cli = AgentCli("fake", (sys.executable, str(FAKE), "{}"))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        connect(cli, SubprocessChildren(), log).close()
+        gc.collect()
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+def test_an_agent_that_will_not_open_acp_is_an_engine_error(log: Log) -> None:
+    started: list[ChildProcess] = []
+
+    class Watched:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            started.append(SubprocessChildren().start(*argv, **given))
+            return started[-1]
+
+    cli = AgentCli("fake", (sys.executable, "-c", "pass"))
+    with pytest.raises(EngineError):
+        connect(cli, Watched(), log)
+    assert not started[0].running
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_each_message_of_a_session_is_logged_with_its_session(
+    engine: AcpEngine, log: Log, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    prompts = [
+        fields
+        for kind, fields in log.entries
+        if kind == "acp"
+        and isinstance(fields["message"], dict)
+        and fields["message"].get("method") in ("session/prompt", "session/update")
+    ]
+    assert prompts
+    assert all(fields.get("session") == session for fields in prompts)
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        {
+            "answer": [
+                {
+                    "id": "call-1",
+                    "name": "Shell",
+                    "output": "No such file",
+                    "fails": True,
+                }
+            ]
+        }
+    ],
+    indirect=True,
+)
+def test_a_failed_tool_call_ends_its_step_with_the_error(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Read it")
+    _, finished, _ = answer(engine, session)
+    assert finished == ToolFinished(session, "call-1", "", error="No such file")
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_calls_to_a_dead_agent_are_engine_errors(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    with pytest.raises(EngineError):
+        engine.conversations()
+    with pytest.raises(EngineError):
+        engine.stop(session)
+    with pytest.raises(EngineError):
+        engine.start(directory=tmp_path)
+
+
+def test_close_ends_when_the_agents_output_outlives_it(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(running_agent, "_END_SECONDS", 0.5)
+    cli = AgentCli("fake", (sys.executable, str(FAKE), json.dumps({"linger": True})))
+    engine = connect(cli, SubprocessChildren(), log)
+    closing = threading.Thread(target=engine.close, daemon=True)
+    closing.start()
+    closing.join(timeout=10)
+    assert not closing.is_alive(), "close did not end"
+
+
+@pytest.mark.parametrize("engine", [{"silent": True}], indirect=True)
+def test_a_call_the_agent_does_not_answer_is_an_engine_error_in_time(
+    engine: AcpEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(acp_engine_module, "_CALL_SECONDS", 0.5)
+    with pytest.raises(EngineError, match="did not answer"):
+        engine.conversations()
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_sending_to_a_dead_agent_is_an_engine_error(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    list(engine.events())
+    with pytest.raises(EngineError):
+        engine.send(session, "Are you there?")
+
+
+def test_an_agent_that_never_opens_acp_times_out_cleanly(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(acp_engine_module, "_OPEN_SECONDS", 0.5)
+    cli = AgentCli("fake", (sys.executable, str(FAKE), '{"silent_start": true}'))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(EngineError, match=r"did not open ACP in 0\.5 seconds"):
+            connect(cli, SubprocessChildren(), log)
+        gc.collect()
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+
+
+def test_a_closed_engine_stops_its_agent_once_and_refuses_calls(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stops: list[str] = []
+
+    class Counted:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            child = SubprocessChildren().start(*argv, **given)
+            stop = child.stop
+
+            def counted() -> None:
+                stops.append("stop")
+                stop()
+
+            monkeypatch.setattr(child, "stop", counted)
+            return child
+
+    engine = connect(
+        AgentCli("fake", (sys.executable, str(FAKE), "{}")), Counted(), log
+    )
+    engine.close()
+    engine.close()
+    assert stops == ["stop"]
+    with pytest.raises(EngineError):
+        engine.send("ses", "Hi")
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "hold": True}], indirect=True
+)
+def test_an_answer_cut_off_by_close_is_stopped(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Wait")
+    seen = reading(engine)
+    assert seen.get(timeout=10) == Text(session, "Working")
+    engine.close()
+    assert seen.get(timeout=10) == Stopped(session)
+
+
+def test_an_agent_cli_that_is_not_installed_did_not_start(log: Log) -> None:
+    cli = AgentCli("fake", ("/nonexistent/agent",))
+    with pytest.raises(EngineError, match="fake did not start"):
+        connect(cli, SubprocessChildren(), log)
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+def test_a_process_that_cannot_be_started_is_an_engine_error(log: Log) -> None:
+    class Refusing:
+        def start(self, *argv: str, **given: Any) -> ChildProcess:
+            raise OSError("no processes left")
+
+    with pytest.raises(EngineError, match="fake did not start: no processes left"):
+        connect(AgentCli("fake", ("agent",)), Refusing(), log)
+    assert "acp" not in [thread.name for thread in threading.enumerate()]
+
+
+@pytest.mark.parametrize("engine", [{"deaf": True}], indirect=True)
+def test_close_ends_when_a_deaf_agent_leaves_a_question_unsent(
+    engine: AcpEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(running_agent, "_END_SECONDS", 0.5)
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Stop listening")
+    engine.send(session, "x" * 1_000_000)
+    closing = threading.Thread(target=engine.close, daemon=True)
+    closing.start()
+    closing.join(timeout=10)
+    assert not closing.is_alive(), "close did not end"
+
+
+def test_the_events_end_even_when_close_fails(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended = running_agent.RunningAgent.end
+
+    async def fails(self: running_agent.RunningAgent) -> None:
+        await ended(self)
+        raise RuntimeError("could not end")
+
+    async def never(self: AcpEngine) -> None:
+        """A watch the loop's stop cancels before it ends the events."""
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(running_agent.RunningAgent, "end", fails)
+    monkeypatch.setattr(AcpEngine, "_watch", never)
+    engine = connect(
+        AgentCli("fake", (sys.executable, str(FAKE), "{}")), SubprocessChildren(), log
+    )
+    with pytest.raises(RuntimeError):
+        engine.close()
+    reading = threading.Thread(target=lambda: list(engine.events()), daemon=True)
+    reading.start()
+    reading.join(timeout=10)
+    assert not reading.is_alive(), "the events did not end"
+
+
+def test_stopping_the_loop_cancels_its_unfinished_work() -> None:
+    loop = loop_thread.LoopThread()
+    waiting = loop.submit(asyncio.Event().wait())
+    loop.stop()
+    assert waiting.cancelled()

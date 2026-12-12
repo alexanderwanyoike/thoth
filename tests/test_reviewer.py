@@ -24,7 +24,7 @@ def effect(action: str, resource: str) -> str:
     Engine; with no match the Engine's own default would apply."""
     found = "unmatched"
     for rule_action, rule_resource, rule_effect in _RULE.findall(
-        Resources().read(AGENT)
+        Resources("thoth.resources").read(AGENT)
     ):
         if fnmatchcase(action, rule_action) and fnmatchcase(resource, rule_resource):
             found = rule_effect
@@ -33,7 +33,7 @@ def effect(action: str, resource: str) -> str:
 
 def test_the_reviewer_runs_only_as_a_subagent() -> None:
     """A subagent starts in a fresh child session: no part in the building."""
-    assert "\nmode: subagent\n" in Resources().read(AGENT)
+    assert "\nmode: subagent\n" in Resources("thoth.resources").read(AGENT)
 
 
 def test_the_reviewer_cannot_change_anything() -> None:
@@ -55,13 +55,13 @@ SKILL = "engine/skills/review/SKILL.md"
 
 def test_the_review_skill_is_shown_to_the_model() -> None:
     """The Engine advertises only a skill with a description."""
-    head = Resources().read(SKILL).split("---")[1]
+    head = Resources("thoth.resources").read(SKILL).split("---")[1]
     assert "\nname: review\n" in head
     assert "\ndescription: " in head
 
 
 def test_the_review_reports_three_axes_side_by_side_under_one_verdict() -> None:
-    skill = Resources().read(SKILL)
+    skill = Resources("thoth.resources").read(SKILL)
     for axis in ("## Spec", "## Standards", "## Bugs"):
         assert axis in skill
     assert "Verdict: pass" in skill
@@ -70,7 +70,7 @@ def test_the_review_reports_three_axes_side_by_side_under_one_verdict() -> None:
 
 
 def test_the_skills_it_is_adapted_from_are_credited_under_their_licences() -> None:
-    resources = Resources()
+    resources = Resources("thoth.resources")
     assert "Copyright (c) 2026 Matt Pocock" in resources.read(
         "engine/skills/review/LICENSE-MIT"
     )
@@ -85,7 +85,7 @@ def test_the_reviewer_and_its_skill_are_given_to_the_engine() -> None:
 
     files = FakeFileSystem()
     write_reviewer(files, HOME)
-    resources = Resources()
+    resources = Resources("thoth.resources")
     for name in (
         "agents/reviewer.md",
         "skills/review/SKILL.md",

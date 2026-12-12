@@ -7,13 +7,17 @@ license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
     # Thoth is built for Osiris only, and uses its code (never the reverse).
-    # The oldest Osiris it works with, named once: v0.6.0, the first release
-    # that carries the split. Pinned to the tag's commit, as a tag can move.
-    "osiris @ git+https://github.com/alexanderwanyoike/osiris@6c05e04382cef7006f1fcaf08daddf66f9601c58",
+    # Pinned to a commit, as a tag can move: the one that adds the platform
+    # port for a long-running child process, which the ACP Engine runs its
+    # Agent CLI through.
+    "osiris @ git+https://github.com/alexanderwanyoike/osiris@e819ac46f9787bfc91efb26c319406bcfb6b46c6",
     # Parses the model's answers; Arch packages it as python-markdown-it-py.
     "markdown-it-py>=4.0",
     # The Harness's own tool server. Pinned to the python-mcp Arch ships.
     "mcp==2.3.0",
+    # The ACP Engine's client. Pinned to the python-agent-client-protocol
+    # Osiris's repository builds.
+    "agent-client-protocol==1.1.0",
 ]
 
 [project.optional-dependencies]

@@ -1,0 +1,146 @@
+"""A fake Agent CLI: speaks ACP over its stdin and stdout, with answers
+scripted by the JSON in its one argument, so no test needs an account."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import subprocess
+import sys
+import time
+from typing import Any, cast
+from uuid import uuid4
+
+from acp import (
+    PROTOCOL_VERSION,
+    Agent,
+    InitializeResponse,
+    NewSessionResponse,
+    PromptResponse,
+    RequestError,
+    run_agent,
+)
+from acp.interfaces import Client
+from acp.schema import (
+    AgentMessageChunk,
+    ContentToolCallContent,
+    ListSessionsResponse,
+    SessionInfo,
+    TextContentBlock,
+    ToolCallProgress,
+    ToolCallStart,
+)
+
+
+class FakeAgent:
+    """Only the calls Thoth makes: the library answers any other with
+    method-not-found, as a real agent that lacks it would."""
+
+    def __init__(self, script: dict[str, Any]) -> None:
+        self._script = script
+        #: Each session's folder, by its id.
+        self._sessions: dict[str, str] = {}
+        #: Set when the client cancels the turn under way.
+        self._cancelled = asyncio.Event()
+        self._client: Client
+
+    def on_connect(self, conn: Client) -> None:
+        self._client = conn
+
+    async def initialize(self, protocol_version: int, **_: Any) -> InitializeResponse:
+        if self._script.get("silent_start"):
+            await asyncio.Event().wait()
+        return InitializeResponse(protocol_version=PROTOCOL_VERSION)
+
+    async def new_session(self, cwd: str, **_: Any) -> NewSessionResponse:
+        session_id = uuid4().hex
+        self._sessions[session_id] = cwd
+        return NewSessionResponse(session_id=session_id)
+
+    async def list_sessions(self, **_: Any) -> ListSessionsResponse:
+        """Every session, titled as the script says, last changed at noon."""
+        if self._script.get("silent"):
+            await asyncio.Event().wait()
+        return ListSessionsResponse(
+            sessions=[
+                SessionInfo(
+                    session_id=session_id,
+                    cwd=cwd,
+                    title=self._script.get("title"),
+                    updated_at="2026-12-12T12:00:00Z",
+                )
+                for session_id, cwd in self._sessions.items()
+            ]
+        )
+
+    async def prompt(
+        self, session_id: str, prompt: list[Any], **_: Any
+    ) -> PromptResponse:
+        if "error" in self._script:
+            raise RequestError(-32000, self._script["error"])
+        if self._script.get("deaf"):
+            # Blocks the agent's loop, so it reads no more of its input.
+            time.sleep(30)
+        for step in self._script.get("answer", ()):
+            if isinstance(step, str):
+                await self._say(session_id, step)
+            else:
+                await self._call(session_id, step)
+        if self._script.get("die"):
+            os._exit(1)
+        if self._script.get("hold"):
+            await self._cancelled.wait()
+            return PromptResponse(stop_reason="cancelled")
+        return PromptResponse(stop_reason="end_turn")
+
+    async def cancel(self, session_id: str, **_: Any) -> None:
+        self._cancelled.set()
+
+    async def _say(self, session_id: str, text: str) -> None:
+        await self._client.session_update(
+            session_id=session_id,
+            update=AgentMessageChunk(
+                session_update="agent_message_chunk",
+                content=TextContentBlock(type="text", text=text),
+            ),
+        )
+
+    async def _call(self, session_id: str, tool: dict[str, Any]) -> None:
+        """A tool call, as an agent reports one: started, then done."""
+        await self._client.session_update(
+            session_id=session_id,
+            update=ToolCallStart(
+                session_update="tool_call",
+                tool_call_id=tool["id"],
+                title=tool.get("title", ""),
+                name=tool.get("name"),
+                kind=tool.get("kind", "other"),
+                status="in_progress",
+                raw_input=tool.get("input", {}),
+            ),
+        )
+        await self._client.session_update(
+            session_id=session_id,
+            update=ToolCallProgress(
+                session_update="tool_call_update",
+                tool_call_id=tool["id"],
+                status="failed" if tool.get("fails") else "completed",
+                content=[
+                    ContentToolCallContent(
+                        type="content",
+                        content=TextContentBlock(
+                            type="text", text=tool.get("output", "")
+                        ),
+                    )
+                ],
+            ),
+        )
+
+
+if __name__ == "__main__":
+    if json.loads(sys.argv[1]).get("linger"):
+        # A program of its own session keeps the agent's output open after
+        # the agent ends, as a tool's background process might.
+        subprocess.Popen(["sleep", "20"], start_new_session=True)
+    asyncio.run(run_agent(cast(Agent, FakeAgent(json.loads(sys.argv[1])))))

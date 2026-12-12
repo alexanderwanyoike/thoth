@@ -1,0 +1,241 @@
+"""The ACP Engine."""
+
+from __future__ import annotations
+
+import asyncio
+import queue
+import threading
+import uuid
+from collections.abc import Callable, Coroutine, Iterator
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol, cast
+
+from acp import PROTOCOL_VERSION, Client, connect_to_agent
+from acp.connection import StreamEvent
+from acp.schema import TextContentBlock
+from osiris.platform import ChildProcess, ChildProcesses
+
+from thoth.engine import (
+    EngineError,
+    Event,
+    Failed,
+    Finished,
+    ModelRef,
+    Past,
+    Stopped,
+)
+from thoth.engine.adapters.acp_engine.agent_cli import AgentCli
+from thoth.engine.adapters.acp_engine.loop_thread import LoopThread
+from thoth.engine.adapters.acp_engine.pipes import streams
+from thoth.engine.adapters.acp_engine.running_agent import RunningAgent
+from thoth.engine.adapters.acp_engine.thoth_client import ThothClient
+from thoth.engine.adapters.acp_engine.updates import UpdateReader
+from thoth.picker import Reference
+
+#: How long the Agent CLI has to start and open ACP.
+_OPEN_SECONDS = 30
+#: How long it has to answer a call; the Harness's own calls wait as long.
+_CALL_SECONDS = 30
+
+
+class Log(Protocol):
+    """The Thoth log, where each message to and from the Agent CLI goes."""
+
+    def write(self, kind: str, **fields: object) -> None: ...
+
+
+class AcpEngine:
+    def __init__(
+        self,
+        name: str,
+        loop: LoopThread,
+        agent: RunningAgent,
+        events: queue.Queue[Event | None],
+    ) -> None:
+        self._name = name
+        self._loop = loop
+        self._agent = agent
+        self._connection = agent.connection
+        #: None ends events().
+        self._events = events
+        #: The answers under way; used on the loop thread only.
+        self._answers: set[asyncio.Task[None]] = set()
+        self._watching = loop.call(self._watched())
+        #: Taken by the first close and never given back.
+        self._closing = threading.Lock()
+
+    def start(
+        self, model: ModelRef | None = None, directory: Path | None = None
+    ) -> str:
+        del model  # Each Conversation's model is set by a later card.
+        opened = self._ask(
+            self._connection.new_session(cwd=str(directory or Path.cwd()))
+        )
+        return opened.session_id
+
+    def send(
+        self, session: str, text: str, references: tuple[Reference, ...] = ()
+    ) -> str:
+        del references  # Sent as ACP resource links by a later card.
+        self._ask(self._begun(session, text))
+        return uuid.uuid4().hex
+
+    async def _begun(self, session: str, text: str) -> None:
+        """Start an answer, counted at once, so the end of the events waits
+        for it; an agent that has ended takes none."""
+        if self._agent.ended.is_set():
+            raise ConnectionError(f"{self._name} has stopped")
+        answering = asyncio.create_task(self._answered(session, text))
+        self._answers.add(answering)
+        answering.add_done_callback(self._answers.discard)
+
+    async def _answered(self, session: str, text: str) -> None:
+        try:
+            answered = await self._connection.prompt(
+                session_id=session, prompt=[TextContentBlock(type="text", text=text)]
+            )
+        except Exception as error:  # Any error ends the answer; none is lost.
+            # Cut off by close, it was ended by Thoth, not failed by the agent.
+            closed = self._closing.locked()
+            self._events.put(
+                Stopped(session) if closed else Failed(session, str(error))
+            )
+            return
+        if answered.stop_reason == "cancelled":
+            self._events.put(Stopped(session))
+        else:
+            self._events.put(Finished(session))
+
+    def stop(self, session: str) -> None:
+        """Ask the agent to end the turn; its answer to the prompt then says
+        it was cancelled."""
+        self._ask(self._connection.cancel(session_id=session))
+
+    def conversations(self) -> list[Past]:
+        listed = self._ask(self._connection.list_sessions())
+        pasts = [
+            Past(
+                session.session_id,
+                session.title or "",
+                Path(session.cwd),
+                _seconds(session.updated_at),
+                self._name,
+            )
+            for session in listed.sessions
+        ]
+        return sorted(pasts, key=lambda past: past.updated, reverse=True)
+
+    def _ask[T](self, work: Coroutine[Any, Any, T]) -> T:
+        """Run a call on the loop; what the agent or the pipe fails with is
+        an Engine error, which the Harness catches."""
+        try:
+            return self._loop.call(work, _CALL_SECONDS)
+        except TimeoutError as error:
+            raise EngineError(
+                f"{self._name} did not answer in {_CALL_SECONDS} seconds"
+            ) from error
+        except Exception as error:  # Each is the agent's reason, shown as it is.
+            raise EngineError(str(error)) from error
+
+    def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
+        """``on_ready`` is called at once: ``connect`` already opened ACP."""
+        if on_ready is not None:
+            on_ready()
+        while (event := self._events.get()) is not None:
+            yield event
+
+    async def _watched(self) -> asyncio.Task[None]:
+        return asyncio.create_task(self._watch())
+
+    async def _watch(self) -> None:
+        """Once the agent's output closes, the library fails each answer under
+        way; when they have all ended, so do the events."""
+        await self._agent.ended.wait()
+        while self._answers:
+            await asyncio.gather(*self._answers)
+        self._events.put(None)
+
+    def close(self) -> None:
+        if not self._closing.acquire(blocking=False):
+            return
+        try:
+            self._loop.call(self._closed())
+        finally:
+            self._loop.stop()
+            if self._agent.child.running:
+                self._agent.child.stop()
+            # The watch may have been cancelled with the loop; a second end
+            # after its own is never read.
+            self._events.put(None)
+
+    async def _closed(self) -> None:
+        await self._agent.end()
+        await self._watching
+
+
+def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
+    """Start the Agent CLI and open ACP with it. The process starts on the
+    loop thread, which lives as long as the Engine: the process port ends it
+    when the thread that started it ends."""
+    loop = LoopThread()
+    started: list[ChildProcess] = []
+    events: queue.Queue[Event | None] = queue.Queue()
+
+    def observe(event: StreamEvent) -> None:
+        params = event.message.get("params")
+        session = params.get("sessionId") if isinstance(params, dict) else None
+        log.write(
+            "acp",
+            direction=event.direction.value,
+            message=event.message,
+            **({"session": session} if session else {}),
+        )
+
+    async def opened() -> RunningAgent:
+        child = children.start(*cli.command)
+        started.append(child)
+        pipes = await streams(child)
+        connection = connect_to_agent(
+            cast(Client, ThothClient(events, UpdateReader(cli.names))),
+            pipes.writer,
+            pipes.reader,
+            observers=[observe],
+        )
+        return RunningAgent(child, connection, pipes)
+
+    try:
+        agent = loop.call(opened())
+    except Exception as error:  # Whatever kept it from starting, nothing is left.
+        loop.stop()
+        for child in started:
+            child.stop()
+        raise EngineError(f"{cli.name} did not start: {error}") from error
+    try:
+        loop.call(
+            agent.connection.initialize(protocol_version=PROTOCOL_VERSION),
+            _OPEN_SECONDS,
+        )
+    except Exception as error:  # Whatever kept ACP from opening, nothing is left.
+        _abandoned(loop, agent)
+        raise _not_opened(cli.name, error) from error
+    return AcpEngine(cli.name, loop, agent, events)
+
+
+def _abandoned(loop: LoopThread, agent: RunningAgent) -> None:
+    """Ended in the agent's own order, on the loop, then the loop too."""
+    try:
+        loop.call(agent.end())
+    finally:
+        loop.stop()
+
+
+def _not_opened(name: str, error: Exception) -> EngineError:
+    if isinstance(error, TimeoutError):
+        return EngineError(f"{name} did not open ACP in {_OPEN_SECONDS} seconds")
+    return EngineError(f"{name} did not start: {error}")
+
+
+def _seconds(updated: str | None) -> float:
+    """An ACP time, which is ISO 8601, in seconds since the epoch."""
+    return datetime.fromisoformat(updated).timestamp() if updated else 0.0

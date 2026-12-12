@@ -164,6 +164,16 @@ allowed_importers =
     thoth.media.adapters.catalog
     thoth.media.adapters.fal
 
+[importlinter:contract:asyncio-is-confined]
+name = Only the ACP Engine runs asyncio, on its own loop thread
+type = protected
+# The ACP library runs asyncio too, so it is held to the same place.
+protected_modules =
+    asyncio
+    acp
+allowed_importers =
+    thoth.engine.adapters.acp_engine
+
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP
 type = protected
