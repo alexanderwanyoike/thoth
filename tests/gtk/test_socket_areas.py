@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -374,3 +375,47 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
     finally:
         client.close()
         server.close()
+
+
+@contextmanager
+def box_client(tmp_path, service):
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(service, lambda *_: None, presence=lambda *_: False)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    client = SocketClient(path, on_main_loop, home=tmp_path)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def call(work, *args):
+                result = worker.submit(work, *args)
+                assert pump_until(result.done)
+                return result.result()
+
+            call(client.engine.start)
+            yield client, call
+    finally:
+        client.close()
+        server.close()
+
+
+def test_a_refused_attachment_raises_the_same_error_through_the_socket(
+    tmp_path,
+) -> None:
+    """The window catches the port's ValueError to show the reason; over the
+    socket it must be the same error with the same words."""
+
+    def refuse(_source, _name):
+        raise ValueError("Thoth can attach images and videos only")
+
+    service, _calls = fake_service()
+    service.attachments = SimpleNamespace(keep=refuse)
+    with (
+        box_client(tmp_path, service) as (client, call),
+        pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"),
+    ):
+        call(client.attachments.keep, HOME / "notes.txt", "notes.txt")
