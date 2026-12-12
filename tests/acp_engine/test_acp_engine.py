@@ -378,3 +378,17 @@ def test_a_closed_engine_stops_its_agent_once_and_refuses_calls(
     assert stops == ["stop"]
     with pytest.raises(EngineError):
         engine.send("ses", "Hi")
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "hold": True}], indirect=True
+)
+def test_an_answer_cut_off_by_close_is_stopped(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Wait")
+    seen = reading(engine)
+    assert seen.get(timeout=10) == Text(session, "Working")
+    engine.close()
+    assert seen.get(timeout=10) == Stopped(session)
