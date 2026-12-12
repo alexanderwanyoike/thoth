@@ -75,17 +75,17 @@ class AcpEngine:
         self, session: str, text: str, references: tuple[Reference, ...] = ()
     ) -> str:
         del references  # Sent as ACP resource links by a later card.
-        self._loop.submit(self._prompt(session, text))
+        self._ask(self._begun(session, text))
         return uuid.uuid4().hex
 
-    async def _prompt(self, session: str, text: str) -> None:
-        answering = asyncio.current_task()
-        assert answering is not None
+    async def _begun(self, session: str, text: str) -> None:
+        """Start an answer, counted at once, so the end of the events waits
+        for it; an agent that has ended takes none."""
+        if self._agent.ended.is_set():
+            raise ConnectionError(f"{self._name} has stopped")
+        answering = asyncio.create_task(self._answered(session, text))
         self._answers.add(answering)
-        try:
-            await self._answered(session, text)
-        finally:
-            self._answers.discard(answering)
+        answering.add_done_callback(self._answers.discard)
 
     async def _answered(self, session: str, text: str) -> None:
         try:
@@ -145,7 +145,8 @@ class AcpEngine:
         """Once the agent's output closes, the library fails each answer under
         way; when they have all ended, so do the events."""
         await self._agent.ended.wait()
-        await asyncio.gather(*self._answers)
+        while self._answers:
+            await asyncio.gather(*self._answers)
         self._events.put(None)
 
     def close(self) -> None:
