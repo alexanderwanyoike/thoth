@@ -8,7 +8,7 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
-from thoth.model_menu import KnownModels, button_face
+from thoth.model_menu import ButtonFace, KnownModels, button_face
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
@@ -106,6 +106,7 @@ class Composer(Gtk.Box):
         )
         self._in_use: ModelRef | None = None
         self._known = KnownModels()
+        self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
         self.model_menu = self._model_button()
@@ -227,6 +228,9 @@ class Composer(Gtk.Box):
 
     def _draw_model(self) -> None:
         face = button_face(self._in_use, self._known)
+        if face == self._face:
+            return
+        self._face = face
         self.model_label.set_text(face.name)
         self._provider_label.set_text(face.provider)
         self._provider_label.set_visible(bool(face.provider))
