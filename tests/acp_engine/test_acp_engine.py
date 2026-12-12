@@ -281,3 +281,20 @@ def test_a_failed_tool_call_ends_its_step_with_the_error(
     engine.send(session, "Read it")
     _, finished, _ = answer(engine, session)
     assert finished == ToolFinished(session, "call-1", "", error="No such file")
+
+
+@pytest.mark.parametrize(
+    "engine", [{"answer": ["Working"], "die": True}], indirect=True
+)
+def test_calls_to_a_dead_agent_are_engine_errors(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    engine.send(session, "Hi")
+    answer(engine, session)
+    with pytest.raises(EngineError):
+        engine.conversations()
+    with pytest.raises(EngineError):
+        engine.stop(session)
+    with pytest.raises(EngineError):
+        engine.start(directory=tmp_path)
