@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change, Notice
+from thoth.conversations.domain import AskingChange, Change, Notice, SavedProjects
 from thoth.engine import Event, Past, PastTurn
 from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
@@ -89,6 +89,14 @@ class UnreadRecord(Protocol):
     def sessions(self) -> frozenset[str]: ...
 
     def keep(self, sessions: frozenset[str]) -> None: ...
+
+
+class ProjectRepository(Protocol):
+    """Where the Projects the person created are kept between runs."""
+
+    def read(self) -> SavedProjects: ...
+
+    def keep(self, projects: SavedProjects) -> None: ...
 
 
 class AskingReports(Protocol):
