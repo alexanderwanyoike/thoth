@@ -28,7 +28,7 @@ _FORM_CANCELLED = CancelElicitationResponse(action="cancel")
 
 
 class ThothClient:
-    """Also holds the permission requests that wait for the Harness."""
+    """Also holds the permission requests and forms that wait for the Harness."""
 
     def __init__(self, events: queue.Queue[Event | None], reader: UpdateReader) -> None:
         self._events = events
