@@ -87,9 +87,13 @@ class AcpEngine:
         self._events = events
         #: The answers under way; used on the loop thread only.
         self._answers: set[asyncio.Task[None]] = set()
-        #: The messages that wait for each answering session's answer to
-        #: end, held by Thoth so each can still be taken back; loop only.
+        #: The sessions answering now; loop only.
+        self._answering: set[str] = set()
+        #: The messages that wait for each session's answer to end, held by
+        #: Thoth so each can still be taken back; loop only.
         self._held: dict[str, list[tuple[str, str]]] = {}
+        #: The sessions whose answer Send now stops, to send what waits.
+        self._cut: set[str] = set()
         self._watching = loop.call(self._watched())
         #: Taken by the first close and never given back.
         self._closing = threading.Lock()
@@ -114,10 +118,10 @@ class AcpEngine:
     async def _sent(self, session: str, message: str, text: str) -> None:
         if self._agent.ended.is_set():
             raise ConnectionError(f"{self._name} has stopped")
-        if session in self._held:
-            self._held[session].append((message, text))
+        if session in self._answering:
+            self._held.setdefault(session, []).append((message, text))
         else:
-            self._held[session] = []
+            self._answering.add(session)
             self._begin(session, text)
 
     def _begin(self, session: str, text: str) -> None:
@@ -128,8 +132,9 @@ class AcpEngine:
         answering.add_done_callback(self._answers.discard)
 
     async def _answered(self, session: str, text: str) -> None:
-        self._events.put(await self._ended(session, text))
-        self._next(session)
+        ended = await self._ended(session, text)
+        self._events.put(ended)
+        self._next(session, ended)
 
     async def _ended(self, session: str, text: str) -> Event:
         """How the answer ended; any error ends it, and none is lost."""
@@ -145,12 +150,18 @@ class AcpEngine:
             return Stopped(session)
         return Finished(session)
 
-    def _next(self, session: str) -> None:
-        """Once an answer ends, the first message that waited for it is sent."""
-        if not self._held[session]:
-            del self._held[session]
+    def _next(self, session: str, ended: Event) -> None:
+        """Once an answer ends, the first message that waited for it is sent;
+        after a stop the person made, none is: the window takes them back."""
+        cut = session in self._cut
+        self._cut.discard(session)
+        held = self._held.get(session, [])
+        if not held or (isinstance(ended, Stopped) and not cut):
+            self._answering.discard(session)
             return
-        message, text = self._held[session].pop(0)
+        message, text = held.pop(0)
+        if not held:
+            del self._held[session]
         self._events.put(Delivered(session, message))
         self._begin(session, text)
 
@@ -163,6 +174,8 @@ class AcpEngine:
         if waiting is None:
             raise LookupError(f"message {message} no longer waits in {session}")
         held.remove(waiting)
+        if not held:
+            del self._held[session]
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         del message  # ACP passes no message with an answer.
@@ -185,8 +198,12 @@ class AcpEngine:
         if self._steers:
             self._ask(self._steered(session))
         else:
+            self._ask(self._cutting(session))
             self.stop(session)
         return not self._steers
+
+    async def _cutting(self, session: str) -> None:
+        self._cut.add(session)
 
     async def _steered(self, session: str) -> None:
         held = self._held.get(session, [])
