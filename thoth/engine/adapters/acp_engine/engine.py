@@ -173,6 +173,10 @@ class AcpEngine:
         self._ask(self._connection.cancel(session_id=session))
         self._ask(self._agent.client.cancel(session))
 
+    def cut_in(self, session: str) -> None:
+        """The answer stops, and what waits is then sent as it would be."""
+        self.stop(session)
+
     def conversations(self) -> list[Past]:
         listed = self._ask(self._connection.list_sessions())
         pasts = [
