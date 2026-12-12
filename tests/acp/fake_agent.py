@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from acp import (
@@ -21,7 +21,10 @@ from acp.interfaces import Client
 from acp.schema import AgentMessageChunk, TextContentBlock
 
 
-class FakeAgent(Agent):
+class FakeAgent:
+    """Only the calls Thoth makes: the library answers any other with
+    method-not-found, as a real agent that lacks it would."""
+
     def __init__(self, script: dict[str, Any]) -> None:
         self._script = script
         self._client: Client
@@ -50,4 +53,4 @@ class FakeAgent(Agent):
 
 
 if __name__ == "__main__":
-    asyncio.run(run_agent(FakeAgent(json.loads(sys.argv[1]))))
+    asyncio.run(run_agent(cast(Agent, FakeAgent(json.loads(sys.argv[1])))))
