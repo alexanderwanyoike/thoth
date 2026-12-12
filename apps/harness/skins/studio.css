@@ -278,7 +278,6 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 .harness-sidebar row:selected { background-color: alpha(@harness_fg, 0.09); color: @harness_fg; }
 .harness-sidebar row label { color: inherit; }
 .harness-sidebar row.harness-sidebar-heading { margin-top: 5px; font-size: 0.84em; font-weight: 600; }
-.harness-sidebar-conversation > box { margin-left: 12px; }
 /* Row controls appear where the pointer is, keeping the sidebar quiet. Child
    selectors, so the rule stops at the row's own buttons and never reaches a
    menu one of them opens. */
