@@ -613,3 +613,12 @@ def test_stop_cancels_the_turn_before_it_answers_what_waits(
         log, lambda m: m.get("result", {}).get("outcome") == {"outcome": "cancelled"}
     )
     assert cancelled < answered
+
+
+@pytest.mark.parametrize("engine", [{"answer": ["Hello"]}], indirect=True)
+def test_a_reply_to_a_request_that_does_not_wait_says_so(
+    engine: AcpEngine, tmp_path: Path
+) -> None:
+    session = engine.start(directory=tmp_path)
+    with pytest.raises(EngineError, match="no request call-9 waits"):
+        engine.reply(session, "call-9", Reply.ONCE, "")
