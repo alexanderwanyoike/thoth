@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import queue
+import threading
 import uuid
 from collections.abc import Callable, Coroutine, Iterator
 from datetime import datetime
@@ -61,6 +62,8 @@ class AcpEngine:
         #: The answers under way; used on the loop thread only.
         self._answers: set[asyncio.Task[None]] = set()
         self._watching = loop.call(self._watched())
+        #: Taken by the first close and never given back.
+        self._closing = threading.Lock()
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -123,7 +126,7 @@ class AcpEngine:
         """Run a call on the loop; what the agent or the pipe fails with is
         an Engine error, which the Harness catches."""
         try:
-            return self._loop.call(asyncio.wait_for(work, _CALL_SECONDS))
+            return self._loop.call(work, _CALL_SECONDS)
         except TimeoutError as error:
             raise EngineError(
                 f"{self._name} did not answer in {_CALL_SECONDS} seconds"
@@ -150,11 +153,14 @@ class AcpEngine:
         self._events.put(None)
 
     def close(self) -> None:
+        if not self._closing.acquire(blocking=False):
+            return
         try:
             self._loop.call(self._closed())
         finally:
             self._loop.stop()
-            self._agent.child.stop()
+            if self._agent.child.running:
+                self._agent.child.stop()
 
     async def _closed(self) -> None:
         await self._agent.end()
@@ -200,10 +206,8 @@ def connect(cli: AgentCli, children: ChildProcesses, log: Log) -> AcpEngine:
         raise EngineError(f"{cli.name} did not start: {error}") from error
     try:
         loop.call(
-            asyncio.wait_for(
-                agent.connection.initialize(protocol_version=PROTOCOL_VERSION),
-                _OPEN_SECONDS,
-            )
+            agent.connection.initialize(protocol_version=PROTOCOL_VERSION),
+            _OPEN_SECONDS,
         )
     except Exception as error:  # Whatever kept ACP from opening, nothing is left.
         _abandoned(loop, agent)
