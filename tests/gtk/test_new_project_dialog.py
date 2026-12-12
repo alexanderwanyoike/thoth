@@ -52,3 +52,12 @@ def test_choosing_a_folder_fills_a_blank_name() -> None:
     choose_folder(dialog)
 
     assert name_entry(dialog).get_text() == "pomodoro"
+
+
+def test_choosing_a_folder_keeps_a_typed_name() -> None:
+    dialog = new_project_dialog(choosing(POMODORO))
+    name_entry(dialog).set_text("Timer")
+
+    choose_folder(dialog)
+
+    assert name_entry(dialog).get_text() == "Timer"
