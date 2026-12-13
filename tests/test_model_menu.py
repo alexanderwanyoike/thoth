@@ -50,6 +50,10 @@ def test_the_model_in_use_comes_first_then_the_featured_providers_then_the_rest(
     assert in_menu_order(engine_order, SOL.ref) == [SOL, TERRA, FLINT, PICKLE, GROK]
 
 
+def test_the_model_in_use_comes_first_at_any_effort_level() -> None:
+    assert in_menu_order([PICKLE, TERRA, SOL], SOL.ref.at("high"))[0] == SOL
+
+
 def test_with_no_model_in_use_the_featured_providers_come_first() -> None:
     assert in_menu_order([PICKLE, TERRA], None) == [TERRA, PICKLE]
 
