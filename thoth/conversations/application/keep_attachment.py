@@ -29,5 +29,5 @@ class KeepAttachment:
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
-        self._store.sent(session, message, attached)
+    ) -> tuple[Attachment, ...]:
+        return self._store.sent(session, message, attached)

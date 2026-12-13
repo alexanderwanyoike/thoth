@@ -2,6 +2,7 @@ import json
 import os
 import re
 import stat
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -80,12 +81,12 @@ class AttachmentFiles:
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
+    ) -> tuple[Attachment, ...]:
         folder = self._folder_of(session)
         if folder is None or not (
             _named_alone(message) and _named_alone(f"{message}.json")
         ):
-            return
+            return attached
         once = tuple({each.id: each for each in attached}.values())
         self._files.make_directory(folder / _RECORDS)
         # Every copy kept and recorded before any unsent one goes: a failure
@@ -99,6 +100,7 @@ class AttachmentFiles:
         self._files.write(folder / _RECORDS / f"{message}.json", json.dumps(record))
         for each in once:
             self._files.remove(each.path)
+        return tuple(replace(each, path=folder / each.id) for each in once)
 
     def sent_in(self, session: str) -> dict[str, tuple[Attachment, ...]]:
         folder = self._folder_of(session)

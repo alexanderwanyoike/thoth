@@ -188,8 +188,9 @@ class KeptCopies(Protocol):
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
-        """Keep a sent message's attachments with its Conversation."""
+    ) -> tuple[Attachment, ...]:
+        """Keep a sent message's attachments with its Conversation, and give
+        back where each now is."""
         ...
 
 
@@ -210,7 +211,7 @@ class AttachmentStore(Protocol):
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
+    ) -> tuple[Attachment, ...]:
         """Move a sent message's copies to its Conversation, with a record of
-        which message had them."""
+        which message had them, and give back where each now is."""
         ...
