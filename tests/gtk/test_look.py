@@ -319,7 +319,7 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
         Look(tmp_path, lambda: None, look_parts())
         panel = EffortPanel(on_chosen=lambda _m: None, on_models=lambda: None)
-        panel.show_view(EffortView("GPT-6.2 Sol", stops, 1))
+        panel.show_view(EffortView("GPT-6.2 Sol", stops, 1, sol.at("low")))
         window = Gtk.Window(child=panel)
         window.present()
         settle(lambda shown=panel: shown.get_width() > 0)

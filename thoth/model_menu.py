@@ -112,10 +112,18 @@ class EffortView:
     stops: tuple[EffortChoice, ...]
     #: The stop in use.
     chosen: int
+    #: The model and level kept, which a stale level makes differ from the
+    #: chosen stop's.
+    in_use: ModelRef
 
     @property
     def level(self) -> str:
         return self.stops[self.chosen].name
+
+    def choice_at(self, stop: int) -> ModelRef | None:
+        """The model at ``stop``'s level to choose, or None where it is kept."""
+        model = self.stops[stop].model
+        return None if model == self.in_use else model
 
 
 def effort_view(in_use: ModelRef | None, known: KnownModels) -> EffortView | None:
@@ -124,7 +132,7 @@ def effort_view(in_use: ModelRef | None, known: KnownModels) -> EffortView | Non
     if in_use is None or not stops:
         return None
     chosen = next((index for index, stop in enumerate(stops) if stop.chosen), 0)
-    return EffortView(button_face(in_use, known).name, stops, chosen)
+    return EffortView(button_face(in_use, known).name, stops, chosen, in_use)
 
 
 def _level_name(level: str | None) -> str:
