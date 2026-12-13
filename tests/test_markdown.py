@@ -167,6 +167,19 @@ class TestMedia:
             Paragraph("See notes.")
         ]
 
+    def test_a_picture_in_a_list_follows_the_list(self) -> None:
+        """A list is drawn as one block, so its pictures come after it."""
+        assert parse("- before\n- ![after](/home/tester/after.png)", STYLE) == [
+            ListBlock((ListItem(0, "\u2022", "before"), ListItem(0, "\u2022", ""))),
+            Media("/home/tester/after.png", "after", "image"),
+        ]
+
+    def test_a_picture_in_a_quote_follows_the_quote(self) -> None:
+        assert parse("> look\n> ![it](/home/tester/it.png)", STYLE) == [
+            Quote("look"),
+            Media("/home/tester/it.png", "it", "image"),
+        ]
+
 
 class TestStreaming:
     def test_finished_blocks_are_kept_and_only_the_growing_one_redrawn(self) -> None:
