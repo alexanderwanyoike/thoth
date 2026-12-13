@@ -68,6 +68,10 @@ class KnownModels:
     models: tuple[ModelInfo, ...] = ()
     providers: tuple[tuple[str, str], ...] = ()
 
+    def of(self, model: ModelRef) -> ModelInfo | None:
+        """``model`` as listed, at any level, or None where it is not."""
+        return next((m for m in self.models if m.ref == model.at(None)), None)
+
 
 #: Levels whose Engine id does not read as a word once capitalised.
 LEVEL_NAMES = {"xhigh": "Extra high"}
@@ -90,7 +94,7 @@ def effort_levels(
     none where it has none, or is not listed."""
     if in_use is None:
         return ()
-    info = next((m for m in known.models if m.ref == in_use.at(None)), None)
+    info = known.of(in_use)
     if info is None or not info.variants:
         return ()
     return tuple(
@@ -173,7 +177,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
         return ButtonFace("Default model", None, marked=False)
     provider = dict(known.providers).get(in_use.provider, in_use.provider)
     tooltip = f"{provider}, {in_use.model}"
-    info = next((m for m in known.models if m.ref == in_use.at(None)), None)
+    info = known.of(in_use)
     if info is None:
         return ButtonFace(in_use.model, None, tooltip)
     listed = in_use.within(info.variants).variant
