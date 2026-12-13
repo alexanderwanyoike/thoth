@@ -13,18 +13,9 @@ def _thumbnail(path: Path) -> Gdk.Texture | None:
     """The picture scaled and cropped to fill a tile; a Gtk.Picture of the
     whole picture would ask for the picture's own size."""
     try:
-        _format, width, height = GdkPixbuf.Pixbuf.get_file_info(str(path))
-        scale = SIDE / min(width, height)
-        whole = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(path), ceil(width * scale), ceil(height * scale), False
-        )
+        face = _square(path)
     except GLib.Error, TypeError, ZeroDivisionError:
         return None
-    if whole is None:
-        return None
-    left = (whole.get_width() - SIDE) // 2
-    top = (whole.get_height() - SIDE) // 2
-    face = whole.new_subpixbuf(left, top, SIDE, SIDE).copy()
     if face is None:
         return None
     memory = (
@@ -33,6 +24,29 @@ def _thumbnail(path: Path) -> Gdk.Texture | None:
     return Gdk.MemoryTexture.new(
         SIDE, SIDE, memory, face.read_pixel_bytes(), face.get_rowstride()
     )
+
+
+def _square(path: Path) -> GdkPixbuf.Pixbuf | None:
+    """The middle square of the picture, SIDE pixels across. A large picture
+    is scaled down as it is read; a small one is cut first and then scaled up,
+    so a thin one is never scaled up whole."""
+    _format, width, height = GdkPixbuf.Pixbuf.get_file_info(str(path))
+    short = min(width, height)
+    if short >= SIDE:
+        scale = SIDE / short
+        whole = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(path), ceil(width * scale), ceil(height * scale), False
+        )
+        cut = SIDE
+    else:
+        whole = GdkPixbuf.Pixbuf.new_from_file(str(path))
+        cut = short
+    if whole is None:
+        return None
+    left = (whole.get_width() - cut) // 2
+    top = (whole.get_height() - cut) // 2
+    square = whole.new_subpixbuf(left, top, cut, cut)
+    return square.scale_simple(SIDE, SIDE, GdkPixbuf.InterpType.BILINEAR)
 
 
 class AttachmentTile(Gtk.Overlay):
