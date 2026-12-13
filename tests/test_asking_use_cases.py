@@ -467,3 +467,18 @@ def test_one_still_is_named_alone_and_long_videos_show_hours() -> None:
     assert harness.questions[0].notes == (
         "bug.webm is a video 1:23 long. Osiris sent it as 1 still, at 0:20.",
     )
+
+
+def test_the_same_video_twice_in_one_question_goes_as_stills_twice() -> None:
+    """Review of #198: each video's stills folder was named by its id, so a
+    question naming one video twice failed with the folder already there."""
+    harness, stills = Harness(), Stills()
+    conversation = Conversation()
+    turn = conversation.asked("compare")
+
+    Ask(harness, Reports(), VideoCopies(), stills).ask(
+        conversation, turn, Question("compare", (), (VIDEO, VIDEO))
+    )
+
+    (question,) = harness.questions
+    assert len(question.attachments) == 4

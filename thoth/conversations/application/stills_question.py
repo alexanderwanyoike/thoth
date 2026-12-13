@@ -17,11 +17,12 @@ def with_stills(
     The stills are saved in ``into``."""
     sent: list[Attachment] = []
     notes = list(question.notes)
-    for attachment in question.attachments:
+    for place, attachment in enumerate(question.attachments):
         if not as_stills(attachment):
             sent.append(attachment)
             continue
-        folder = into / attachment.id
+        # By place, not id: a question may name one video twice.
+        folder = into / str(place)
         folder.mkdir()
         try:
             length, made = stills.stills(attachment.path, folder)

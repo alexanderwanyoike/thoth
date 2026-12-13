@@ -301,6 +301,8 @@ class Harness:
             self._engine.stop(session)
 
     def as_stills(self, attachment: Attachment) -> bool:
+        # Asked before ask() itself waits; the stand-in Engine cannot answer.
+        self._connected.wait()
         return self._engine.as_stills(attachment)
 
     def running_sudo(self) -> str | None:

@@ -19,8 +19,19 @@ PROBE = (
 )
 
 
-def runner(length: str) -> FakeRunner:
-    return FakeRunner(results={PROBE: Result((), 0, length + "\n")})
+class Ffmpeg(FakeRunner):
+    """A runner whose ffmpeg writes the still it was asked for, as the real
+    one does."""
+
+    def run(self, *argv: str, check: bool = True, quiet: bool = False) -> Result:
+        result = super().run(*argv, check=check, quiet=quiet)
+        if argv[0] == "ffmpeg":
+            Path(argv[-1]).write_bytes(b"jpeg")
+        return result
+
+
+def runner(length: str) -> Ffmpeg:
+    return Ffmpeg(results={PROBE: Result((), 0, length + "\n")})
 
 
 def test_a_long_video_gives_ten_stills_spread_over_it(tmp_path: Path) -> None:
@@ -44,12 +55,14 @@ def test_a_short_video_gives_one_still_every_few_seconds(tmp_path: Path) -> None
 
 
 def test_each_still_is_one_frame_at_most_1280_wide(tmp_path: Path) -> None:
+    """ffmpeg reads keys from a terminal unless told not to, and Thoth started
+    from one would hand it the person's typing (review of #198)."""
     run = runner("2.0")
 
     FfmpegStills(run).stills(VIDEO, tmp_path)
 
     assert run.calls[-1].argv == (
-        "ffmpeg", "-v", "error", "-y", "-ss", "1.000", "-i", "/kept/v1",
+        "ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", "1.000", "-i", "/kept/v1",
         "-frames:v", "1", "-vf", "scale=w='min(1280,iw)':h=-2",
         str(tmp_path / "still-01.jpg"),
     )  # fmt: skip
@@ -94,3 +107,60 @@ def test_a_still_ffmpeg_cannot_make_gives_no_stills(tmp_path: Path) -> None:
 
     with pytest.raises(NoStills):
         FfmpegStills(run).stills(VIDEO, tmp_path)
+
+
+def test_a_machine_with_no_ffmpeg_gives_no_stills(tmp_path: Path) -> None:
+    """Review of #198: a missing ffprobe raised past Ask, so the question
+    failed with no reason."""
+    run = FakeRunner(
+        results={"ffprobe": FileNotFoundError(2, "No such file", "ffprobe")}
+    )
+
+    with pytest.raises(NoStills):
+        FfmpegStills(run).stills(VIDEO, tmp_path)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_video_with_no_length_in_its_header_still_gives_stills(
+    tmp_path: Path,
+) -> None:
+    """Review of #198: a WebM written as a stream, as a browser records one,
+    has no length in its header, and it was refused."""
+    video = tmp_path / "recorded.webm"
+    with video.open("wb") as out:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+             "testsrc2=size=320x240:rate=10:duration=7", "-f", "webm", "pipe:1"],
+            check=True, stdout=out,
+        )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert length == pytest.approx(7.0, abs=0.3)
+    assert len(stills) == 3
+    assert all(still.path.stat().st_size > 0 for still in stills)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_stills_past_the_last_frame_are_left_out_not_the_whole_video(
+    tmp_path: Path,
+) -> None:
+    """Review of #198: a recording whose sound runs on past its picture has
+    no frame at the later times, and one missing still refused them all."""
+    video = tmp_path / "talk.webm"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+         "testsrc2=size=320x240:rate=10:duration=2", "-f", "lavfi", "-i",
+         "sine=duration=12", str(video)],
+        check=True,
+    )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    _length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert len(stills) == 1
+    assert stills[0].at < 2
+    assert stills[0].path.stat().st_size > 0
