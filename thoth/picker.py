@@ -3,11 +3,9 @@ Project's files. It opens on a sign at the start of the word being typed."""
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 SIGNS = ("@", "/")
 SIGN = {
@@ -60,28 +58,6 @@ def matching(entries: list[Entry], query: str) -> list[Entry]:
 def project_files(source: Path, files: list[Path]) -> list[Entry]:
     """``files``, relative to the Program at ``source``, as @ offers them."""
     return [Entry("file", str(source / path), str(path), "") for path in files]
-
-
-def may_send(entry: Entry, folder: Path) -> bool:
-    """Whether the Engine may read ``entry`` for a Conversation in ``folder``:
-    a file @ offered there, or a resource it would not read from disk
-    outside it."""
-    if entry.kind == "file":
-        return _in_folder(entry.key, folder)
-    if entry.kind != "resource":
-        return True
-    uri = urlsplit(entry.key)
-    if uri.scheme.lower() == "file":
-        return uri.netloc in ("", "localhost") and _in_folder(unquote(uri.path), folder)
-    # opencode 2.2.4 reads media: from its store of every session's files.
-    return uri.scheme.lower() != "media"
-
-
-def _in_folder(path: str, folder: Path) -> bool:
-    """By the path's words alone: a link in the folder is the person's own
-    doing."""
-    normal = Path(os.path.normpath(path))
-    return normal.is_absolute() and normal.is_relative_to(os.path.normpath(folder))
 
 
 @dataclass(frozen=True)

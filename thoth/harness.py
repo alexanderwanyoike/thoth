@@ -21,7 +21,6 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
-    ReferenceRefused,
     Reply,
     Revert,
     Stopped,
@@ -37,7 +36,7 @@ from thoth.permissions import (
     Refused,
     RequestPolicy,
 )
-from thoth.picker import Reference, may_send
+from thoth.picker import Reference
 from thoth.titles import title_of
 
 #: Passed to the model with every action the person denies.
@@ -119,11 +118,9 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                _refuse_outside(references, directory or self._home)
                 session = self._start(text, directory or self._home, opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
-                _refuse_outside(references, folder)
                 self._ready(folder)
                 self._folders[session] = folder
             self._running.add(session)
@@ -473,9 +470,3 @@ class Harness:
             ):
                 return None
         return event
-
-
-def _refuse_outside(references: tuple[Reference, ...], folder: Path) -> None:
-    for reference in references:
-        if not may_send(reference.entry, folder):
-            raise ReferenceRefused(f"{reference.entry.label} is not in {folder}")

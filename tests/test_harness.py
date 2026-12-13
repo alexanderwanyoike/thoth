@@ -235,61 +235,6 @@ def test_what_was_picked_goes_with_the_question() -> None:
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
 
-@pytest.mark.parametrize(
-    "key",
-    ("/home/someone/.ssh/id_ed25519", "/home/tester/../someone/.ssh/id_ed25519"),
-    ids=("outside", "outside through .."),
-)
-def test_a_file_outside_the_conversations_folder_is_not_sent(key: str) -> None:
-    """A Screen names a picked file by its path, and the Engine reads it to
-    the model; only the files @ offers, those in the folder, may go."""
-    subject, engine, _ = harness()
-    secret = Reference(Entry("file", key, "id_ed25519", ""), start=0, end=11)
-
-    with pytest.raises(ValueError, match=r"^id_ed25519 is not in "):
-        subject.ask(None, "@id_ed25519 what is this?", (secret,))
-
-    assert (engine.started, engine.sent) == ([], [])
-
-
-@pytest.mark.parametrize(
-    "uri",
-    ("file:///home/someone/.ssh/id_ed25519", "media:sha256-0f3a"),
-    ids=("a file outside", "a stored file"),
-)
-def test_a_resource_that_opencode_would_read_from_disk_must_be_in_the_folder(
-    uri: str,
-) -> None:
-    """opencode 2.2.4 reads a file: URI from disk and a media: one from its own
-    store; any other URI it refuses itself."""
-    subject, engine, _ = harness()
-    picked = Reference(Entry("resource", uri, "key", ""), start=0, end=4)
-
-    with pytest.raises(ValueError, match=r"^key is not in "):
-        subject.ask(None, "@key", (picked,))
-
-    assert engine.sent == []
-
-
-@pytest.mark.parametrize(
-    "uri",
-    (f"file://{HOME}/notes/plan.md", "ui://calendar/today"),
-    ids=("a file inside", "a server's own"),
-)
-def test_a_resource_from_the_folder_or_a_server_goes(uri: str) -> None:
-    subject, engine, _ = harness()
-    picked = Reference(Entry("resource", uri, "plan", ""), start=0, end=5)
-    subject.ask(None, "@plan", (picked,))
-    assert engine.referenced == [("ses_1", (picked,))]
-
-
-def test_a_file_in_the_conversations_folder_goes() -> None:
-    subject, engine, _ = harness()
-    plan = Reference(Entry("file", f"{HOME}/plan.md", "plan.md", ""), start=0, end=8)
-    subject.ask(None, "@plan.md", (plan,))
-    assert engine.referenced == [("ses_1", (plan,))]
-
-
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:
     subject, engine, _ = harness()
     subject.ask(None, "hello")
