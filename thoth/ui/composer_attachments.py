@@ -75,6 +75,7 @@ class ComposerAttachments:
         self._changed()
 
     def remove(self, attachment: Attachment) -> None:
+        self.problem = None
         self._slots = {
             slot: held for slot, held in self._slots.items() if held[1] != attachment
         }
@@ -95,6 +96,7 @@ class ComposerAttachments:
         """What goes with the question; the composer takes them only when
         none is waiting."""
         taken = self.attached
+        self.problem = None
         self._slots = {
             slot: held for slot, held in self._slots.items() if held[1] is None
         }
