@@ -9,14 +9,7 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import (
-    EffortChoice,
-    KnownModels,
-    effort_levels,
-    in_menu_order,
-    maker_of,
-    narrowed,
-)
+from thoth.model_menu import in_menu_order, maker_of, narrowed
 from thoth.ui.badge import badge
 from thoth.ui.list_moves import move
 from thoth.ui.maker_icon import maker_icon
@@ -33,9 +26,6 @@ CHOOSES = (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
 #: The open menu grabs the keyboard. Letting go on Super, before the key it
 #: leads, hands every desktop shortcut back without knowing which they are.
 SUPER = (Gdk.KEY_Super_L, Gdk.KEY_Super_R)
-#: Levels to a line: Default and five levels in two short lines, as a line
-#: of all six is wider than the menu.
-LEVELS_PER_LINE = 3
 
 
 def _lead(info: ModelInfo) -> Gtk.Widget:
@@ -83,8 +73,6 @@ class ModelMenu(Gtk.Box):
             hscrollbar_policy=Gtk.PolicyType.NEVER,
         )
         self.append(self.card)
-        self.levels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.append(self.levels)
         self.providers = Gtk.Button(
             child=Gtk.Label(label="Providers and accounts…", xalign=0)
         )
@@ -102,23 +90,6 @@ class ModelMenu(Gtk.Box):
         self._models = in_menu_order(models, in_use)
         self._providers = providers
         self._narrow()
-        known = KnownModels(tuple(models), tuple(providers.items()))
-        self._show_levels(effort_levels(in_use, known))
-
-    def _show_levels(self, levels: tuple[EffortChoice, ...]) -> None:
-        """The levels of the model in use, under a heading, a few to a line."""
-        while (old := self.levels.get_first_child()) is not None:
-            self.levels.remove(old)
-        self.levels.set_visible(bool(levels))
-        heading = Gtk.Label(label="Effort", xalign=0)
-        heading.add_css_class("harness-meta")
-        self.levels.append(heading)
-        grid = Gtk.Grid(column_homogeneous=True, column_spacing=4, row_spacing=4)
-        for index, level in enumerate(levels):
-            button = Gtk.ToggleButton(label=level.name, active=level.chosen)
-            button.add_css_class("flat")
-            grid.attach(button, index % LEVELS_PER_LINE, index // LEVELS_PER_LINE, 1, 1)
-        self.levels.append(grid)
 
     def _narrow(self) -> None:
         self.list.remove_all()
