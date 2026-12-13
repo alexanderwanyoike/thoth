@@ -268,3 +268,15 @@ def test_a_dropped_file_that_is_not_on_this_computer_says_why() -> None:
     window.composer.intake.dropped(None, Gdk.FileList.new_from_array([remote]), 0, 0)
 
     assert "cat.png: Attach a file on this computer" in texts(window.composer)
+
+
+def test_the_composer_takes_a_drop_before_its_text_view_can() -> None:
+    """Review of #191: the text view takes dropped files as text, and as the
+    deepest target it is asked first unless the composer captures the drop."""
+    from gi.repository import Gtk
+
+    window, _ = drawer()
+
+    phase = window.composer.intake.drop_target.get_propagation_phase()
+
+    assert phase == Gtk.PropagationPhase.CAPTURE
