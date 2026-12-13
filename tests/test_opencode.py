@@ -38,6 +38,7 @@ from thoth.engine import (
     Tokens,
     ToolCalled,
     ToolFinished,
+    ToolPicture,
     ToolRequested,
 )
 from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
@@ -254,6 +255,42 @@ class TestSessions:
             )
         ]
 
+    def test_a_note_goes_after_the_persons_words(self) -> None:
+        """Card 7: the line that says a video went as stills is Thoth's, not
+        the person's, so it follows their words."""
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        question = Question("what happens here?", notes=("bug.mp4 went as stills.",))
+
+        engine(http).send(SESSION, question)
+
+        assert http.requests[0][2]["text"] == (
+            "what happens here?\n\n[Osiris: bug.mp4 went as stills.]"
+        )
+
+    def test_a_past_question_shows_the_persons_words_without_notes(self) -> None:
+        http = FakeHttpClient(
+            replies={
+                (
+                    "GET",
+                    f"{URL}/api/session/{SESSION}/message?limit=200&order=asc",
+                ): {
+                    "data": [
+                        {
+                            "id": "m1",
+                            "type": "user",
+                            "text": (
+                                "what happens here?"
+                                "\n\n[Osiris: bug.mp4 went as stills.]"
+                            ),
+                        },
+                    ]
+                }
+            }
+        )
+
+        assert engine(http).history(SESSION)[0].question == "what happens here?"
+
     #: The Conversation's folder; its Project's config can add models.
     FOLDER = Path("/home/tester")
     MODELS = f"{URL}/api/model{in_folder(FOLDER)}"
@@ -312,6 +349,14 @@ class TestSessions:
     ) -> None:
         http = FakeHttpClient(replies={("GET", self.DEFAULT): default})
         assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) is None
+
+    def test_opencode_takes_a_video_only_as_stills(self) -> None:
+        """opencode gives the model no video, only a note in its place."""
+        video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
+        http = FakeHttpClient()
+
+        assert engine(http).as_stills(video)
+        assert not engine(http).as_stills(PICTURE)
 
     def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
@@ -757,6 +802,70 @@ class TestEvents:
         }
         assert self.events(ran) == [
             ToolFinished(SESSION, "call_e29c", "NetworkManager\nUPower\n", exit=0)
+        ]
+
+    def test_a_picture_a_tool_gave_back_comes_with_its_bytes(self) -> None:
+        """As opencode 2.2.4 reports its read tool on a picture: a data URI
+        with the path as its name. A PDF it read is not a picture to show."""
+        png = b"\x89PNG\r\n\x1a\n picture"
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {
+                        "type": "file",
+                        "uri": "data:image/png;base64,"
+                        + base64.b64encode(png).decode(),
+                        "mime": "image/png",
+                        "name": "/home/test/shot.png",
+                    },
+                    {
+                        "type": "file",
+                        "uri": "data:application/pdf;base64,JVBERi0=",
+                        "mime": "application/pdf",
+                        "name": "/home/test/notes.pdf",
+                    },
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(
+                SESSION,
+                "call_r34d",
+                "Image read successfully",
+                pictures=(ToolPicture("image/png", "shot.png", png),),
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        "uri",
+        (
+            "media:3b1f",
+            "data:image/png;base64,not base64!",
+            "data:image/jpeg;base64,iVBORw0KGgo=",
+        ),
+    )
+    def test_a_picture_not_given_inline_as_itself_is_left_out(self, uri: str) -> None:
+        """Written after the code: a blob reference, broken data, and data
+        that says another kind than the part does."""
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {"type": "file", "uri": uri, "mime": "image/png"},
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(SESSION, "call_r34d", "Image read successfully")
         ]
 
     def test_a_subagent_gives_back_its_answer_without_the_engines_wrapper(

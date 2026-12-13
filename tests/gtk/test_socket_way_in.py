@@ -5,6 +5,7 @@ from threading import get_ident
 
 from tests.gtk.test_engine_link import given
 from tests.gtk.test_socket_transport import pump_until
+from tests.same_copies import NO_SHOWN
 from tests.test_harness import harness
 from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import (
@@ -107,7 +108,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             call(lambda: screen.screen.show("ses_1", visible=True))
             queue_and_withdraw(call, screen, conversation, asking, (service, engine))
 
-            hearing = Hearing(subject, reports)
+            hearing = Hearing(subject, reports, NO_SHOWN)
             hearing.heard(Text("ses_1", "hello back"))
             assert pump_until(lambda: Text("ses_1", "hello back") in changes)
             assert conversation.turns[-1].answer == "hello back"

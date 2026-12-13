@@ -90,8 +90,9 @@ def test_received_sent_report_wins_over_a_lost_rpc_reply():
         [{"id": "a1"}],
         [{"id": "a1", "mime": "image/png", "name": "x", "path": None, "size": 4}],
         "x",
+        [{"id": "a1", "mime": ["image/png"], "name": "x", "path": "/k", "size": 4}],
     ),
-    ids=("not a map", "missing keys", "no path", "not a list"),
+    ids=("not a map", "missing keys", "no path", "not a list", "a list mime"),
 )
 def test_a_sent_report_with_pictures_it_cannot_read_still_settles_the_turn(
     attachments,
@@ -117,3 +118,4 @@ def test_a_sent_report_with_pictures_it_cannot_read_still_settles_the_turn(
     )
 
     assert turn.message == "msg_1"
+    assert turn.attachments == ()

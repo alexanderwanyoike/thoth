@@ -44,6 +44,9 @@ class NotConnectedEngine:
     ) -> str | None:
         raise EngineNotConnected
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        raise EngineNotConnected
+
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         raise EngineNotConnected
 

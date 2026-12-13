@@ -12,7 +12,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -380,13 +380,14 @@ def app() -> tuple[App, FakeEngine]:
         send_now=lambda session, question: stand_in.harness.send_now(session, question),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
+        as_stills=lambda attachment: stand_in.harness.as_stills(attachment),
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once, SAME_COPIES),
+                ask=Ask(harness_now, at_once, SAME_COPIES, NO_STILLS),
                 queue=Queue(harness_now, at_once, SAME_COPIES),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
@@ -470,7 +471,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
-        harness, SimpleNamespace(report=stand_in.reports.deliver)
+        harness, SimpleNamespace(report=stand_in.reports.deliver), NO_SHOWN
     )
     stand_in.load_history = lambda: setattr(
         stand_in, "histories", stand_in.histories + 1
@@ -485,7 +486,7 @@ def heard(stand_in: App, event: Event) -> None:
     """An event from the Engine, through the use case to the window's jobs.
     Built here, as some tests put another Harness in place first."""
     at_once = SimpleNamespace(report=stand_in.reports.deliver)
-    Hearing(stand_in.harness, at_once).heard(event)
+    Hearing(stand_in.harness, at_once, NO_SHOWN).heard(event)
 
 
 def asked(stand_in: App, text: str) -> Conversation:

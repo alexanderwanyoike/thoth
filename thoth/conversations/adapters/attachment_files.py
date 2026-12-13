@@ -9,7 +9,7 @@ from uuid import uuid4
 from osiris.platform import FileSystem
 
 from thoth.conversations.domain import NOT_ATTACHABLE, media_type_of
-from thoth.engine import Attachment
+from thoth.engine import Attachment, ToolPicture
 
 #: Relative to the home: the person's attached images and videos.
 ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
@@ -18,12 +18,16 @@ ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
 _UNSENT_FOR = 24 * 60 * 60
 #: Enough bytes for every kind Thoth reads; see media_type_of.
 _HEAD = 16
+#: The largest picture the window draws.
+_SHOWN_MAX = 64 * 1024 * 1024
 #: The ids keep gives: uuid4 hex, so an id can never name another path.
 _ID = re.compile(r"[0-9a-f]{32}")
 #: The longest name of one entry on the file systems a home is on, in bytes.
 _NAME_MAX = 255
 #: In a Conversation's folder: one record a message of what it was sent with.
 _RECORDS = "sent"
+#: In a Conversation's folder: the pictures its tools gave back.
+_SHOWN = "shown"
 #: Far more than a record of any question's pictures, in bytes.
 _RECORD_MAX = 64 * 1024
 
@@ -144,6 +148,25 @@ class AttachmentFiles:
         finally:
             os.close(descriptor)
 
+    def keep_shown(
+        self, session: str, call: str, place: int, picture: ToolPicture
+    ) -> Attachment | None:
+        folder = self._folder_of(session)
+        id_ = f"{call}-{place}"
+        kind = media_type_of(picture.data[:_HEAD]) or ""
+        if folder is None or not _named_alone(id_) or not kind.startswith("image/"):
+            return None
+        if len(picture.data) > _SHOWN_MAX:
+            return None
+        path = folder / _SHOWN / id_
+        try:
+            self._files.make_directory(path.parent)
+            _written(path, picture.data)
+        except OSError:
+            # The answer goes on without it; the Engine's stream must not stop.
+            return None
+        return Attachment(id_, kind, picture.name, path, len(picture.data))
+
     def forget(self, session: str) -> None:
         folder = self._folder_of(session)
         if folder is not None and self._files.exists(folder):
@@ -205,3 +228,11 @@ def _written_here(entry: object) -> bool:
         and isinstance(entry.get("name"), str)
         and isinstance(entry.get("size"), int)
     )
+
+
+def _written(path: Path, data: bytes) -> None:
+    """Write ``data`` to ``path``, but never through a link there. A part
+    left by a failed write is named by nothing, and goes with its folder."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as file:
+        file.write(data)

@@ -1,6 +1,7 @@
-from typing import Literal
+from typing import Literal, NotRequired
 
 from thoth.activity import Step
+from thoth.way_in.attachment import AttachmentForm, attachments_in, encode_attachment
 from thoth.way_in.typed_form import TypedForm
 
 
@@ -14,6 +15,8 @@ class StepForm(TypedForm[Literal["step"]]):
     error: str
     exit: int | None
     refused_by: str
+    #: Left out by a service from before tools' pictures were shown.
+    pictures: NotRequired[list[AttachmentForm]]
 
 
 def encode_step(step: Step) -> StepForm:
@@ -28,6 +31,7 @@ def encode_step(step: Step) -> StepForm:
         "error": step.error,
         "exit": step.exit,
         "refused_by": step.refused_by,
+        "pictures": [encode_attachment(picture) for picture in step.pictures],
     }
 
 
@@ -42,4 +46,5 @@ def decode_step(form: StepForm) -> Step:
         error=form["error"],
         exit=form["exit"],
         refused_by=form["refused_by"],
+        pictures=attachments_in(form.get("pictures", [])),
     )

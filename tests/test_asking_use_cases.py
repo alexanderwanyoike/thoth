@@ -25,6 +25,7 @@ class Harness:
     def __init__(self, fails: Exception | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
+        self.questions: list[Question] = []
         self.cut_in: list[str] = []
         self.attachments: list[Attachment] = []
         self.withdrawn: list[str] = []
@@ -45,6 +46,7 @@ class Harness:
             if opened is not None:
                 opened(session)
         self.asked.append(question.text)
+        self.questions.append(question)
         self.attachments.extend(question.attachments)
         return session, f"msg_{len(self.asked)}"
 
@@ -55,6 +57,9 @@ class Harness:
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append(message)
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        return attachment.kind == "video"
 
     def stop(self, session: str | None) -> None:
         self.stopped += 1
@@ -104,7 +109,9 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports, Copies()).ask(conversation, turn, Question("make it calm"))
+    Ask(harness, reports, Copies(), Stills()).ask(
+        conversation, turn, Question("make it calm")
+    )
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
@@ -115,7 +122,7 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies()).ask(
+    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies(), Stills()).ask(
         conversation, turn, Question("make it calm")
     )
 
@@ -128,7 +135,7 @@ def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
     turn = conversation.asked("what is this?")
     refused = AttachmentRefused("GPT-5 cannot see pictures.")
 
-    Ask(Harness(fails=refused), reports, Copies()).ask(
+    Ask(Harness(fails=refused), reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?")
     )
 
@@ -176,7 +183,7 @@ def test_a_question_sends_the_stores_copy_not_the_path_it_claims() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies()).ask(
+    Ask(harness, reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -188,7 +195,7 @@ def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies()).ask(
+    Ask(harness, reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (FORGED,))
     )
 
@@ -218,7 +225,7 @@ def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
     turn = conversation.asked("make it calm")
 
     with pytest.raises(ValueError, match=r"^bad reply$"):
-        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies()).ask(
+        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies(), Stills()).ask(
             conversation, turn, Question("make it calm")
         )
 
@@ -230,7 +237,7 @@ def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, Reports(), copies).ask(
+    Ask(harness, Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -242,7 +249,7 @@ def test_a_question_with_no_pictures_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("hello")
 
-    Ask(harness, Reports(), copies).ask(conversation, turn, Question("hello"))
+    Ask(harness, Reports(), copies, Stills()).ask(conversation, turn, Question("hello"))
 
     assert copies.sent_with == []
 
@@ -252,7 +259,7 @@ def test_a_question_not_sent_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies).ask(
+    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -289,7 +296,7 @@ def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> No
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -320,7 +327,7 @@ def test_a_sent_question_reports_where_its_pictures_are_kept() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, Copies()).ask(
+    Ask(Harness(), reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -333,7 +340,7 @@ def test_a_question_whose_pictures_cannot_be_kept_reports_them_as_sent() -> None
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -348,7 +355,7 @@ def test_a_questions_pictures_are_looked_for_in_its_conversation(
     conversation = Conversation(session=session)
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), Reports(), copies).ask(
+    Ask(Harness(), Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -366,3 +373,112 @@ def test_a_queued_questions_pictures_are_looked_for_in_its_conversation(
     )
 
     assert copies.looked_in == ["ses_1"]
+
+
+VIDEO = Attachment("v1", "video/webm", "bug.webm", Path("/kept/v1"), 9)
+
+
+class VideoCopies(Copies):
+    def kept_copy(
+        self, sent: Attachment, session: str | None = "not told"
+    ) -> Attachment:
+        return VIDEO if sent.id == VIDEO.id else super().kept_copy(sent, session)
+
+
+class Stills:
+    """Two stills of an 83 second video, written where it is told."""
+
+    def __init__(self, fails: bool = False) -> None:
+        self.fails = fails
+        self.made_from: list[Path] = []
+
+    def stills(self, video: Path, into: Path):
+        from thoth.media import NoStills, Still
+
+        if self.fails:
+            raise NoStills("unreadable")
+        self.made_from.append(video)
+        made = (
+            Still(into / "still-01.jpg", 20.75),
+            Still(into / "still-02.jpg", 62.25),
+        )
+        for still in made:
+            still.path.write_bytes(b"jpeg")
+        return 83.0, made
+
+
+def test_a_video_the_engine_takes_as_stills_goes_as_its_stills() -> None:
+    """Card 7: opencode gives the model no video. The model gets stills and a
+    line that says what they are; the person's turn keeps the video."""
+    harness, copies, stills = Harness(), VideoCopies(), Stills()
+    conversation = Conversation()
+    turn = conversation.asked("what happens here?")
+
+    Ask(harness, Reports(), copies, stills).ask(
+        conversation, turn, Question("what happens here?", (), (VIDEO,))
+    )
+
+    (question,) = harness.questions
+    assert stills.made_from == [VIDEO.path]
+    assert [(a.mime, a.name) for a in question.attachments] == [
+        ("image/jpeg", "bug.webm at 0:20"),
+        ("image/jpeg", "bug.webm at 1:02"),
+    ]
+    assert question.notes == (
+        "bug.webm is a video 1:23 long. Osiris sent it as 2 stills, at 0:20 and 1:02.",
+    )
+    assert copies.sent_with == [("ses_1", "msg_1", (VIDEO,))]
+
+
+def test_a_video_with_no_stills_is_not_sent() -> None:
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what happens here?")
+
+    Ask(Harness(), reports, VideoCopies(), Stills(fails=True)).ask(
+        conversation, turn, Question("what happens here?", (), (VIDEO,))
+    )
+
+    assert reports.reported == [
+        NotSent(turn, "Osiris could not take stills from bug.webm.")
+    ]
+
+
+def test_one_still_is_named_alone_and_long_videos_show_hours() -> None:
+    """Written after the code."""
+    from thoth.conversations.application.stills_question import clock
+
+    assert clock(3723.4) == "1:02:03"
+    assert clock(5.9) == "0:05"
+
+    class OneStill(Stills):
+        def stills(self, video: Path, into: Path):
+            length, made = super().stills(video, into)
+            return length, made[:1]
+
+    harness = Harness()
+    conversation = Conversation()
+    Ask(harness, Reports(), VideoCopies(), OneStill()).ask(
+        conversation,
+        conversation.asked("what is this?"),
+        Question("what is this?", (), (VIDEO,)),
+    )
+
+    assert harness.questions[0].notes == (
+        "bug.webm is a video 1:23 long. Osiris sent it as 1 still, at 0:20.",
+    )
+
+
+def test_the_same_video_twice_in_one_question_goes_as_stills_twice() -> None:
+    """Review of #198: each video's stills folder was named by its id, so a
+    question naming one video twice failed with the folder already there."""
+    harness, stills = Harness(), Stills()
+    conversation = Conversation()
+    turn = conversation.asked("compare")
+
+    Ask(harness, Reports(), VideoCopies(), stills).ask(
+        conversation, turn, Question("compare", (), (VIDEO, VIDEO))
+    )
+
+    (question,) = harness.questions
+    assert len(question.attachments) == 4

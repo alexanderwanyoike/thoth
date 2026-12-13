@@ -15,7 +15,7 @@ from thoth.conversations.adapters.attachment_files import (
     ATTACHMENTS,
     AttachmentFiles,
 )
-from thoth.engine import Attachment
+from thoth.engine import Attachment, ToolPicture
 
 SESSIONS = ATTACHMENTS / "sessions"
 DAY = 24 * 60 * 60
@@ -477,3 +477,121 @@ def test_a_record_that_is_not_one_this_store_wrote_reads_as_no_pictures(
 
     assert not sent.get("msg_1")
     assert [each.id for each in sent["msg_2"]] == [kept.id]
+
+
+def test_a_tools_picture_is_kept_in_its_conversations_folder(tmp_path: Path) -> None:
+    """Card 9: deleting the Conversation removes it with the rest."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    kept = store.keep_shown("ses_1", "call_r34d", 0, picture)
+
+    assert kept is not None
+    assert kept.path == tmp_path / ATTACHMENTS / "sessions/ses_1/shown/call_r34d-0"
+    assert kept.path.read_bytes() == picture.data
+    assert (kept.id, kept.mime, kept.name, kept.size) == (
+        "call_r34d-0",
+        "image/png",
+        "shot.png",
+        len(picture.data),
+    )
+    store.forget("ses_1")
+    assert not kept.path.exists()
+
+
+@pytest.mark.parametrize(("session", "call"), (("..", "call_1"), ("ses_1", "../x")))
+def test_a_tools_picture_named_into_another_folder_is_not_kept(
+    tmp_path: Path, session: str, call: str
+) -> None:
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    assert store.keep_shown(session, call, 0, picture) is None
+    assert not (tmp_path / "x").exists()
+
+
+def test_a_tools_picture_that_cannot_be_written_is_not_kept(tmp_path: Path) -> None:
+    """Review of #200: a failed write, such as a full disk, took the whole
+    Engine connection down. A picture is worth less than the answer."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    blocked = tmp_path / ATTACHMENTS / "sessions/ses_1/shown"
+    blocked.parent.mkdir(parents=True)
+    blocked.write_text("a file where the folder goes")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    assert store.keep_shown("ses_1", "call_1", 0, picture) is None
+
+
+def test_a_tools_picture_is_not_written_through_a_link(tmp_path: Path) -> None:
+    """Review of #200: every other read and write of this store refuses a
+    link, so a link planted in the folder must not send the bytes elsewhere."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    outside = tmp_path / "notes.txt"
+    outside.write_text("mine")
+    shown = tmp_path / "home" / ATTACHMENTS / "sessions/ses_1/shown"
+    shown.mkdir(parents=True)
+    (shown / "call_1-0").symlink_to(outside)
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    assert store.keep_shown("ses_1", "call_1", 0, picture) is None
+    assert outside.read_text() == "mine"
+
+
+def test_a_tools_picture_whose_bytes_are_no_picture_is_not_kept(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: the kind was what the Engine claimed, so a script
+    labelled a PNG was kept, and drawn as a picture no longer kept."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    script = ToolPicture("image/png", "shot.png", b"#!/bin/sh\necho hi\n")
+
+    assert store.keep_shown("ses_1", "call_1", 0, script) is None
+
+
+def test_a_tools_picture_larger_than_the_window_draws_is_not_kept(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: nothing held a connector's picture to any size, and
+    the window draws none over 64 MiB."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    data = b"\x89PNG\r\n\x1a\n" + bytes(64 * 1024 * 1024 - 7)
+    huge = ToolPicture("image/png", "huge.png", data)
+
+    assert store.keep_shown("ses_1", "call_1", 0, huge) is None
+
+
+def test_a_pipe_at_a_tools_pictures_place_does_not_stop_the_engine(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: opening a pipe to write waits for a reader, and the
+    Engine's events wait behind it."""
+    import threading
+
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    shown = tmp_path / ATTACHMENTS / "sessions/ses_1/shown"
+    shown.mkdir(parents=True)
+    os.mkfifo(shown / "call_1-0")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+    kept: list[object] = []
+    worker = threading.Thread(
+        target=lambda: kept.append(store.keep_shown("ses_1", "call_1", 0, picture)),
+        daemon=True,
+    )
+
+    worker.start()
+    worker.join(timeout=2)
+    if worker.is_alive():
+        with (shown / "call_1-0").open("rb"):
+            pass
+    assert kept == [None]
+
+
+def test_a_tools_picture_is_kept_as_the_kind_its_bytes_are(tmp_path: Path) -> None:
+    """Review of #200: written after the code. The Engine's label is not
+    trusted; the bytes say what the picture is."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    jpeg = ToolPicture("image/png", "photo.png", b"\xff\xd8\xff\xe0 a photo")
+
+    kept = store.keep_shown("ses_1", "call_1", 0, jpeg)
+
+    assert kept is not None and kept.mime == "image/jpeg"
