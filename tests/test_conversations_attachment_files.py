@@ -508,3 +508,15 @@ def test_a_tools_picture_named_into_another_folder_is_not_kept(
 
     assert store.keep_shown(session, call, 0, picture) is None
     assert not (tmp_path / "x").exists()
+
+
+def test_a_tools_picture_that_cannot_be_written_is_not_kept(tmp_path: Path) -> None:
+    """Review of #200: a failed write, such as a full disk, took the whole
+    Engine connection down. A picture is worth less than the answer."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    blocked = tmp_path / ATTACHMENTS / "sessions/ses_1/shown"
+    blocked.parent.mkdir(parents=True)
+    blocked.write_text("a file where the folder goes")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    assert store.keep_shown("ses_1", "call_1", 0, picture) is None
