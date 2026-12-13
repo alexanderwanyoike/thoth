@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from osiris.platform import FileSystem, HttpClient
+from osiris.platform import FileSystem, HttpClient, HttpError
 
 #: Relative to the home: copies that can be fetched again, not the person's data.
 EMBEDS = ".cache/osiris/harness/embeds"
@@ -24,5 +24,9 @@ class WebEmbeds:
             raise ValueError(f"Only https addresses are shown: {address}")
         kept = self._folder / hashlib.sha256(address.encode()).hexdigest()
         if not self._files.exists(kept):
-            self._files.write_bytes(kept, self._http.download(address, limit=_LARGEST))
+            try:
+                body = self._http.download(address, limit=_LARGEST)
+            except HttpError as error:
+                raise ValueError(str(error)) from error
+            self._files.write_bytes(kept, body)
         return kept
