@@ -185,3 +185,18 @@ def test_a_removed_video_tile_lets_its_video_go_at_once() -> None:
         assert gone == [True]
     finally:
         gc.enable()
+
+
+def test_a_video_that_cannot_be_read_shows_no_length(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #195: GStreamer reports a video it cannot read as prepared
+    with no length, and the tile said 0:00."""
+    from thoth.ui import attachment_tile
+    from thoth.ui.attachment_tile import AttachmentTile
+
+    monkeypatch.setattr(attachment_tile, "_stream", lambda _path: Prepared(0))
+
+    tile = AttachmentTile(video(tmp_path))
+
+    assert "0:00" not in texts(tile)
