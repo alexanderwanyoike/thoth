@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 
 from osiris.platform import FileSystem
@@ -12,6 +13,7 @@ class PictureSitesFile:
     def __init__(self, files: FileSystem, home: Path) -> None:
         self._files = files
         self._path = home / PICTURE_SITES
+        self._writing = threading.Lock()
 
     def allowed(self) -> frozenset[str]:
         if not self._files.exists(self._path):
@@ -23,5 +25,6 @@ class PictureSitesFile:
         )
 
     def allow(self, site: str) -> None:
-        sites = sorted(self.allowed() | {site})
-        self._files.write(self._path, "".join(f"{each}\n" for each in sites))
+        with self._writing:
+            sites = sorted(self.allowed() | {site})
+            self._files.write(self._path, "".join(f"{each}\n" for each in sites))
