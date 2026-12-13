@@ -486,3 +486,21 @@ def test_an_answers_picture_is_found_in_the_conversations_folder(tmp_path) -> No
 
     (picture,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
     assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+
+
+def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(
+    tmp_path,
+) -> None:
+    """Decoding a picture or preparing a video again on every word the model
+    writes would stall the window."""
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    turn = Turn("show me", "- one ![the shot](shot.png)", State.ANSWERING)
+    view = TurnView(turn, TurnCards(program=Gtk.Label), folder=lambda: tmp_path)
+    view.update(turn, STYLE, None)
+    (before,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+
+    turn.answer += "\n- two"
+    view.update(turn, STYLE, None)
+
+    (after,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+    assert after is before
