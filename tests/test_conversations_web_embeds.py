@@ -64,3 +64,36 @@ def test_a_download_with_no_status_gives_the_clients_reason(tmp_path: Path) -> N
     with pytest.raises(ValueError) as refused:
         WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
     assert str(refused.value) == "larger than 67108864 bytes"
+
+
+def test_a_page_that_is_not_a_picture_or_a_video_is_not_kept(tmp_path: Path) -> None:
+    """A site can answer 200 with an error page; kept, it would stand in for
+    the picture after the site is fixed."""
+    http = FakeHttpClient(downloads={SHOT: b"<!doctype html><title>Sorry</title>"})
+    embeds = WebEmbeds(http, RealFileSystem(), tmp_path)
+    with pytest.raises(ValueError, match=r"^This is not a picture or a video$"):
+        embeds.fetched(SHOT)
+
+    http.downloads[SHOT] = PNG
+    assert embeds.fetched(SHOT).read_bytes() == PNG
+
+
+@pytest.mark.parametrize(
+    "body",
+    (
+        b"\xff\xd8\xff\xe0jpeg",
+        b"GIF89agif",
+        b"RIFF\x00\x00\x00\x00WEBPVP8 ",
+        b"BMbitmap",
+        b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+        b"\x00\x00\x00\x18ftypmp42",
+        b"\x1a\x45\xdf\xa3webm",
+        b"OggSogg",
+    ),
+    ids=("jpeg", "gif", "webp", "bmp", "svg", "mp4", "webm", "ogg"),
+)
+def test_each_kind_an_answer_shows_is_kept(tmp_path: Path, body: bytes) -> None:
+    http = FakeHttpClient(downloads={SHOT: body})
+    assert (
+        WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT).read_bytes() == body
+    )
