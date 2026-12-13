@@ -211,3 +211,10 @@ def test_the_effort_panel_has_a_stop_per_level_with_the_one_in_use_chosen() -> N
 def test_a_model_with_no_levels_has_no_effort_panel() -> None:
     """Its button opens the model list, as before."""
     assert effort_panel(PICKLE.ref, KnownModels((PICKLE, LEVELLED))) is None
+
+
+def test_a_level_the_model_no_longer_offers_sits_at_default() -> None:
+    """A level saved in the settings may outlive the Provider's list."""
+    panel = effort_panel(LEVELLED.ref.at("max"), KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert panel.chosen == 0
