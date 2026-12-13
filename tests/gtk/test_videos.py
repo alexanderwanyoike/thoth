@@ -164,8 +164,8 @@ def test_a_video_that_cannot_be_read_shows_no_length(
 
 
 def test_a_new_frame_redraws_a_tile_only_gtk_holds() -> None:
-    """Review of #195, round 2: the cover's Python half died once only GTK
-    held it, so the tile never drew the video's first frame."""
+    """Review of #195, round 2: a paintable of our own lost its Python half
+    once only GTK held it, so the tile never drew the video's first frame."""
     import gc
 
     from thoth.ui.attachment_tile import _video_face
