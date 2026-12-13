@@ -165,3 +165,21 @@ def test_a_copy_that_cannot_be_read_is_no_kept_copy(tmp_path: Path) -> None:
     kept.path.chmod(0)
 
     assert store.find(kept.id, "shot.png") is None
+
+
+@pytest.mark.parametrize("entry", ("folder", "text"))
+def test_what_is_not_an_image_or_a_video_under_an_id_is_no_kept_copy(
+    tmp_path: Path, entry: str
+) -> None:
+    """Something else put in the store's folder is never sent as a picture."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    source = tmp_path / "shot.png"
+    source.write_bytes(PNG + b"pixels")
+    kept = store.keep(source, "image/png", "shot.png")
+    odd = kept.path.with_name("b" * 32)
+    if entry == "folder":
+        odd.mkdir()
+    else:
+        odd.write_text("not a picture")
+
+    assert store.find(odd.name, "shot.png") is None
