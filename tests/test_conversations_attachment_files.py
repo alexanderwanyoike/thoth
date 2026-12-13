@@ -504,7 +504,7 @@ def test_a_tools_picture_named_into_another_folder_is_not_kept(
     tmp_path: Path, session: str, call: str
 ) -> None:
     store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
-    picture = ToolPicture("image/png", "shot.png", b"png")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
 
     assert store.keep_shown(session, call, 0, picture) is None
     assert not (tmp_path / "x").exists()
