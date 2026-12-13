@@ -16,6 +16,7 @@ MAKERS = {
     "deepseek": "deepseek",
     "glm": "zhipu",
     "mimo": "xiaomi",
+    "claude": "anthropic",
 }
 
 
