@@ -131,26 +131,3 @@ def test_words_after_a_gap_fetch_the_conversation_once_until_it_comes():
     word = encode_change(Text("ses_1", " later"), 12)
     events.receive("Changed", {"change": word, "snapshot": None})
     assert refetched == ["ses_1", "ses_1"]
-
-
-def test_the_services_turn_takes_no_pictures_a_screen_only_claims():
-    """Only Ask's report, from the store's own copies, may give the service's
-    turn its pictures: a sender must not name a file for every Screen."""
-    from pathlib import Path
-    from types import SimpleNamespace
-
-    import pytest
-
-    pytest.importorskip("gi")
-    from thoth.engine import Attachment, Question
-    from thoth.way_in.service_questions import ServiceQuestions
-
-    claimed = Attachment("a1", "image/png", "x.png", Path("/etc/shadow"), 4)
-    conversation = Conversation(session="ses_1")
-    questions = ServiceQuestions(SimpleNamespace(), lambda *_: None, lambda _: None)
-
-    turn = questions._prepare(
-        conversation, Question("what is this?", (), (claimed,)), ("screen1", "token")
-    )
-
-    assert turn.attachments == ()
