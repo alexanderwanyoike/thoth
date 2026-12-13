@@ -112,6 +112,7 @@ class Application(Adw.Application):
         self.proposal_cards = ProposalCards(
             self.client.skills, redraw=lambda: self.refresh()
         )
+        self.folds = given.folds
         self.history = ConversationHistory(self, self.client)
         self.user_css = given.user_css
         self.look_parts = given.look_parts
