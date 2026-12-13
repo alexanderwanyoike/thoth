@@ -9,6 +9,7 @@ from osiris.platform import HttpError
 from thoth.conversations import (
     Ask,
     Conversation,
+    NoKeptCopy,
     NotSent,
     Opened,
     Queue,
@@ -70,7 +71,7 @@ class Copies:
     def kept_copy(self, sent: Attachment) -> Attachment:
         if sent.id == KEPT.id:
             return KEPT
-        raise ValueError(f"Attach {sent.name} again: Thoth has no copy of it")
+        raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
 
 
 class Reports:
@@ -191,3 +192,15 @@ def test_a_waiting_question_sends_only_the_stores_copies(send: str) -> None:
         getattr(queue, send)(conversation, Question("and that", (), (FORGED,)))
 
     assert harness.attachments == [KEPT]
+
+
+def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
+    """Only a refused or a missing attachment is the person's to fix by
+    sending again; anything else is a fault and goes on up."""
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
+
+    with pytest.raises(ValueError, match=r"^bad reply$"):
+        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies()).ask(
+            conversation, turn, Question("make it calm")
+        )
