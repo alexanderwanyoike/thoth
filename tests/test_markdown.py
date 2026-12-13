@@ -202,9 +202,10 @@ class TestEmbeds:
             Embed("https://example.test/render?id=7", "a shot", "image")
         ]
 
-    def test_a_link_to_a_video_on_the_web_is_shown(self) -> None:
+    def test_a_link_to_a_video_on_the_web_is_shown_after_its_link(self) -> None:
         assert parse("[the demo](https://example.test/demo.mp4)", STYLE) == [
-            Embed("https://example.test/demo.mp4", "the demo", "video")
+            Paragraph('<a href="https://example.test/demo.mp4">the demo</a>'),
+            Embed("https://example.test/demo.mp4", "the demo", "video"),
         ]
 
     @pytest.mark.parametrize(
