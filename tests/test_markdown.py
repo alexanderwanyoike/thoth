@@ -210,6 +210,36 @@ class TestMedia:
             Paragraph("a red dot")
         ]
 
+    def test_a_picture_keeps_its_place_in_the_text(self) -> None:
+        assert parse("See ![a](/home/tester/a.png) here", STYLE) == [
+            Paragraph("See"),
+            Media("/home/tester/a.png", "a", "image"),
+            Paragraph("here"),
+        ]
+
+    def test_a_paragraph_that_starts_with_a_picture_shows_it_first(self) -> None:
+        assert parse("![a](/home/tester/a.png) and text", STYLE) == [
+            Media("/home/tester/a.png", "a", "image"),
+            Paragraph("and text"),
+        ]
+
+    def test_a_picture_that_links_to_a_video_is_the_video(self) -> None:
+        assert parse("[![a](/home/tester/a.png)](/home/tester/a.mp4)", STYLE) == [
+            Media("/home/tester/a.mp4", "a", "video")
+        ]
+
+    def test_a_picture_in_a_heading_follows_the_heading(self) -> None:
+        assert parse("# Timer ![a](/home/tester/a.png)", STYLE) == [
+            Heading(1, "Timer"),
+            Media("/home/tester/a.png", "a", "image"),
+        ]
+
+    def test_a_picture_in_a_table_follows_the_table(self) -> None:
+        assert parse("| Look |\n|---|\n| ![a](/home/tester/a.png) |", STYLE) == [
+            Table(("Look",), (("",),)),
+            Media("/home/tester/a.png", "a", "image"),
+        ]
+
 
 class TestMediaFile:
     """Where a picture or a video the model named is on the computer."""
