@@ -150,10 +150,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/interrupt?resume=true")
 
     def switch_model(self, session: str, model: ModelRef) -> None:
-        self._post(
-            f"/api/session/{session}/model",
-            {"model": {"providerID": model.provider, "id": model.model}},
-        )
+        self._post(f"/api/session/{session}/model", {"model": _reference(model)})
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
         path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
@@ -410,3 +407,9 @@ class OpencodeEngine:
                 event = event.for_conversation(root[0])
             if event is not None:
                 yield event
+
+
+def _reference(model: ModelRef) -> dict[str, str]:
+    """opencode's model reference, whose variant left out is the default."""
+    named = {"providerID": model.provider, "id": model.model}
+    return named if model.variant is None else {**named, "variant": model.variant}

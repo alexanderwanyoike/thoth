@@ -34,6 +34,8 @@ class Reply(Enum):
 class ModelRef:
     provider: str
     model: str
+    #: The effort level, as the Engine names it; None is the model's default.
+    variant: str | None = None
 
 
 @dataclass(frozen=True)
