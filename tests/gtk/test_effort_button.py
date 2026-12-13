@@ -102,3 +102,13 @@ def test_default_leaves_the_level_to_the_model() -> None:
     find(menu, Gtk.Label, "Default").get_ancestor(Gtk.Button).emit("clicked")
 
     assert window.app.models.default == SOL.ref
+
+
+def test_the_level_cannot_be_chosen_while_the_service_is_out_of_reach() -> None:
+    """As the model cannot: the choice would go nowhere."""
+    window = composer(SOL.ref)
+
+    window.app.service_reached = False
+    window.refresh()
+
+    assert not window.composer.effort_menu.get_sensitive()
