@@ -63,7 +63,10 @@ class Drawer(Gtk.ApplicationWindow):
             turns=lambda: self.app.conversation.turns, readable=READABLE
         )
         composer = self.composer = Composer(
-            app, on_refresh=self.refresh, on_providers=self.show_providers
+            app,
+            on_refresh=self.refresh,
+            on_providers=self.show_providers,
+            on_models=lambda known: self.sidebar.show_models(known),
         )
         # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker
@@ -192,9 +195,9 @@ class Drawer(Gtk.ApplicationWindow):
         """The pages beside the sidebar of past Conversations, which the
         sidebar toggle shows and hides."""
         self.sidebar = Sidebar(
+            on_fold=lambda folder: self.app.history.toggle(folder),
             on_open=lambda session: self._chosen(self.app.open_past, session),
-            on_new=lambda: self._chosen(self.app.new_conversation),
-            on_new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
+            on_new=lambda folder: self._chosen(self.app.new_conversation, folder),
             on_archive=lambda session: self.app.history.archive(session),
             on_delete=lambda session, title: self.app.history.ask_to_delete(
                 session, title
@@ -370,7 +373,7 @@ class Drawer(Gtk.ApplicationWindow):
         self.title.set_text(conversation.title or UNTITLED)
         self.composer.show_state(
             busy=conversation.busy,
-            model=conversation.model_label(self.app.models.default),
+            model=conversation.model_in_play(self.app.models.default),
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
         )

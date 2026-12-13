@@ -19,6 +19,7 @@ def shown_after_reading(read):
         session=None,
         window=lambda: SimpleNamespace(show_history=shown.append),
         background=lambda work, done: done(work()),
+        folds=SimpleNamespace(folders=frozenset()),
     )
     client = SimpleNamespace(load_history=lambda: read, history_statuses=dict)
     ConversationHistory(host, client).load()

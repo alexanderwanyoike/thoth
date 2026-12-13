@@ -24,5 +24,15 @@ def test_a_conversation_read_and_idle_shows_nothing() -> None:
     assert status_of("a", running=NONE, waiting=NONE, unread=NONE) is None
 
 
+def test_status_priority_is_the_same_across_and_within_conversations() -> None:
+    from thoth.status import most_urgent
+
+    assert most_urgent([]) is None
+    assert most_urgent([None, Status.DONE]) is Status.DONE
+    assert most_urgent([Status.DONE, Status.WORKING]) is Status.WORKING
+    assert most_urgent([Status.WORKING, Status.WAITING, Status.DONE]) is Status.WAITING
+    assert status_of("a", running={"a"}, waiting=NONE, unread={"a"}) is Status.WORKING
+
+
 def test_each_status_reads_in_plain_words() -> None:
     assert [s.value for s in Status] == ["Working", "Waiting for you", "Done"]
