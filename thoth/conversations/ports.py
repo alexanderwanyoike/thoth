@@ -56,6 +56,10 @@ class Asks(Protocol):
 
     def stop(self, session: str | None) -> None: ...
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether the Engine takes ``attachment`` only as stills."""
+        ...
+
 
 class PastConversations(Protocol):
     """The Harness, as the history uses it."""

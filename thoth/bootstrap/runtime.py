@@ -67,6 +67,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.loop_work import LoopWork
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.ffmpeg_stills import FfmpegStills
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     AdminRequests,
@@ -323,7 +324,7 @@ def build_runtime(
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking, attachments),
+                ask=Ask(the_harness, events.asking, attachments, FfmpegStills(runner)),
                 queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),

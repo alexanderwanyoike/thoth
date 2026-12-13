@@ -107,7 +107,9 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports, Copies()).ask(conversation, turn, Question("make it calm"))
+    Ask(harness, reports, Copies(), Stills()).ask(
+        conversation, turn, Question("make it calm")
+    )
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
@@ -118,7 +120,7 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies()).ask(
+    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies(), Stills()).ask(
         conversation, turn, Question("make it calm")
     )
 
@@ -131,7 +133,7 @@ def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
     turn = conversation.asked("what is this?")
     refused = AttachmentRefused("GPT-5 cannot see pictures.")
 
-    Ask(Harness(fails=refused), reports, Copies()).ask(
+    Ask(Harness(fails=refused), reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?")
     )
 
@@ -179,7 +181,7 @@ def test_a_question_sends_the_stores_copy_not_the_path_it_claims() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies()).ask(
+    Ask(harness, reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -191,7 +193,7 @@ def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies()).ask(
+    Ask(harness, reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (FORGED,))
     )
 
@@ -221,7 +223,7 @@ def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
     turn = conversation.asked("make it calm")
 
     with pytest.raises(ValueError, match=r"^bad reply$"):
-        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies()).ask(
+        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies(), Stills()).ask(
             conversation, turn, Question("make it calm")
         )
 
@@ -233,7 +235,7 @@ def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, Reports(), copies).ask(
+    Ask(harness, Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -245,7 +247,7 @@ def test_a_question_with_no_pictures_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("hello")
 
-    Ask(harness, Reports(), copies).ask(conversation, turn, Question("hello"))
+    Ask(harness, Reports(), copies, Stills()).ask(conversation, turn, Question("hello"))
 
     assert copies.sent_with == []
 
@@ -255,7 +257,7 @@ def test_a_question_not_sent_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies).ask(
+    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -292,7 +294,7 @@ def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> No
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -323,7 +325,7 @@ def test_a_sent_question_reports_where_its_pictures_are_kept() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, Copies()).ask(
+    Ask(Harness(), reports, Copies(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -336,7 +338,7 @@ def test_a_question_whose_pictures_cannot_be_kept_reports_them_as_sent() -> None
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -351,7 +353,7 @@ def test_a_questions_pictures_are_looked_for_in_its_conversation(
     conversation = Conversation(session=session)
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), Reports(), copies).ask(
+    Ask(Harness(), Reports(), copies, Stills()).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 

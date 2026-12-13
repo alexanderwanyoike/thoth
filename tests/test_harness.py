@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_STILLS, SAME_COPIES
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
@@ -1423,7 +1423,7 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     engine.start = slow_start
     reports = SimpleNamespace(report=lambda _change: None)
-    ask = Ask(subject, reports, SAME_COPIES)
+    ask = Ask(subject, reports, SAME_COPIES, NO_STILLS)
     first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
     threads = [
         threading.Thread(

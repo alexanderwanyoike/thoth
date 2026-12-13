@@ -12,6 +12,7 @@ from osiris.platform import HttpError
 
 from thoth.engine import (
     Action,
+    Attachment,
     AttachmentRefused,
     Engine,
     Event,
@@ -298,6 +299,9 @@ class Harness:
     def stop(self, session: str | None) -> None:
         if session is not None:
             self._engine.stop(session)
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        return self._engine.as_stills(attachment)
 
     def running_sudo(self) -> str | None:
         """The session an admin request is for: of those running, the one

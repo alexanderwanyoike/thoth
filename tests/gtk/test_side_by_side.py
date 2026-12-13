@@ -12,7 +12,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_STILLS, SAME_COPIES
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -380,13 +380,14 @@ def app() -> tuple[App, FakeEngine]:
         send_now=lambda session, question: stand_in.harness.send_now(session, question),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
+        as_stills=lambda attachment: stand_in.harness.as_stills(attachment),
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once, SAME_COPIES),
+                ask=Ask(harness_now, at_once, SAME_COPIES, NO_STILLS),
                 queue=Queue(harness_now, at_once, SAME_COPIES),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
