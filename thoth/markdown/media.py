@@ -27,11 +27,12 @@ def media_of(tokens: Sequence[Token]) -> list[Media]:
     picture or a video, so links to pages and files stay links."""
     found: list[Media] = []
     for at, token in enumerate(tokens):
+        source = str(token.attrs.get("src") or token.attrs.get("href") or "")
+        if not on_this_computer(source):
+            continue
         if token.type == "image":
-            source = str(token.attrs["src"])
             found.append(Media(source, token.content, _kind(source) or "image"))
         elif token.type == "link_open":
-            source = str(token.attrs.get("href", ""))
             kind = _kind(source)
             if kind is not None:
                 found.append(Media(source, _link_text(tokens[at + 1 :]), kind))
@@ -45,6 +46,11 @@ def _link_text(tokens: Sequence[Token]) -> str:
             break
         text.append(token.content)
     return "".join(text)
+
+
+def on_this_computer(source: str) -> bool:
+    """A path or a file URI, as opposed to an address on another machine."""
+    return urlsplit(source).scheme in ("", "file")
 
 
 def media_file(source: str, folder: Path) -> Path | None:
