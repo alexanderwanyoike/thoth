@@ -63,3 +63,18 @@ def test_files_chosen_with_the_attach_button_show_as_tiles(tmp_path: Path) -> No
     window.composer.intake.chosen([Gio.File.new_for_path(str(png(tmp_path)))])
 
     assert tiles(window) == ["shot.png"]
+
+
+def test_a_screenshot_offered_as_png_bytes_shows_as_a_tile(tmp_path: Path) -> None:
+    """A screenshot tool offers its picture as image/png, not as a texture."""
+    window, _ = drawer()
+    shot = GLib.Bytes.new(png(tmp_path).read_bytes())
+    window.entry.get_clipboard().set_content(
+        Gdk.ContentProvider.new_for_bytes("image/png", shot)
+    )
+
+    window.entry.emit("paste-clipboard")
+    until(lambda: tiles(window))
+
+    assert tiles(window) == ["Pasted picture.png"]
+    assert typed(window) == ""
