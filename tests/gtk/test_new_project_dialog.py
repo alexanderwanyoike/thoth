@@ -12,7 +12,8 @@ from thoth.ui.new_project import ChooseFolder, folder_chooser, new_project_dialo
 
 from .conftest import find, settle, widgets
 
-POMODORO = Path("/home/tester/Code/pomodoro")
+HOME = Path("/home/tester")
+POMODORO = HOME / "Code" / "pomodoro"
 
 
 def never_chosen(_chosen: Callable[[Path], None]) -> None:
@@ -99,6 +100,18 @@ def test_the_folder_row_shows_the_chosen_folder() -> None:
     choose_folder(dialog)
 
     assert folder_row(dialog).get_subtitle() == str(POMODORO)
+
+
+def test_choosing_home_keeps_create_off_and_says_why() -> None:
+    dialog = new_project_dialog(choosing(HOME), kept_nowhere, home=HOME)
+
+    choose_folder(dialog)
+
+    assert not dialog.get_response_enabled("create")
+    assert folder_row(dialog).get_subtitle() == (
+        "/home/tester holds the Conversations outside a Project. "
+        "Choose another folder."
+    )
 
 
 def test_create_hands_on_the_name_and_folder_shown() -> None:
