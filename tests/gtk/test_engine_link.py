@@ -13,6 +13,7 @@ from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.same_copies import SAME_COPIES
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected
@@ -203,8 +204,8 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
-                    queue=Queue(harness, asking),
+                    ask=Ask(harness, asking, SAME_COPIES),
+                    queue=Queue(harness, asking, SAME_COPIES),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
                 ),
@@ -218,7 +219,9 @@ def given(**fakes: object) -> Given:
                     ),
                     open=OpenPast(harness, notices),
                     archive=Archive(harness, notices),
-                    delete=Delete(harness, notices),
+                    delete=Delete(
+                        harness, notices, SimpleNamespace(forget=lambda _: None)
+                    ),
                     details=HistoryDetails(
                         live, unread, log, lambda: harness.running, harness.known_folder
                     ),
@@ -272,6 +275,7 @@ def given(**fakes: object) -> Given:
                     live.all,
                     unread.sessions,
                 ),
+                SimpleNamespace(keep=lambda *_: None),
             )
         ),
     )

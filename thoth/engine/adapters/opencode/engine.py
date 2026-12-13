@@ -13,6 +13,7 @@ from osiris.platform import HttpClient, HttpError
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
+    Attachment,
     Event,
     FormAnswer,
     FormAsked,
@@ -56,6 +57,10 @@ UNMARKED_TITLE = "Osiris Harness"
 MESSAGE_LIMIT = 200
 
 
+#: The largest file opencode 2.2.4 reads into a message.
+_LARGEST_FILE = 20 * 1024 * 1024
+
+
 class OpencodeEngine:
     def __init__(self, http: HttpClient, service: Service) -> None:
         self._http = http
@@ -86,6 +91,59 @@ class OpencodeEngine:
             body["model"] = {"providerID": model.provider, "id": model.model}
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        for attachment in attachments:
+            if attachment.kind == "video":
+                return "Videos cannot be sent yet."
+            if attachment.size > _LARGEST_FILE:
+                return (
+                    f"This picture is larger than {_LARGEST_FILE // 2**20} MiB, "
+                    "the most opencode can send."
+                )
+        listed = self._model_info(session, model, folder)
+        if listed is None or "image" in listed["capabilities"]["input"]:
+            return None
+        return (
+            f"{listed['name']} cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def _model_info(
+        self, session: str | None, model: ModelRef | None, folder: Path
+    ) -> dict[str, Any] | None:
+        """How opencode describes the model a question goes to: the
+        Conversation's own, or ``model`` for a new one, or opencode's default
+        for the folder when there is neither. None when it cannot say: the
+        provider then answers for its model, where a guess here would refuse
+        pictures a model can see."""
+        try:
+            if session is not None:
+                chosen = self._get(f"/api/session/{session}")["data"].get("model")
+                model = chosen and ModelRef(chosen["providerID"], chosen["id"])
+            found: dict[str, Any] = (
+                self._get(f"/api/model/default{in_folder(folder)}")["data"]
+                if model is None
+                else next(
+                    entry
+                    for entry in self._get(f"/api/model{in_folder(folder)}")["data"]
+                    if (entry["providerID"], entry["id"])
+                    == (model.provider, model.model)
+                )
+            )
+            if isinstance(found["capabilities"]["input"], list) and isinstance(
+                found["name"], str
+            ):
+                return found
+        except HttpError, KeyError, TypeError, AttributeError, StopIteration:
+            pass
+        return None
 
     def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the

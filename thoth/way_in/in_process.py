@@ -31,6 +31,7 @@ class InProcessClient:
         self.connectors = parts.connectors
         self.rules = parts.rules
         self.auto_mode = parts.auto_mode
+        self.attachments = parts.attachments
 
     def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         self._asking.ask.ask(conversation, turn, question)

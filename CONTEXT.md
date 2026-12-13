@@ -24,6 +24,7 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | **Compact** / **Expanded** | Thoth's one surface when narrow (the Conversation alone) and when wide (Conversations, the Conversation and the Canvas). | bar, drawer, panel (Cinnamon's word) |
 | **Canvas** | The part of Expanded that shows whatever a Conversation is making or looking at. | artifact, preview pane |
 | **Conversation** | A run of questions and answers, held by the Engine as one of its sessions. | session (the Engine's word), thread, chat |
+| **Attachment** | An image or a video the person adds to a question by pasting, dropping or picking it. Thoth keeps its own copy in its data, never in the Project. | upload, file (for this) |
 | **Project** | A folder the person works in, or its git root, as the Engine defines it. Its instructions are its AGENTS.md. A Project is either created by the person, with a name and a folder they chose, or found from the folder a Conversation or Program ran in. | workspace |
 | **Action** | What the model does, named by Osiris: read, edit, list, find, search, fetch, search the web, run a command and the rest. Each Engine's adapter translates its own tool names into these; Osiris's own tools keep theirs (Osiris ADR 0021). | tool name (the Engine's word) |
 | **Action tier** | How far an Osiris tool reaches: a look, or an undoable change. A hint; the Permission rules decide. | permission level |

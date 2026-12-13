@@ -40,6 +40,7 @@ from thoth.conversations import (
     Hearing,
     HistoryDetails,
     HistoryJobs,
+    KeepAttachment,
     LiveConversations,
     LoadHistory,
     Notices,
@@ -55,6 +56,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.attachment_files import AttachmentFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef, Stopped
@@ -169,6 +171,13 @@ def restore_live(
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     print(str(error), file=sys.stderr)
     engine.work_failed(error)
+
+
+def kept_attachments(files: FileSystem, home: Path, *, recover: bool) -> KeepAttachment:
+    store = AttachmentFiles(files, home)
+    if recover:
+        store.forget_old_unsent(time.time())
+    return KeepAttachment(store)
 
 
 def build_runtime(
@@ -305,11 +314,12 @@ def build_runtime(
             lambda: account_client.settings().default,
         )
     )
+    attachments = kept_attachments(files, home, recover=recover)
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
-                queue=Queue(the_harness, events.asking),
+                ask=Ask(the_harness, events.asking, attachments),
+                queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),
@@ -323,7 +333,7 @@ def build_runtime(
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
+                delete=Delete(the_harness, notices, AttachmentFiles(files, home)),
                 details=history_details,
                 projects=projects,
                 on_main=call_on_main_loop,
@@ -365,6 +375,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
+            attachments,
         )
     )
 

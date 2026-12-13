@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import get_ident
 
 from tests.gtk.test_engine_link import given
@@ -8,6 +9,7 @@ from tests.test_harness import harness
 from thoth.conversations import Conversation, Hearing, Opened, Queued, Sent
 from thoth.engine import (
     Action,
+    Attachment,
     FormAsked,
     FormField,
     Question,
@@ -24,20 +26,22 @@ from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
 
 REVIEW = Reference(Entry("skill", "review", "review", ""), start=0, end=7)
+SHOT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 2048)
 
 
 def queue_and_withdraw(call, screen, conversation, asking, service_parts):
     service, engine = service_parts
-    call(screen.queue, conversation, Question("follow up", (REVIEW,)))
+    call(screen.queue, conversation, Question("follow up", (REVIEW,), (SHOT,)))
     assert pump_until(lambda: len(asking) == 3)
     assert asking[-1] == Queued(conversation, "msg_2", "follow up")
-    call(screen.send_now, conversation, Question("now", (REVIEW,)))
+    call(screen.send_now, conversation, Question("now", (REVIEW,), (SHOT,)))
     assert pump_until(lambda: len(asking) == 4)
     assert asking[-1] == Queued(conversation, "msg_3", "now")
     call(screen.take_back, "ses_1", "msg_2")
     assert engine.withdrawn == [("ses_1", "msg_2")]
     # The ask before these carried the same reference.
     assert engine.referenced == [("ses_1", (REVIEW,))] * 3
+    assert engine.pictures == [("ses_1", (SHOT,))] * 3
     assert [message.message for message in conversation.waiting] == ["msg_3"]
     assert [message.message for message in service.conversation("ses_1").waiting] == [
         "msg_3"
@@ -85,7 +89,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             ]
             conversation = Conversation()
             turn = conversation.asked("hello")
-            call(screen.ask, conversation, turn, Question("hello", (REVIEW,)))
+            call(screen.ask, conversation, turn, Question("hello", (REVIEW,), (SHOT,)))
             assert pump_until(lambda: len(asking) == 2)
             assert asking == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
             assert engine.sent == [("ses_1", "hello")]
@@ -169,7 +173,7 @@ def test_a_question_waiting_for_engine_connection_does_not_block_peers(tmp_path)
             ask = worker.submit(
                 first.call,
                 "conversation.ask",
-                arguments(None, None, "hello", (), "token"),
+                arguments(None, None, "hello", (), (), "token"),
             )
             assert pump_until(
                 lambda: any(peer._pending_calls for peer in server._peers.values())

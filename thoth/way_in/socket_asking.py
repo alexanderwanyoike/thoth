@@ -41,6 +41,7 @@ class SocketAsking(SocketArea):
             conversation.folder,
             question.text,
             question.references,
+            question.attachments,
         )
 
     def queue(self, conversation: Conversation, question: Question) -> None:
@@ -50,6 +51,7 @@ class SocketAsking(SocketArea):
             conversation.session,
             question.text,
             question.references,
+            question.attachments,
         )
 
     def send_now(self, conversation: Conversation, question: Question) -> None:
@@ -59,6 +61,7 @@ class SocketAsking(SocketArea):
             conversation.session,
             question.text,
             question.references,
+            question.attachments,
         )
 
     def _send(self, method: str, pending: PendingQuestion, *args: object) -> None:

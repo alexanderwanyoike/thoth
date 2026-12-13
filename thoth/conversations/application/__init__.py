@@ -11,6 +11,7 @@ from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.history_details import HistoryDetails
 from thoth.conversations.application.history_jobs import HistoryJobs
+from thoth.conversations.application.keep_attachment import KeepAttachment
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
@@ -37,6 +38,7 @@ __all__ = [
     "Hearing",
     "HistoryDetails",
     "HistoryJobs",
+    "KeepAttachment",
     "LiveConversations",
     "LoadHistory",
     "LoggedEngine",

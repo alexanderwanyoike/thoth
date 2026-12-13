@@ -17,7 +17,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from thoth.engine.domain import Action as Action
+from thoth.engine.domain import (
+    Action as Action,
+    Attachment as Attachment,
+    AttachmentRefused as AttachmentRefused,
+)
 from thoth.picker import Reference
 
 
@@ -189,10 +193,12 @@ class Past:
 
 @dataclass(frozen=True)
 class Question:
-    """What the person sends: the text and what they picked in it."""
+    """What the person sends: the text, what they picked in it and the images
+    and videos they attached."""
 
     text: str
     references: tuple[Reference, ...] = ()
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -244,6 +250,19 @@ class Engine(Protocol):
 
     def withdraw(self, session: str, message: str) -> None:
         """Take back a message that is still waiting."""
+        ...
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        """Why this Engine will not take a question's attachments to the
+        Conversation ``session``, for the person; None when it takes them. A
+        new Conversation, ``session`` None, opens on ``model`` in ``folder``;
+        one that exists keeps its own model."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

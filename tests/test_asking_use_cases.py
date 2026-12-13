@@ -1,11 +1,15 @@
 """Asking is five use cases in the conversations module, each a command with
 one method. Each reports what happened, for the window to show."""
 
+from pathlib import Path
+
+import pytest
 from osiris.platform import HttpError
 
 from thoth.conversations import (
     Ask,
     Conversation,
+    NoKeptCopy,
     NotSent,
     Opened,
     Queue,
@@ -14,14 +18,15 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import Question
+from thoth.engine import Attachment, AttachmentRefused, Question
 
 
 class Harness:
-    def __init__(self, fails: HttpError | None = None) -> None:
+    def __init__(self, fails: Exception | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
         self.cut_in: list[str] = []
+        self.attachments: list[Attachment] = []
         self.withdrawn: list[str] = []
         self.stopped = 0
 
@@ -40,10 +45,12 @@ class Harness:
             if opened is not None:
                 opened(session)
         self.asked.append(question.text)
+        self.attachments.extend(question.attachments)
         return session, f"msg_{len(self.asked)}"
 
     def send_now(self, session: str, question: Question) -> str:
         self.cut_in.append(question.text)
+        self.attachments.extend(question.attachments)
         return "msg_now"
 
     def withdraw(self, session: str, message: str) -> None:
@@ -51,6 +58,29 @@ class Harness:
 
     def stop(self, session: str | None) -> None:
         self.stopped += 1
+
+
+KEPT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+#: What a sender on the socket could claim: a kept id with another path, or
+#: an id the store never gave.
+CLAIMED = Attachment("a1", "image/png", "shot.png", Path("/etc/shadow"), 4)
+FORGED = Attachment("a2", "image/png", "shot.png", Path("/etc/shadow"), 4)
+
+
+class Copies:
+    def __init__(self) -> None:
+        #: Each sent message's attachments, with its Conversation.
+        self.sent_with: list[tuple[str, str, tuple[Attachment, ...]]] = []
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        self.sent_with.append((session, message, attached))
+
+    def kept_copy(self, sent: Attachment) -> Attachment:
+        if sent.id == KEPT.id:
+            return KEPT
+        raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
 
 
 class Reports:
@@ -66,7 +96,7 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(conversation, turn, Question("make it calm"))
+    Ask(harness, reports, Copies()).ask(conversation, turn, Question("make it calm"))
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
@@ -77,18 +107,31 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(
+    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies()).ask(
         conversation, turn, Question("make it calm")
     )
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
 
+def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+    refused = AttachmentRefused("GPT-5 cannot see pictures.")
+
+    Ask(Harness(fails=refused), reports, Copies()).ask(
+        conversation, turn, Question("what is this?")
+    )
+
+    assert reports.reported == [NotSent(turn, "GPT-5 cannot see pictures.")]
+
+
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).queue(conversation, Question("and darker"))
+    Queue(harness, reports, Copies()).queue(conversation, Question("and darker"))
 
     assert harness.asked == ["and darker"]
     assert reports.reported == [Queued(conversation, "msg_1", "and darker")]
@@ -98,7 +141,7 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).send_now(conversation, Question("count to ten"))
+    Queue(harness, reports, Copies()).send_now(conversation, Question("count to ten"))
 
     assert harness.cut_in == ["count to ten"]
     assert reports.reported == [Queued(conversation, "msg_now", "count to ten")]
@@ -118,3 +161,144 @@ def test_stop_ends_the_answer() -> None:
     Stop(harness).stop("ses_1")
 
     assert harness.stopped == 1
+
+
+def test_a_question_sends_the_stores_copy_not_the_path_it_claims() -> None:
+    harness, reports = Harness(), Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (CLAIMED,))
+    )
+
+    assert harness.attachments == [KEPT]
+
+
+def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
+    harness, reports = Harness(), Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (FORGED,))
+    )
+
+    assert harness.asked == []
+    assert reports.reported == [
+        NotSent(turn, "Attach shot.png again: Thoth has no copy of it")
+    ]
+
+
+@pytest.mark.parametrize("send", ("queue", "send_now"))
+def test_a_waiting_question_sends_only_the_stores_copies(send: str) -> None:
+    harness = Harness()
+    queue = Queue(harness, Reports(), Copies())
+    conversation = Conversation(session="ses_1")
+
+    getattr(queue, send)(conversation, Question("and this", (), (CLAIMED,)))
+    with pytest.raises(ValueError, match=r"^Attach shot\.png again"):
+        getattr(queue, send)(conversation, Question("and that", (), (FORGED,)))
+
+    assert harness.attachments == [KEPT]
+
+
+def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
+    """Only a refused or a missing attachment is the person's to fix by
+    sending again; anything else is a fault and goes on up."""
+    conversation = Conversation()
+    turn = conversation.asked("make it calm")
+
+    with pytest.raises(ValueError, match=r"^bad reply$"):
+        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies()).ask(
+            conversation, turn, Question("make it calm")
+        )
+
+
+def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
+    """The store drops unsent copies after a day; a past Conversation must
+    still show what was sent."""
+    harness, copies = Harness(), Copies()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, Reports(), copies).ask(
+        conversation, turn, Question("what is this?", (), (CLAIMED,))
+    )
+
+    assert copies.sent_with == [("ses_1", "msg_1", (KEPT,))]
+
+
+def test_a_question_with_no_pictures_keeps_nothing() -> None:
+    harness, copies = Harness(), Copies()
+    conversation = Conversation()
+    turn = conversation.asked("hello")
+
+    Ask(harness, Reports(), copies).ask(conversation, turn, Question("hello"))
+
+    assert copies.sent_with == []
+
+
+def test_a_question_not_sent_keeps_nothing() -> None:
+    copies = Copies()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert copies.sent_with == []
+
+
+@pytest.mark.parametrize(
+    ("call", "message"), (("queue", "msg_1"), ("send_now", "msg_now"))
+)
+def test_a_question_sent_while_osiris_works_keeps_its_pictures(
+    call: str, message: str
+) -> None:
+    copies = Copies()
+    conversation = Conversation(session="ses_1")
+
+    getattr(Queue(Harness(), Reports(), copies), call)(
+        conversation, Question("and this?", (), (KEPT,))
+    )
+
+    assert copies.sent_with == [("ses_1", message, (KEPT,))]
+
+
+class CopiesThatCannotBeKept(Copies):
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        raise OSError("No space left on device")
+
+
+def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> None:
+    """The Engine has it: showing it as not sent would have the person send
+    it twice."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1")
+
+
+@pytest.mark.parametrize(
+    ("call", "message"), (("queue", "msg_1"), ("send_now", "msg_now"))
+)
+def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
+    call: str, message: str
+) -> None:
+    reports = Reports()
+    conversation = Conversation(session="ses_1")
+
+    getattr(Queue(Harness(), reports, CopiesThatCannotBeKept()), call)(
+        conversation, Question("and this?", (), (KEPT,))
+    )
+
+    assert reports.reported == [Queued(conversation, message, "and this?")]

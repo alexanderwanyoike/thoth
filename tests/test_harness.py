@@ -14,10 +14,13 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
+from tests.same_copies import SAME_COPIES
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
+    AttachmentRefused,
     Event,
     Failed,
     FileChange,
@@ -56,6 +59,7 @@ from thoth.picker import Entry, Reference
 HOME = Path("/home/tester")
 NOON = datetime(2026, 10, 17, 12, 0, tzinfo=UTC)
 GPT = ModelRef("openai", "gpt-5.5")
+OTHER_MODEL = ModelRef("deepseek", "deepseek-reasoner")
 TOKENS = Tokens(input=10, output=4, reasoning=2, cache_read=0, cache_write=0)
 
 
@@ -88,6 +92,12 @@ class FakeEngine:
     past: list[PastTurn] = field(default_factory=list)
     referenced: list[tuple[str, tuple[Reference, ...]]] = field(default_factory=list)
     stream: list[Event] = field(default_factory=list)
+    pictures: list[tuple[str, tuple[Attachment, ...]]] = field(default_factory=list)
+    #: Why the Engine will not take an attachment, by its id.
+    refusals: dict[str, str] = field(default_factory=dict)
+    asked_about: list[tuple[tuple[str, ...], str | None, ModelRef | None, Path]] = (
+        field(default_factory=list)
+    )
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -100,7 +110,23 @@ class FakeEngine:
         self.sent.append((session, question.text))
         if question.references:
             self.referenced.append((session, question.references))
+        if question.attachments:
+            self.pictures.append((session, question.attachments))
         return f"msg_{len(self.sent)}"
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        self.asked_about.append(
+            (tuple(a.id for a in attachments), session, model, folder)
+        )
+        return next(
+            (self.refusals[a.id] for a in attachments if a.id in self.refusals), None
+        )
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
@@ -231,6 +257,36 @@ def test_what_was_picked_goes_with_the_question() -> None:
     subject, engine, _ = harness()
     subject.ask(None, Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
+
+
+SHOT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 2048)
+
+
+def test_an_attachment_the_engine_refuses_stops_the_question_before_it_opens() -> None:
+    """Nothing is sent and no Conversation is opened, so the person can send
+    the question again without the picture, or with another model."""
+    subject, engine, _ = harness()
+    engine.refusals["a1"] = "GPT cannot see pictures"
+
+    with pytest.raises(AttachmentRefused, match=r"^GPT cannot see pictures$"):
+        subject.ask(None, Question("what is this?", attachments=(SHOT,)))
+
+    assert engine.asked_about == [(("a1",), None, GPT, HOME)]
+    assert (engine.started, engine.sent) == ([], [])
+
+
+def test_the_engine_is_asked_about_the_conversation_a_picture_goes_to() -> None:
+    """Each Conversation keeps its own model, whatever the default is now, so
+    the Engine is told which Conversation, and asked once for all its
+    pictures."""
+    subject, engine, _ = harness()
+    subject.ask(None, Question("hello"))
+    subject.use_model(None, OTHER_MODEL)
+    other = Attachment("a2", "image/png", "plan.png", Path("/kept/a2"), 4096)
+
+    subject.ask("ses_1", Question("and these?", attachments=(SHOT, other)))
+
+    assert engine.asked_about == [(("a1", "a2"), "ses_1", OTHER_MODEL, HOME)]
 
 
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:
@@ -1367,7 +1423,7 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     engine.start = slow_start
     reports = SimpleNamespace(report=lambda _change: None)
-    ask = Ask(subject, reports)
+    ask = Ask(subject, reports, SAME_COPIES)
     first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
     threads = [
         threading.Thread(
