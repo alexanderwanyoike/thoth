@@ -1,0 +1,47 @@
+"""The pictures and videos a paragraph shows, from its inline tokens."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import PurePosixPath
+from typing import Literal
+from urllib.parse import urlsplit
+
+from markdown_it.token import Token
+
+from thoth.markdown.blocks import Media
+
+_IMAGES = frozenset((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"))
+_VIDEOS = frozenset((".mp4", ".m4v", ".webm", ".mov", ".mkv", ".ogv"))
+
+
+def _kind(source: str) -> Literal["image", "video"] | None:
+    suffix = PurePosixPath(urlsplit(source).path).suffix.lower()
+    if suffix in _VIDEOS:
+        return "video"
+    return "image" if suffix in _IMAGES else None
+
+
+def media_of(tokens: Sequence[Token]) -> list[Media]:
+    """An image is shown whatever its file; a link only when it names a
+    picture or a video, so links to pages and files stay links."""
+    found: list[Media] = []
+    for at, token in enumerate(tokens):
+        if token.type == "image":
+            source = str(token.attrs["src"])
+            found.append(Media(source, token.content, _kind(source) or "image"))
+        elif token.type == "link_open":
+            source = str(token.attrs.get("href", ""))
+            kind = _kind(source)
+            if kind is not None:
+                found.append(Media(source, _link_text(tokens[at + 1 :]), kind))
+    return found
+
+
+def _link_text(tokens: Sequence[Token]) -> str:
+    text: list[str] = []
+    for token in tokens:
+        if token.type == "link_close":
+            break
+        text.append(token.content)
+    return "".join(text)

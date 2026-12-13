@@ -12,13 +12,13 @@ from thoth.markdown.blocks import (
     Heading,
     ListBlock,
     ListItem,
-    Media,
     Paragraph,
     Quote,
     Rule,
     Table,
 )
 from thoth.markdown.inline import InlineStyle, markup
+from thoth.markdown.media import media_of
 from thoth.markdown.open_list import OpenList
 
 
@@ -122,13 +122,9 @@ class BlockReader:
         elif self._quoting:
             self._quote_parts.append(text)
         elif not self._lists:
-            if text:
-                self._blocks.append(Paragraph(text))
-            self._blocks.extend(
-                Media(str(child.attrs["src"]), child.content, "image")
-                for child in self._token.children or []
-                if child.type == "image"
-            )
+            if text.rstrip():
+                self._blocks.append(Paragraph(text.rstrip()))
+            self._blocks.extend(media_of(self._token.children or []))
 
 
 _STEPS: dict[str, Callable[[BlockReader], None]] = {
