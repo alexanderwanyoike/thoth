@@ -223,10 +223,20 @@ def test_each_sent_message_is_recorded_with_its_attachments(tmp_path: Path) -> N
     assert record == {
         "messages": {
             "msg_1": [
-                {"id": first.id, "mime": "image/png", "name": "one.png", "size": 14}
+                {
+                    "id": first.id,
+                    "mime": "image/png",
+                    "name": "one.png",
+                    "size": len(PNG + b"pixels"),
+                }
             ],
             "msg_2": [
-                {"id": second.id, "mime": "image/png", "name": "two.png", "size": 14}
+                {
+                    "id": second.id,
+                    "mime": "image/png",
+                    "name": "two.png",
+                    "size": len(PNG + b"pixels"),
+                }
             ],
         }
     }
