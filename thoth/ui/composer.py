@@ -158,8 +158,8 @@ class Composer(Gtk.Box):
         controls.append(Gtk.Box(hexpand=True))
         for control in (
             self.allow_line,
-            self.effort_menu,
             self.model_menu,
+            self.effort_menu,
             self.project_menu,
             self.send_now,
             self.send,
