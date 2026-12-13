@@ -31,12 +31,15 @@ def folder_chooser(parent: Gtk.Window) -> ChooseFolder:
 
 
 def new_project_dialog(
-    choose_folder: ChooseFolder, create: Callable[[str, Path], None]
+    choose_folder: ChooseFolder,
+    create: Callable[[str, Path], None],
+    *,
+    home: Path | None = None,
 ) -> Adw.AlertDialog:
-    held = NewProject()
+    held = NewProject(home=home)
     dialog = Adw.AlertDialog(heading="New project")
     name = Adw.EntryRow(title="Name")
-    folder = Adw.ActionRow(title="Folder", subtitle="None chosen")
+    folder = Adw.ActionRow(title="Folder", subtitle=held.folder_note)
     choose = Gtk.Button(label="Choose…", valign=Gtk.Align.CENTER)
     folder.add_suffix(choose)
     folder.set_activatable_widget(choose)
@@ -53,9 +56,9 @@ def new_project_dialog(
 
     def chosen(path: Path) -> None:
         nonlocal held
-        held = NewProject(name.get_text(), held.folder).with_folder(path)
+        held = NewProject(name.get_text(), held.folder, held.home).with_folder(path)
         name.set_text(held.name)
-        folder.set_subtitle(str(path))
+        folder.set_subtitle(held.folder_note)
         dialog.set_response_enabled("create", held.can_create)
 
     def answered(_dialog: Adw.AlertDialog, response: str) -> None:
