@@ -1,3 +1,5 @@
+import threading
+import time
 from pathlib import Path
 
 from osiris.platform import RealFileSystem
@@ -27,3 +29,29 @@ def test_a_site_allowed_twice_is_kept_once(tmp_path: Path) -> None:
     assert (tmp_path / ".config/osiris/harness/picture-sites").read_text() == (
         "example.test\n"
     )
+
+
+class SlowReads(RealFileSystem):
+    """Reads slowly, so two allows read the same list before either writes."""
+
+    def read(self, path: Path) -> str:
+        text = super().read(path)
+        time.sleep(0.05)
+        return text
+
+
+def test_two_sites_allowed_at_once_are_both_kept(tmp_path: Path) -> None:
+    """Each Way in call runs on its own thread; a Show on two cards close
+    together lost one site."""
+    sites = PictureSitesFile(SlowReads(), tmp_path)
+    sites.allow("first.test")
+    allows = [
+        threading.Thread(target=sites.allow, args=(site,))
+        for site in ("one.test", "two.test")
+    ]
+    for each in allows:
+        each.start()
+    for each in allows:
+        each.join(5)
+
+    assert sites.allowed() == {"first.test", "one.test", "two.test"}
