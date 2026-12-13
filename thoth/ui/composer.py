@@ -240,7 +240,7 @@ class Composer(Gtk.Box):
         if face == self._face:
             return
         self._face = face
-        self.model_label.set_text(face.name)
+        self.model_label.set_text(face.label)
         self._provider_label.set_text(face.provider)
         self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)
