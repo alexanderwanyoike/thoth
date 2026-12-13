@@ -30,6 +30,7 @@ DATA = {
     },
     "engine": {
         "Action",
+        "Attachment",
         "Choice",
         "FileChange",
         "FormAnswer",
