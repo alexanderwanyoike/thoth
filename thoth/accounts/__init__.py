@@ -82,6 +82,10 @@ class ModelInfo:
     #: Its effort levels, as the Engine names them; none is its own default.
     variants: tuple[str, ...] = ()
 
+    def matches(self, model: ModelRef) -> bool:
+        """``model`` is this one, at any of its levels."""
+        return self.ref == model.at(None)
+
 
 @runtime_checkable
 class Accounts(Protocol):

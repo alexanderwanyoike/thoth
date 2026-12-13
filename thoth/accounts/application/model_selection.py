@@ -49,6 +49,6 @@ class ModelSelection:
         default = self._models.default
         if default is None or default.variant is None:
             return
-        info = next((m for m in models if m.ref == default.at(None)), None)
+        info = next((m for m in models if m.matches(default)), None)
         if info is not None and (listed := default.within(info.variants)) != default:
             self.choose_model(None, listed)
