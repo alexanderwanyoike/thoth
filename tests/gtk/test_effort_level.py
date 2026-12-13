@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from gi.repository import Gtk
+
 from tests.gtk.conftest import now
 from thoth.accounts import ModelInfo, Provider
 from thoth.engine import ModelRef
@@ -81,3 +83,31 @@ def test_the_panel_shows_the_level_over_the_model_and_a_stop_per_level() -> None
     stops = panel.slider.get_adjustment()
     assert (stops.get_lower(), stops.get_upper()) == (0, 3)
     assert panel.slider.get_value() == 3
+
+
+def test_dragging_the_slider_names_the_nearest_level_and_letting_go_chooses_it() -> (
+    None
+):
+    """The knob moves freely under the pointer and rests on the stop it is
+    let go nearest, which is then chosen, the panel still open."""
+    window = composer(SOL.ref)
+    panel = opened(window)
+
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.8)
+    assert panel.level.get_text() == "Medium"
+    assert window.app.models.default == SOL.ref
+
+    panel.settle()
+    assert panel.slider.get_value() == 2
+    assert window.app.models.default == SOL.ref.at("medium")
+    assert window.composer.model_menu.get_active()
+
+
+def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
+    window = composer(SOL.ref.at("low"))
+    panel = opened(window)
+
+    panel.slider.emit("change-value", Gtk.ScrollType.STEP_FORWARD, 0)
+
+    assert panel.level.get_text() == "Medium"
+    assert window.app.models.default == SOL.ref.at("medium")
