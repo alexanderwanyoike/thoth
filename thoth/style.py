@@ -140,11 +140,46 @@ HELD_CSS = (
 )
 
 
-#: GTK draws marks below the track. Lift them by half the combined height
-#: of the track and a dot to centre them on the fill.
 EFFORT_CSS = """
-.harness-effort { margin: 6px; min-width: 300px; }
-.harness-effort-level { color: @harness_accent; font-weight: 600; }
+popover.harness-model-popover.background > contents {
+    padding: 10px;
+    border-radius: 18px;
+    background-color: @harness_raised;
+    border: 1px solid alpha(@harness_fg, 0.12);
+    box-shadow: 0 5px 16px alpha(black, 0.23);
+}
+.harness-model-list, .harness-effort { min-width: 320px; }
+.harness-model-list searchentry {
+    min-height: 36px;
+    border-radius: 11px;
+    background-color: alpha(@harness_fg, 0.06);
+}
+.harness-model-list list.navigation-sidebar { padding: 0; background: transparent; }
+.harness-model-list list.navigation-sidebar row {
+    min-height: 40px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: @harness_fg;
+}
+.harness-model-list list.navigation-sidebar row:selected {
+    background-color: alpha(@harness_accent, 0.17);
+}
+.harness-model-list row:selected image { color: @harness_accent; }
+.harness-model-list row .dim-label {
+    font-size: 0.88em;
+    color: @harness_muted;
+    opacity: 1;
+}
+.harness-model-list separator { margin: 0 6px; background: alpha(@harness_fg, 0.12); }
+.harness-model-popover .harness-model-list button.flat { min-height: 36px; }
+.harness-effort { padding: 2px 0; }
+.harness-effort button.flat label.harness-effort-level {
+    color: @harness_accent;
+    font-size: 1.18em;
+    font-weight: 700;
+}
+.harness-effort .harness-meta { font-size: 0.93em; color: @harness_muted; }
 .harness-effort-slider { padding: 10px 13px; }
 .harness-effort-slider trough {
     min-height: 16px;
@@ -170,6 +205,7 @@ EFFORT_CSS = """
 .harness-effort-slider:hover slider, .harness-effort-slider:focus-visible slider {
     box-shadow: 0 0 0 5px alpha(@harness_accent, 0.2), 0 2px 5px alpha(black, 0.26);
 }
+/* Centre GTK's marks on the track without giving the marks a negative height. */
 .harness-effort-slider marks.bottom { margin-top: -11px; padding-bottom: 5px; }
 .harness-effort-slider mark indicator {
     min-width: 6px;

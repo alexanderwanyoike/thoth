@@ -217,10 +217,14 @@ class Composer(Gtk.Box):
         self._provider_label = Gtk.Label(visible=False)
         self._provider_label.add_css_class("dim-label")
         self._model_face.append(self._provider_label)
+        popover = Gtk.Popover(
+            child=self.model_list, halign=Gtk.Align.END, has_arrow=False
+        )
+        popover.add_css_class("harness-model-popover")
         button = Gtk.MenuButton(
             child=self._model_face,
             tooltip_text="Model",
-            popover=Gtk.Popover(child=self.model_list, halign=Gtk.Align.END),
+            popover=popover,
         )
         button.add_css_class("flat")
         button.connect("notify::active", self._models_shown)
