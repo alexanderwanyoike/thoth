@@ -49,7 +49,9 @@ def _list(block: ListBlock) -> Gtk.Widget:
     box.add_css_class("harness-list")
     for item in block.items:
         row = Gtk.Box(spacing=8, margin_start=item.depth * 18)
-        marker = Gtk.Label(label=item.marker, xalign=1, valign=Gtk.Align.START)
+        marker = Gtk.Label(
+            label=item.marker, xalign=1, valign=Gtk.Align.START, selectable=True
+        )
         # The text's own class too, so the marker shares its line height.
         marker.add_css_class("harness-paragraph")
         marker.add_css_class("harness-list-marker")

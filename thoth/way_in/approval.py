@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, NotRequired
 
 from thoth.permissions import Asking
 from thoth.way_in.typed_form import TypedForm
@@ -11,10 +11,11 @@ class ApprovalForm(TypedForm[Literal["approval"]]):
     resources: list[str]
     call: str
     patterns: list[str]
+    child: NotRequired[bool]
 
 
 def encode_approval(approval: Asking) -> ApprovalForm:
-    return {
+    form: ApprovalForm = {
         "type": "approval",
         "session": approval.session,
         "request": approval.request,
@@ -23,6 +24,9 @@ def encode_approval(approval: Asking) -> ApprovalForm:
         "call": approval.call,
         "patterns": list(approval.patterns),
     }
+    if approval.child:
+        form["child"] = True
+    return form
 
 
 def decode_approval(form: ApprovalForm) -> Asking:
@@ -33,4 +37,5 @@ def decode_approval(form: ApprovalForm) -> Asking:
         tuple(form["resources"]),
         form["call"],
         tuple(form["patterns"]),
+        child=form.get("child", False),
     )

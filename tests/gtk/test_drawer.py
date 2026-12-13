@@ -3,13 +3,14 @@ back."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, SavedProjects
 from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
@@ -61,6 +62,8 @@ class FakeApp(Adw.Application):
             theme = OBSIDIAN
 
         self.look = Look()
+        # As the real history holds before its first read.
+        self.history = SimpleNamespace(projects=SavedProjects())
         self.asked: list[str] = []
         self.new_conversations = 0
         self.opened: list[str] = []
@@ -213,7 +216,7 @@ class FakeApp(Adw.Application):
         self.unqueued.append(message)
         return self.conversation.unqueued(message)
 
-    def new_conversation(self) -> None:
+    def new_conversation(self, folder: Path | None = None) -> None:
         self.new_conversations += 1
         self.conversation = Conversation()
 
@@ -500,6 +503,18 @@ def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
     assert window.split.get_show_sidebar()
 
 
+def sidebar_row(window, title: str):
+    from gi.repository import Gtk
+
+    from tests.gtk.conftest import texts, widgets
+
+    return next(
+        w
+        for w in widgets(window.sidebar.list)
+        if isinstance(w, Gtk.ListBoxRow) and title in texts(w)
+    )
+
+
 def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     from pathlib import Path
 
@@ -508,9 +523,86 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     window, _ = drawer()
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
-    row = window.sidebar.list.get_row_at_index(2)
-    window.sidebar.list.emit("row-activated", row)
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
+
+
+def test_new_project_in_the_sidebar_asks_the_application_for_one() -> None:
+    window, _ = drawer()
+    asked: list[str] = []
+    window.app.history = SimpleNamespace(
+        ask_to_create_project=lambda: asked.append("new project")
+    )
+
+    window.sidebar.list.emit("row-activated", sidebar_row(window, "New project"))
+
+    assert asked == ["new project"]
+
+
+class ProjectsKept:
+    """Keeps the person's Projects as the service does, over past
+    Conversations that never change."""
+
+    def __init__(self, pasts: list[object], saved: object) -> None:
+        self.pasts = pasts
+        self.saved = saved
+        self.removed: list[str] = []
+
+    def load_history(self) -> object:
+        from thoth.conversations import HistoryRead
+
+        return HistoryRead(self.pasts, frozenset(), self.saved)
+
+    def history_statuses(self) -> dict[str, object]:
+        return {}
+
+    def remove_project(self, folder: str) -> None:
+        from pathlib import Path
+
+        self.removed.append(folder)
+        self.saved = self.saved.removed(Path(folder))
+
+
+def test_remove_from_sidebar_hides_a_project_and_its_conversations() -> None:
+    from pathlib import Path
+
+    from gi.repository import Gtk
+
+    from thoth.conversations import SavedProject, SavedProjects
+    from thoth.engine import Past
+    from thoth.ui.conversation_history import ConversationHistory
+
+    from .conftest import now
+
+    home = Path("/home/tester")
+    timer = home / "Code" / "timer"
+    window, _ = drawer()
+    client = ProjectsKept(
+        [Past("ses_tick", "Make it tick", timer, 1.0)],
+        SavedProjects((SavedProject("Timer", timer, "2026-12-12T10:00:00+00:00"),)),
+    )
+    window.app.history = ConversationHistory(
+        SimpleNamespace(
+            window=lambda: window,
+            home=home,
+            session=None,
+            background=now,
+            load_history=lambda: window.app.history.load(),
+            folds=SimpleNamespace(folders=frozenset()),
+        ),
+        client,
+    )
+    window.app.history.load()
+
+    next(
+        w
+        for w in widgets(sidebar_row(window, "Timer"))
+        if isinstance(w, Gtk.Button) and w.get_label() == "Remove from sidebar"
+    ).emit("clicked")
+
+    assert client.removed == [str(timer)]
+    assert "Timer" not in texts(window.sidebar.list)
+    assert "Make it tick" not in texts(window.sidebar.list)
 
 
 def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar() -> (
@@ -584,7 +676,7 @@ def test_in_a_narrow_drawer_choosing_a_conversation_folds_the_list_away() -> Non
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     window.sidebar_toggle.set_active(True)
-    window.sidebar.list.emit("row-activated", window.sidebar.list.get_row_at_index(2))
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
     assert not window.split.get_show_sidebar()
 
@@ -846,7 +938,7 @@ def test_the_current_tick_follows_the_scroll() -> None:
     window.present()
     for n in range(4):
         turn = window.app.conversation.asked(f"question {n}")
-        turn.answer = "an answer that runs on\n\n" * 20
+        turn.answer = "an answer that runs on\n\n" * 32
     window.refresh()
     settle()
     view = window.transcript.scroller.get_vadjustment()
@@ -1155,8 +1247,14 @@ def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
     from thoth.ui.drawer import Drawer
 
     window = Drawer(app)
+    window.show_history(
+        SidebarView((), (ConversationRow("old", "Timer", model=sol.ref),))
+    )
+    past = next(r for r in window.sidebar.list if r.action == "old")
     window.refresh()
+    assert past.get_tooltip_text() == "gpt-6-sol"
     window.refresh()
+    assert past.get_tooltip_text() == "GPT-6 Sol"
     assert window.composer.model_label.get_text() == "GPT-6 Sol"
 
 

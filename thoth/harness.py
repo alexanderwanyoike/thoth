@@ -98,7 +98,7 @@ class Harness:
         #: Sessions cut in on: the stop that follows resumes at once.
         self._cutting_in: set[str] = set()
         #: Actions held for the person, by session and request.
-        self._waiting: dict[tuple[str, str], Asking] = {}
+        self._waiting: dict[tuple[str, str], ToolRequested] = {}
         self._seen_requests: dict[str, set[tuple[str, str]]] = {}
         self._failed_replies: dict[str, set[str]] = {}
         self._request_lock = threading.Lock()
@@ -291,10 +291,11 @@ class Harness:
         return revert
 
     def use_model(self, session: str | None, model: ModelRef) -> None:
-        """Set the default model and switch the named Conversation, if any."""
-        self._model = model
+        """Switch the named Conversation, if any, then set the default model,
+        so a failed switch leaves the default as it was."""
         if session is not None:
             self._engine.switch_model(session, model)
+        self._model = model
 
     def stop(self, session: str | None) -> None:
         if session is not None:
@@ -324,15 +325,17 @@ class Harness:
         self._sudo_noted += 1
         self._sudo_calls[(session, call)] = self._sudo_noted
 
-    def _reply(self, session: str, request: str, answer: Reply, message: str) -> None:
+    def _reply(self, asked: ToolRequested, answer: Reply, message: str) -> None:
         """Answer a request; one the Engine cannot take is let go, so a single
         bad reply never ends the conversation."""
         # The logged Engine records a refused reply (Thoth ADR 0006).
         try:
-            self._engine.reply(session, request, answer, message)
+            self._engine.reply(
+                asked.reply_session or asked.session, asked.request, answer, message
+            )
         except HttpError:
             with self._request_lock:
-                self._failed_replies.setdefault(session, set()).add(request)
+                self._failed_replies.setdefault(asked.session, set()).add(asked.request)
 
     def allow_waiting(self) -> list[Decision]:
         """Allow, once each, the actions waiting on a card: auto mode has just
@@ -350,10 +353,10 @@ class Harness:
             return None
         allow = answer is not Answer.DENY and not reply
         if not allow:
-            self._reply(session, request, Reply.REJECT, reply or REFUSED)
+            self._reply(asking, Reply.REJECT, reply or REFUSED)
         else:
             always = answer is Answer.ALWAYS
-            self._reply(session, request, Reply.ALWAYS if always else Reply.ONCE, "")
+            self._reply(asking, Reply.ALWAYS if always else Reply.ONCE, "")
         if allow:
             return Allowed(session, asking.action, asking.resources, asking.call)
         reason = f"You replied: {reply}" if reply else DENIED
@@ -394,7 +397,7 @@ class Harness:
                 self._seen_requests.get(requested.session, set()).discard(key)
             raise
         if isinstance(decision, Asking):
-            self._waiting[(decision.session, decision.request)] = decision
+            self._waiting[(decision.session, decision.request)] = requested
         return decision
 
     def _first_card(self, session: str, key: tuple[str, str]) -> bool:
@@ -410,18 +413,14 @@ class Harness:
         sudo finds its session as soon as it starts."""
         if requested.action == Action.COMMAND and requested.call:
             self._noted_sudo(requested.session, requested.call, requested.resources)
-        self._reply(requested.session, requested.request, Reply.ONCE, "")
+        self._reply(requested, Reply.ONCE, "")
 
     def _ended(self, event: Event) -> None:
         """A session that ends is no longer running, unless it was cut in on:
         the Engine goes on with the message at once."""
         if not isinstance(event, Finished | Stopped | Failed):
             return
-        with self._request_lock:
-            self._seen_requests.pop(event.session, None)
-            self._failed_replies.pop(event.session, None)
-        for held in [key for key in self._waiting if key[0] == event.session]:
-            del self._waiting[held]
+        self._end_requests(event.session)
         for call in [key for key in self._sudo_calls if key[0] == event.session]:
             del self._sudo_calls[call]
         cut_in = event.session in self._cutting_in
@@ -431,6 +430,22 @@ class Harness:
         if self._restart_when_idle and not self._running:
             self._restart_when_idle = False
             self.restart_tools()
+
+    def _end_requests(self, session: str) -> None:
+        pending = set()
+        for key, asked in self._waiting.copy().items():
+            if asked.session != session:
+                continue
+            if asked.reply_session is None:
+                self._waiting.pop(key, None)
+            else:
+                pending.add(("approval", asked.request))
+        with self._request_lock:
+            self._failed_replies.pop(session, None)
+            if pending:
+                self._seen_requests[session] = pending
+            else:
+                self._seen_requests.pop(session, None)
 
     def reply_failed(self, session: str, request: str) -> bool:
         with self._request_lock:

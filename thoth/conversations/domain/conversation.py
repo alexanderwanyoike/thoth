@@ -70,7 +70,13 @@ class Conversation:
         self.session = session
         self.folder = folder
         self.turns: list[Turn] = []
+        #: The model the next answer uses: the last that answered, or one chosen
+        #: since, which the rest of an answer running when it was chosen does
+        #: not undo.
         self.model: ModelRef | None = None
+        #: The answer running when a model was chosen: its later steps may
+        #: still name the model before it.
+        self._chosen_during: Turn | None = None
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
@@ -78,6 +84,11 @@ class Conversation:
         self.inputs: dict[str, Mapping[str, object]] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
+
+    @property
+    def begun(self) -> bool:
+        """A first message was asked, even one the Engine refused."""
+        return self.session is not None or bool(self.turns)
 
     @property
     def title(self) -> str | None:
@@ -103,8 +114,13 @@ class Conversation:
         return bool(self.turns) and self.turns[-1].waits_for_person
 
     def model_in_play(self, default: ModelRef | None) -> ModelRef | None:
-        """The last model that answered, else the one chosen."""
+        """Its model, else ``default``."""
         return self.model or default
+
+    def chose(self, model: ModelRef) -> None:
+        """``model`` answers next: the Engine switched the session to it."""
+        self.model = model
+        self._chosen_during = self.turns[-1] if self.busy else None
 
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: it was sent,
@@ -118,6 +134,8 @@ class Conversation:
 
     def asked(self, question: str, attachments: tuple[Attachment, ...] = ()) -> Turn:
         turn = Turn(question, attachments=attachments)
+        if self.turns:
+            self.turns[-1].keep_child_cards(turn)
         self.turns.append(turn)
         return turn
 
@@ -181,9 +199,12 @@ class Conversation:
         text = self.unqueued(message)
         if not text:
             return
-        if self.busy:
-            self.turns[-1].end(State.DONE)
+        steered = self.turns[-1] if self.busy else None
+        if steered is not None:
+            steered.end(State.DONE)
         self.asked(text)
+        if steered is not None and steered is self._chosen_during:
+            self._chosen_during = self.turns[-1]
 
     def needs_password(self, request: AdminRequest) -> None:
         if self.turns:
@@ -359,7 +380,10 @@ class Conversation:
             case Text(_, delta):
                 self._streamed(turn, delta)
             case Answered(_, model, tokens, _):
-                turn.model = self.model = model
+                turn.model = model
+                if turn is not self._chosen_during or model == self.model:
+                    self.model = model
+                    self._chosen_during = None
                 turn.doing = THINKING
                 self.step_ended = True
                 self.tokens_spent += tokens.input + tokens.output + tokens.reasoning

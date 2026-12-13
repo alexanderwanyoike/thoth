@@ -104,10 +104,21 @@ class Turn:
             self.finished = time.time()
         self.error = error
 
+    def keep_child_cards(self, target: Turn) -> None:
+        """Background children can still be waiting after the parent replies."""
+        cards = self.queued
+        if self.asking is not None and self.held is not None:
+            cards = [(self.asking, self.held), *cards]
+        self.asking = self.held = None
+        self.queued = []
+        pending = [(card, step) for card, step in cards if card.child]
+        if pending:
+            target.asking, target.held = pending[0]
+            target.queued = pending[1:]
+
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
-        """An answer that ends leaves no card waiting: the Engine has moved on."""
         self.move(state)
         self.finished = clock()
-        self.asking = self.held = self.form = None
-        self.queued = []
+        self.keep_child_cards(self)
+        self.form = None
         self.submitting_form = None

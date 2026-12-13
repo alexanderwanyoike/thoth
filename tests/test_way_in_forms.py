@@ -127,8 +127,14 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
 
 
 @pytest.mark.parametrize("status", [Status.WORKING, Status.WAITING, Status.DONE, None])
-def test_history_entry_survives_a_json_round_trip(status: Status | None) -> None:
-    past = Past("ses_1", "First Conversation", Path("/home/test/project"), 100.5)
+@pytest.mark.parametrize(
+    "model",
+    [ModelRef("openai", "gpt-5"), ModelRef("openai", "gpt-6.2-sol", "high"), None],
+)
+def test_history_entry_survives_a_json_round_trip(
+    status: Status | None, model: ModelRef | None
+) -> None:
+    past = Past("ses_1", "First Conversation", Path("/home/test/project"), 100.5, model)
     form = encode_history(past, status)
     assert form["type"] == "history_entry"
     assert decode_history(json.loads(json.dumps(form))) == (past, status)

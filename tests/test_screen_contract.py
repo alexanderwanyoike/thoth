@@ -23,6 +23,7 @@ DATA = {
         "NotSent",
         "Opened",
         "Queued",
+        "SavedProjects",
         "Sent",
         "State",
         "Turn",

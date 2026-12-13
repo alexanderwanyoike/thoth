@@ -1,6 +1,6 @@
 """The Harness's model settings, as plain text the person can read and edit.
 
-    default = openai/gpt-5.5
+    default = openai/gpt-5.5, high
     fallback = opencode-go/kimi-k2
 
 The Default and Fallback models are settings, never code (CONTEXT.md).
@@ -34,13 +34,21 @@ def read_models(text: str) -> Models:
 
 
 def _model(text: str | None) -> ModelRef | None:
-    provider, _, model = (text or "").partition("/")
-    return ModelRef(provider, model) if provider and model else None
+    named, _, variant = (text or "").partition(",")
+    provider, _, model = named.strip().partition("/")
+    if not (provider and model):
+        return None
+    return ModelRef(provider, model, variant.strip() or None)
+
+
+def _named(ref: ModelRef) -> str:
+    level = f", {ref.variant}" if ref.variant is not None else ""
+    return f"{ref.provider}/{ref.model}{level}"
 
 
 def write_models(models: Models) -> str:
     lines = [
-        f"{key} = {ref.provider}/{ref.model}"
+        f"{key} = {_named(ref)}"
         for key, ref in (("default", models.default), ("fallback", models.fallback))
         if ref is not None
     ]

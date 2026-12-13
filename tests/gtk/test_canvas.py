@@ -77,6 +77,21 @@ def test_showing_other_programs_closes_the_tabs_of_those_gone() -> None:
     assert "Notes \u203a main.py" in texts(page)
 
 
+def test_same_named_folders_have_distinct_trees_and_close_stale_tabs() -> None:
+    widget = Canvas(read=str, open_in_code=lambda *_: None)
+    project = a_program(source=Path("/other/pomodoro"), label="Other")
+    original = a_program()
+    files = [Path("main.py")]
+    widget.show_programs([(original, files)])
+    widget.show_programs([(project, files)])
+    assert code(widget) == "/other/pomodoro/main.py"
+
+    widget.show_programs([(project, files), (original, files)])
+    assert {"Other", "Pomodoro"} <= set(texts(widget.tree))
+    widget.show_programs([(project, [Path("new.py")])])
+    assert titles(widget, Kind.CODE) == ["new.py"]
+
+
 PATCH = (
     "@@ -10,3 +10,4 @@\n"
     " def tick():\n"

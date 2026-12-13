@@ -104,6 +104,7 @@ CASES = [
     ("workspace", "canvas", ("ses_1", HOME), [(PROGRAM, [HOME / "file"])]),
     ("workspace", "programs", (), [PROGRAM]),
     ("workspace", "files", ("timer",), [HOME / "file"]),
+    ("workspace", "files", (HOME / "notes",), [HOME / "file"]),
     ("workspace", "label_of", ("timer",), "Timer"),
     ("cards", "answer_admin", ("ses_1", "fake-password", "admin-id"), None),
     ("cards", "expire_admin", ("ses_1",), True),

@@ -28,6 +28,7 @@ from thoth.engine import (
     ToolPicture,
     ToolRequested,
 )
+from thoth.engine.adapters.opencode.model_reference import model_ref
 
 #: How a subagent's reply comes back: its child session's answer in a tag.
 _SUBAGENT = re.compile(r"\A<subagent [^>]*>\n?(.*?)\n?</subagent>\Z", re.DOTALL)
@@ -190,10 +191,7 @@ class EventReader:
             return made(session, data)
         match kind:
             case "session.step.started":
-                model = data["model"]
-                self._models[data["assistantMessageID"]] = ModelRef(
-                    model["providerID"], model["id"]
-                )
+                self._models[data["assistantMessageID"]] = model_ref(data["model"])
             case (
                 "session.tool.called"
                 | "permission.asked"

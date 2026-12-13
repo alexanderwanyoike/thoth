@@ -112,6 +112,7 @@ class Application(Adw.Application):
         self.proposal_cards = ProposalCards(
             self.client.skills, redraw=lambda: self.refresh()
         )
+        self.folds = given.folds
         self.history = ConversationHistory(self, self.client)
         self.user_css = given.user_css
         self.look_parts = given.look_parts
@@ -277,7 +278,10 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
-        self.model_choices.choose(self.session, model)
+        conversation = self.conversation
+        self.model_choices.choose(
+            self.session, model, lambda: conversation.chose(model)
+        )
 
     def keep_attachment(self, source: Path, name: str) -> Attachment:
         return self.client.attachments.keep(source, name)

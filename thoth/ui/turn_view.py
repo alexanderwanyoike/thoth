@@ -16,6 +16,7 @@ from thoth.markdown import (
     unchanged_prefix,
 )
 from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.answer_selection import AnswerSelection
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.made_pictures import MADE_LARGEST, made_pictures
 from thoth.ui.markdown_blocks import block_widget
@@ -74,8 +75,9 @@ class TurnView(Gtk.Box):
         self.pictures.draw(turn.attachments)
         self.append(self.pictures)
         self.append(asked)
-        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.answer.add_css_class("harness-answer")
+        self._selection = AnswerSelection(self.answer)
         self.append(self.answer)
         #: Pictures the answer's tools made or gave back: a painted wallpaper,
         #: or a PNG the model read.
@@ -103,6 +105,7 @@ class TurnView(Gtk.Box):
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks
+        self._selection.refresh(self.answer)
         self._extras(turn)
 
     def restyle(

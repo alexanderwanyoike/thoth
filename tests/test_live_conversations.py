@@ -100,3 +100,19 @@ def test_a_sent_question_points_at_where_its_pictures_are_kept() -> None:
     LiveConversations().opened(Sent(turn, "msg_1", (kept,)))
 
     assert turn.attachments == (kept,)
+
+
+def test_a_model_chosen_for_a_session_is_in_play_on_its_live_conversation() -> None:
+    """Review of PR 197: the snapshots a Screen takes come from here, and
+    named the model that last answered over the one just chosen."""
+    from thoth.engine import ModelRef
+
+    live = LiveConversations()
+    talk = Conversation()
+    live.keep("ses_1", talk)
+    model = ModelRef("openai", "gpt-6.2-sol", "low")
+
+    live.chose("ses_1", model)
+    live.chose("ses_gone", model)
+
+    assert talk.model_in_play(None) == model

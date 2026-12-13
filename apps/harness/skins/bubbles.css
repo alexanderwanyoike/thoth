@@ -24,7 +24,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     padding: 8px 12px;
 }
 .harness-answer { margin-top: 2px; }
-.harness-paragraph { line-height: 1.45; }
+.harness-paragraph { line-height: 1.3; }
 
 .harness-heading { font-weight: 700; margin-top: 6px; }
 .harness-heading.level-1 { font-size: 1.3em; }
@@ -221,7 +221,8 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 
 /* Row controls appear where the pointer is, keeping the sidebar quiet. */
 .harness-sidebar row > box > button,
-.harness-sidebar row > box > menubutton > button { opacity: 0; }
+.harness-sidebar row > box > menubutton > button { opacity: 0; min-width: 28px; min-height: 28px; padding: 0; }
+.harness-sidebar row:focus-within > box > button, .harness-sidebar row:focus-within > box > menubutton > button,
 .harness-sidebar row:hover > box > button, .harness-sidebar row:hover > box > menubutton > button,
 .harness-sidebar row:selected > box > button, .harness-sidebar row:selected > box > menubutton > button,
 .harness-sidebar row > box > button:focus, .harness-sidebar row > box > menubutton > button:checked,
@@ -239,7 +240,13 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 }
 .harness-sidebar scrolledwindow, .harness-sidebar viewport,
 .harness-sidebar list { background-color: transparent; }
+.harness-sidebar row { min-height: 32px; margin: 0 6px; padding: 0 6px; border-radius: 10px; font-size: 0.94em; }
+.harness-sidebar row.harness-sidebar-heading { margin-top: 6px; color: @harness_muted; font-size: 0.86em; font-weight: 600; }
+.harness-sidebar row > box { border-spacing: 6px; }
+.harness-sidebar-conversation > box:dir(ltr) { margin-left: 12px; }
+.harness-sidebar-conversation > box:dir(rtl) { margin-right: 12px; }
 .harness-sidebar row:selected { background-color: alpha(@harness_glass_edge, 0.32); }
+.harness-sidebar row:selected label { color: @harness_fg; }
 .harness-sidebar row:hover { background-color: alpha(@harness_glass_edge, 0.18); }
 .harness-unread { font-weight: 700; }
 
@@ -281,17 +288,17 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     font-size: 0.9em;
 }
 
-/* How a Conversation stands, in words at the end of its row. */
-.harness-status {
-    font-size: 0.75em;
-    padding: 1px 7px;
-    border-radius: 999px;
-    color: @harness_muted;
-    background-color: alpha(@harness_fg, 0.06);
+.harness-status.working { color: @harness_muted; }
+.harness-status.waiting { color: @harness_warning; }
+.harness-status.done { color: @harness_accent; }
+.harness-status.badge:dir(rtl) { transform: translate(-5px, 5px); }
+.harness-status.badge {
+    transform: translate(5px, 5px);
+    -gtk-icon-size: 12px;
+    border-radius: 50%;
+    background-color: @harness_glass;
+    box-shadow: 0 0 0 1px @harness_glass;
 }
-.harness-status.working { color: @harness_fg; }
-.harness-status.waiting { color: @harness_on_accent; background-color: @harness_accent; }
-.harness-status.done { color: @harness_accent; background-color: alpha(@harness_accent, 0.14); }
 
 /* The Engine's task list: a ring to do, filled with the accent under way,
    filled and struck through done, faded dropped. */

@@ -11,8 +11,8 @@ Engine has to fit it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Iterator, Mapping
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -38,6 +38,17 @@ class Reply(Enum):
 class ModelRef:
     provider: str
     model: str
+    #: The effort level, as the Engine names it; None is the model's default.
+    variant: str | None = None
+
+    def at(self, variant: str | None) -> ModelRef:
+        """The same model at another effort level."""
+        return replace(self, variant=variant)
+
+    def within(self, levels: Collection[str]) -> ModelRef:
+        """The same model, its level kept only where ``levels``, the levels
+        the model lists, has it; else at its default."""
+        return self if self.variant in levels else self.at(None)
 
 
 @dataclass(frozen=True)
@@ -81,6 +92,15 @@ class ToolRequested:
     call: str = ""
     #: Patterns the Engine suggests for allowing it again without asking.
     patterns: tuple[str, ...] = ()
+    #: A child owns the reply even though its Conversation owns the card.
+    reply_session: str | None = None
+
+    def for_conversation(self, session: str) -> ToolRequested:
+        if session == self.session:
+            return self
+        return replace(
+            self, session=session, reply_session=self.reply_session or self.session
+        )
 
 
 @dataclass(frozen=True)
@@ -202,6 +222,7 @@ class Past:
     directory: Path
     #: Seconds since the epoch.
     updated: float
+    model: ModelRef | None = None
 
 
 @dataclass(frozen=True)

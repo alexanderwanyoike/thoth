@@ -97,6 +97,6 @@ def workspace_routes(client: Client) -> dict[str, Route]:
         "workspace.panel": Route(client.workspace.panel, (str | None, Path | None)),
         "workspace.canvas": Route(client.workspace.canvas, (str | None, Path | None)),
         "workspace.programs": Route(client.workspace.programs, ()),
-        "workspace.files": Route(client.workspace.files, (str,)),
+        "workspace.files": Route(client.workspace.files, (str | Path,)),
         "workspace.label_of": Route(client.workspace.label_of, (str,)),
     }

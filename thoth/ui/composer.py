@@ -9,7 +9,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import Attachment, ModelRef, Question
-from thoth.model_menu import ButtonFace, KnownModels, button_face
+from thoth.model_menu import ButtonFace, KnownModels, button_face, effort_view
 from thoth.picker import Entry
 from thoth.settings import Models
 from thoth.ui.badge import badge
@@ -17,7 +17,10 @@ from thoth.ui.composer_attachments import ComposerAttachments
 from thoth.ui.composer_intake import ComposerIntake
 from thoth.ui.composer_picker import Picker
 from thoth.ui.composer_tiles import ComposerTiles
-from thoth.ui.model_menu import ICONS, ModelMenu
+from thoth.ui.effort_panel import EffortPanel
+from thoth.ui.maker_icon import maker_icon
+from thoth.ui.model_menu import ModelMenu
+from thoth.ui.project_menu import ProjectMenu
 from thoth.way_in import AccountsClient
 
 
@@ -72,11 +75,14 @@ class Composer(Gtk.Box):
         *,
         on_refresh: Callable[[], None],
         on_providers: Callable[[], None],
+        on_models: Callable[[KnownModels], None],
+        project_menu: ProjectMenu,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self._app = app
         self._on_refresh = on_refresh
         self._on_providers = on_providers
+        self._on_models = on_models
         self._available = True
         self.entry = Gtk.TextView(
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
@@ -115,7 +121,11 @@ class Composer(Gtk.Box):
         self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
+        self.effort_panel = EffortPanel(
+            on_chosen=self._level_chosen, on_models=self._show_model_list
+        )
         self.model_menu = self._model_button()
+        self.project_menu = project_menu
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
         )
@@ -141,18 +151,11 @@ class Composer(Gtk.Box):
         self.allow_line.append(self.allow_everything)
         self.allow_line.append(allowing)
         self.attach = self._attach_button()
-        controls = Gtk.Box(spacing=6)
-        controls.append(self.attach)
-        controls.append(Gtk.Box(hexpand=True))
-        controls.append(self.allow_line)
-        controls.append(self.model_menu)
-        controls.append(self.send_now)
-        controls.append(self.send)
         self.add_css_class("harness-composer")
         self._attachment_parts()
         self.append(self.tiles)
         self.append(typed)
-        self.append(controls)
+        self.append(self._controls())
         self.picker = Picker(
             self.entry,
             self._app.offered,
@@ -184,6 +187,21 @@ class Composer(Gtk.Box):
         )
         self.add_controller(self.intake.drop_target)
 
+    def _controls(self) -> Gtk.Box:
+        """The row under the text, pushed to its end."""
+        controls = Gtk.Box(spacing=6)
+        controls.append(self.attach)
+        controls.append(Gtk.Box(hexpand=True))
+        for control in (
+            self.allow_line,
+            self.model_menu,
+            self.project_menu,
+            self.send_now,
+            self.send,
+        ):
+            controls.append(control)
+        return controls
+
     def _model_button(self) -> Gtk.MenuButton:
         """The model in use, by its maker's mark and its name, opening the
         model menu."""
@@ -192,6 +210,10 @@ class Composer(Gtk.Box):
         self._maker_mark: Gtk.Widget = Gtk.Box()
         self._model_face.append(self._maker_mark)
         self._model_face.append(self.model_label)
+        self.level_label = Gtk.Label(visible=False)
+        self.level_label.add_css_class("harness-meta")
+        self.level_label.add_css_class("dim-label")
+        self._model_face.append(self.level_label)
         self._provider_label = Gtk.Label(visible=False)
         self._provider_label.add_css_class("dim-label")
         self._model_face.append(self._provider_label)
@@ -260,6 +282,7 @@ class Composer(Gtk.Box):
 
     def _keep(self, known: KnownModels) -> None:
         self._known = known
+        self._on_models(known)
         self._draw_model()
 
     def _draw_model(self) -> None:
@@ -268,13 +291,13 @@ class Composer(Gtk.Box):
             return
         self._face = face
         self.model_label.set_text(face.name)
+        self.level_label.set_text(face.level)
+        self.level_label.set_visible(bool(face.level))
         self._provider_label.set_text(face.provider)
         self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)
         mark = (
-            badge(ICONS.get(face.maker or ""), face.name, 16)
-            if face.marked
-            else Gtk.Box()
+            badge(maker_icon(face.maker), face.name, 16) if face.marked else Gtk.Box()
         )
         self._model_face.insert_child_after(mark, self._maker_mark)
         self._model_face.remove(self._maker_mark)
@@ -351,8 +374,18 @@ class Composer(Gtk.Box):
         self._on_refresh()
 
     def _models_shown(self, button: Gtk.MenuButton, _spec: object) -> None:
+        """The effort panel for a model with levels, else the model list."""
         if not button.get_active():
             return
+        view = effort_view(self._in_use, self._known)
+        if view is not None:
+            self.effort_panel.show_view(view)
+            self._open(self.effort_panel)
+            return
+        self._show_model_list()
+
+    def _show_model_list(self) -> None:
+        self._open(self.model_list)
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
         in_use = self._app.conversation.model_in_play(self._app.models.default)
@@ -365,6 +398,16 @@ class Composer(Gtk.Box):
             )
 
         self._app.background(lambda: _known_models(accounts), found)
+
+    def _open(self, child: Gtk.Widget) -> None:
+        popover = self.model_menu.get_popover()
+        if popover is not None:
+            popover.set_child(child)
+
+    def _level_chosen(self, chosen: ModelRef) -> None:
+        """Unlike a model, a level leaves the panel open to try another."""
+        self._app.choose_model(chosen)
+        self._on_refresh()
 
     def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()
