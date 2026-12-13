@@ -1,6 +1,7 @@
 """The dialog in which a person creates a Project: a name and a folder."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -61,10 +62,16 @@ def new_project_dialog(
         folder.set_subtitle(held.folder_note)
         dialog.set_response_enabled("create", held.can_create)
 
+    def typed(_entry: Adw.EntryRow) -> None:
+        nonlocal held
+        held = replace(held, name=name.get_text())
+        dialog.set_response_enabled("create", held.can_create)
+
     def answered(_dialog: Adw.AlertDialog, response: str) -> None:
         if response == "create" and held.folder is not None:
             create(name.get_text(), held.folder)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
+    name.connect("changed", typed)
     dialog.connect("response", answered)
     return dialog
