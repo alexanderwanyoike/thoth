@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 from markdown_it.token import Token
@@ -21,6 +22,9 @@ from thoth.markdown.blocks import (
 from thoth.markdown.embeds import embeds_of, pieces
 from thoth.markdown.inline import InlineStyle, markup, run_markup
 from thoth.markdown.open_list import OpenList
+
+#: A Pango markup tag; the text between tags is escaped, so holds no '<'.
+_TAG = re.compile(r"<[^>]*>")
 
 
 class BlockReader:
@@ -141,8 +145,8 @@ class BlockReader:
         for piece in pieces(self._token.children or []):
             if isinstance(piece, Embed):
                 self._blocks.append(piece)
-            elif text := run_markup(piece, self._style).strip():
-                self._blocks.append(Paragraph(text))
+            elif _TAG.sub("", text := run_markup(piece, self._style)).strip():
+                self._blocks.append(Paragraph(text.strip()))
 
     def _next_children(self) -> Sequence[Token]:
         return self._tokens[self._index + 1].children or []
