@@ -140,22 +140,29 @@ class Composer(Gtk.Box):
         self.allow_line = Gtk.Box(spacing=6, tooltip_text=ALLOW_EVERYTHING)
         self.allow_line.append(self.allow_everything)
         self.allow_line.append(allowing)
-        controls = Gtk.Box(spacing=6)
-        controls.append(Gtk.Box(hexpand=True))
-        controls.append(self.allow_line)
-        controls.append(self.model_menu)
-        controls.append(self.project_menu)
-        controls.append(self.send_now)
-        controls.append(self.send)
         self.add_css_class("harness-composer")
         self.append(typed)
-        self.append(controls)
+        self.append(self._controls())
         self.picker = Picker(
             self.entry,
             self._app.offered,
             anchor=self,
             on_open=lambda _sign: self._app.refresh_offers(),
         )
+
+    def _controls(self) -> Gtk.Box:
+        """The row under the text, pushed to its end."""
+        controls = Gtk.Box(spacing=6)
+        controls.append(Gtk.Box(hexpand=True))
+        for control in (
+            self.allow_line,
+            self.model_menu,
+            self.project_menu,
+            self.send_now,
+            self.send,
+        ):
+            controls.append(control)
+        return controls
 
     def _model_button(self) -> Gtk.MenuButton:
         """The model in use, by its maker's mark and its name, opening the
