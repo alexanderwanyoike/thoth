@@ -4,11 +4,14 @@ Conversation to be at the Engine."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from thoth.conversations import Conversation
+from thoth.engine import Attachment, Question
+from thoth.programs import BackOutcome, WentBack
 from thoth.ui import question_changes
 from thoth.ui.question_changes import QuestionChanges
 
@@ -72,11 +75,6 @@ def test_going_back_asks_first_and_goes_back_only_on_yes(
 
 
 def test_trying_again_sends_the_question_with_its_pictures() -> None:
-    from pathlib import Path
-
-    from thoth.engine import Attachment, Question
-    from thoth.programs import BackOutcome, WentBack
-
     shot = Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4)
     talk = Conversation()
     turn = talk.asked("what is this?", (shot,))
