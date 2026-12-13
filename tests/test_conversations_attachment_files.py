@@ -15,7 +15,7 @@ from thoth.conversations.adapters.attachment_files import (
     ATTACHMENTS,
     AttachmentFiles,
 )
-from thoth.engine import Attachment
+from thoth.engine import Attachment, ToolPicture
 
 SESSIONS = ATTACHMENTS / "sessions"
 DAY = 24 * 60 * 60
@@ -477,3 +477,23 @@ def test_a_record_that_is_not_one_this_store_wrote_reads_as_no_pictures(
 
     assert not sent.get("msg_1")
     assert [each.id for each in sent["msg_2"]] == [kept.id]
+
+
+def test_a_tools_picture_is_kept_in_its_conversations_folder(tmp_path: Path) -> None:
+    """Card 9: deleting the Conversation removes it with the rest."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    kept = store.keep_shown("ses_1", "call_r34d", 0, picture)
+
+    assert kept is not None
+    assert kept.path == tmp_path / ATTACHMENTS / "sessions/ses_1/shown/call_r34d-0"
+    assert kept.path.read_bytes() == picture.data
+    assert (kept.id, kept.mime, kept.name, kept.size) == (
+        "call_r34d-0",
+        "image/png",
+        "shot.png",
+        len(picture.data),
+    )
+    store.forget("ses_1")
+    assert not kept.path.exists()
