@@ -138,7 +138,8 @@ def test_a_picture_in_an_answer_is_drawn_from_its_file(tmp_path) -> None:
     widget = block_widget(Media("shot.png", "a shot", "image"), None, tmp_path)
 
     picture = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Picture))
-    assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+    paintable = picture.get_paintable()
+    assert (paintable.get_intrinsic_width(), paintable.get_intrinsic_height()) == (1, 1)
     assert picture.get_alternative_text() == "a shot"
     assert widget.has_css_class("harness-media")
 
