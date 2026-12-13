@@ -115,7 +115,7 @@ class Composer(Gtk.Box):
         self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
-        self.level_panel = LevelPanel()
+        self.level_panel = LevelPanel(on_chosen=self._level_chosen)
         self.model_menu = self._model_button()
         self.project_menu = project_menu
         self.send = Gtk.Button(
@@ -352,6 +352,11 @@ class Composer(Gtk.Box):
         popover = self.model_menu.get_popover()
         if popover is not None:
             popover.set_child(child)
+
+    def _level_chosen(self, chosen: ModelRef) -> None:
+        """Unlike a model, a level leaves the panel open to try another."""
+        self._app.choose_model(chosen)
+        self._on_refresh()
 
     def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()

@@ -2,14 +2,20 @@
 the level over the model's name, and a slider with a stop per level. What
 it shows is decided in thoth/model_menu.py; this draws it."""
 
-from gi.repository import Gtk
+from collections.abc import Callable
 
-from thoth.model_menu import EffortPanel
+from gi.repository import Gdk, Gtk
+
+from thoth.engine import ModelRef
+from thoth.model_menu import EffortChoice, EffortPanel
 
 
 class LevelPanel(Gtk.Box):
-    def __init__(self) -> None:
+    def __init__(self, *, on_chosen: Callable[[ModelRef], object]) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._on_chosen = on_chosen
+        self._stops: tuple[EffortChoice, ...] = ()
+        self._at = 0
         self.add_css_class("harness-effort")
         self.level = Gtk.Label(xalign=0)
         self.level.add_css_class("harness-effort-level")
@@ -24,11 +30,43 @@ class LevelPanel(Gtk.Box):
         top.append(names)
         self.append(top)
         self.slider = Gtk.Scale(draw_value=False, hexpand=True)
+        # Unrounded, so the knob glides under the pointer between stops.
+        self.slider.set_round_digits(-1)
         self.slider.add_css_class("harness-effort-slider")
+        self.slider.connect("value-changed", self._moved)
+        # Captured before the slider's own drag, which claims the release.
+        letting_go = Gtk.EventControllerLegacy(
+            propagation_phase=Gtk.PropagationPhase.CAPTURE
+        )
+        letting_go.connect("event", self._event)
+        self.slider.add_controller(letting_go)
         self.append(self.slider)
 
     def show_panel(self, panel: EffortPanel) -> None:
+        self._stops = ()
+        self._at = panel.chosen
         self.level.set_text(panel.level)
         self.model.set_text(panel.model)
         self.slider.set_range(0, len(panel.stops) - 1)
+        self.slider.set_increments(1, 1)
         self.slider.set_value(panel.chosen)
+        self._stops = panel.stops
+
+    def settle(self) -> None:
+        """Rest the knob on the stop nearest it, which chooses that level."""
+        self.slider.set_value(round(self.slider.get_value()))
+
+    def _event(self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event) -> bool:
+        if event.get_event_type() == Gdk.EventType.BUTTON_RELEASE:
+            self.settle()
+        return False
+
+    def _moved(self, slider: Gtk.Scale) -> None:
+        if not self._stops:
+            return
+        value = slider.get_value()
+        nearest = round(value)
+        self.level.set_text(self._stops[nearest].name)
+        if value == nearest and nearest != self._at:
+            self._at = nearest
+            self._on_chosen(self._stops[nearest].model)
