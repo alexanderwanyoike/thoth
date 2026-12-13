@@ -115,7 +115,7 @@ class QuestionChanges:
             elif result.past is not None:
                 self._host.back_to(session)
                 if again:
-                    self._host.ask(Question(turn.question))
+                    self._host.ask(Question(turn.question, (), turn.attachments))
                 else:
                     self._host.window().draft(turn.question)
             self._host.window().refresh()
