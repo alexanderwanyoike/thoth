@@ -52,6 +52,10 @@ class Transcript(Gtk.Overlay):
         *,
         restyle: bool,
     ) -> None:
+        if len(turns) < len(self.views):
+            # The views no longer line up with the turns: a question refused
+            # before it had a session is not in the service's copy.
+            self.clear()
         fresh = len(self.views)
         while len(self.views) < len(turns):
             view = make(turns[len(self.views)])
