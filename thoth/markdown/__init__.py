@@ -20,6 +20,7 @@ from thoth.markdown.blocks import (
     Table,
 )
 from thoth.markdown.inline import PAD, InlineStyle
+from thoth.markdown.media import media_file
 from thoth.markdown.reader import BlockReader
 
 __all__ = [
@@ -36,6 +37,7 @@ __all__ = [
     "Rule",
     "Table",
     "first_line",
+    "media_file",
     "next_step",
     "parse",
     "unchanged_prefix",

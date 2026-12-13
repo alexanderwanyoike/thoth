@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from markdown_it.token import Token
 
@@ -45,3 +45,15 @@ def _link_text(tokens: Sequence[Token]) -> str:
             break
         text.append(token.content)
     return "".join(text)
+
+
+def media_file(source: str, folder: Path) -> Path | None:
+    """The file a picture or a video names: a path, absolute or from the
+    Conversation's folder, or a file URI; None for anything on another
+    machine."""
+    parts = urlsplit(source)
+    if parts.scheme == "file":
+        return Path(unquote(parts.path))
+    if parts.scheme:
+        return None
+    return folder / source
