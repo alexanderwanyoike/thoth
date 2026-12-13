@@ -131,6 +131,9 @@ class FakeEngine:
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        return attachment.kind == "video"
+
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         if on_ready is not None:
             on_ready()
@@ -1540,3 +1543,14 @@ def test_a_form_whose_answer_failed_on_its_way_can_be_reopened_by_restoration():
         subject.answer_form("ses_1", "que_1", {})
     assert subject.handle(form) is None
     assert subject.restore_waiting(form) == form
+
+
+def test_the_harness_asks_the_engine_whether_a_video_goes_as_stills() -> None:
+    """Written after the code: the Harness and the logged Engine only pass
+    the question on."""
+    subject, _engine, _files = harness()
+    video = Attachment("v1", "video/webm", "bug.webm", HOME / "v1", 9)
+    picture = Attachment("a1", "image/png", "shot.png", HOME / "a1", 9)
+
+    assert subject.as_stills(video)
+    assert not subject.as_stills(picture)
