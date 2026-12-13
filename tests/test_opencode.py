@@ -287,13 +287,31 @@ class TestSessions:
             "This picture is larger than 20 MiB, the most opencode can send."
         )
 
-    def test_with_the_engines_own_model_a_picture_goes(self) -> None:
-        """With no model chosen, opencode picks one Thoth cannot name, so the
-        model's answer is the one that counts."""
-        assert (
-            engine(FakeHttpClient()).refusal((PICTURE,), None, None, self.FOLDER)
-            is None
+    DEFAULT = f"{URL}/api/model/default{in_folder(FOLDER)}"
+
+    def test_with_the_engines_own_model_its_default_is_asked_about(self) -> None:
+        """With no model chosen, opencode uses its default for the folder,
+        which it names with what it takes."""
+        default = {
+            "providerID": "openai",
+            "id": "gpt-5",
+            "name": "GPT-5",
+            "capabilities": {"tools": True, "input": ["text"], "output": ["text"]},
+        }
+        http = FakeHttpClient(replies={("GET", self.DEFAULT): {"data": default}})
+        assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
         )
+
+    @pytest.mark.parametrize(
+        "default", (HttpError(500, "busy"), {"data": None}), ids=("unreachable", "none")
+    )
+    def test_a_picture_goes_when_opencode_has_no_default_to_name(
+        self, default: object
+    ) -> None:
+        http = FakeHttpClient(replies={("GET", self.DEFAULT): default})
+        assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) is None
 
     def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
