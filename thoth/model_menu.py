@@ -78,9 +78,16 @@ class EffortChoice:
     chosen: bool = False
 
 
-def effort_levels(in_use: ModelRef, known: KnownModels) -> tuple[EffortChoice, ...]:
-    """Default, then the levels of the model in use as the Engine lists them."""
-    info = next(m for m in known.models if m.ref == in_use.at(None))
+def effort_levels(
+    in_use: ModelRef | None, known: KnownModels
+) -> tuple[EffortChoice, ...]:
+    """Default, then the levels of the model in use as the Engine lists them;
+    none where it has none, or is not listed."""
+    if in_use is None:
+        return ()
+    info = next((m for m in known.models if m.ref == in_use.at(None)), None)
+    if info is None or not info.variants:
+        return ()
     return (
         EffortChoice("Default", None, chosen=True),
         *(EffortChoice(level.capitalize(), level) for level in info.variants),
