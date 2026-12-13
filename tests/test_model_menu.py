@@ -32,6 +32,7 @@ def test_a_family_is_known_by_its_makers_name() -> None:
     assert maker_of("deepseek-v4") == "deepseek"
     assert maker_of("glm-5") == "zhipu"
     assert maker_of("mimo") == "xiaomi"
+    assert maker_of("claude-haiku") == "anthropic"
 
 
 def test_a_family_with_no_known_maker_has_none() -> None:
