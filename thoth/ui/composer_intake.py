@@ -39,7 +39,10 @@ class ComposerIntake:
         self._attachments = attachments
         self._scratch = scratch
         entry.connect("paste-clipboard", self._pasting)
-        self.drop_target = Gtk.DropTarget(actions=Gdk.DragAction.COPY)
+        self.drop_target = Gtk.DropTarget(
+            actions=Gdk.DragAction.COPY,
+            propagation_phase=Gtk.PropagationPhase.CAPTURE,
+        )
         self.drop_target.set_gtypes([Gdk.FileList, Gdk.Texture])
         self.drop_target.connect("drop", self.dropped)
 
