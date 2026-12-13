@@ -1495,3 +1495,24 @@ def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
     window.hidden()
 
     assert not stream.get_playing()
+
+
+def test_a_conversation_with_fewer_turns_than_shown_is_drawn_again() -> None:
+    """A question refused before the Conversation had a session never reached
+    the service, so the service's copy that follows has fewer turns; the
+    window kept the refused one and left the new answer on Thinking."""
+    from thoth.conversations import State, Turn
+
+    window, _ = drawer()
+    refused = Turn("Colours?", state=State.FAILED, error="cannot see pictures")
+    asked = Turn("Say hi in one word.")
+    window.app.conversation.turns = [refused, asked]
+    window.refresh()
+    window.app.conversation.turns = [Turn("Say hi in one word.", "Hi", State.DONE)]
+
+    window.refresh()
+
+    assert len(window.transcript.views) == 1
+    shown = texts(window.transcript)
+    assert "Colours?" not in shown
+    assert "Hi" in shown
