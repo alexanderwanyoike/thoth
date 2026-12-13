@@ -193,9 +193,12 @@ class Conversation:
         text = self.unqueued(message)
         if not text:
             return
-        if self.busy:
-            self.turns[-1].end(State.DONE)
+        steered = self.turns[-1] if self.busy else None
+        if steered is not None:
+            steered.end(State.DONE)
         self.asked(text)
+        if steered is not None and steered is self._chosen_during:
+            self._chosen_during = self.turns[-1]
 
     def needs_password(self, request: AdminRequest) -> None:
         if self.turns:
