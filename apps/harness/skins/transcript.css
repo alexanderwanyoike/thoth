@@ -82,6 +82,28 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     border-top: 1px solid @harness_border;
 }
 .harness-composer textview, .harness-composer textview text { background: none; min-height: 36px; }
+/* A picture or video waiting in the composer; its remove button shows on
+   hover and on focus, so the tile stays a picture until it is needed. */
+.harness-attachment-tile {
+    border-radius: 4px;
+    background-color: @harness_sunken;
+    border: 1px solid @harness_border;
+}
+.harness-attachment-remove {
+    margin: 3px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border-radius: 999px;
+    background-color: alpha(@harness_sunken, 0.85);
+    color: @harness_fg;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+}
+.harness-attachment-tile:hover .harness-attachment-remove,
+.harness-attachment-tile:focus-within .harness-attachment-remove {
+    opacity: 1;
+}
 .harness-send { min-width: 28px; min-height: 28px; border-radius: 6px; color: @harness_accent; }
 .harness-footer { padding: 2px 18px 10px; }
 
