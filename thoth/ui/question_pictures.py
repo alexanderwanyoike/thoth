@@ -92,33 +92,28 @@ class QuestionPictures(Gtk.Box):
         self.viewer = PictureViewer(
             whole, attachment.name, root if isinstance(root, Gtk.Window) else None
         )
-        self.viewer.connect("close-request", self._closed)
+        # A viewer is unmapped whether it is closed or destroyed with its
+        # window; the destroy signal waits for every reference to go.
+        self.viewer.connect("unmap", self._closed)
         self.viewer.present()
 
-    def _closed(self, _viewer: PictureViewer) -> bool:
+    def _closed(self, _viewer: PictureViewer) -> None:
         self.viewer = None
-        return False
 
 
 def _tile(attachment: Attachment) -> Gtk.Widget:
-    """A file that cannot be drawn: a video for now, or one no longer kept."""
+    """A picture or video that cannot be drawn: no longer kept, not a regular
+    file, or not what its name says."""
     tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     tile.add_css_class("harness-question-file")
-    video = attachment.mime.startswith("video/") and attachment.path.is_file()
-    tile.append(
-        Gtk.Image(
-            icon_name="video-x-generic-symbolic" if video else "image-missing-symbolic",
-            pixel_size=24,
-        )
-    )
+    tile.append(Gtk.Image(icon_name="image-missing-symbolic", pixel_size=24))
     name = Gtk.Label(
         label=attachment.name, max_width_chars=18, ellipsize=Pango.EllipsizeMode.END
     )
     tile.append(name)
-    if not video:
-        gone = Gtk.Label(label="No longer kept")
-        gone.add_css_class("harness-meta")
-        tile.append(gone)
+    gone = Gtk.Label(label="No longer kept")
+    gone.add_css_class("harness-meta")
+    tile.append(gone)
     return tile
 
 
@@ -134,6 +129,8 @@ def _player(attachment: Attachment) -> Gtk.Widget:
         autoplay=False,
         tooltip_text=attachment.name,
     )
+    # Gtk.Video plays on when it is no longer shown; its sound must not.
+    player.connect("unmap", _pause)
     player.add_css_class("harness-question-video")
     player.set_overflow(Gtk.Overflow.HIDDEN)
     player.set_size_request(WIDTH, HEIGHT)
@@ -144,3 +141,19 @@ def _player(attachment: Attachment) -> Gtk.Widget:
         tightening_threshold=VIDEO_WIDTH,
         halign=Gtk.Align.END,
     )
+
+
+def _pause(player: Gtk.Video) -> None:
+    stream = player.get_media_stream()
+    if stream is not None:
+        stream.pause()
+
+
+def pause_videos(root: Gtk.Widget) -> None:
+    """Pause every video drawn under ``root``."""
+    if isinstance(root, Gtk.Video):
+        _pause(root)
+    child = root.get_first_child()
+    while child is not None:
+        pause_videos(child)
+        child = child.get_next_sibling()

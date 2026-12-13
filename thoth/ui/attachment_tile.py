@@ -1,10 +1,9 @@
 from math import ceil
 from pathlib import Path
 
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk
 
 from thoth.engine import Attachment
-from thoth.ui.cover_paintable import CoverPaintable
 from thoth.ui.pixbuf_texture import texture_of
 
 #: A tile's side, in pixels (HLDD option A); the Skins round and frame it.
@@ -90,7 +89,9 @@ def _stream(path: Path) -> Gtk.MediaStream:
 def _video_face(stream: Gtk.MediaStream) -> Gtk.Widget:
     """The first frame, a play mark and the length (card 6)."""
     face = Gtk.Overlay()
-    face.set_child(Gtk.Picture(paintable=CoverPaintable(stream, SIDE), can_shrink=True))
+    face.set_child(
+        _held_to_side(Gtk.Picture(paintable=stream, content_fit=Gtk.ContentFit.COVER))
+    )
     mark = Gtk.Image(
         icon_name="media-playback-start-symbolic",
         pixel_size=20,
@@ -103,12 +104,15 @@ def _video_face(stream: Gtk.MediaStream) -> Gtk.Widget:
     length.add_css_class("harness-attachment-length")
     face.add_overlay(length)
 
-    def prepared(*_args: object) -> None:
-        if stream.is_prepared():
-            length.set_text(length_of(stream.get_duration()))
+    # The stream comes in as the handler's argument: a closure over it would
+    # be a cycle that keeps the video open until Python's collector runs.
+    def prepared(prepared_stream: Gtk.MediaStream, _spec: object) -> None:
+        # A video GStreamer cannot read is prepared too, with no length.
+        if prepared_stream.is_prepared() and prepared_stream.get_duration() > 0:
+            length.set_text(length_of(prepared_stream.get_duration()))
 
     stream.connect("notify::prepared", prepared)
-    prepared()
+    prepared(stream, None)
     face.set_size_request(SIDE, SIDE)
     return face
 
@@ -121,3 +125,20 @@ def length_of(microseconds: int) -> str:
     if hours:
         return f"{hours}:{minutes:02}:{seconds:02}"
     return f"{minutes}:{seconds:02}"
+
+
+def _held_to_side(child: Gtk.Widget) -> Gtk.Widget:
+    """``child`` held to SIDE pixels each way: a picture of a video asks for
+    the video's own size, and the tile must not grow to it."""
+    across = Adw.Clamp(
+        child=child,
+        maximum_size=SIDE,
+        tightening_threshold=SIDE,
+        orientation=Gtk.Orientation.HORIZONTAL,
+    )
+    return Adw.Clamp(
+        child=across,
+        maximum_size=SIDE,
+        tightening_threshold=SIDE,
+        orientation=Gtk.Orientation.VERTICAL,
+    )
