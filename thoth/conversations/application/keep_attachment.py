@@ -22,7 +22,7 @@ class KeepAttachment:
     def kept_copy(self, sent: Attachment) -> Attachment:
         """The store's own copy of an attachment a question names. Only its
         id is taken from the sender, so no other file can be sent."""
-        kept = self._store.kept_copy(sent.id, sent.name)
+        kept = self._store.find(sent.id, sent.name)
         if kept is None:
             raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
         return kept

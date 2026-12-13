@@ -129,7 +129,7 @@ def test_a_kept_file_is_found_again_by_its_id(tmp_path: Path) -> None:
     store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
     kept = store.keep(source, "image/png", "shot.png")
 
-    assert store.kept_copy(kept.id, "shot.png") == kept
+    assert store.find(kept.id, "shot.png") == kept
 
 
 @pytest.mark.parametrize(
@@ -139,7 +139,7 @@ def test_an_id_this_store_did_not_give_finds_nothing(tmp_path: Path, id_: str) -
     store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
     (tmp_path / "home" / ATTACHMENTS / "unsent").mkdir(parents=True)
 
-    assert store.kept_copy(id_, "shot.png") is None
+    assert store.find(id_, "shot.png") is None
 
 
 def test_a_link_in_the_store_is_not_a_kept_file(tmp_path: Path) -> None:
@@ -151,8 +151,7 @@ def test_a_link_in_the_store_is_not_a_kept_file(tmp_path: Path) -> None:
     (unsent / ("a" * 32)).symlink_to(secret)
 
     assert (
-        AttachmentFiles(RealFileSystem(), tmp_path / "home").kept_copy("a" * 32, "x")
-        is None
+        AttachmentFiles(RealFileSystem(), tmp_path / "home").find("a" * 32, "x") is None
     )
 
 
@@ -165,4 +164,4 @@ def test_a_copy_that_cannot_be_read_is_no_kept_copy(tmp_path: Path) -> None:
     kept = store.keep(source, "image/png", "shot.png")
     kept.path.chmod(0)
 
-    assert store.kept_copy(kept.id, "shot.png") is None
+    assert store.find(kept.id, "shot.png") is None

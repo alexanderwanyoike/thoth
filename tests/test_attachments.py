@@ -73,7 +73,7 @@ class FakeStore:
         self.kept.append(source)
         return Attachment("a1", mime, name, Path("/kept/a1"), 4)
 
-    def kept_copy(self, id_: str, name: str) -> Attachment | None:
+    def find(self, id_: str, name: str) -> Attachment | None:
         if id_ != "a1":
             return None
         return Attachment("a1", "image/png", name, Path("/kept/a1"), 4)

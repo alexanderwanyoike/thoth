@@ -47,7 +47,7 @@ class AttachmentFiles:
         self._files.copy(source, path)
         return Attachment(id_, mime, name, path, path.stat().st_size)
 
-    def kept_copy(self, id_: str, name: str) -> Attachment | None:
+    def find(self, id_: str, name: str) -> Attachment | None:
         if not _ID.fullmatch(id_):
             return None
         path = self._unsent / id_
