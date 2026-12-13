@@ -57,4 +57,4 @@ def media_file(source: str, folder: Path) -> Path | None:
         return Path(unquote(parts.path)) if local else None
     if parts.scheme:
         return None
-    return folder / source
+    return folder / unquote(parts.path)
