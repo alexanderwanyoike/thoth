@@ -108,3 +108,21 @@ def test_the_application_keeps_an_attachment_through_the_service() -> None:
         == "kept"
     )
     assert asked == [(Path("/home/tester/shot.png"), "shot.png")]
+
+
+def test_a_tile_stays_its_size_whatever_the_size_of_its_picture(
+    tmp_path: Path,
+) -> None:
+    """Seen by hand: a wallpaper made a tile as tall as the drawer."""
+    from thoth.engine import Attachment
+    from thoth.ui.attachment_tile import SIDE, AttachmentTile
+
+    wide = tmp_path / "wide.png"
+    GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1200, 700).savev(
+        str(wide), "png", [], []
+    )
+    tile = AttachmentTile(Attachment("a1", "image/png", "wide.png", wide, 9))
+
+    for orientation in (Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL):
+        _minimum, natural, _, _ = tile.measure(orientation, -1)
+        assert natural == SIDE
