@@ -105,16 +105,28 @@ class ConversationHistory:
 
         self._host.background(lambda: self._client.archive(session), archived)
 
-    def ask_to_create_project(self) -> None:
+    def ask_to_create_project(
+        self, then: Callable[[Path], object] | None = None
+    ) -> None:
+        """The New project dialog; ``then`` is given the new Project's
+        folder once it is saved."""
         window = self._host.window()
         new_project_dialog(
-            folder_chooser(window), self.create_project, home=self._host.home
+            folder_chooser(window),
+            lambda name, folder: self.create_project(name, folder, then),
+            home=self._host.home,
         ).present(window)
 
-    def create_project(self, name: str, folder: Path) -> None:
+    def create_project(
+        self, name: str, folder: Path, then: Callable[[Path], object] | None = None
+    ) -> None:
+        def created(_result: None) -> None:
+            if then is not None:
+                then(folder)
+            self._host.load_history()
+
         self._host.background(
-            lambda: self._client.create_project(name, str(folder)),
-            lambda _r: self._host.load_history(),
+            lambda: self._client.create_project(name, str(folder)), created
         )
 
     def ask_to_delete(self, session: str, title: str) -> None:
