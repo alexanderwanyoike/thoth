@@ -277,13 +277,21 @@ class Conversation:
         match event:
             case Asking():
                 self._asking(turn, event)
-            case ToolFinished(_, call, output, error, exit_status):
+            case ToolFinished(_, call, output, error, exit_status, _, shown):
                 turn.steps = [
-                    replace(step, output=output, error=error, exit=exit_status)
+                    replace(
+                        step,
+                        output=output,
+                        error=error,
+                        exit=exit_status,
+                        pictures=shown,
+                    )
                     if step.call == call
                     else step
                     for step in turn.steps
                 ]
+                if not any(step.call == call for step in turn.steps):
+                    turn.shown += shown
             case ToolCalled():
                 self._called(turn, event)
             case Allowed(_, action, resources, call):

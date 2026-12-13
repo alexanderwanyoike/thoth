@@ -13,7 +13,7 @@ from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected
@@ -173,7 +173,7 @@ def given(**fakes: object) -> Given:
         lambda: not_connected.engine,
     )
     engine_reports = MainLoopReports()
-    hearing = fakes.get("hearing") or Hearing(harness, reports)
+    hearing = fakes.get("hearing") or Hearing(harness, reports, NO_SHOWN)
     connection = fakes.get("connection") or FakeConnection()
 
     def listen():
@@ -205,7 +205,7 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking, SAME_COPIES),
+                    ask=Ask(harness, asking, SAME_COPIES, NO_STILLS),
                     queue=Queue(harness, asking, SAME_COPIES),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),

@@ -43,6 +43,8 @@ def test_thoth_needs_the_osiris_that_carries_the_split() -> None:
         "gst-plugins-base",
         "gst-plugins-good",
         "gst-libav",
+        # Card 7: stills of a video for an Engine that takes no video.
+        "ffmpeg",
     ],
 )
 def test_what_only_thoth_runs_on_is_its_own_to_depend_on(needed: str) -> None:
