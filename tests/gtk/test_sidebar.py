@@ -15,6 +15,7 @@ from thoth.status import Status
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.history_presenter import sidebar_view
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 
 from .conftest import texts, widgets
 
@@ -27,6 +28,7 @@ class Opened:
     def __init__(self) -> None:
         self.sessions: list[str] = []
         self.new = 0
+        self.new_project = 0
         self.new_in: list[Path] = []
         self.archived: list[str] = []
         self.deleted: list[tuple[str, str]] = []
@@ -40,13 +42,15 @@ def sidebar(
 ) -> tuple[Sidebar, Opened]:
     opened = Opened()
     widget = Sidebar(
-        on_fold=print,
-        on_open=opened.sessions.append,
-        on_new=lambda folder: (
-            _new(opened) if folder is None else opened.new_in.append(folder)
-        ),
-        on_archive=opened.archived.append,
-        on_delete=lambda session, title: opened.deleted.append((session, title)),
+        SidebarActions(
+            open_past=opened.sessions.append,
+            new=lambda: _new(opened),
+            new_project=lambda: _new_project(opened),
+            new_in=opened.new_in.append,
+            archive=opened.archived.append,
+            delete=lambda session, title: opened.deleted.append((session, title)),
+            fold=print,
+        )
     )
     widget.show_history(
         sidebar_view(
@@ -65,6 +69,10 @@ def sidebar(
 
 def _new(opened: Opened) -> None:
     opened.new += 1
+
+
+def _new_project(opened: Opened) -> None:
+    opened.new_project += 1
 
 
 def rows(widget: Sidebar) -> list[Gtk.ListBoxRow]:
@@ -183,11 +191,15 @@ def test_groups_survive_restart_and_opening_a_session_reveals_only_its_group():
         )
         history = ConversationHistory(host, client)
         widget = Sidebar(
-            on_open=history.open_past,
-            on_new=print,
-            on_archive=print,
-            on_delete=print,
-            on_fold=history.toggle,
+            SidebarActions(
+                open_past=history.open_past,
+                new=print,
+                new_project=print,
+                new_in=print,
+                archive=print,
+                delete=print,
+                fold=history.toggle,
+            )
         )
         history.load()
         return widget, history
@@ -249,6 +261,17 @@ def test_new_conversation_starts_one() -> None:
     widget, opened = sidebar()
     widget.list.emit("row-activated", row_with(widget, "New conversation"))
     assert opened.new == 1
+
+
+def test_new_project_asks_for_one() -> None:
+    widget, opened = sidebar()
+    widget.list.emit("row-activated", row_with(widget, "New project"))
+    assert opened.new_project == 1
+
+
+def test_new_project_is_never_marked_as_the_one_on_screen() -> None:
+    widget, _ = sidebar()
+    assert not row_with(widget, "New project").get_selectable()
 
 
 def test_the_conversation_on_screen_is_marked() -> None:

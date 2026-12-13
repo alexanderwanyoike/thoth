@@ -23,6 +23,7 @@ from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 from thoth.ui.surface import surface
 from thoth.ui.terminal import Terminal
 from thoth.ui.top_bar import TopBar
@@ -195,13 +196,17 @@ class Drawer(Gtk.ApplicationWindow):
         """The pages beside the sidebar of past Conversations, which the
         sidebar toggle shows and hides."""
         self.sidebar = Sidebar(
-            on_fold=lambda folder: self.app.history.toggle(folder),
-            on_open=lambda session: self._chosen(self.app.open_past, session),
-            on_new=lambda folder: self._chosen(self.app.new_conversation, folder),
-            on_archive=lambda session: self.app.history.archive(session),
-            on_delete=lambda session, title: self.app.history.ask_to_delete(
-                session, title
-            ),
+            SidebarActions(
+                open_past=lambda session: self._chosen(self.app.open_past, session),
+                new=lambda: self._chosen(self.app.new_conversation),
+                new_project=lambda: self.app.history.ask_to_create_project(),
+                new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
+                archive=lambda session: self.app.history.archive(session),
+                delete=lambda session, title: self.app.history.ask_to_delete(
+                    session, title
+                ),
+                fold=lambda folder: self.app.history.toggle(folder),
+            )
         )
         split = Adw.OverlaySplitView(
             sidebar=self.sidebar,

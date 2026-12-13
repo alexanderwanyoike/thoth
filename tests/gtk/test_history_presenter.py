@@ -12,6 +12,7 @@ from thoth.status import Status
 from thoth.ui.history_presenter import (
     ConversationRow,
     DeletingView,
+    NewProject,
     ProjectRow,
     SidebarView,
     deleting_view,
@@ -136,3 +137,35 @@ def test_deleting_asks_first_and_says_what_stays_done() -> None:
         ),
         confirm="Delete",
     )
+
+
+def test_choosing_a_folder_fills_a_blank_name_with_the_folders_name() -> None:
+    assert NewProject().with_folder(POMODORO) == NewProject("pomodoro", POMODORO)
+
+
+def test_choosing_another_folder_replaces_a_name_filled_from_the_first() -> None:
+    timer = HOME / "Code" / "timer"
+
+    chosen = NewProject().with_folder(POMODORO).with_folder(timer)
+
+    assert chosen == NewProject("timer", timer)
+
+
+def test_choosing_a_folder_keeps_a_name_the_person_typed() -> None:
+    assert NewProject("Timer").with_folder(POMODORO) == NewProject("Timer", POMODORO)
+
+
+def test_create_is_off_until_a_folder_is_chosen() -> None:
+    assert not NewProject("Timer").can_create
+    assert NewProject("Timer").with_folder(POMODORO).can_create
+
+
+def test_the_home_folder_cannot_be_a_project() -> None:
+    """The sidebar keeps home for Conversations outside a Project."""
+    assert not NewProject(home=HOME).with_folder(HOME).can_create
+
+
+def test_create_is_off_without_a_name() -> None:
+    """Root has no folder name to fill in, and spaces are no name."""
+    assert not NewProject().with_folder(Path("/")).can_create
+    assert not NewProject("  ", POMODORO).can_create

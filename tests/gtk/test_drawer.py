@@ -488,6 +488,18 @@ def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
     assert window.split.get_show_sidebar()
 
 
+def sidebar_row(window, title: str):
+    from gi.repository import Gtk
+
+    from tests.gtk.conftest import texts, widgets
+
+    return next(
+        w
+        for w in widgets(window.sidebar.list)
+        if isinstance(w, Gtk.ListBoxRow) and title in texts(w)
+    )
+
+
 def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     from pathlib import Path
 
@@ -496,9 +508,20 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     window, _ = drawer()
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
-    row = window.sidebar.list.get_row_at_index(2)
-    window.sidebar.list.emit("row-activated", row)
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
+
+
+def test_new_project_in_the_sidebar_asks_the_application_for_one() -> None:
+    window, _ = drawer()
+    asked: list[str] = []
+    window.app.history = SimpleNamespace(
+        ask_to_create_project=lambda: asked.append("new project")
+    )
+
+    window.sidebar.list.emit("row-activated", sidebar_row(window, "New project"))
+
+    assert asked == ["new project"]
 
 
 def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar() -> (
@@ -572,7 +595,7 @@ def test_in_a_narrow_drawer_choosing_a_conversation_folds_the_list_away() -> Non
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     window.sidebar_toggle.set_active(True)
-    window.sidebar.list.emit("row-activated", window.sidebar.list.get_row_at_index(2))
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
     assert not window.split.get_show_sidebar()
 
@@ -1146,7 +1169,7 @@ def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
     window.show_history(
         SidebarView((), (ConversationRow("old", "Timer", model=sol.ref),))
     )
-    past = window.sidebar.list.get_row_at_index(2)
+    past = next(r for r in window.sidebar.list if r.action == "old")
     window.refresh()
     assert past.get_tooltip_text() == "gpt-6-sol"
     window.refresh()
