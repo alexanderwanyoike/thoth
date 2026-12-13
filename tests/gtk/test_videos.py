@@ -75,3 +75,59 @@ def test_a_video_in_the_conversation_is_never_wider_than_360(tmp_path: Path) -> 
     clamp = player.get_parent()
     assert isinstance(clamp, Adw.Clamp)
     assert clamp.get_maximum_size() == 360
+
+
+def test_a_length_from_an_hour_shows_its_hours() -> None:
+    from thoth.ui.attachment_tile import length_of
+
+    assert length_of(3_723_000_000) == "1:02:03"
+    assert length_of(83_000_000) == "1:23"
+
+
+def test_a_video_tile_reads_the_video_itself(tmp_path: Path) -> None:
+    from thoth.ui.attachment_tile import _stream
+
+    clip = video(tmp_path)
+
+    assert _stream(clip.path).get_file().get_path() == str(clip.path)
+
+
+def test_a_frame_is_drawn_to_fill_the_square_and_cropped() -> None:
+    """A 1280 by 720 frame drawn in a 64 square: scaled to 64 high, centred,
+    and cut at the square's edges."""
+    from gi.repository import Gdk, GdkPixbuf, GLib
+
+    from thoth.ui.cover_paintable import CoverPaintable
+
+    wide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1280, 720)
+    wide.fill(0x3366CCFF)
+    frame = Gdk.MemoryTexture.new(
+        1280,
+        720,
+        Gdk.MemoryFormat.R8G8B8,
+        GLib.Bytes.new(wide.get_pixels()),
+        wide.get_rowstride(),
+    )
+    cover = CoverPaintable(frame, 64)
+    snapshot = Gtk.Snapshot()
+
+    cover.snapshot(snapshot, 64, 64)
+    bounds = snapshot.to_node().get_bounds()
+
+    assert (cover.get_intrinsic_width(), cover.get_intrinsic_height()) == (64, 64)
+    assert bounds.get_width() == 64
+    assert bounds.get_height() == 64
+    assert bounds.get_x() == 0
+
+
+def test_a_new_frame_redraws_the_square() -> None:
+    from thoth.ui.cover_paintable import CoverPaintable
+
+    stream = Prepared(10)
+    cover = CoverPaintable(stream, 64)
+    redrawn = []
+    cover.connect("invalidate-contents", lambda _p: redrawn.append(True))
+
+    stream.invalidate_contents()
+
+    assert redrawn == [True]
