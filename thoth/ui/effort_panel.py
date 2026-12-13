@@ -139,8 +139,11 @@ class EffortPanel(Gtk.Box):
         self._rest_on(self.slider.get_value())
 
     def on_pointer(
-        self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event
+        self, controller: Gtk.EventControllerLegacy, _event: Gdk.Event | None
     ) -> bool:
+        # PyGObject can drop the signal argument, but GTK retains the live event.
+        event = controller.get_current_event()
+        assert event is not None
         match kind := event.get_event_type():
             case Gdk.EventType.BUTTON_PRESS:
                 self.hold()
