@@ -69,6 +69,8 @@ class EffortPanel(Gtk.Box):
 
     def show_view(self, view: EffortView) -> None:
         self._view = None
+        # A drag can end with no release, as when Escape closes the panel.
+        self._held = False
         self.level.set_text(view.level)
         self.model.set_text(view.model)
         self.slider.set_range(0, len(view.stops) - 1)
