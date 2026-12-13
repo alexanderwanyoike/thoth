@@ -195,15 +195,30 @@ class TestEmbeds:
         (*_, last) = parse(markdown, STYLE)
         assert last == Embed("file:///home/tester/shot.png", "a shot", "image")
 
-    def test_a_picture_on_the_web_is_a_link_to_it_for_now(self) -> None:
-        assert parse("![a shot](https://example.test/shot.png)", STYLE) == [
-            Paragraph('<a href="https://example.test/shot.png">a shot</a>')
+    def test_a_picture_on_the_web_is_shown(self) -> None:
+        """Many have no extension in their address, so an image is a picture
+        whatever its address ends with."""
+        assert parse("![a shot](https://example.test/render?id=7)", STYLE) == [
+            Embed("https://example.test/render?id=7", "a shot", "image")
         ]
 
-    def test_a_link_to_a_video_on_the_web_is_only_a_link_for_now(self) -> None:
+    def test_a_link_to_a_video_on_the_web_is_shown_after_its_link(self) -> None:
         assert parse("[the demo](https://example.test/demo.mp4)", STYLE) == [
-            Paragraph('<a href="https://example.test/demo.mp4">the demo</a>')
+            Paragraph('<a href="https://example.test/demo.mp4">the demo</a>'),
+            Embed("https://example.test/demo.mp4", "the demo", "video"),
         ]
+
+    @pytest.mark.parametrize(
+        "markdown",
+        ("![a shot](http://example.test/shot.png)", "![a shot](ftp://e.test/s.png)"),
+        ids=("http", "ftp"),
+    )
+    def test_a_picture_not_sent_securely_is_a_link_to_it(self, markdown: str) -> None:
+        """Only https is fetched: what comes over plain http can be changed
+        on the way."""
+        (block,) = parse(markdown, STYLE)
+        assert isinstance(block, Paragraph)
+        assert "a shot" in block.markup
 
     def test_a_picture_written_into_the_answer_shows_its_words(self) -> None:
         assert parse("![a red dot](data:image/png;base64,iVBORw0KGgo=)", STYLE) == [

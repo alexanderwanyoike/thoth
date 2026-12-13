@@ -31,6 +31,7 @@ class InProcessClient:
         self.connectors = parts.connectors
         self.rules = parts.rules
         self.auto_mode = parts.auto_mode
+        self.embeds = parts.embeds
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]

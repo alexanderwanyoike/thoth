@@ -165,6 +165,10 @@ allowed_importers =
     thoth.media.adapters.fal
     # urllib.parse reads where an answer's picture or video points.
     thoth.markdown.embeds
+    # urllib.parse checks that an answer's picture is on https.
+    thoth.conversations.adapters.web_embeds
+    # urllib.parse reads which site an answer's web picture is on.
+    thoth.conversations.application.web_pictures
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP

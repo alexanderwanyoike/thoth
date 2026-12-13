@@ -5,7 +5,6 @@ they look is the Skin's, in which colour the Theme's."""
 import time
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
 
 from gi.repository import Gtk, GtkSource, Pango
 
@@ -18,6 +17,7 @@ from thoth.markdown import (
     unchanged_prefix,
 )
 from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.markdown_blocks import block_widget
 from thoth.ui.task_list import task_list
@@ -25,11 +25,7 @@ from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
 
 _NO_CHOICES = GoBackChoices()
-
-
-def _no_folder() -> Path:
-    """With no Conversation folder, only absolute paths find a file."""
-    return Path("/")
+_NO_EMBEDS = EmbedSource()
 
 
 class TurnView(Gtk.Box):
@@ -41,13 +37,13 @@ class TurnView(Gtk.Box):
         cards: TurnCards,
         choices: GoBackChoices = _NO_CHOICES,
         clock: Callable[[], float] = time.monotonic,
-        folder: Callable[[], Path] = _no_folder,
+        embeds: EmbedSource = _NO_EMBEDS,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
         self._card_makers = cards
         self._choices = choices
-        self._folder = folder
+        self._embeds = embeds
         question = Gtk.Label(
             label=turn.question,
             xalign=0,
@@ -108,7 +104,9 @@ class TurnView(Gtk.Box):
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
             kept = shown.pop(block, None) if isinstance(block, Embed) else None
-            widget = kept or block_widget(block, scheme, self._folder())
+            widget = kept or block_widget(
+                block, scheme, self._embeds.folder(), self._embeds.fetch
+            )
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks

@@ -16,6 +16,7 @@ from thoth.engine import Action, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
@@ -481,7 +482,9 @@ def test_an_answers_picture_is_found_in_the_conversations_folder(tmp_path) -> No
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
     turn = Turn("show me", "Here:\n\n![the shot](shot.png)", State.DONE)
 
-    view = TurnView(turn, TurnCards(program=Gtk.Label), folder=lambda: tmp_path)
+    view = TurnView(
+        turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(lambda: tmp_path)
+    )
     view.update(turn, STYLE, None)
 
     assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
@@ -495,7 +498,9 @@ def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(
     writes would stall the window."""
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
     turn = Turn("show me", "- one ![the shot](shot.png)", State.ANSWERING)
-    view = TurnView(turn, TurnCards(program=Gtk.Label), folder=lambda: tmp_path)
+    view = TurnView(
+        turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(lambda: tmp_path)
+    )
     view.update(turn, STYLE, None)
     (before,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
 
@@ -504,3 +509,19 @@ def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(
 
     (after,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
     assert after is before
+
+
+def test_an_answers_web_picture_is_asked_of_the_service(tmp_path) -> None:
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    turn = Turn("show me", "![the shot](https://example.test/s.png)", State.DONE)
+    asked: list[str] = []
+
+    def fetch(address, done) -> None:
+        asked.append(address)
+        done(tmp_path / "kept")
+
+    view = TurnView(turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(fetch=fetch))
+    view.update(turn, STYLE, None)
+
+    assert asked == ["https://example.test/s.png"]
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]

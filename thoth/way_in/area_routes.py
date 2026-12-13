@@ -26,6 +26,14 @@ def accounts_routes(client: Client) -> dict[str, Route]:
     }
 
 
+def embeds_routes(client: Client) -> dict[str, Route]:
+    return {
+        "embeds.fetched": Route(client.embeds.fetched, (str,)),
+        "embeds.allowed": Route(client.embeds.allowed, (str,)),
+        "embeds.allow": Route(client.embeds.allow, (str,)),
+    }
+
+
 def media_routes(client: Client) -> dict[str, Route]:
     return {
         "media.connected": Route(client.accounts.media.connected, ()),

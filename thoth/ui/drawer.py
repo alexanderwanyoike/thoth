@@ -11,6 +11,7 @@ from thoth.conversations import Turn
 from thoth.engine import FileChange
 from thoth.programs import Program
 from thoth.style import ring_colours, token_colours
+from thoth.ui.answer_embed import fetch_through
 from thoth.ui.breakpoints import responsive
 from thoth.ui.browser import Page
 from thoth.ui.canvas import Canvas
@@ -18,6 +19,7 @@ from thoth.ui.canvas_tools import CanvasTools
 from thoth.ui.code_page import open_in_code
 from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.resize_edge import ResizeEdge
@@ -402,7 +404,13 @@ class Drawer(Gtk.ApplicationWindow):
                 may_go_back=lambda shown: self.app.conversation.can_go_back(shown),
                 may_try_again=lambda shown: self.app.conversation.can_try_again(shown),
             ),
-            folder=lambda: self.app.conversation.folder or self.app.home,
+            embeds=EmbedSource(
+                lambda: self.app.conversation.folder or self.app.home,
+                fetch_through(
+                    lambda: self.app.client.embeds,
+                    self.app.background,
+                ),
+            ),
         )
 
     def _place_widgets(self) -> None:
