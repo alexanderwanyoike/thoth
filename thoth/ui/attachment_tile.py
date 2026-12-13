@@ -14,6 +14,8 @@ class AttachmentTile(Gtk.Overlay):
         self.attachment = attachment
         self.add_css_class("harness-attachment-tile")
         self.set_size_request(SIDE, SIDE)
+        # The Skin rounds the tile; the picture must not draw past its corners.
+        self.set_overflow(Gtk.Overflow.HIDDEN)
         if attachment.mime.startswith("image/"):
             face: Gtk.Widget = Gtk.Picture(
                 file=Gio.File.new_for_path(str(attachment.path)),
