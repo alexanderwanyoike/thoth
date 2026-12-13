@@ -140,3 +140,33 @@ def test_a_project_asked_for_from_the_composer_is_handed_back_once_saved(
     create("Timer", TIMER)
 
     assert done == [("Timer", str(TIMER)), TIMER, "reloaded"]
+
+
+def test_a_project_saved_after_the_person_moved_on_starts_nothing(monkeypatch):
+    """Review of PR 182: the save can return after the person opened
+    another Conversation, which must stay on screen."""
+    creates, pending, started, reloads = [], [], [], []
+
+    def dialog(_choose_folder, create, home=None):
+        creates.append(create)
+        return SimpleNamespace(present=lambda _window: None)
+
+    monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
+    host = SimpleNamespace(
+        window=object,
+        home=HOME,
+        conversation=Conversation(),
+        background=lambda work, then: pending.append((work, then)),
+        load_history=lambda: reloads.append("reloaded"),
+    )
+    client = SimpleNamespace(create_project=lambda _name, _folder: None)
+
+    ConversationHistory(host, client).ask_to_create_project(then=started.append)
+    (create,) = creates
+    create("Timer", TIMER)
+    host.conversation = Conversation(session="ses_old")
+    for work, then in pending:
+        then(work())
+
+    assert started == []
+    assert reloads == ["reloaded"]
