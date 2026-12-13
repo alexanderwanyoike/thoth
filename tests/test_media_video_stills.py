@@ -1,0 +1,87 @@
+"""Stills from a video for an Engine that gives the model no video (card 7
+of "Images and videos in Conversations")."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from osiris.platform import FakeRunner, SubprocessRunner
+from osiris.platform.process import CommandError, Result
+
+from thoth.media import NoStills, Still
+from thoth.media.adapters.ffmpeg_stills import FfmpegStills
+
+VIDEO = Path("/kept/v1")
+PROBE = (
+    "ffprobe -v error -show_entries format=duration "
+    "-of default=noprint_wrappers=1:nokey=1 /kept/v1"
+)
+
+
+def runner(length: str) -> FakeRunner:
+    return FakeRunner(results={PROBE: Result((), 0, length + "\n")})
+
+
+def test_a_long_video_gives_ten_stills_spread_over_it(tmp_path: Path) -> None:
+    run = runner("83.0")
+
+    length, stills = FfmpegStills(run).stills(VIDEO, tmp_path)
+
+    assert length == 83.0
+    assert [still.at for still in stills] == [
+        pytest.approx(83.0 * (n + 0.5) / 10) for n in range(10)
+    ]
+    assert [still.path for still in stills] == [
+        tmp_path / f"still-{n + 1:02}.jpg" for n in range(10)
+    ]
+
+
+def test_a_short_video_gives_one_still_every_few_seconds(tmp_path: Path) -> None:
+    _length, stills = FfmpegStills(runner("7.5")).stills(VIDEO, tmp_path)
+
+    assert len(stills) == 3
+
+
+def test_each_still_is_one_frame_at_most_1280_wide(tmp_path: Path) -> None:
+    run = runner("2.0")
+
+    FfmpegStills(run).stills(VIDEO, tmp_path)
+
+    assert run.calls[-1].argv == (
+        "ffmpeg", "-v", "error", "-y", "-ss", "1.000", "-i", "/kept/v1",
+        "-frames:v", "1", "-vf", "scale=w='min(1280,iw)':h=-2",
+        str(tmp_path / "still-01.jpg"),
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("length", ("", "N/A", "0", "-3"))
+def test_a_video_with_no_length_gives_no_stills(tmp_path: Path, length: str) -> None:
+    with pytest.raises(NoStills):
+        FfmpegStills(runner(length)).stills(VIDEO, tmp_path)
+
+
+def test_a_video_ffmpeg_cannot_read_gives_no_stills(tmp_path: Path) -> None:
+    run = FakeRunner(results={"ffprobe": CommandError(["ffprobe"], 1, "bad")})
+
+    with pytest.raises(NoStills):
+        FfmpegStills(run).stills(VIDEO, tmp_path)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_ffmpeg_makes_the_stills_of_a_real_video(tmp_path: Path) -> None:
+    video = tmp_path / "clip.webm"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+         "testsrc2=size=1920x1080:rate=10:duration=6", str(video)],
+        check=True,
+    )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert length == pytest.approx(6.0, abs=0.2)
+    assert len(stills) == 2
+    assert all(still.path.stat().st_size > 0 for still in stills)
+    assert Still is type(stills[0])
