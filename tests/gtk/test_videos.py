@@ -4,12 +4,13 @@ in Conversations")."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 from thoth.engine import Attachment
 
-from .conftest import texts, widgets
+from .conftest import settle, texts, widgets
 from .test_question_pictures import asked
 from .test_turn_view import drawn
 
@@ -92,42 +93,156 @@ def test_a_video_tile_reads_the_video_itself(tmp_path: Path) -> None:
     assert _stream(clip.path).get_file().get_path() == str(clip.path)
 
 
-def test_a_frame_is_drawn_to_fill_the_square_and_cropped() -> None:
-    """A 1280 by 720 frame drawn in a 64 square: scaled to 64 high, centred,
-    and cut at the square's edges."""
-    from gi.repository import Gdk, GdkPixbuf, GLib
+def test_a_link_in_place_of_a_kept_video_says_no_longer_kept(tmp_path: Path) -> None:
+    """Review of #195: the tile followed the link and showed a video icon."""
+    clip = video(tmp_path)
+    link = tmp_path / "v1"
+    link.symlink_to(clip.path)
 
-    from thoth.ui.cover_paintable import CoverPaintable
+    view = drawn(asked(Attachment("v1", "video/webm", "recording.webm", link, 4)))
 
-    wide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1280, 720)
-    wide.fill(0x3366CCFF)
-    frame = Gdk.MemoryTexture.new(
-        1280,
-        720,
-        Gdk.MemoryFormat.R8G8B8,
-        GLib.Bytes.new(wide.get_pixels()),
-        wide.get_rowstride(),
-    )
-    cover = CoverPaintable(frame, 64)
-    snapshot = Gtk.Snapshot()
-
-    cover.snapshot(snapshot, 64, 64)
-    bounds = snapshot.to_node().get_bounds()
-
-    assert (cover.get_intrinsic_width(), cover.get_intrinsic_height()) == (64, 64)
-    assert bounds.get_width() == 64
-    assert bounds.get_height() == 64
-    assert bounds.get_x() == 0
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Video)] == []
+    assert "No longer kept" in texts(view)
 
 
-def test_a_new_frame_redraws_the_square() -> None:
-    from thoth.ui.cover_paintable import CoverPaintable
+class Playing(Prepared):
+    """A stream that plays when told, as GStreamer's does."""
+
+    def do_play(self) -> bool:
+        return True
+
+
+def test_a_video_stops_when_it_is_no_longer_shown(tmp_path: Path) -> None:
+    """Review of #195: Gtk.Video does not pause when it is no longer shown,
+    as on a switch to another page. Putting the drawer away is tested with
+    the drawer, which is never hidden."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.set_visible(False)
+
+    assert not stream.get_playing()
+
+
+def test_a_removed_video_tile_lets_its_video_go_at_once() -> None:
+    """Review of #195: two reference cycles kept the stream, its open file
+    and its GStreamer threads until Python's cycle collector ran."""
+    import gc
+
+    from thoth.ui.attachment_tile import _video_face
+
+    gone: list[bool] = []
+    gc.disable()
+    try:
+        stream = Prepared(83)
+        stream.weak_ref(lambda: gone.append(True))
+        face = _video_face(stream)
+        del stream, face
+        assert gone == [True]
+    finally:
+        gc.enable()
+
+
+def test_a_video_that_cannot_be_read_shows_no_length(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #195: GStreamer reports a video it cannot read as prepared
+    with no length, and the tile said 0:00."""
+    from thoth.ui import attachment_tile
+    from thoth.ui.attachment_tile import AttachmentTile
+
+    monkeypatch.setattr(attachment_tile, "_stream", lambda _path: Prepared(0))
+
+    tile = AttachmentTile(video(tmp_path))
+
+    assert "0:00" not in texts(tile)
+
+
+def test_a_new_frame_redraws_a_tile_only_gtk_holds() -> None:
+    """Review of #195, round 2: a paintable of our own lost its Python half
+    once only GTK held it, so the tile never drew the video's first frame."""
+    import gc
+
+    from thoth.ui.attachment_tile import _video_face
 
     stream = Prepared(10)
-    cover = CoverPaintable(stream, 64)
-    redrawn = []
-    cover.connect("invalidate-contents", lambda _p: redrawn.append(True))
+    window = Gtk.Window(child=_video_face(stream))
+    gc.collect()
+    picture = next(w for w in widgets(window.get_child()) if isinstance(w, Gtk.Picture))
+    redrawn: list[bool] = []
+    picture.get_paintable().connect(
+        "invalidate-contents", lambda _p: redrawn.append(True)
+    )
 
     stream.invalidate_contents()
 
     assert redrawn == [True]
+    window.destroy()
+
+
+class Wide(Prepared):
+    """A 1280 by 720 frame, blue in its middle 60% and red outside it. Its
+    middle square is the middle 56%, so a centred square crop shows only
+    blue, and one from the left shows red."""
+
+    def do_get_intrinsic_width(self) -> int:
+        return 1280
+
+    def do_get_intrinsic_height(self) -> int:
+        return 720
+
+    def do_snapshot(self, snapshot: Gdk.Snapshot, width: float, height: float) -> None:
+        from gi.repository import Graphene
+
+        drawing = cast(Gtk.Snapshot, snapshot)
+        red, blue = Gdk.RGBA(), Gdk.RGBA()
+        red.parse("red")
+        blue.parse("blue")
+        drawing.append_color(red, Graphene.Rect().init(0, 0, width, height))
+        drawing.append_color(
+            blue, Graphene.Rect().init(width * 0.2, 0, width * 0.6, height)
+        )
+
+
+def test_a_video_tile_is_a_64_pixel_centred_crop_of_its_frame(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #195, round 3: written after the code. Without the clamps the
+    tile grew to the video's size; with another fit the frame was squashed."""
+    from gi.repository import Graphene, Gsk
+
+    from thoth.ui import attachment_tile
+    from thoth.ui.attachment_tile import AttachmentTile
+
+    monkeypatch.setattr(attachment_tile, "_stream", lambda _path: Wide(10))
+    box = Gtk.Box(halign=Gtk.Align.START, valign=Gtk.Align.START)
+    box.append(AttachmentTile(video(tmp_path)))
+    window = Gtk.Window(default_width=400, default_height=300, child=box)
+    window.present()
+    tile = box.get_first_child()
+    settle(lambda: tile.get_width() > 0)
+    frame = next(w for w in widgets(tile) if isinstance(w, Gtk.Picture))
+
+    snapshot = Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(frame).snapshot(snapshot, 64, 64)
+    renderer = Gsk.CairoRenderer()
+    renderer.realize_for_display(Gdk.Display.get_default())
+    drawn = renderer.render_texture(
+        snapshot.to_node(), Graphene.Rect().init(0, 0, 64, 64)
+    )
+    renderer.unrealize()
+    downloader = Gdk.TextureDownloader.new(drawn)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8)
+    pixels, stride = downloader.download_bytes()
+    data = pixels.get_data()
+    window.destroy()
+
+    assert (tile.get_width(), tile.get_height()) == (64, 64)
+    assert [
+        tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
+    ] == [(0, 0, 255)] * 3
