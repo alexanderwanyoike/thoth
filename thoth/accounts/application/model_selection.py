@@ -42,10 +42,11 @@ class ModelSelection:
 
     def keep_listed(self, models: Iterable[ModelInfo]) -> None:
         """Drop a saved level the default model does not list in ``models``,
-        which a hand edit or the Provider can leave behind."""
+        which a hand edit or the Provider can leave behind; a model missing
+        from ``models`` keeps its level."""
         default = self._models.default
         if default is None or default.variant is None:
             return
-        levels = next((m.variants for m in models if m.ref == default.at(None)), ())
-        if (listed := default.within(levels)) != default:
+        info = next((m for m in models if m.ref == default.at(None)), None)
+        if info is not None and (listed := default.within(info.variants)) != default:
             self.choose_model(None, listed)
