@@ -142,8 +142,8 @@ HELD_CSS = (
 
 #: The effort panel's slider, the same in every Skin: a slim rounded track
 #: filled with the accent to the level in use, a dot on the track at each
-#: level and a near-white knob with a soft shadow. GTK draws the dots as
-#: marks under the track, so they are lifted onto it.
+#: level, lighter where filled, and a near-white knob with a soft shadow. GTK
+#: draws the dots as marks under the track, so they are lifted onto it.
 EFFORT_CSS = """
 .harness-effort { margin: 2px 4px; min-width: 264px; }
 .harness-effort-level { color: @harness_accent; font-weight: 600; }
@@ -174,6 +174,10 @@ EFFORT_CSS = """
     border-radius: 999px;
     background-color: alpha(@harness_fg, 0.45);
 }
+.harness-effort scale mark.filled indicator {
+    background-color: mix(@harness_accent, white, 0.6);
+}
+.harness-effort scale mark.under-knob indicator { opacity: 0; }
 """
 
 

@@ -21,6 +21,7 @@ class LevelPanel(Gtk.Box):
         self._on_chosen = on_chosen
         self._stops: tuple[EffortChoice, ...] = ()
         self._at = 0
+        self._dots: list[Gtk.Widget] = []
         self.add_css_class("harness-effort")
         self.level = Gtk.Label(xalign=0)
         self.level.add_css_class("harness-effort-level")
@@ -75,8 +76,25 @@ class LevelPanel(Gtk.Box):
         self.slider.clear_marks()
         for stop in range(len(panel.stops)):
             self.slider.add_mark(stop, Gtk.PositionType.BOTTOM, None)
+        self._dots = _dots_over_track(self.slider)
         self.slider.set_value(panel.chosen)
         self._stops = panel.stops
+        self._light_dots()
+
+    def _light_dots(self) -> None:
+        """Lighter on the filled track, and hidden under the knob."""
+        value = self.slider.get_value()
+        for stop, dot in enumerate(self._dots):
+            dot.set_css_classes(
+                [
+                    name
+                    for name, on in (
+                        ("filled", stop < value),
+                        ("under-knob", stop == value),
+                    )
+                    if on
+                ]
+            )
 
     def settle(self) -> None:
         """Rest the knob on the stop nearest it, which chooses that level."""
@@ -92,7 +110,26 @@ class LevelPanel(Gtk.Box):
             return
         value = slider.get_value()
         nearest = round(value)
+        self._light_dots()
         self.level.set_text(self._stops[nearest].name)
         if value == nearest and nearest != self._at:
             self._at = nearest
             self._on_chosen(self._stops[nearest].model)
+
+
+def _dots_over_track(slider: Gtk.Scale) -> list[Gtk.Widget]:
+    """The slider's marks, moved to draw after its track, so the fill does
+    not hide them."""
+    parts = {}
+    child = slider.get_first_child()
+    while child is not None:
+        parts[child.get_css_name()] = child
+        child = child.get_next_sibling()
+    marks, trough = parts["marks"], parts["trough"]
+    marks.insert_after(slider, trough)
+    dots = []
+    dot = marks.get_first_child()
+    while dot is not None:
+        dots.append(dot)
+        dot = dot.get_next_sibling()
+    return dots
