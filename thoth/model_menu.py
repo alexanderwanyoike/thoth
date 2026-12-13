@@ -69,6 +69,10 @@ class KnownModels:
     providers: tuple[tuple[str, str], ...] = ()
 
 
+#: Levels whose Engine id does not read as a word once capitalised.
+LEVEL_NAMES = {"xhigh": "Extra high"}
+
+
 @dataclass(frozen=True)
 class EffortChoice:
     """A row of the effort level menu, and the model at its level to choose."""
@@ -90,12 +94,18 @@ def effort_levels(
         return ()
     return tuple(
         EffortChoice(
-            level.capitalize() if level else "Default",
+            _level_name(level),
             in_use.at(level),
             chosen=level == in_use.variant,
         )
         for level in (None, *info.variants)
     )
+
+
+def _level_name(level: str | None) -> str:
+    if level is None:
+        return "Default"
+    return LEVEL_NAMES.get(level, level.capitalize())
 
 
 @dataclass(frozen=True)
