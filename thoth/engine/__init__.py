@@ -252,9 +252,17 @@ class Engine(Protocol):
         """Take back a message that is still waiting."""
         ...
 
-    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
-        """Why this Engine will not take the attachment to the model, for the
-        person; None when it takes it."""
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        """Why this Engine will not take a question's attachments to the
+        Conversation ``session``, for the person; None when it takes them. A
+        new Conversation, ``session`` None, opens on ``model`` in ``folder``;
+        one that exists keeps its own model."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

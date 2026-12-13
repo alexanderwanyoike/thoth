@@ -92,11 +92,18 @@ class OpencodeEngine:
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
-    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
-        if attachment.kind == "video":
-            return "Videos cannot be sent yet."
-        if attachment.size > _LARGEST_FILE:
-            return "This picture is larger than 20 MB, the most opencode can send."
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        _session: str | None,
+        model: ModelRef | None,
+        _folder: Path,
+    ) -> str | None:
+        for attachment in attachments:
+            if attachment.kind == "video":
+                return "Videos cannot be sent yet."
+            if attachment.size > _LARGEST_FILE:
+                return "This picture is larger than 20 MB, the most opencode can send."
         if model is None:
             return None
         found = next(

@@ -35,7 +35,13 @@ class NotConnectedEngine:
     def send(self, session: str, question: Question) -> str:
         raise EngineNotConnected
 
-    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
         raise EngineNotConnected
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

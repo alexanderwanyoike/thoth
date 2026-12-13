@@ -117,19 +117,25 @@ class Harness:
             self._asked += 1
         self._connected.wait()
         with self._in_turn(turn):
-            for attachment in question.attachments:
-                if (
-                    reason := self._engine.refusal(attachment, self._model)
-                ) is not None:
-                    raise AttachmentRefused(reason)
             if session is None:
+                self._refuse(question, None, directory or self._home)
                 session = self._start(question.text, directory or self._home, opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
                 self._folders[session] = folder
+                self._refuse(question, session, folder)
             self._running.add(session)
             return session, self._engine.send(session, question)
+
+    def _refuse(self, question: Question, session: str | None, folder: Path) -> None:
+        if not question.attachments:
+            return
+        reason = self._engine.refusal(
+            question.attachments, session, self._model, folder
+        )
+        if reason is not None:
+            raise AttachmentRefused(reason)
 
     def _start(
         self, text: str, directory: Path, opened: Callable[[str], None] | None

@@ -48,8 +48,14 @@ class LoggedEngine:
         self._log.write("sent", session=session, text=question.text)
         return self._engine.send(session, question)
 
-    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
-        return self._engine.refusal(attachment, model)
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        return self._engine.refusal(attachments, session, model, folder)
 
     def withdraw(self, session: str, message: str) -> None:
         self._engine.withdraw(session, message)
