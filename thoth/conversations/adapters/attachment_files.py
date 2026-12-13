@@ -1,6 +1,8 @@
+import json
 import os
 import re
 import stat
+import threading
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,6 +20,10 @@ _UNSENT_FOR = 24 * 60 * 60
 _HEAD = 16
 #: The ids keep gives: uuid4 hex, so an id can never name another path.
 _ID = re.compile(r"[0-9a-f]{32}")
+#: A session id that names one folder of its own under the store.
+_SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]*")
+#: In a Conversation's folder: which message had which attachments.
+_RECORD = "sent.json"
 
 
 class AttachmentFiles:
@@ -28,7 +34,11 @@ class AttachmentFiles:
 
     def __init__(self, files: FileSystem, home: Path) -> None:
         self._files = files
-        self._unsent = home / ATTACHMENTS / "unsent"
+        self._store = home / ATTACHMENTS
+        self._unsent = self._store / "unsent"
+        #: Asking and queueing send from their own threads; one record write
+        #: at a time keeps each message.
+        self._recording = threading.Lock()
 
     def head(self, source: Path) -> bytes:
         # Not blocking, so a pipe or a device is refused rather than waited on.
@@ -68,6 +78,33 @@ class AttachmentFiles:
         if mime is None:
             return None
         return Attachment(id_, mime, name, path, status.st_size)
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        if not _SESSION.fullmatch(session) or session == self._unsent.name:
+            return
+        folder = self._store / session
+        self._files.make_directory(folder)
+        for each in attached:
+            self._files.copy(each.path, folder / each.id)
+            self._files.remove(each.path)
+        with self._recording:
+            record = self._record(folder)
+            record["messages"][message] = [
+                {"id": each.id, "mime": each.mime, "name": each.name, "size": each.size}
+                for each in attached
+            ]
+            self._files.write(folder / _RECORD, json.dumps(record, indent=2))
+
+    def _record(self, folder: Path) -> dict[str, dict[str, object]]:
+        path = folder / _RECORD
+        if not self._files.exists(path):
+            return {"messages": {}}
+        kept = json.loads(self._files.read(path))
+        if not isinstance(kept, dict) or not isinstance(kept.get("messages"), dict):
+            return {"messages": {}}
+        return kept
 
     def forget_old_unsent(self, now: float) -> None:
         if not self._files.exists(self._unsent):
