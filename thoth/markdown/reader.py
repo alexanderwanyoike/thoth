@@ -18,8 +18,8 @@ from thoth.markdown.blocks import (
     Rule,
     Table,
 )
-from thoth.markdown.inline import InlineStyle, markup
-from thoth.markdown.media import media_of
+from thoth.markdown.inline import InlineStyle, markup, run_markup
+from thoth.markdown.media import media_of, pieces
 from thoth.markdown.open_list import OpenList
 
 
@@ -60,7 +60,9 @@ class BlockReader:
         return markup(self._tokens[self._index + 1], self._style)
 
     def _heading(self) -> None:
-        self._blocks.append(Heading(int(self._token.tag[1]), self._next_markup()))
+        text = self._next_markup().rstrip()
+        self._blocks.append(Heading(int(self._token.tag[1]), text))
+        self._blocks.extend(media_of(self._next_children()))
 
     def _code(self) -> None:
         language = self._token.info.strip().split(" ")[0] or None
@@ -109,11 +111,13 @@ class BlockReader:
         self._row = []
 
     def _cell(self) -> None:
-        self._row.append(self._next_markup())
+        self._row.append(self._next_markup().strip())
+        self._held.extend(media_of(self._next_children()))
 
     def _table_closed(self) -> None:
         self._blocks.append(Table(self._header, tuple(self._rows)))
         self._header, self._rows = (), []
+        self._release_held()
 
     def _paragraph(self) -> None:
         """A paragraph's text: a list item's first, a quote's next line, or a
@@ -128,11 +132,19 @@ class BlockReader:
         elif self._quoting:
             self._quote_parts.append(text)
         elif not self._lists:
-            if text:
-                self._blocks.append(Paragraph(text))
-            self._blocks.extend(media)
+            self._paragraph_pieces()
             return
         self._held.extend(media)
+
+    def _paragraph_pieces(self) -> None:
+        for piece in pieces(self._token.children or []):
+            if isinstance(piece, Media):
+                self._blocks.append(piece)
+            elif text := run_markup(piece, self._style).strip():
+                self._blocks.append(Paragraph(text))
+
+    def _next_children(self) -> Sequence[Token]:
+        return self._tokens[self._index + 1].children or []
 
     def _release_held(self) -> None:
         if not self._lists and not self._quoting:

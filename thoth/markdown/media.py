@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Literal
 from urllib.parse import unquote, urlsplit
@@ -22,21 +22,46 @@ def _kind(source: str) -> Literal["image", "video"] | None:
     return "image" if suffix in _IMAGES else None
 
 
-def media_of(tokens: Sequence[Token]) -> list[Media]:
-    """An image is shown whatever its file; a link only when it names a
-    picture or a video, so links to pages and files stay links."""
-    found: list[Media] = []
+def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Media]]:
+    """Each picture or video with its token's index. An image is shown
+    whatever its file; a link only when it names a picture or a video, so
+    links to pages and files stay links, and a picture inside such a link is
+    the link's, not one of its own."""
+    inside: list[bool] = []
     for at, token in enumerate(tokens):
         source = str(token.attrs.get("src") or token.attrs.get("href") or "")
-        if not on_this_computer(source):
-            continue
-        if token.type == "image":
-            found.append(Media(source, token.content, _kind(source) or "image"))
-        elif token.type == "link_open":
-            kind = _kind(source)
+        local = on_this_computer(source)
+        if token.type == "link_open":
+            kind = _kind(source) if local else None
+            inside.append(kind is not None)
             if kind is not None:
-                found.append(Media(source, _link_text(tokens[at + 1 :]), kind))
-    return found
+                yield at, Media(source, _link_text(tokens[at + 1 :]), kind)
+        elif token.type == "link_close" and inside:
+            inside.pop()
+        elif token.type == "image" and local and not any(inside):
+            yield at, Media(source, token.content, _kind(source) or "image")
+
+
+def media_of(tokens: Sequence[Token]) -> list[Media]:
+    return [media for _, media in _found(tokens)]
+
+
+def pieces(tokens: Sequence[Token]) -> list[Sequence[Token] | Media]:
+    """A paragraph's runs of text with its pictures between them where they
+    were written; what sits inside a link comes after, the link's text
+    staying in the run."""
+    found = dict(_found(tokens))
+    out: list[Sequence[Token] | Media] = []
+    run: list[Token] = []
+    depth = 0
+    for at, token in enumerate(tokens):
+        depth += (token.type == "link_open") - (token.type == "link_close")
+        if depth == 0 and token.type == "image" and at in found:
+            out += [run, found.pop(at)]
+            run = []
+        else:
+            run.append(token)
+    return [*out, run, *found.values()]
 
 
 def _link_text(tokens: Sequence[Token]) -> str:
