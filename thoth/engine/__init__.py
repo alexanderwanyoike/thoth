@@ -11,7 +11,7 @@ Engine has to fit it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -40,6 +40,11 @@ class ModelRef:
     def at(self, variant: str | None) -> ModelRef:
         """The same model at another effort level."""
         return replace(self, variant=variant)
+
+    def within(self, levels: Collection[str]) -> ModelRef:
+        """The same model, its level kept only where ``levels``, the levels
+        the model lists, has it; else at its default."""
+        return self if self.variant in levels else self.at(None)
 
 
 @dataclass(frozen=True)
