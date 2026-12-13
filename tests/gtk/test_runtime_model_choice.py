@@ -48,6 +48,27 @@ def test_a_chosen_model_is_in_play_on_the_services_conversation(
     )
 
 
+def test_a_chosen_model_is_told_to_every_screen_following_it(
+    tmp_path, monkeypatch
+) -> None:
+    """Review of PR 197: only the Screen that chose it showed the new level;
+    the others took no snapshot until the next change. A Screen sends each
+    change it is told of with a snapshot."""
+    from tests.gtk.test_socket_transport import pump_until
+    from thoth.bootstrap.not_connected import NotConnected
+    from thoth.conversations import ConversationRefreshed
+    from thoth.engine import ModelRef
+
+    (tmp_path / "home").mkdir()
+    runtime = connected_runtime(tmp_path, monkeypatch, NotConnected().accounts)
+    told = []
+    runtime.client.subscribe_changes(told.append)
+
+    runtime.client.accounts.choose_model("ses_prior", ModelRef("openai", "gpt", "low"))
+
+    assert pump_until(lambda: ConversationRefreshed("ses_prior") in told)
+
+
 def connected_runtime(tmp_path, monkeypatch, accounts):
     """The service's runtime, connected to an Engine with ``accounts``."""
     from osiris.platform import FakeIdentity, RealFileSystem
