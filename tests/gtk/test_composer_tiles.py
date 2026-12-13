@@ -126,3 +126,15 @@ def test_a_tile_stays_its_size_whatever_the_size_of_its_picture(
     for orientation in (Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL):
         _minimum, natural, _, _ = tile.measure(orientation, -1)
         assert natural == SIDE
+
+
+def test_a_picture_that_cannot_be_read_shows_a_picture_mark(tmp_path: Path) -> None:
+    window, _ = drawer()
+    broken = tmp_path / "broken.png"
+    broken.write_bytes(b"not a png")
+
+    window.composer.attachments.add(broken, "broken.png")
+
+    assert tiles(window) == ["broken.png"]
+    marks = [w for w in widgets(window.composer.tiles) if isinstance(w, Gtk.Image)]
+    assert any(m.get_icon_name() == "image-x-generic-symbolic" for m in marks)
