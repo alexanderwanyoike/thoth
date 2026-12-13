@@ -113,3 +113,55 @@ def test_a_pasted_picture_is_removed_when_it_cannot_be_kept(tmp_path: Path) -> N
 
     assert subject.problem == "shot.png: Attach an image or a video"
     assert not pasted.exists()
+
+
+class Later:
+    """A background that runs each job only when the test says so."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[Callable[[], object], Callable[[object], None]]] = []
+
+    def __call__(self, work, done) -> None:
+        self.jobs.append((work, done))
+
+    def finish(self, index: int) -> None:
+        work, done = self.jobs[index]
+        done(work())
+
+
+def test_a_picture_still_being_kept_is_waiting_and_not_yet_attached() -> None:
+    """Review of #191: Send while a keep ran lost the picture from that
+    question and gave it to the next one."""
+    later = Later()
+    subject = ComposerAttachments(kept(SHOT), later, lambda: None)
+
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert subject.waiting == ("shot.png",)
+    assert subject.attached == ()
+    later.finish(0)
+    assert subject.waiting == ()
+    assert subject.attached == (SHOT,)
+
+
+def test_pictures_stay_in_the_order_they_were_added() -> None:
+    later = Later()
+    subject = ComposerAttachments(kept(SHOT, CLIP), later, lambda: None)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.add(Path("/home/tester/clip.mp4"), "clip.mp4")
+
+    later.finish(1)
+    later.finish(0)
+
+    assert subject.attached == (SHOT, CLIP)
+
+
+def test_a_file_that_cannot_be_kept_stops_waiting() -> None:
+    later = Later()
+    subject = ComposerAttachments(kept(), later, lambda: None)
+    subject.add(Path("/home/tester/notes.txt"), "notes.txt")
+
+    later.finish(0)
+
+    assert subject.waiting == ()
+    assert subject.attached == ()

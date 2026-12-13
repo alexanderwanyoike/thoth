@@ -150,3 +150,27 @@ def test_the_drawer_draws_again_after_a_question_of_pictures_alone(
     window.refresh()
 
     assert window.app.attached
+
+
+def test_send_waits_while_a_picture_is_still_being_kept(tmp_path: Path) -> None:
+    from .test_composer_attachments import Later
+
+    window, _ = drawer()
+    later = Later()
+    window.composer.attachments._background = later
+    window.composer.attachments.add(png(tmp_path), "shot.png")
+    window.entry.get_buffer().set_text("what is this?")
+
+    window.composer.send.emit("clicked")
+
+    assert window.app.asked == []
+    assert "what is this?" in typed(window)
+    assert "shot.png" in [t.get_tooltip_text() for t in window.composer.tiles.waiting()]
+    later.finish(0)
+    window.composer.send.emit("clicked")
+    assert [each.name for each in window.app.attached[0]] == ["shot.png"]
+
+
+def typed(window) -> str:
+    buffer = window.entry.get_buffer()
+    return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
