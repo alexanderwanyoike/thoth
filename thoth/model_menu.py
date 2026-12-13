@@ -120,6 +120,10 @@ class EffortView:
     def level(self) -> str:
         return self.stops[self.chosen].name
 
+    def nearest(self, value: float) -> int:
+        """The stop nearest ``value`` on the slider."""
+        return min(max(round(value), 0), len(self.stops) - 1)
+
     def choice_at(self, stop: int) -> ModelRef | None:
         """The model at ``stop``'s level to choose, or None where it is kept."""
         model = self.stops[stop].model
