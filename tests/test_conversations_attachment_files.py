@@ -210,39 +210,70 @@ def test_a_sent_copy_moves_into_its_conversations_folder(tmp_path: Path) -> None
     assert moved.exists()
 
 
+def recorded(tmp_path: Path, session: str, message: str) -> object:
+    folder = tmp_path / "home" / ATTACHMENTS / session / "sent"
+    return json.loads((folder / f"{message}.json").read_text())
+
+
+def entry(kept: Attachment) -> dict[str, object]:
+    return {"id": kept.id, "mime": kept.mime, "name": kept.name, "size": kept.size}
+
+
 def test_each_sent_message_is_recorded_with_its_attachments(tmp_path: Path) -> None:
+    """One record a message, written once: a write cut short can cost only
+    that message's pictures, never the Conversation's."""
     store, first = sent_copy(tmp_path, "one.png")
     second = store.keep(tmp_path / "one.png", "image/png", "two.png")
 
     store.sent("ses_1", "msg_1", (first,))
     store.sent("ses_1", "msg_2", (second,))
 
-    record = json.loads(
-        (tmp_path / "home" / ATTACHMENTS / "ses_1" / "sent.json").read_text()
-    )
-    assert record == {
-        "messages": {
-            "msg_1": [
-                {
-                    "id": first.id,
-                    "mime": "image/png",
-                    "name": "one.png",
-                    "size": len(PNG + b"pixels"),
-                }
-            ],
-            "msg_2": [
-                {
-                    "id": second.id,
-                    "mime": "image/png",
-                    "name": "two.png",
-                    "size": len(PNG + b"pixels"),
-                }
-            ],
-        }
-    }
+    assert recorded(tmp_path, "ses_1", "msg_1") == [entry(first)]
+    assert recorded(tmp_path, "ses_1", "msg_2") == [entry(second)]
 
 
-@pytest.mark.parametrize("session", ("", "..", "../ses_1", "ses/1", "unsent"))
+def test_a_broken_record_does_not_stop_a_later_message_being_kept(
+    tmp_path: Path,
+) -> None:
+    store, kept = sent_copy(tmp_path)
+    folder = tmp_path / "home" / ATTACHMENTS / "ses_1" / "sent"
+    folder.mkdir(parents=True)
+    (folder / "msg_1.json").write_text('{"cut sh')
+
+    store.sent("ses_1", "msg_2", (kept,))
+
+    assert recorded(tmp_path, "ses_1", "msg_2") == [entry(kept)]
+
+
+def test_a_picture_named_twice_in_one_question_is_kept_once(tmp_path: Path) -> None:
+    """A sender on the socket may name one id twice."""
+    store, kept = sent_copy(tmp_path)
+
+    store.sent("ses_1", "msg_1", (kept, kept))
+
+    assert (tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id).exists()
+    assert recorded(tmp_path, "ses_1", "msg_1") == [entry(kept)]
+
+
+@pytest.mark.parametrize(
+    "session",
+    ("ses_1", "4f6c2a1e-8b0d-4a8e-9a43-2c1d5e7f9b10", "sess.1:a", "-x"),
+    ids=("opencode", "uuid", "dots and colons", "a leading dash"),
+)
+def test_any_session_id_that_names_one_folder_keeps_its_pictures(
+    tmp_path: Path, session: str
+) -> None:
+    """Engines choose their own ids; ACP allows any string."""
+    store, kept = sent_copy(tmp_path)
+
+    store.sent(session, "msg_1", (kept,))
+
+    assert (tmp_path / "home" / ATTACHMENTS / session / kept.id).exists()
+
+
+@pytest.mark.parametrize(
+    "session", ("", ".", "..", "../ses_1", "ses/1", "unsent", "a\x00b", "s" * 201)
+)
 def test_a_session_that_could_name_another_folder_keeps_nothing(
     tmp_path: Path, session: str
 ) -> None:
@@ -281,3 +312,15 @@ def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
 
     assert (tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id).exists()
     assert unsent.path.exists()
+
+
+@pytest.mark.parametrize("message", ("", "..", "../msg_1", "msg/1"))
+def test_a_message_that_could_name_another_file_keeps_nothing(
+    tmp_path: Path, message: str
+) -> None:
+    store, kept = sent_copy(tmp_path)
+
+    store.sent("ses_1", message, (kept,))
+
+    assert kept.path.exists()
+    assert not (tmp_path / "home" / ATTACHMENTS / "ses_1").exists()
