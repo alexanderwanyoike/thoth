@@ -31,6 +31,7 @@ DATA = {
     },
     "engine": {
         "Action",
+        "Attachment",
         "Choice",
         "FileChange",
         "FormAnswer",
@@ -38,6 +39,7 @@ DATA = {
         "FormField",
         "ModelRef",
         "Past",
+        "Question",
         "ToolCalled",
     },
     "log": set(),

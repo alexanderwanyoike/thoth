@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from osiris.platform import (
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
     Choice,
     Delivered,
     Failed,
@@ -28,6 +30,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     Stopped,
@@ -35,16 +38,28 @@ from thoth.engine import (
     Tokens,
     ToolCalled,
     ToolFinished,
+    ToolPicture,
     ToolRequested,
 )
 from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
-from thoth.engine.adapters.opencode.service import SERVICE_FILE
+from thoth.engine.adapters.opencode.service import SERVICE_FILE, in_folder
 from thoth.picker import Entry, Reference
 
 URL = "http://127.0.0.1:49374"
 SESSION = "ses_eb47d80feffe3d0JrczUcoVEMq"
+GPT5 = ModelRef("openai", "gpt-5")
+PICTURE = Attachment("a1", "image/png", "shot.png", Path("/home/tester/kept/a1"), 2048)
 STEP = "msg_14b827f39001PUnYctEeCQ7CBJ"
 PICKLE = {"id": "big-pickle", "providerID": "opencode"}
+
+
+def posted(http: FakeHttpClient, index: int = 0) -> dict[str, object]:
+    """The body of the ``index``-th POST the adapter made."""
+    bodies = [body for method, _, body in http.requests if method == "POST"]
+    body = bodies[index]
+    assert isinstance(body, dict)
+    return body
+
 
 # A plain answer, as the event stream delivered it (fields trimmed).
 ANSWER = [
@@ -179,6 +194,34 @@ class TestSessions:
         assert isinstance(body, dict)
         assert body["model"] == {"providerID": "openai", "id": "gpt-5.5"}
 
+    def test_a_chosen_effort_level_is_named_on_a_new_session(self) -> None:
+        http = FakeHttpClient(
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+            }
+        )
+        engine(http).start(ModelRef("openai", "gpt-6.2-sol", "low"))
+        assert posted(http)["model"] == {
+            "providerID": "openai",
+            "id": "gpt-6.2-sol",
+            "variant": "low",
+        }
+
+    def test_a_level_is_sent_without_reading_the_model_list(self) -> None:
+        """Review of PR 197: the accounts module drops a level the model does
+        not list once per connection, so a new session or a switch needs
+        only its own call, and does not fail when the list cannot be read."""
+        http = FakeHttpClient(
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+                ("POST", f"{URL}/api/session/{SESSION}/model"): {"data": {}},
+            }
+        )
+        model = ModelRef("openai", "gpt-6.2-sol", "high")
+        engine(http).start(model)
+        engine(http).switch_model(SESSION, model)
+        assert [method for method, _, _ in http.requests] == ["POST", "POST"]
+
     def test_a_session_can_start_in_a_folder(self) -> None:
         http = FakeHttpClient(
             replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
@@ -191,7 +234,7 @@ class TestSessions:
     def test_sending_posts_the_text_as_a_prompt(self) -> None:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {}}})
-        engine(http).send(SESSION, "hello")
+        engine(http).send(SESSION, Question("hello"))
         assert http.requests == [("POST", path, {"text": "hello"})]
 
     def test_files_and_skills_picked_go_with_the_text_as_attachments(self) -> None:
@@ -204,7 +247,8 @@ class TestSessions:
         review = Entry("skill", "review", "review", "Review a change")
         text = "/review @README.md please"
         engine(http).send(
-            SESSION, text, (Reference(review, 0, 7), Reference(readme, 8, 18))
+            SESSION,
+            Question(text, (Reference(review, 0, 7), Reference(readme, 8, 18))),
         )
         assert http.requests == [
             (
@@ -229,6 +273,196 @@ class TestSessions:
             )
         ]
 
+    def test_an_attached_picture_goes_as_a_file_of_the_message(self) -> None:
+        """As opencode 2.2.4 takes a file: by its URI and name; a picture has
+        no mention, as the text does not name it."""
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        engine(http).send(SESSION, Question("what is this?", attachments=(PICTURE,)))
+        assert http.requests == [
+            (
+                "POST",
+                path,
+                {
+                    "text": "what is this?",
+                    "files": [
+                        {"uri": "file:///home/tester/kept/a1", "name": "shot.png"}
+                    ],
+                },
+            )
+        ]
+
+    def test_a_note_goes_after_the_persons_words(self) -> None:
+        """Card 7: the line that says a video went as stills is Thoth's, not
+        the person's, so it follows their words."""
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        question = Question("what happens here?", notes=("bug.mp4 went as stills.",))
+
+        engine(http).send(SESSION, question)
+
+        assert http.requests[0][2]["text"] == (
+            "what happens here?\n\n[Osiris: bug.mp4 went as stills.]"
+        )
+
+    def test_a_past_question_shows_the_persons_words_without_notes(self) -> None:
+        http = FakeHttpClient(
+            replies={
+                (
+                    "GET",
+                    f"{URL}/api/session/{SESSION}/message?limit=200&order=asc",
+                ): {
+                    "data": [
+                        {
+                            "id": "m1",
+                            "type": "user",
+                            "text": (
+                                "what happens here?"
+                                "\n\n[Osiris: bug.mp4 went as stills.]"
+                            ),
+                        },
+                    ]
+                }
+            }
+        )
+
+        assert engine(http).history(SESSION)[0].question == "what happens here?"
+
+    #: The Conversation's folder; its Project's config can add models.
+    FOLDER = Path("/home/tester")
+    MODELS = f"{URL}/api/model{in_folder(FOLDER)}"
+
+    def models_reply(self, *inputs: str) -> dict[tuple[str, str], object]:
+        """As opencode 2.2.4 lists a model: what it takes in, by kind."""
+        model = {
+            "providerID": "openai",
+            "id": "gpt-5",
+            "name": "GPT-5",
+            "capabilities": {"tools": True, "input": list(inputs), "output": ["text"]},
+        }
+        return {("GET", self.MODELS): {"data": [model]}}
+
+    def test_a_picture_goes_to_a_model_that_can_see_pictures(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) is None
+
+    def test_a_picture_is_refused_for_a_model_that_cannot_see_pictures(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text"))
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def test_a_picture_larger_than_opencode_takes_is_refused(self) -> None:
+        """opencode 2.2.4 reads a file of up to 20 MiB into a message."""
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        large = replace(PICTURE, size=20 * 1024 * 1024 + 1)
+        assert engine(http).refusal((large,), None, GPT5, self.FOLDER) == (
+            "This picture is larger than 20 MiB, the most opencode can send."
+        )
+
+    DEFAULT = f"{URL}/api/model/default{in_folder(FOLDER)}"
+
+    def test_with_the_engines_own_model_its_default_is_asked_about(self) -> None:
+        """With no model chosen, opencode uses its default for the folder,
+        which it names with what it takes."""
+        default = {
+            "providerID": "openai",
+            "id": "gpt-5",
+            "name": "GPT-5",
+            "capabilities": {"tools": True, "input": ["text"], "output": ["text"]},
+        }
+        http = FakeHttpClient(replies={("GET", self.DEFAULT): {"data": default}})
+        assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    @pytest.mark.parametrize(
+        "default", (HttpError(500, "busy"), {"data": None}), ids=("unreachable", "none")
+    )
+    def test_a_picture_goes_when_opencode_has_no_default_to_name(
+        self, default: object
+    ) -> None:
+        http = FakeHttpClient(replies={("GET", self.DEFAULT): default})
+        assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) is None
+
+    def test_opencode_takes_a_video_only_as_stills(self) -> None:
+        """opencode gives the model no video, only a note in its place."""
+        video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
+        http = FakeHttpClient()
+
+        assert engine(http).as_stills(video)
+        assert not engine(http).as_stills(PICTURE)
+
+    def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
+        http = FakeHttpClient(replies=self.models_reply("text", "image"))
+        video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
+        assert (
+            engine(http).refusal((video,), None, GPT5, self.FOLDER)
+            == "Videos cannot be sent yet."
+        )
+
+    def test_a_conversation_is_asked_about_by_its_own_model(self) -> None:
+        """The default only says what a new Conversation opens on."""
+        session = {"data": {"model": {"providerID": "openai", "id": "gpt-5"}}}
+        http = FakeHttpClient(
+            replies={
+                ("GET", f"{URL}/api/session/{SESSION}"): session,
+                **self.models_reply("text"),
+            }
+        )
+        default = ModelRef("deepseek", "deepseek-reasoner")
+        assert engine(http).refusal((PICTURE,), SESSION, default, self.FOLDER) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def test_a_conversation_on_the_engines_own_model_takes_a_picture(self) -> None:
+        http = FakeHttpClient(
+            replies={("GET", f"{URL}/api/session/{SESSION}"): {"data": {"id": SESSION}}}
+        )
+        assert engine(http).refusal((PICTURE,), SESSION, GPT5, self.FOLDER) is None
+
+    @pytest.mark.parametrize(
+        "listed",
+        (
+            HttpError(500, "busy"),
+            {"data": [{"providerID": "openai", "id": "gpt-5"}]},
+            {"data": [{"providerID": "openai", "id": "o3", "name": "o3"}]},
+        ),
+        ids=("unreachable", "an unknown shape", "not listed"),
+    )
+    def test_a_picture_goes_when_opencode_cannot_say_what_the_model_takes(
+        self, listed: object
+    ) -> None:
+        """The provider then answers for its model; a guess here would refuse
+        pictures a model can see."""
+        http = FakeHttpClient(replies={("GET", self.MODELS): listed})
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) is None
+
+    @pytest.mark.parametrize(
+        "session",
+        (
+            HttpError(500, "busy"),
+            {"data": None},
+            {"data": {"model": {"providerID": "openai"}}},
+        ),
+        ids=("unreachable", "no data", "a model with no id"),
+    )
+    def test_a_picture_goes_when_opencode_cannot_say_a_conversations_model(
+        self, session: object
+    ) -> None:
+        """As with the model list: the provider answers, and the turn never
+        waits on an error the person cannot fix."""
+        http = FakeHttpClient(
+            replies={
+                ("GET", f"{URL}/api/session/{SESSION}"): session,
+                **self.models_reply("text"),
+            }
+        )
+        assert engine(http).refusal((PICTURE,), SESSION, GPT5, self.FOLDER) is None
+
     @pytest.mark.parametrize(
         ("name", "uri"),
         (
@@ -245,7 +479,7 @@ class TestSessions:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {}}})
         picked = Entry("file", f"/home/tester/Code/timer/{name}", name, "")
-        engine(http).send(SESSION, "@x", (Reference(picked, 0, 2),))
+        engine(http).send(SESSION, Question("@x", (Reference(picked, 0, 2),)))
         (_, _, body), *_ = http.requests
         assert body["files"][0]["uri"] == uri
 
@@ -255,7 +489,7 @@ class TestSessions:
         http = FakeHttpClient(
             replies={("POST", path): {"data": {"id": "msg_1", "delivery": "steer"}}}
         )
-        assert engine(http).send(SESSION, "stop at ten") == "msg_1"
+        assert engine(http).send(SESSION, Question("stop at ten")) == "msg_1"
 
     def test_a_waiting_message_can_be_withdrawn(self) -> None:
         path = f"{URL}/api/session/{SESSION}/inbox/msg_1"
@@ -284,6 +518,20 @@ class TestSessions:
         assert http.requests == [
             ("POST", path, {"model": {"providerID": "openai", "id": "gpt-5.5"}})
         ]
+
+    def test_a_chosen_effort_level_is_named_on_the_session(self) -> None:
+        """opencode keeps the variant in the session's model reference, and
+        uses it from the next model call."""
+        path = f"{URL}/api/session/{SESSION}/model"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        engine(http).switch_model(SESSION, ModelRef("openai", "gpt-6.2-sol", "high"))
+        assert posted(http) == {
+            "model": {
+                "providerID": "openai",
+                "id": "gpt-6.2-sol",
+                "variant": "high",
+            }
+        }
 
     def test_a_tool_server_is_attached_afresh_for_a_folder(self) -> None:
         """opencode 2.0 keeps tool servers per folder: one attached at home is
@@ -443,6 +691,14 @@ class TestEvents:
                 cost=0.0,
             ),
             Finished(SESSION),
+        ]
+
+    def test_an_answer_names_the_effort_level_it_used(self) -> None:
+        started, *rest = ANSWER[2:]
+        data = {**started["data"], "model": {**PICKLE, "variant": "high"}}
+        events = self.events({**started, "data": data}, *rest)
+        assert [e.model for e in events if isinstance(e, Answered)] == [
+            ModelRef("opencode", "big-pickle", "high")
         ]
 
     def test_every_tool_call_is_reported_and_a_permission_becomes_a_request(
@@ -630,6 +886,70 @@ class TestEvents:
             ToolFinished(SESSION, "call_e29c", "NetworkManager\nUPower\n", exit=0)
         ]
 
+    def test_a_picture_a_tool_gave_back_comes_with_its_bytes(self) -> None:
+        """As opencode 2.2.4 reports its read tool on a picture: a data URI
+        with the path as its name. A PDF it read is not a picture to show."""
+        png = b"\x89PNG\r\n\x1a\n picture"
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {
+                        "type": "file",
+                        "uri": "data:image/png;base64,"
+                        + base64.b64encode(png).decode(),
+                        "mime": "image/png",
+                        "name": "/home/test/shot.png",
+                    },
+                    {
+                        "type": "file",
+                        "uri": "data:application/pdf;base64,JVBERi0=",
+                        "mime": "application/pdf",
+                        "name": "/home/test/notes.pdf",
+                    },
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(
+                SESSION,
+                "call_r34d",
+                "Image read successfully",
+                pictures=(ToolPicture("image/png", "shot.png", png),),
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        "uri",
+        (
+            "media:3b1f",
+            "data:image/png;base64,not base64!",
+            "data:image/jpeg;base64,iVBORw0KGgo=",
+        ),
+    )
+    def test_a_picture_not_given_inline_as_itself_is_left_out(self, uri: str) -> None:
+        """Written after the code: a blob reference, broken data, and data
+        that says another kind than the part does."""
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {"type": "file", "uri": uri, "mime": "image/png"},
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(SESSION, "call_r34d", "Image read successfully")
+        ]
+
     def test_a_subagent_gives_back_its_answer_without_the_engines_wrapper(
         self,
     ) -> None:
@@ -726,7 +1046,7 @@ class TestHistory:
         url = f"{URL}/api/session?limit=200"
         http = FakeHttpClient(replies={("GET", url): {"data": rows}})
         pasts = engine(http).conversations()
-        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5"), None]
+        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5", "high"), None]
         assert http.requests == [("GET", url, None)]
 
     def test_the_harnesss_sessions_are_marked_as_its_own(self) -> None:
@@ -1163,7 +1483,9 @@ class TestConnectors:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {"id": "msg_1"}}})
         home = Entry("resource", "wiki://home", "Home page", "wiki")
-        engine(http).send(SESSION, "see @Home page", (Reference(home, 4, 14),))
+        engine(http).send(
+            SESSION, Question("see @Home page", (Reference(home, 4, 14),))
+        )
         _, _, body = http.requests[0]
         assert isinstance(body, dict)
         assert body["files"] == [
@@ -1178,7 +1500,7 @@ class TestConnectors:
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {"id": "msg_1"}}})
         wiki = Entry("connector", "wiki", "wiki", "")
-        engine(http).send(SESSION, "ask @wiki", (Reference(wiki, 4, 9),))
+        engine(http).send(SESSION, Question("ask @wiki", (Reference(wiki, 4, 9),)))
         assert http.requests == [("POST", path, {"text": "ask @wiki"})]
 
 

@@ -10,11 +10,12 @@ from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, SavedProjects
+from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import a_program, texts, widgets
+from .conftest import PNG_1X1, a_program, texts, widgets
 
 
 class FakeAccountArea:
@@ -44,6 +45,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
+        self.home = Path("/home/tester")
         self.client = SimpleNamespace(accounts=FakeAccountArea())
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
@@ -61,6 +63,8 @@ class FakeApp(Adw.Application):
             theme = OBSIDIAN
 
         self.look = Look()
+        # As the real history holds before its first read.
+        self.history = SimpleNamespace(projects=SavedProjects())
         self.asked: list[str] = []
         self.new_conversations = 0
         self.opened: list[str] = []
@@ -71,6 +75,8 @@ class FakeApp(Adw.Application):
         self.sent_now: list[str] = []
         self.offers: dict[str, list[object]] = {"@": [], "/": []}
         self.referenced: list[tuple[object, ...]] = []
+        #: The pictures and videos each question took, in order.
+        self.attached: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
         # The Settings tabs and the proposal cards read this fake directly.
@@ -119,13 +125,23 @@ class FakeApp(Adw.Application):
     def background(self, work, done) -> None:
         done(work())
 
+    def keep_attachment(self, source, name: str) -> object:
+        """The service keeps a copy; here the file stands for its copy."""
+        from thoth.engine import Attachment
+
+        if not name.endswith((".png", ".mp4")):
+            raise ValueError("Attach an image or a video")
+        mime = "image/png" if name.endswith(".png") else "video/mp4"
+        return Attachment(f"id-{name}", mime, name, source, 4)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
-    def ask(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.asked.append(text)
-        self.referenced.append(references)
-        self.conversation.asked(text)
+    def ask(self, question: Question) -> None:
+        self.asked.append(question.text)
+        self.referenced.append(question.references)
+        self.attached.append(question.attachments)
+        self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
         return self.offers[sign]
@@ -164,9 +180,9 @@ class FakeApp(Adw.Application):
             show_all_changes=lambda: None,
         )
 
-    def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.sent_now.append(text)
-        self.referenced.append(references)
+    def send_now(self, question: Question) -> None:
+        self.sent_now.append(question.text)
+        self.referenced.append(question.references)
 
     @property
     def program_cards(self) -> object:
@@ -243,6 +259,77 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     first.note = "This answer cannot be undone."
     window.redraw(first)
     assert "This answer cannot be undone." in texts(window)
+
+
+def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
+    window.refresh()
+
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(window) if t.startswith("Picture not found")]
+
+
+def test_an_answers_web_picture_is_fetched_by_the_service(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    asked: list[str] = []
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True,
+        fetched=lambda address: asked.append(address) or tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert asked == ["https://e.test/a.png"]
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_web_picture_the_service_refused_says_why(tmp_path) -> None:
+    window, _ = drawer()
+
+    def refused(address):
+        raise ValueError("Show pictures on the box")
+
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True, fetched=refused
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert (
+        "Picture could not be downloaded: https://e.test/a.png "
+        "(Show pictures on the box)"
+    ) in texts(window)
+
+
+def test_a_web_picture_shows_once_its_site_is_allowed(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    sites: set[str] = set()
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: site in sites,
+        allow=sites.add,
+        fetched=lambda address: tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+    assert not [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+    show = next(
+        w
+        for w in widgets(window)
+        if isinstance(w, Gtk.Button) and w.get_label() == "Show"
+    )
+    show.emit("clicked")
+
+    assert sites == {"e.test"}
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
 
 
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
@@ -522,6 +609,72 @@ def test_new_project_in_the_sidebar_asks_the_application_for_one() -> None:
     window.sidebar.list.emit("row-activated", sidebar_row(window, "New project"))
 
     assert asked == ["new project"]
+
+
+class ProjectsKept:
+    """Keeps the person's Projects as the service does, over past
+    Conversations that never change."""
+
+    def __init__(self, pasts: list[object], saved: object) -> None:
+        self.pasts = pasts
+        self.saved = saved
+        self.removed: list[str] = []
+
+    def load_history(self) -> object:
+        from thoth.conversations import HistoryRead
+
+        return HistoryRead(self.pasts, frozenset(), self.saved)
+
+    def history_statuses(self) -> dict[str, object]:
+        return {}
+
+    def remove_project(self, folder: str) -> None:
+        from pathlib import Path
+
+        self.removed.append(folder)
+        self.saved = self.saved.removed(Path(folder))
+
+
+def test_remove_from_sidebar_hides_a_project_and_its_conversations() -> None:
+    from pathlib import Path
+
+    from gi.repository import Gtk
+
+    from thoth.conversations import SavedProject, SavedProjects
+    from thoth.engine import Past
+    from thoth.ui.conversation_history import ConversationHistory
+
+    from .conftest import now
+
+    home = Path("/home/tester")
+    timer = home / "Code" / "timer"
+    window, _ = drawer()
+    client = ProjectsKept(
+        [Past("ses_tick", "Make it tick", timer, 1.0)],
+        SavedProjects((SavedProject("Timer", timer, "2026-12-12T10:00:00+00:00"),)),
+    )
+    window.app.history = ConversationHistory(
+        SimpleNamespace(
+            window=lambda: window,
+            home=home,
+            session=None,
+            background=now,
+            load_history=lambda: window.app.history.load(),
+            folds=SimpleNamespace(folders=frozenset()),
+        ),
+        client,
+    )
+    window.app.history.load()
+
+    next(
+        w
+        for w in widgets(sidebar_row(window, "Timer"))
+        if isinstance(w, Gtk.Button) and w.get_label() == "Remove from sidebar"
+    ).emit("clicked")
+
+    assert client.removed == [str(timer)]
+    assert "Timer" not in texts(window.sidebar.list)
+    assert "Make it tick" not in texts(window.sidebar.list)
 
 
 def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar() -> (
@@ -857,7 +1010,7 @@ def test_the_current_tick_follows_the_scroll() -> None:
     window.present()
     for n in range(4):
         turn = window.app.conversation.asked(f"question {n}")
-        turn.answer = "an answer that runs on\n\n" * 20
+        turn.answer = "an answer that runs on\n\n" * 32
     window.refresh()
     settle()
     view = window.transcript.scroller.get_vadjustment()
@@ -1322,3 +1475,23 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
+    """Review of #195, round 2: the drawer is slid away and minimised, never
+    hidden, so a player that paused only on unmap played on with sound."""
+    from tests.gtk.test_videos import Playing, video
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("what happens here?")
+    turn.attachments = (video(tmp_path),)
+    window.refresh()
+    window.present()
+    player = next(w for w in widgets(window) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.hidden()
+
+    assert not stream.get_playing()

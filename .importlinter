@@ -107,13 +107,16 @@ source_modules =
     thoth.ui.approval_presenter
     thoth.ui.asking_presenter
     thoth.ui.changes_presenter
+    thoth.ui.composer_attachments
     thoth.ui.config_not_kept
     thoth.ui.connectors_presenter
     thoth.ui.form_presenter
     thoth.ui.history_presenter
     thoth.ui.placement
     thoth.ui.program_card_view
+    thoth.ui.project_presenter
     thoth.ui.proposal_presenter
+    thoth.ui.selection_presenter
     thoth.ui.question_sequence
     thoth.ui.skills_presenter
 forbidden_modules =
@@ -163,6 +166,12 @@ allowed_importers =
     # picture's link points.
     thoth.media.adapters.catalog
     thoth.media.adapters.fal
+    # urllib.parse reads where an answer's picture or video points.
+    thoth.markdown.embeds
+    # urllib.parse checks that an answer's picture is on https.
+    thoth.conversations.adapters.web_embeds
+    # urllib.parse reads which site an answer's web picture is on.
+    thoth.conversations.application.web_pictures
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP

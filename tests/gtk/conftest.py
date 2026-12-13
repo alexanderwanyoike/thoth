@@ -25,6 +25,13 @@ if not Gtk.init_check():
 from thoth.programs import Installed, Program
 from thoth.ui.look_parts import LookParts
 
+#: The smallest PNG there is: one transparent pixel.
+PNG_1X1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000b49444154789c6360000200000500017a5eab3f00"
+    "00000049454e44ae426082"
+)
+
 
 def look_parts() -> LookParts:
     """What the composition root gives the window's look, from Osiris."""

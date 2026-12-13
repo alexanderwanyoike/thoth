@@ -134,13 +134,30 @@ def test_archiving_a_conversation_takes_it_from_the_history_and_marks_it_read() 
     assert record.kept == frozenset()
 
 
+class Attachments:
+    def __init__(self) -> None:
+        self.forgotten: list[str] = []
+
+    def forget(self, session: str) -> None:
+        self.forgotten.append(session)
+
+
 def test_deleting_a_conversation_erases_it_and_marks_it_read() -> None:
     engine, record = Engine(), Kept("ses_1")
 
-    Delete(engine, Unread(record)).delete("ses_1")
+    Delete(engine, Unread(record), Attachments()).delete("ses_1")
 
     assert engine.deleted == ["ses_1"]
     assert record.kept == frozenset()
+
+
+def test_deleting_a_conversation_removes_the_pictures_sent_in_it() -> None:
+    """The person deleted it; its pictures must not stay behind."""
+    attachments = Attachments()
+
+    Delete(Engine(), Unread(Kept()), attachments).delete("ses_2")
+
+    assert attachments.forgotten == ["ses_2"]
 
 
 def test_opening_archiving_or_deleting_withdraws_the_desktop_notice() -> None:
@@ -154,6 +171,6 @@ def test_opening_archiving_or_deleting_withdraws_the_desktop_notice() -> None:
     )
     OpenPast(engine, notices).open("ses_1")
     Archive(engine, notices).archive("ses_2")
-    Delete(engine, notices).delete("ses_3")
+    Delete(engine, notices, Attachments()).delete("ses_3")
     assert withdrawn == ["ses_1", "ses_2", "ses_3"]
     assert record.kept == frozenset()

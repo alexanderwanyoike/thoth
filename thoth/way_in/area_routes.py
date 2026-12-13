@@ -26,6 +26,14 @@ def accounts_routes(client: Client) -> dict[str, Route]:
     }
 
 
+def embeds_routes(client: Client) -> dict[str, Route]:
+    return {
+        "embeds.fetched": Route(client.embeds.fetched, (str,)),
+        "embeds.allowed": Route(client.embeds.allowed, (str,)),
+        "embeds.allow": Route(client.embeds.allow, (str,)),
+    }
+
+
 def media_routes(client: Client) -> dict[str, Route]:
     return {
         "media.connected": Route(client.accounts.media.connected, ()),
@@ -78,6 +86,10 @@ def rules_routes(client: Client) -> dict[str, Route]:
     }
 
 
+def attachments_routes(client: Client) -> dict[str, Route]:
+    return {"attachments.keep": Route(client.attachments.keep, (Path, str))}
+
+
 def auto_mode_routes(client: Client) -> dict[str, Route]:
     return {
         "auto_mode.enabled": Route(client.auto_mode.enabled, ()),
@@ -93,6 +105,6 @@ def workspace_routes(client: Client) -> dict[str, Route]:
         "workspace.panel": Route(client.workspace.panel, (str | None, Path | None)),
         "workspace.canvas": Route(client.workspace.canvas, (str | None, Path | None)),
         "workspace.programs": Route(client.workspace.programs, ()),
-        "workspace.files": Route(client.workspace.files, (str,)),
+        "workspace.files": Route(client.workspace.files, (str | Path,)),
         "workspace.label_of": Route(client.workspace.label_of, (str,)),
     }

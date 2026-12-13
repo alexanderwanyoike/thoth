@@ -11,6 +11,7 @@ class SidebarActions:
     new: Callable[[], None]
     new_project: Callable[[], None]
     new_in: Callable[[Path], None]
+    remove_project: Callable[[Path], None]
     archive: Callable[[str], None]
     delete: Callable[[str, str], None]
     fold: Callable[[Path | None], None]
