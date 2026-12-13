@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from gi.repository import Gdk, GdkPixbuf, Gtk
 
 from thoth.conversations import State, Turn
@@ -243,3 +244,16 @@ def test_the_viewer_does_not_enlarge_a_small_picture(tmp_path: Path) -> None:
     assert viewer.get_default_size() == (40, 30)
     assert viewer.get_child().get_content_fit() == Gtk.ContentFit.SCALE_DOWN
     viewer.close()
+
+
+@pytest.mark.parametrize(("width", "height"), ((295, 100), (3001, 100)))
+def test_a_picture_is_never_a_pixel_over_its_largest(
+    tmp_path: Path, width: int, height: int
+) -> None:
+    """Review of #193: rounding up a scaled width gave 241 for these."""
+    view = drawn(asked(picture(tmp_path, "wide.png", width, height)))
+
+    (drawn_picture,) = pictures(view)
+    paintable = drawn_picture.get_paintable()
+    assert paintable.get_intrinsic_width() <= 240
+    assert paintable.get_intrinsic_height() <= 160
