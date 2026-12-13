@@ -86,6 +86,7 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
         attachments=(
             Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4),
         ),
+        shown=(Attachment("call_9-0", "image/png", "map.png", Path("/kept/m"), 3),),
     )
     form = encode_turn(turn)
     assert form["type"] == "turn"
