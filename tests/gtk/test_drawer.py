@@ -923,7 +923,7 @@ def test_the_current_tick_follows_the_scroll() -> None:
     window.present()
     for n in range(4):
         turn = window.app.conversation.asked(f"question {n}")
-        turn.answer = "an answer that runs on\n\n" * 20
+        turn.answer = "an answer that runs on\n\n" * 32
     window.refresh()
     settle()
     view = window.transcript.scroller.get_vadjustment()
