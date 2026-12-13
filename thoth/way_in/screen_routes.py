@@ -16,8 +16,8 @@ def screen_routes(
             (str | None, bool),
         ),
         "conversation.ask": Route(
-            lambda session, folder, text, refs, kept, token: questions.ask(
-                session, folder, Question(text, refs, kept), (screen, token)
+            lambda session, folder, text, refs, attached, token: questions.ask(
+                session, folder, Question(text, refs, attached), (screen, token)
             ),
             (
                 str | None,
@@ -29,14 +29,14 @@ def screen_routes(
             ),
         ),
         "conversation.queue": Route(
-            lambda session, text, refs, kept, token: questions.queue(
-                session, Question(text, refs, kept), (screen, token)
+            lambda session, text, refs, attached, token: questions.queue(
+                session, Question(text, refs, attached), (screen, token)
             ),
             (str, str, tuple[Reference, ...], tuple[Attachment, ...], str),
         ),
         "conversation.send_now": Route(
-            lambda session, text, refs, kept, token: questions.send_now(
-                session, Question(text, refs, kept), (screen, token)
+            lambda session, text, refs, attached, token: questions.send_now(
+                session, Question(text, refs, attached), (screen, token)
             ),
             (str, str, tuple[Reference, ...], tuple[Attachment, ...], str),
         ),
