@@ -55,6 +55,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.project_files import ProjectFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef, Stopped
@@ -303,6 +304,7 @@ def build_runtime(
             lambda: access.current.engine,
             account_client.models,
             lambda: account_client.settings().default,
+            ProjectFiles(runner, home).files,
         )
     )
     client = InProcessClient(
