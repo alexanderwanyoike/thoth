@@ -27,9 +27,11 @@ def copy_selection(answer: Gtk.Box) -> bool:
     )
 
 
-@pytest.mark.parametrize("backwards", [True, False])
+@pytest.mark.parametrize(
+    ("backwards", "row_end"), [(True, False), (False, False), (False, True)]
+)
 def test_drag_across_blocks_copies_only_the_selected_text(
-    backwards: bool, monkeypatch: pytest.MonkeyPatch
+    backwards: bool, row_end: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     turn = Turn(
         "What should I pack?",
@@ -46,6 +48,12 @@ def test_drag_across_blocks_copies_only_the_selected_text(
         assert settle(lambda: labels[-1].get_height() > 0)
         start = position(answer, labels[0], "Café ")
         end = position(answer, labels[-1], "Go")
+        expected = "kit\n\nPack water.\n\n• Tea\n• Milk\n\nA\tB"
+        if row_end:
+            header = next(label for label in labels if label.get_text() == "B")
+            end = answer.get_width() + 10, position(answer, header, "B")[1]
+        else:
+            expected += "\n1\t2\n\nls\n\nGo"
         if backwards:
             start, end = end, start
         copied: list[str] = []
@@ -70,9 +78,7 @@ def test_drag_across_blocks_copies_only_the_selected_text(
             None, lambda board, result: copied.append(board.read_text_finish(result))
         )
         assert settle(lambda: bool(copied))
-        assert copied == [
-            "kit\n\nPack water.\n\n• Tea\n• Milk\n\nA\tB\n1\t2\n\nls\n\nGo"
-        ]
+        assert copied == [expected]
         turn.answer = "A replacement."
         view.update(turn, STYLE, None)
         assert not copy_selection(answer)
