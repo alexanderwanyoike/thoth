@@ -1,19 +1,29 @@
 """Copy a range of the rendered answer, not its Markdown source."""
 
 import pytest
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, Graphene, Gtk, Pango
 
 from thoth.conversations import State, Turn
 
 from .conftest import settle, widgets
-from .test_turn_view import drawn
+from .test_turn_view import STYLE, drawn
 
 
 def position(answer: Gtk.Box, label: Gtk.Label, prefix: str) -> tuple[float, float]:
     rect = label.get_layout().index_to_pos(len(prefix.encode()))
     x, y = label.get_layout_offsets()
-    return label.translate_coordinates(
-        answer, x + rect.x / Pango.SCALE, y + rect.height / Pango.SCALE / 2
+    point = Graphene.Point().init(
+        x + rect.x / Pango.SCALE, y + rect.height / Pango.SCALE / 2
+    )
+    _, at = label.compute_point(answer, point)
+    return at.x, at.y
+
+
+def copy_selection(answer: Gtk.Box) -> bool:
+    return any(
+        controller.emit("key-pressed", Gdk.KEY_c, 0, Gdk.ModifierType.CONTROL_MASK)
+        for controller in answer.observe_controllers()
+        if isinstance(controller, Gtk.EventControllerKey)
     )
 
 
@@ -25,7 +35,7 @@ def test_drag_across_blocks_copies_only_the_selected_text(
         "What should I pack?",
         "## Café kit\n\nPack **water**.\n\n- Tea\n- Milk\n\n"
         "| A | B |\n| - | - |\n| 1 | 2 |\n\n```sh\nls\n```\n\n> Go home",
-        State.DONE,
+        State.ANSWERING,
     )
     view = drawn(turn)
     answer = view.answer
@@ -51,12 +61,11 @@ def test_drag_across_blocks_copies_only_the_selected_text(
                     "get_current_event_state",
                     lambda: Gdk.ModifierType.BUTTON1_MASK,
                 )
+                controller.emit("motion", *start)
                 controller.emit("motion", *end)
-        for controller in answer.observe_controllers():
-            if isinstance(controller, Gtk.EventControllerKey):
-                controller.emit(
-                    "key-pressed", Gdk.KEY_c, 0, Gdk.ModifierType.CONTROL_MASK
-                )
+        turn.answer += "\n\nMore to come."
+        view.update(turn, STYLE, None)
+        assert copy_selection(answer)
         clipboard.read_text_async(
             None, lambda board, result: copied.append(board.read_text_finish(result))
         )
@@ -64,5 +73,8 @@ def test_drag_across_blocks_copies_only_the_selected_text(
         assert copied == [
             "kit\n\nPack water.\n\n• Tea\n• Milk\n\nA\tB\n1\t2\n\nls\n\nGo"
         ]
+        turn.answer = "A replacement."
+        view.update(turn, STYLE, None)
+        assert not copy_selection(answer)
     finally:
         window.destroy()
