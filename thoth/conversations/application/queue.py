@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from thoth.conversations.application.kept_question import kept_question
+from thoth.conversations.application.kept_question import keep_sent, kept_question
 from thoth.conversations.domain import Conversation, Queued
 from thoth.conversations.ports import AskingReports, Asks, KeptCopies
 from thoth.engine import Question
@@ -21,19 +21,15 @@ class Queue:
         if conversation.session is not None:
             kept = kept_question(question, self._copies)
             _, message = self._harness.ask(conversation.session, kept)
-            self._sent(conversation.session, message, kept)
+            keep_sent(self._copies, conversation.session, message, kept)
             self._waiting(conversation, question.text, message)
 
     def send_now(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
             kept = kept_question(question, self._copies)
             message = self._harness.send_now(conversation.session, kept)
-            self._sent(conversation.session, message, kept)
+            keep_sent(self._copies, conversation.session, message, kept)
             self._waiting(conversation, question.text, message)
-
-    def _sent(self, session: str, message: str, kept: Question) -> None:
-        if kept.attachments:
-            self._copies.sent(session, message, kept.attachments)
 
     def _waiting(self, conversation: Conversation, text: str, message: str) -> None:
         self._reports.report(Queued(conversation, message, text))
