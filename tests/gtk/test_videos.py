@@ -4,12 +4,13 @@ in Conversations")."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 from thoth.engine import Attachment
 
-from .conftest import texts, widgets
+from .conftest import settle, texts, widgets
 from .test_question_pictures import asked
 from .test_turn_view import drawn
 
@@ -182,3 +183,66 @@ def test_a_new_frame_redraws_a_tile_only_gtk_holds() -> None:
 
     assert redrawn == [True]
     window.destroy()
+
+
+class Wide(Prepared):
+    """A 1280 by 720 frame, blue in its middle 60% and red outside it. Its
+    middle square is the middle 56%, so a centred square crop shows only
+    blue, and one from the left shows red."""
+
+    def do_get_intrinsic_width(self) -> int:
+        return 1280
+
+    def do_get_intrinsic_height(self) -> int:
+        return 720
+
+    def do_snapshot(self, snapshot: Gdk.Snapshot, width: float, height: float) -> None:
+        from gi.repository import Graphene
+
+        drawing = cast(Gtk.Snapshot, snapshot)
+        red, blue = Gdk.RGBA(), Gdk.RGBA()
+        red.parse("red")
+        blue.parse("blue")
+        drawing.append_color(red, Graphene.Rect().init(0, 0, width, height))
+        drawing.append_color(
+            blue, Graphene.Rect().init(width * 0.2, 0, width * 0.6, height)
+        )
+
+
+def test_a_video_tile_is_a_64_pixel_centred_crop_of_its_frame(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #195, round 3: written after the code. Without the clamps the
+    tile grew to the video's size; with another fit the frame was squashed."""
+    from gi.repository import Graphene, Gsk
+
+    from thoth.ui import attachment_tile
+    from thoth.ui.attachment_tile import AttachmentTile
+
+    monkeypatch.setattr(attachment_tile, "_stream", lambda _path: Wide(10))
+    box = Gtk.Box(halign=Gtk.Align.START, valign=Gtk.Align.START)
+    box.append(AttachmentTile(video(tmp_path)))
+    window = Gtk.Window(default_width=400, default_height=300, child=box)
+    window.present()
+    tile = box.get_first_child()
+    settle(lambda: tile.get_width() > 0)
+    frame = next(w for w in widgets(tile) if isinstance(w, Gtk.Picture))
+
+    snapshot = Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(frame).snapshot(snapshot, 64, 64)
+    renderer = Gsk.CairoRenderer()
+    renderer.realize_for_display(Gdk.Display.get_default())
+    drawn = renderer.render_texture(
+        snapshot.to_node(), Graphene.Rect().init(0, 0, 64, 64)
+    )
+    renderer.unrealize()
+    downloader = Gdk.TextureDownloader.new(drawn)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8)
+    pixels, stride = downloader.download_bytes()
+    data = pixels.get_data()
+    window.destroy()
+
+    assert (tile.get_width(), tile.get_height()) == (64, 64)
+    assert [
+        tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
+    ] == [(0, 0, 255)] * 3
