@@ -234,6 +234,17 @@ def test_a_step_carries_the_pictures_its_tool_gave_back() -> None:
     assert talk.turns[-1].steps[0].pictures == (shown,)
 
 
+def test_pictures_from_a_call_with_no_step_go_on_its_turn() -> None:
+    """Review of #200: opencode runs connector tools through its code tool,
+    execute, which is no step; their pictures come back on it."""
+    shown = Attachment("call_9-0", "image/png", "map.png", Path("/kept/call_9-0"), 3)
+    talk = Conversation()
+    talk.asked("show me the map")
+    talk.apply(ToolCalled(S, "call_9", {"code": "..."}, True, "execute"))
+    talk.apply(ToolFinished(S, "call_9", "done", shown=(shown,)))
+    assert talk.turns[-1].shown == (shown,)
+
+
 def test_a_step_whose_tool_failed_carries_why() -> None:
     talk = Conversation()
     talk.asked("read the notes")
