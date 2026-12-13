@@ -102,6 +102,31 @@ def effort_levels(
     )
 
 
+@dataclass(frozen=True)
+class EffortPanel:
+    """The panel the model button opens for a model with effort levels."""
+
+    #: The model's name, under the level.
+    model: str
+    #: One stop on the slider per level, Default first.
+    stops: tuple[EffortChoice, ...]
+    #: The stop in use.
+    chosen: int
+
+    @property
+    def level(self) -> str:
+        return self.stops[self.chosen].name
+
+
+def effort_panel(in_use: ModelRef | None, known: KnownModels) -> EffortPanel | None:
+    """None where the model in use has no levels."""
+    stops = effort_levels(in_use, known)
+    if in_use is None or not stops:
+        return None
+    chosen = next(index for index, stop in enumerate(stops) if stop.chosen)
+    return EffortPanel(button_face(in_use, known).name, stops, chosen)
+
+
 def _level_name(level: str | None) -> str:
     if level is None:
         return "Default"
