@@ -10,6 +10,7 @@ from thoth.markdown import (
     Heading,
     ListBlock,
     ListItem,
+    Media,
     Paragraph,
     Quote,
     Rule,
@@ -125,3 +126,38 @@ def test_a_block_osiris_does_not_know_is_shown_as_its_text() -> None:
 
     assert label.get_text() == "<b>odd</b>"
     assert label.has_css_class("harness-paragraph")
+
+
+PNG_1X1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
+    "5ac3e30000000049454e44ae426082"
+)
+
+
+def test_a_picture_in_an_answer_is_drawn_from_its_file(tmp_path) -> None:
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+
+    widget = block_widget(Media("shot.png", "a shot", "image"), None, tmp_path)
+
+    picture = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Picture))
+    assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+    assert picture.get_alternative_text() == "a shot"
+    assert widget.has_css_class("harness-media")
+
+
+def test_a_video_in_an_answer_can_be_played(tmp_path) -> None:
+    (tmp_path / "demo.webm").write_bytes(b"\x1a\x45\xdf\xa3")
+
+    widget = block_widget(Media("demo.webm", "the demo", "video"), None, tmp_path)
+
+    video = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Video))
+    assert video.get_file().get_path() == str(tmp_path / "demo.webm")
+    assert not video.get_autoplay()
+
+
+def test_a_picture_whose_file_is_missing_says_so(tmp_path) -> None:
+    widget = block_widget(Media("gone.png", "a shot", "image"), None, tmp_path)
+
+    assert texts(widget) == ["Picture not found: gone.png"]
+    assert widget.has_css_class("harness-media-missing")
