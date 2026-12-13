@@ -247,6 +247,16 @@ class TestEmbeds:
             Embed("/home/tester/p.png", "p", "image"),
         ]
 
+    def test_a_picture_that_is_a_web_links_text_keeps_the_link_its_words(
+        self,
+    ) -> None:
+        assert parse(
+            "[![p](/home/tester/p.png)](https://example.test/page)", STYLE
+        ) == [
+            Paragraph('<a href="https://example.test/page">p</a>'),
+            Embed("/home/tester/p.png", "p", "image"),
+        ]
+
 
 class TestEmbedFile:
     """Where a picture or a video the model named is on the computer."""
