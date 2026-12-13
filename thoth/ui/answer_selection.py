@@ -32,6 +32,14 @@ def _parts(block: Gtk.Widget) -> Iterator[tuple[Text, str]]:
             yield item, " "
 
 
+def _ends_row(widget: Text) -> bool:
+    parent = widget.get_parent()
+    if isinstance(parent, Gtk.Grid):
+        column, row, width, _ = parent.query_child(widget)
+        return parent.get_child_at(column + width, row) is None
+    return not widget.has_css_class("harness-list-marker")
+
+
 def _text(widget: Text) -> str:
     if isinstance(widget, Gtk.Label):
         return widget.get_text()
@@ -140,9 +148,7 @@ class AnswerSelection:
             if point.y < 0:
                 return index, 0
             if point.y < widget.get_height() and (
-                point.x < widget.get_width()
-                or not widget.get_next_sibling()
-                or widget.get_parent() == answer
+                point.x < widget.get_width() or _ends_row(widget)
             ):
                 return index, _offset(widget, point.x, point.y)
         return len(self._parts) - 1, len(_text(self._parts[-1][0]))
