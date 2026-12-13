@@ -23,6 +23,7 @@ from thoth.conversations.application.screen_presence import ScreenPresence
 from thoth.conversations.application.stop import Stop
 from thoth.conversations.application.take_back import TakeBack
 from thoth.conversations.application.unread import Unread
+from thoth.conversations.application.web_pictures import WebPictures
 from thoth.conversations.application.workspace_parts import WorkspaceParts
 from thoth.conversations.application.workspace_reads import WorkspaceReads
 
@@ -49,6 +50,7 @@ __all__ = [
     "Stop",
     "TakeBack",
     "Unread",
+    "WebPictures",
     "WorkspaceParts",
     "WorkspaceReads",
     "credit_shell_commits",

@@ -165,3 +165,17 @@ class HistoryRecords(Protocol):
 
 class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
+
+
+class Downloads(Protocol):
+    def fetched(self, address: str) -> Path:
+        """The kept copy of a picture or a video at an https address."""
+        ...
+
+
+class PictureSites(Protocol):
+    """The sites the person allowed answers to show pictures from."""
+
+    def allowed(self) -> frozenset[str]: ...
+
+    def allow(self, site: str) -> None: ...
