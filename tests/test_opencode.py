@@ -349,6 +349,14 @@ class TestSessions:
         http = FakeHttpClient(replies={("GET", self.DEFAULT): default})
         assert engine(http).refusal((PICTURE,), None, None, self.FOLDER) is None
 
+    def test_opencode_takes_a_video_only_as_stills(self) -> None:
+        """opencode gives the model no video, only a note in its place."""
+        video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
+        http = FakeHttpClient()
+
+        assert engine(http).as_stills(video)
+        assert not engine(http).as_stills(PICTURE)
+
     def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
         video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
