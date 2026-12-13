@@ -37,6 +37,10 @@ class ModelRef:
     #: The effort level, as the Engine names it; None is the model's default.
     variant: str | None = None
 
+    def at(self, variant: str | None) -> ModelRef:
+        """The same model at another effort level."""
+        return replace(self, variant=variant)
+
 
 @dataclass(frozen=True)
 class Tokens:
