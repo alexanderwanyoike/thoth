@@ -58,7 +58,9 @@ class ComposerAttachments:
         def keep() -> Attachment | str:
             try:
                 return self._keep(source, name)
-            except (ValueError, OSError) as error:
+            # The boundary to the service: whatever goes wrong there, the file
+            # must stop waiting, or no question could go.
+            except Exception as error:
                 return f"{name}: {error}"
             finally:
                 if written:
