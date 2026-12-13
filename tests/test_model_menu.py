@@ -181,3 +181,10 @@ def test_a_model_with_no_effort_levels_offers_none() -> None:
 def test_the_level_in_use_is_the_one_chosen() -> None:
     levels = effort_levels(LEVELLED.ref.at("low"), KnownModels((LEVELLED,)))
     assert [level.model.variant for level in levels if level.chosen] == ["low"]
+
+
+def test_xhigh_is_offered_as_extra_high() -> None:
+    """opencode names OpenAI's highest level xhigh; the menu spells it out."""
+    sol = ModelInfo(LEVELLED.ref, "GPT-6.2 Sol", variants=("high", "xhigh"))
+    levels = effort_levels(sol.ref, KnownModels((sol,)))
+    assert [level.name for level in levels] == ["Default", "High", "Extra high"]
