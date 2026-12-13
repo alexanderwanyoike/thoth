@@ -47,7 +47,8 @@ class FfmpegStills:
                 "ffprobe", "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(video),
             ).split()  # fmt: skip
-            return float(frames[-1]) if frames else 0.0
+            # From the first frame: a recording may start after 0.
+            return float(frames[-1]) - float(frames[0]) if frames else 0.0
         except (CommandError, OSError, ValueError) as error:
             raise NoStills(str(error)) from error
 
