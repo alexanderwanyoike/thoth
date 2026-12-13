@@ -140,7 +140,7 @@ HELD_CSS = (
 )
 
 
-EFFORT_CSS = """
+MODEL_PICKER_CSS = """
 popover.harness-model-popover.background > contents {
     padding: 10px;
     border-radius: 18px;
