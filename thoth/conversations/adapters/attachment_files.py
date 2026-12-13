@@ -18,6 +18,8 @@ ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
 _UNSENT_FOR = 24 * 60 * 60
 #: Enough bytes for every kind Thoth reads; see media_type_of.
 _HEAD = 16
+#: The largest picture the window draws.
+_SHOWN_MAX = 64 * 1024 * 1024
 #: The ids keep gives: uuid4 hex, so an id can never name another path.
 _ID = re.compile(r"[0-9a-f]{32}")
 #: The longest name of one entry on the file systems a home is on, in bytes.
@@ -153,6 +155,8 @@ class AttachmentFiles:
         id_ = f"{call}-{place}"
         kind = media_type_of(picture.data[:_HEAD]) or ""
         if folder is None or not _named_alone(id_) or not kind.startswith("image/"):
+            return None
+        if len(picture.data) > _SHOWN_MAX:
             return None
         path = folder / _SHOWN / id_
         try:
