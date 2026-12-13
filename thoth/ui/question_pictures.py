@@ -12,6 +12,9 @@ WIDTH, HEIGHT = 240, 160
 
 def _fitted(attachment: Attachment) -> GdkPixbuf.Pixbuf | None:
     """The picture scaled down to fit WIDTH by HEIGHT, never up."""
+    # A kept copy is a regular file; a link in its place is not followed.
+    if attachment.path.is_symlink():
+        return None
     try:
         _format, width, height = GdkPixbuf.Pixbuf.get_file_info(str(attachment.path))
         if width <= 0 or height <= 0:
