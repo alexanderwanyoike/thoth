@@ -69,6 +69,7 @@ class Conversation:
         self.session = session
         self.folder = folder
         self.turns: list[Turn] = []
+        #: The model chosen for it or the last that answered, whichever came later.
         self.model: ModelRef | None = None
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
@@ -107,8 +108,13 @@ class Conversation:
         return bool(self.turns) and self.turns[-1].waits_for_person
 
     def model_in_play(self, default: ModelRef | None) -> ModelRef | None:
-        """The last model that answered, else the one chosen."""
+        """The model chosen for it or the last that answered, whichever came
+        later, else the default."""
         return self.model or default
+
+    def chose(self, model: ModelRef) -> None:
+        """``model`` answers next: the Engine switched the session to it."""
+        self.model = model
 
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: it was sent,
