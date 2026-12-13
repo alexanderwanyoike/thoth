@@ -205,6 +205,7 @@ class Composer(Gtk.Box):
             self.send,
             self.send_now,
             self.model_menu,
+            self.effort_menu,
             self.allow_everything,
         ):
             control.set_sensitive(available)
