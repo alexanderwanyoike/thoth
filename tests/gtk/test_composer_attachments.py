@@ -191,3 +191,23 @@ def test_text_alone_is_ready_while_osiris_is_busy() -> None:
     subject, _ = holding()
 
     assert subject.ready(busy=True)
+
+
+def test_the_last_problem_goes_with_the_question() -> None:
+    """Review of #191: a refused file's reason stayed after Send."""
+    subject, _ = holding(SHOT)
+    subject.add(Path("/home/tester/notes.txt"), "notes.txt")
+
+    subject.take()
+
+    assert subject.problem is None
+
+
+def test_removing_a_picture_clears_the_last_problem() -> None:
+    subject, _ = holding(SHOT)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.ready(busy=True)
+
+    subject.remove(SHOT)
+
+    assert subject.problem is None
