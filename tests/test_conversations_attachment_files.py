@@ -345,3 +345,46 @@ def test_a_copy_that_fails_partway_leaves_every_unsent_copy_in_place(
 
     assert first.path.exists()
     assert not list((tmp_path / "home" / SESSIONS).rglob("*.json"))
+
+
+def test_what_each_message_was_sent_with_is_read_back(tmp_path: Path) -> None:
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_1", (kept,))
+
+    moved = tmp_path / "home" / SESSIONS / "ses_1" / kept.id
+    assert AttachmentFiles(RealFileSystem(), tmp_path / "home").sent_in("ses_1") == {
+        "msg_1": (Attachment(kept.id, "image/png", "shot.png", moved, kept.size),)
+    }
+
+
+@pytest.mark.parametrize("session", ("ses_1", ".."))
+def test_a_conversation_with_nothing_sent_has_no_pictures(
+    tmp_path: Path, session: str
+) -> None:
+    assert AttachmentFiles(RealFileSystem(), tmp_path).sent_in(session) == {}
+
+
+@pytest.mark.parametrize(
+    "record",
+    (
+        '[{"cut sh',
+        '{"id": "a"}',
+        '[{"id": "../../etc/passwd", "mime": "image/png", "name": "x", "size": 1}]',
+        '[{"id": 3}]',
+    ),
+    ids=("broken", "not a list", "an id that names another file", "wrong types"),
+)
+def test_a_record_that_cannot_be_trusted_gives_no_pictures(
+    tmp_path: Path, record: str
+) -> None:
+    """A broken record must not stop the Conversation opening, and an id in it
+    must not name a file outside the Conversation's folder."""
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_2", (kept,))
+    folder = tmp_path / "home" / SESSIONS / "ses_1" / "sent"
+    (folder / "msg_1.json").write_text(record)
+
+    sent = store.sent_in("ses_1")
+
+    assert not sent.get("msg_1")
+    assert [each.id for each in sent["msg_2"]] == [kept.id]
