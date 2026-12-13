@@ -107,6 +107,21 @@ def test_the_time_counts_up_each_second_while_osiris_works() -> None:
     assert happens(lambda: "3s" in shown(view))
 
 
+def test_closing_a_conversation_still_answering_stops_its_counting() -> None:
+    """Review of #213: the timer kept the row, and ticked on unseen."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    window.app.conversation.asked("make it calm")
+    window.refresh()
+    working = window.transcript.views[0].working
+    assert working.ticking
+
+    window.clear()
+
+    assert not working.ticking
+
+
 def test_once_the_answer_ends_the_working_row_goes_and_stops_counting() -> None:
     turn = Turn("make a timer")
     view = drawn(turn)
