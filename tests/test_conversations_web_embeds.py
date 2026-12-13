@@ -44,5 +44,9 @@ def test_only_an_https_address_is_fetched(tmp_path: Path, address: str) -> None:
 
 
 def test_what_cannot_be_downloaded_says_why(tmp_path: Path) -> None:
-    with pytest.raises(HttpError):
-        WebEmbeds(FakeHttpClient(), RealFileSystem(), tmp_path).fetched(SHOT)
+    """As the port promises, in process as over the socket: a ValueError
+    with the reason, which the window shows in place of the picture."""
+    http = FakeHttpClient(replies={}, downloads={})
+    http.download = lambda url, limit: (_ for _ in ()).throw(HttpError(404, "gone"))
+    with pytest.raises(ValueError, match="404"):
+        WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
