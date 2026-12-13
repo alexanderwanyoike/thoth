@@ -10,6 +10,7 @@ from thoth.model_menu import (
     KnownModels,
     button_face,
     effort_levels,
+    effort_panel,
     in_menu_order,
     maker_of,
     narrowed,
@@ -194,3 +195,19 @@ def test_the_button_names_xhigh_as_the_effort_panel_does() -> None:
     sol = ModelInfo(LEVELLED.ref, "GPT-6.2 Sol", variants=("high", "xhigh"))
     face = button_face(sol.ref.at("xhigh"), KnownModels((sol,)))
     assert face.level == "Extra high"
+
+
+def test_the_effort_panel_has_a_stop_per_level_with_the_one_in_use_chosen() -> None:
+    """The owner's design: the level in the accent over the model's name,
+    and a slider with one stop per level, Default first."""
+    panel = effort_panel(LEVELLED.ref.at("high"), KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert [stop.name for stop in panel.stops] == ["Default", "None", "Low", "High"]
+    assert panel.chosen == 3
+    assert panel.level == "High"
+    assert panel.model == "GPT-6.2 Sol"
+
+
+def test_a_model_with_no_levels_has_no_effort_panel() -> None:
+    """Its button opens the model list, as before."""
+    assert effort_panel(PICKLE.ref, KnownModels((PICKLE, LEVELLED))) is None
