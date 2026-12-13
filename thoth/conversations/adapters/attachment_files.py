@@ -2,7 +2,6 @@ import json
 import os
 import re
 import stat
-import threading
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,10 +19,11 @@ _UNSENT_FOR = 24 * 60 * 60
 _HEAD = 16
 #: The ids keep gives: uuid4 hex, so an id can never name another path.
 _ID = re.compile(r"[0-9a-f]{32}")
-#: A session id that names one folder of its own under the store.
-_SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]*")
-#: In a Conversation's folder: which message had which attachments.
-_RECORD = "sent.json"
+#: A session or message id that names one entry of its own in a folder:
+#: Engines choose their ids, and ACP allows any string.
+_NAME = re.compile(r"[^/\x00]{1,200}")
+#: In a Conversation's folder: one record a message of what it was sent with.
+_RECORDS = "sent"
 
 
 class AttachmentFiles:
@@ -36,9 +36,6 @@ class AttachmentFiles:
         self._files = files
         self._store = home / ATTACHMENTS
         self._unsent = self._store / "unsent"
-        #: Asking and queueing send from their own threads; one record write
-        #: at a time keeps each message.
-        self._recording = threading.Lock()
 
     def head(self, source: Path) -> bytes:
         # Not blocking, so a pipe or a device is refused rather than waited on.
@@ -83,19 +80,18 @@ class AttachmentFiles:
         self, session: str, message: str, attached: tuple[Attachment, ...]
     ) -> None:
         folder = self._folder_of(session)
-        if folder is None:
+        if folder is None or not _named_alone(message):
             return
-        self._files.make_directory(folder)
-        for each in attached:
+        once = tuple({each.id: each for each in attached}.values())
+        self._files.make_directory(folder / _RECORDS)
+        for each in once:
             self._files.copy(each.path, folder / each.id)
             self._files.remove(each.path)
-        with self._recording:
-            record = self._record(folder)
-            record["messages"][message] = [
-                {"id": each.id, "mime": each.mime, "name": each.name, "size": each.size}
-                for each in attached
-            ]
-            self._files.write(folder / _RECORD, json.dumps(record, indent=2))
+        record = [
+            {"id": each.id, "mime": each.mime, "name": each.name, "size": each.size}
+            for each in once
+        ]
+        self._files.write(folder / _RECORDS / f"{message}.json", json.dumps(record))
 
     def forget(self, session: str) -> None:
         folder = self._folder_of(session)
@@ -105,18 +101,9 @@ class AttachmentFiles:
     def _folder_of(self, session: str) -> Path | None:
         """A Conversation's own folder, or None for a session id that could
         name another."""
-        if not _SESSION.fullmatch(session) or session == self._unsent.name:
+        if not _named_alone(session) or session == self._unsent.name:
             return None
         return self._store / session
-
-    def _record(self, folder: Path) -> dict[str, dict[str, object]]:
-        path = folder / _RECORD
-        if not self._files.exists(path):
-            return {"messages": {}}
-        kept = json.loads(self._files.read(path))
-        if not isinstance(kept, dict) or not isinstance(kept.get("messages"), dict):
-            return {"messages": {}}
-        return kept
 
     def forget_old_unsent(self, now: float) -> None:
         if not self._files.exists(self._unsent):
@@ -127,3 +114,7 @@ class AttachmentFiles:
             status = path.lstat()
             if stat.S_ISREG(status.st_mode) and status.st_mtime < now - _UNSENT_FOR:
                 self._files.remove(path)
+
+
+def _named_alone(name: str) -> bool:
+    return bool(_NAME.fullmatch(name)) and name not in {".", ".."}
