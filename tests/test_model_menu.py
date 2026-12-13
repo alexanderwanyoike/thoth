@@ -127,3 +127,19 @@ def test_the_provider_shows_only_when_another_provider_offers_the_model() -> Non
     routed = ModelInfo(ModelRef("openrouter", "openai/gpt-6.2-sol"), "GPT-6.2 Sol")
     both = KnownModels((sol, routed), names)
     assert button_face(in_use, both).provider == "OpenAI"
+
+
+def test_the_model_button_names_the_effort_level_after_the_model() -> None:
+    """The card: "GPT-6.2 Sol, high". The name alone stays for the rows that
+    show the model without its level."""
+    sol = ModelInfo(
+        ModelRef("openai", "gpt-6.2-sol"),
+        "GPT-6.2 Sol",
+        family="gpt-6.2",
+        variants=("low", "high"),
+    )
+    face = button_face(ModelRef("openai", "gpt-6.2-sol", "high"), KnownModels((sol,)))
+    assert face.label == "GPT-6.2 Sol, high"
+    assert face.name == "GPT-6.2 Sol"
+    assert face.maker == "openai"
+    assert button_face(sol.ref, KnownModels((sol,))).label == "GPT-6.2 Sol"
