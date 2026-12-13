@@ -144,6 +144,29 @@ class TestMedia:
             "/home/tester/shot.png", "a shot", "image"
         )
 
+    def test_a_picture_follows_the_text_it_was_written_in(self) -> None:
+        assert parse("Here it is:\n![a shot](/home/tester/shot.png)", STYLE) == [
+            Paragraph("Here it is:"),
+            Media("/home/tester/shot.png", "a shot", "image"),
+        ]
+
+    @pytest.mark.parametrize("name", ("demo.mp4", "demo.webm", "demo.MOV", "demo.mkv"))
+    def test_an_image_of_a_video_file_is_a_video(self, name: str) -> None:
+        assert only(f"![the demo](/home/tester/{name})") == Media(
+            f"/home/tester/{name}", "the demo", "video"
+        )
+
+    def test_a_link_to_a_picture_or_a_video_shows_it_after_its_text(self) -> None:
+        assert parse("See [the demo](/home/tester/demo.mp4).", STYLE) == [
+            Paragraph("See the demo."),
+            Media("/home/tester/demo.mp4", "the demo", "video"),
+        ]
+
+    def test_a_link_to_anything_else_shows_nothing_more(self) -> None:
+        assert parse("See [notes](/home/tester/notes.txt).", STYLE) == [
+            Paragraph("See notes.")
+        ]
+
 
 class TestStreaming:
     def test_finished_blocks_are_kept_and_only_the_growing_one_redrawn(self) -> None:
