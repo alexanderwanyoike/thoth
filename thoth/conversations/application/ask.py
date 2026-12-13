@@ -4,6 +4,7 @@ from osiris.platform import HttpError
 
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
 from thoth.conversations.ports import AskingReports, Asks
+from thoth.engine import ReferenceRefused
 from thoth.picker import Reference
 
 
@@ -27,7 +28,7 @@ class Ask:
                     Opened(conversation, session)
                 ),
             )
-        except HttpError as error:
+        except (HttpError, ReferenceRefused) as error:
             self._reports.report(NotSent(turn, str(error)))
             return
         self._reports.report(Sent(turn, message))
