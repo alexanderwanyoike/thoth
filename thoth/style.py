@@ -164,7 +164,7 @@ EFFORT_CSS = """
     margin: -6px;
     border: none;
     border-radius: 999px;
-    background-color: mix(@harness_fg, white, 0.8);
+    background-color: mix(@harness_fg, @harness_bg, 0.08);
     box-shadow: 0 1px 3px alpha(black, 0.4), 0 0 0 1px alpha(black, 0.08);
 }
 .harness-effort-slider marks.bottom { margin-top: -4px; }
@@ -175,7 +175,7 @@ EFFORT_CSS = """
     background-color: alpha(@harness_fg, 0.45);
 }
 .harness-effort-slider mark.filled indicator {
-    background-color: mix(@harness_accent, white, 0.6);
+    background-color: mix(@harness_accent, @harness_fg, 0.6);
 }
 .harness-effort-slider mark.under-knob indicator { opacity: 0; }
 """
