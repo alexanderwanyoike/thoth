@@ -168,3 +168,11 @@ def test_a_model_with_effort_levels_offers_them_with_its_default_chosen() -> Non
         EffortChoice("Low", "low"),
         EffortChoice("High", "high"),
     )
+
+
+def test_a_model_with_no_effort_levels_offers_none() -> None:
+    """Nor does a model the accounts no longer list, or no model at all."""
+    known = KnownModels((PICKLE, LEVELLED))
+    assert effort_levels(PICKLE.ref, known) == ()
+    assert effort_levels(ModelRef("openai", "gpt-5"), known) == ()
+    assert effort_levels(None, known) == ()
