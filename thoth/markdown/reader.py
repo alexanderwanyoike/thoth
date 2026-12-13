@@ -12,6 +12,7 @@ from thoth.markdown.blocks import (
     Heading,
     ListBlock,
     ListItem,
+    Media,
     Paragraph,
     Quote,
     Rule,
@@ -121,7 +122,13 @@ class BlockReader:
         elif self._quoting:
             self._quote_parts.append(text)
         elif not self._lists:
-            self._blocks.append(Paragraph(text))
+            if text:
+                self._blocks.append(Paragraph(text))
+            self._blocks.extend(
+                Media(str(child.attrs["src"]), child.content, "image")
+                for child in self._token.children or []
+                if child.type == "image"
+            )
 
 
 _STEPS: dict[str, Callable[[BlockReader], None]] = {
