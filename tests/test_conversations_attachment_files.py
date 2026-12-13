@@ -16,8 +16,6 @@ from thoth.conversations.adapters.attachment_files import (
 )
 from thoth.engine import Attachment
 
-#: Conversations' folders, apart from the unsent copies, so that no session
-#: id can name the unsent folder, even on a file system that folds case.
 SESSIONS = ATTACHMENTS / "sessions"
 DAY = 24 * 60 * 60
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
@@ -275,7 +273,9 @@ def test_any_session_id_that_names_one_folder_keeps_its_pictures(
 
 
 @pytest.mark.parametrize(
-    "session", ("", ".", "..", "../ses_1", "ses/1", "a\x00b", "\ud800", "é" * 128)
+    "session",
+    ("", ".", "..", "../ses_1", "ses/1", "a\x00b", "\ud800", "é" * 128),
+    ids=("empty", "dot", "dot dot", "up", "slash", "nul", "surrogate", "too long"),
 )
 def test_a_session_that_could_name_another_folder_keeps_nothing(
     tmp_path: Path, session: str
@@ -316,7 +316,9 @@ def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
 
 
 @pytest.mark.parametrize(
-    "message", ("", "..", "../msg_1", "msg/1", "\ud800", "é" * 126)
+    "message",
+    ("", "..", "../msg_1", "msg/1", "\ud800", "é" * 126),
+    ids=("empty", "dot dot", "up", "slash", "surrogate", "too long"),
 )
 def test_a_message_that_could_name_another_file_keeps_nothing(
     tmp_path: Path, message: str
