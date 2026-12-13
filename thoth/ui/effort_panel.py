@@ -8,6 +8,8 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.engine import ModelRef
 from thoth.model_menu import EffortView
+from thoth.ui.badge import badge
+from thoth.ui.maker_icon import maker_icon
 
 
 class EffortPanel(Gtk.Box):
@@ -39,13 +41,16 @@ class EffortPanel(Gtk.Box):
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         names.append(self.level)
         names.append(model_line)
+        self._mark = Gtk.CenterBox(valign=Gtk.Align.CENTER)
+        header = Gtk.Box(spacing=12)
+        header.append(self._mark)
+        header.append(names)
         self.other_model = Gtk.Button(
-            child=names, hexpand=True, tooltip_text="Choose another model"
+            child=header, hexpand=True, tooltip_text="Choose another model"
         )
         self.other_model.add_css_class("flat")
         self.other_model.connect("clicked", lambda _b: on_models())
         top = Gtk.Box(spacing=10)
-        top.append(Gtk.Image(icon_name="power-profile-performance-symbolic"))
         top.append(self.other_model)
         self.reset = Gtk.Button(
             icon_name="edit-undo-symbolic",
@@ -78,6 +83,7 @@ class EffortPanel(Gtk.Box):
         self.level.set_text(view.level)
         self.model.set_text(view.model)
         self.model.set_tooltip_text(view.model)
+        self._mark.set_center_widget(badge(maker_icon(view.maker), view.model, 26))
         self.slider.set_range(0, len(view.stops) - 1)
         self.slider.set_increments(1, 1)
         self.slider.clear_marks()
