@@ -9,6 +9,7 @@ from gi.repository import Gtk
 
 from tests.gtk.conftest import find, texts
 from thoth.conversations import Conversation, SavedProject, SavedProjects
+from thoth.ui.history_presenter import SidebarView
 
 from .test_drawer import drawer
 
@@ -90,3 +91,16 @@ def test_the_project_button_is_gone_after_the_first_message() -> None:
     window.refresh()
 
     assert not window.composer.project_menu.get_visible()
+
+
+def test_the_button_takes_a_new_projects_name_once_the_history_is_read() -> None:
+    """A Project made from the composer is started in before the history
+    that names it is read again."""
+    window, _ = drawer()
+    window.app.conversation = Conversation(folder=TIMER.folder)
+    window.refresh()
+
+    window.app.history.projects = SavedProjects((TIMER,))
+    window.show_history(SidebarView((), ()))
+
+    assert window.composer.project_menu.get_child().get_text() == "Timer"
