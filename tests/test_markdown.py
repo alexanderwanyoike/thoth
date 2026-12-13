@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from thoth.markdown import (
@@ -17,6 +19,7 @@ from thoth.markdown import (
     Rule,
     Table,
     first_line,
+    media_file,
     parse,
     unchanged_prefix,
 )
@@ -179,6 +182,30 @@ class TestMedia:
             Quote("look"),
             Media("/home/tester/it.png", "it", "image"),
         ]
+
+
+class TestMediaFile:
+    """Where a picture or a video the model named is on the computer."""
+
+    FOLDER = Path("/home/tester/Code/timer")
+
+    @pytest.mark.parametrize(
+        ("source", "file"),
+        (
+            ("/home/tester/shot.png", Path("/home/tester/shot.png")),
+            ("file:///home/tester/my%20shot.png", Path("/home/tester/my shot.png")),
+            ("out/shot.png", Path("/home/tester/Code/timer/out/shot.png")),
+            ("./shot.png", Path("/home/tester/Code/timer/shot.png")),
+        ),
+    )
+    def test_a_path_or_a_file_uri_is_a_file(self, source: str, file: Path) -> None:
+        assert media_file(source, self.FOLDER) == file
+
+    @pytest.mark.parametrize(
+        "source", ("https://example.test/shot.png", "ftp://example.test/shot.png")
+    )
+    def test_an_address_on_another_machine_is_not_a_file(self, source: str) -> None:
+        assert media_file(source, self.FOLDER) is None
 
 
 class TestStreaming:
