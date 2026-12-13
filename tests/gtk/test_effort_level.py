@@ -69,12 +69,20 @@ def test_a_model_with_levels_opens_the_effort_panel() -> None:
 
 
 def test_the_effort_popup_shows_the_current_models_mark_on_each_open() -> None:
-    from thoth.model_menu import KnownModels, effort_view
-
     window = composer(SOL.ref.at("high"))
-    panel = opened(window)
+    claude = ModelInfo(ModelRef("claude-agent", "opus"), "Opus", variants=("high",))
+    unknown = ModelInfo(PICKLE.ref, PICKLE.name, variants=("low",))
+    window.app.accounts.models = lambda: [SOL, claude, unknown]
+
+    def switch(model: ModelInfo) -> None:
+        window.composer.effort_panel.other_model.emit("clicked")
+        menu = window.composer.model_list
+        menu.search.set_text(model.name)
+        menu.key(None, Gdk.KEY_Return, 0, 0)
+        assert not window.composer.model_menu.get_active()
 
     def marks() -> list[str | None]:
+        panel = opened(window)
         return [
             icon.get_icon_name()
             for icon in widgets(panel.other_model)
@@ -82,15 +90,13 @@ def test_the_effort_popup_shows_the_current_models_mark_on_each_open() -> None:
         ]
 
     assert marks() == ["osiris-provider-openai-symbolic"]
-    claude = ModelInfo(ModelRef("claude-agent", "opus"), "Opus", variants=("high",))
-    panel.show_view(effort_view(claude.ref, KnownModels((claude,))))
+    switch(claude)
     assert marks() == ["osiris-maker-anthropic-symbolic"]
-    unknown = ModelInfo(PICKLE.ref, PICKLE.name, variants=("low",))
-    panel.show_view(effort_view(unknown.ref, KnownModels((unknown,))))
+    switch(unknown)
     assert not marks()
     assert any(
         isinstance(w, Gtk.Label) and w.get_text() == "B"
-        for w in widgets(panel.other_model)
+        for w in widgets(window.composer.effort_panel.other_model)
     )
     window.destroy()
 
@@ -318,8 +324,6 @@ def test_the_level_and_model_block_opens_the_model_list() -> None:
 
 
 def test_the_slider_marks_each_stop() -> None:
-    from tests.gtk.conftest import widgets
-
     panel = opened(composer(SOL.ref.at("high")))
 
     marks = [w for w in widgets(panel.slider) if w.get_css_name() == "mark"]
@@ -329,8 +333,6 @@ def test_the_slider_marks_each_stop() -> None:
 def test_the_dots_on_the_filled_track_show_over_it_and_the_knob_hides_its_own() -> None:
     """GTK draws marks under the track, where the accent fill hid them; the
     dot under the knob would show through it."""
-    from tests.gtk.conftest import widgets
-
     panel = opened(composer(SOL.ref.at("medium")))
 
     (marks,) = [w for w in widgets(panel.slider) if w.get_css_name() == "marks"]
