@@ -104,3 +104,15 @@ def test_the_button_takes_a_new_projects_name_once_the_history_is_read() -> None
     window.show_history(SidebarView((), ()))
 
     assert window.composer.project_menu.get_child().get_text() == "Timer"
+
+
+def test_a_refresh_with_nothing_changed_leaves_the_menu_as_it_is() -> None:
+    """The window refreshes on every Engine event; rows drawn again would
+    take the focus from a menu the person has open."""
+    window, _ = drawer()
+    window.refresh()
+    rows = window.composer.project_menu.get_popover().get_child()
+
+    window.refresh()
+
+    assert window.composer.project_menu.get_popover().get_child() is rows
