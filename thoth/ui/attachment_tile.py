@@ -14,7 +14,7 @@ def _thumbnail(path: Path) -> Gdk.Texture | None:
     whole picture would ask for the picture's own size."""
     try:
         face = _square(path)
-    except GLib.Error, TypeError, ZeroDivisionError:
+    except GLib.Error, TypeError:
         return None
     if face is None:
         return None
