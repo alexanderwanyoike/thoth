@@ -40,7 +40,7 @@ def test_an_added_picture_is_held_for_the_next_question() -> None:
     subject.add(Path("/home/tester/shot.png"), "shot.png")
 
     assert subject.attached == (SHOT,)
-    assert changes == [1]
+    assert changes == [1, 1]
 
 
 def test_a_file_that_cannot_be_added_says_why_and_is_not_held() -> None:
@@ -80,7 +80,7 @@ def test_a_removed_picture_is_no_longer_held() -> None:
     subject.remove(SHOT)
 
     assert subject.attached == (CLIP,)
-    assert len(changes) == 3
+    assert len(changes) == 5
 
 
 def test_what_is_taken_for_a_question_is_held_no_longer() -> None:
