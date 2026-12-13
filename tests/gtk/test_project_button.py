@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gi.repository import Gtk
 
-from tests.gtk.conftest import find, texts
+from tests.gtk.conftest import find, texts, widgets
 from thoth.conversations import Conversation, SavedProject, SavedProjects
 from thoth.ui.history_presenter import SidebarView
 
@@ -116,3 +116,18 @@ def test_a_refresh_with_nothing_changed_leaves_the_menu_as_it_is() -> None:
     window.refresh()
 
     assert window.composer.project_menu.get_popover().get_child() is rows
+
+
+def test_the_project_button_has_an_arrow_and_a_folder_as_the_model_button_has() -> (
+    None
+):
+    """Beside the model button, which shows an arrow and its maker's mark."""
+    window, _ = drawer()
+    window.refresh()
+
+    icons = [
+        w.get_icon_name()
+        for w in widgets(window.composer.project_menu.get_child())
+        if isinstance(w, Gtk.Image)
+    ]
+    assert icons == ["pan-down-symbolic", "folder-symbolic"]
