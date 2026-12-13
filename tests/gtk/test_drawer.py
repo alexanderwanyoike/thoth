@@ -15,7 +15,7 @@ from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import a_program, texts, widgets
+from .conftest import PNG_1X1, a_program, texts, widgets
 
 
 class FakeAccountArea:
@@ -45,6 +45,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
+        self.home = Path("/home/tester")
         self.client = SimpleNamespace(accounts=FakeAccountArea())
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
@@ -258,6 +259,77 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     first.note = "This answer cannot be undone."
     window.redraw(first)
     assert "This answer cannot be undone." in texts(window)
+
+
+def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
+    window.refresh()
+
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(window) if t.startswith("Picture not found")]
+
+
+def test_an_answers_web_picture_is_fetched_by_the_service(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    asked: list[str] = []
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True,
+        fetched=lambda address: asked.append(address) or tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert asked == ["https://e.test/a.png"]
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_web_picture_the_service_refused_says_why(tmp_path) -> None:
+    window, _ = drawer()
+
+    def refused(address):
+        raise ValueError("Show pictures on the box")
+
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True, fetched=refused
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert (
+        "Picture could not be downloaded: https://e.test/a.png "
+        "(Show pictures on the box)"
+    ) in texts(window)
+
+
+def test_a_web_picture_shows_once_its_site_is_allowed(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    sites: set[str] = set()
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: site in sites,
+        allow=sites.add,
+        fetched=lambda address: tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+    assert not [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+    show = next(
+        w
+        for w in widgets(window)
+        if isinstance(w, Gtk.Button) and w.get_label() == "Show"
+    )
+    show.emit("clicked")
+
+    assert sites == {"e.test"}
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
 
 
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:

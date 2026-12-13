@@ -55,13 +55,16 @@ from thoth.conversations import (
     Stop,
     TakeBack,
     Unread,
+    WebPictures,
     WorkspaceParts,
     WorkspaceReads,
 )
 from thoth.conversations.adapters.attachment_files import AttachmentFiles
+from thoth.conversations.adapters.picture_sites_file import PictureSitesFile
 from thoth.conversations.adapters.project_files import ProjectFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
+from thoth.conversations.adapters.web_embeds import WebEmbeds
 from thoth.engine import Engine, ModelRef, Stopped
 from thoth.glib_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.harness import Harness
@@ -417,6 +420,10 @@ def build_runtime(
                 unread.sessions,
             ),
             attachments,
+            WebPictures(
+                WebEmbeds(UrllibClient(), files, home),
+                PictureSitesFile(files, home),
+            ),
         )
     )
 

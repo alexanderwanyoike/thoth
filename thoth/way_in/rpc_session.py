@@ -25,6 +25,9 @@ _ATTACH_ON_THE_BOX = "Attach on the box"
 _BOX_ONLY = {
     "cards.answer_admin": "Approve on the box",
     "attachments.keep": _ATTACH_ON_THE_BOX,
+    "embeds.fetched": "Show pictures on the box",
+    "embeds.allowed": "Show pictures on the box",
+    "embeds.allow": "Show pictures on the box",
 }
 #: The error a remote peer hears for a call only the box may make.
 _BOX_ONLY_CALL = -32006

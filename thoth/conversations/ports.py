@@ -228,3 +228,17 @@ class ShownPictures(Protocol):
         """Keep a picture a tool gave back, in its Conversation's own folder;
         None for a session or call that would name another folder."""
         ...
+
+
+class Downloads(Protocol):
+    def fetched(self, address: str) -> Path:
+        """The kept copy of a picture or a video at an https address."""
+        ...
+
+
+class PictureSites(Protocol):
+    """The sites the person allowed answers to show pictures from."""
+
+    def allowed(self) -> frozenset[str]: ...
+
+    def allow(self, site: str) -> None: ...

@@ -17,6 +17,7 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | **Engine** | What Thoth rents for model access and the agent loop; opencode first (ADR 0015). | backend |
 | **Provider** | A company whose models the Engine reaches with the person's own account, such as ChatGPT. | subscription, backend |
 | **Media provider** | A service that makes pictures on the person's own key, apart from the Engine. FAL first. | |
+| **Embed** | A picture or a video an answer names, shown in the answer from its file, or from its https address once the person allowed its site. | media (the Media provider's word), attachment (what the person sends) |
 | **Image model** | A model a Media provider offers, read from its live catalog. | |
 | **Default model** / **Fallback model** | The model used unless told otherwise, and the one used when it cannot answer. | |
 | **Effort level** | How hard a model works on an answer, where its Provider offers a choice, such as low or high. Default leaves it to the Provider. Chosen with the model and kept per Conversation like it. opencode calls it a variant, and `ModelRef.variant` keeps its name. | reasoning effort, thinking budget |

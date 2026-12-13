@@ -11,12 +11,14 @@ from gi.repository import Gtk, GtkSource, Pango
 from thoth.conversations import State, Turn
 from thoth.markdown import (
     Block,
+    Embed,
     InlineStyle,
     parse,
     unchanged_prefix,
 )
 from thoth.ui.activity_record import ActivityRecord
 from thoth.ui.answer_selection import AnswerSelection
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.made_pictures import MADE_LARGEST, made_pictures
 from thoth.ui.markdown_blocks import block_widget
@@ -26,6 +28,7 @@ from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
 
 _NO_CHOICES = GoBackChoices()
+_NO_EMBEDS = EmbedSource()
 
 
 class TurnView(Gtk.Box):
@@ -37,11 +40,13 @@ class TurnView(Gtk.Box):
         cards: TurnCards,
         choices: GoBackChoices = _NO_CHOICES,
         clock: Callable[[], float] = time.monotonic,
+        embeds: EmbedSource = _NO_EMBEDS,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
         self._card_makers = cards
         self._choices = choices
+        self._embeds = embeds
         question = Gtk.Label(
             label=turn.question,
             xalign=0,
@@ -97,11 +102,24 @@ class TurnView(Gtk.Box):
     ) -> None:
         blocks = parse(turn.answer, style)
         keep = unchanged_prefix(self._blocks, blocks)
+        # A picture or a video after a block still being written is taken
+        # down with it; its widget is kept, so it is not decoded again. A
+        # restyle forgets the blocks to draw all anew, so the two can differ.
+        shown = {
+            block: widget
+            for block, widget in zip(
+                self._blocks[keep:], self._widgets[keep:], strict=False
+            )
+            if isinstance(block, Embed)
+        }
         for widget in self._widgets[keep:]:
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            widget = block_widget(block, scheme)
+            kept = shown.pop(block, None) if isinstance(block, Embed) else None
+            widget = kept or block_widget(
+                block, scheme, self._embeds.folder(), self._embeds.fetch
+            )
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks

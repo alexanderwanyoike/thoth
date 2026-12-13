@@ -285,6 +285,11 @@ def given(**fakes: object) -> Given:
                     unread.sessions,
                 ),
                 SimpleNamespace(keep=lambda *_: None),
+                SimpleNamespace(
+                    fetched=lambda *_: None,
+                    allowed=lambda *_: True,
+                    allow=lambda *_: None,
+                ),
             )
         ),
     )

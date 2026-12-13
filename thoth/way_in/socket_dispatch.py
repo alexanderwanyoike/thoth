@@ -6,6 +6,7 @@ from thoth.way_in.area_routes import (
     attachments_routes,
     auto_mode_routes,
     connectors_routes,
+    embeds_routes,
     media_routes,
     programs_routes,
     rules_routes,
@@ -58,6 +59,7 @@ class SocketDispatch:
             | accounts_routes(client)
             | attachments_routes(client)
             | auto_mode_routes(client)
+            | embeds_routes(client)
             | connectors_routes(client)
             | media_routes(client)
             | programs_routes(client)

@@ -33,6 +33,7 @@ from thoth.way_in.conversation import (
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.embeds_client import EmbedsClient as EmbedsClient
 from thoth.way_in.engine_client import EngineClient as EngineClient
 from thoth.way_in.engine_state import EngineState as EngineState
 from thoth.way_in.form import (

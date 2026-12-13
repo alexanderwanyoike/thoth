@@ -53,7 +53,10 @@ Exec = {SETUP}
 """
 
 #: What only Thoth runs on: its Engine (opencode), the parser of its answers,
-#: the code view, its tool server's MCP SDK, the canvas terminal and browser.
+#: the code view, its tool server's MCP SDK, the canvas terminal and browser,
+#: and the decoders GTK plays an answer's videos with: gtk4 brings GStreamer
+#: without them; base for Ogg, Theora and Vorbis, good for WebM and MP4
+#: files, libav for H.264 inside them.
 RUNTIME = (
     "opencode", "python-markdown-it-py", "gtksourceview5", "python-mcp", "vte4",
     "webkitgtk-6.0", "ripgrep",
