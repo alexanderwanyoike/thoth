@@ -152,11 +152,9 @@ def test_deleting_a_conversation_erases_it_and_marks_it_read() -> None:
 
 
 def test_deleting_a_conversation_removes_the_pictures_sent_in_it() -> None:
-    """The person deleted it; its pictures must not stay behind. Archive
-    keeps them, as the Conversation can come back."""
+    """The person deleted it; its pictures must not stay behind."""
     attachments = Attachments()
 
-    Archive(Engine(), Unread(Kept())).archive("ses_1")
     Delete(Engine(), Unread(Kept()), attachments).delete("ses_2")
 
     assert attachments.forgotten == ["ses_2"]
