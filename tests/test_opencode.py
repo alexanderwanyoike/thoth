@@ -46,20 +46,6 @@ SESSION = "ses_eb47d80feffe3d0JrczUcoVEMq"
 STEP = "msg_14b827f39001PUnYctEeCQ7CBJ"
 PICKLE = {"id": "big-pickle", "providerID": "opencode"}
 
-# The models opencode lists, as GET /api/model gives them (fields trimmed).
-LISTED: dict[tuple[str, str], object] = {
-    ("GET", f"{URL}/api/model"): {
-        "data": [
-            {
-                "id": "gpt-6.2-sol",
-                "providerID": "openai",
-                "variants": [{"id": "low"}, {"id": "high"}],
-            },
-            {"id": "big-pickle", "providerID": "opencode"},
-        ]
-    }
-}
-
 
 def posted(http: FakeHttpClient, index: int = 0) -> dict[str, object]:
     """The body of the ``index``-th POST the adapter made."""
@@ -206,7 +192,6 @@ class TestSessions:
         http = FakeHttpClient(
             replies={
                 ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
-                **LISTED,
             }
         )
         engine(http).start(ModelRef("openai", "gpt-6.2-sol", "low"))
@@ -321,7 +306,7 @@ class TestSessions:
         """opencode keeps the variant in the session's model reference, and
         uses it from the next model call."""
         path = f"{URL}/api/session/{SESSION}/model"
-        http = FakeHttpClient(replies={("POST", path): {"data": {}}, **LISTED})
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
         engine(http).switch_model(SESSION, ModelRef("openai", "gpt-6.2-sol", "high"))
         assert posted(http) == {
             "model": {
