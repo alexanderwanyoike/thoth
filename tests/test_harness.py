@@ -58,6 +58,7 @@ from thoth.picker import Entry, Reference
 HOME = Path("/home/tester")
 NOON = datetime(2026, 10, 17, 12, 0, tzinfo=UTC)
 GPT = ModelRef("openai", "gpt-5.5")
+OTHER_MODEL = ModelRef("deepseek", "deepseek-reasoner")
 TOKENS = Tokens(input=10, output=4, reasoning=2, cache_read=0, cache_write=0)
 
 
@@ -93,7 +94,9 @@ class FakeEngine:
     pictures: list[tuple[str, tuple[Attachment, ...]]] = field(default_factory=list)
     #: Why the Engine will not take an attachment, by its id.
     refusals: dict[str, str] = field(default_factory=dict)
-    asked_about: list[tuple[str, ModelRef | None]] = field(default_factory=list)
+    asked_about: list[tuple[tuple[str, ...], str | None, ModelRef | None, Path]] = (
+        field(default_factory=list)
+    )
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -110,9 +113,19 @@ class FakeEngine:
             self.pictures.append((session, question.attachments))
         return f"msg_{len(self.sent)}"
 
-    def refusal(self, attachment: Attachment, model: ModelRef | None) -> str | None:
-        self.asked_about.append((attachment.id, model))
-        return self.refusals.get(attachment.id)
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        self.asked_about.append(
+            (tuple(a.id for a in attachments), session, model, folder)
+        )
+        return next(
+            (self.refusals[a.id] for a in attachments if a.id in self.refusals), None
+        )
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
@@ -257,8 +270,22 @@ def test_an_attachment_the_engine_refuses_stops_the_question_before_it_opens() -
     with pytest.raises(AttachmentRefused, match=r"^GPT cannot see pictures$"):
         subject.ask(None, Question("what is this?", attachments=(SHOT,)))
 
-    assert engine.asked_about == [("a1", GPT)]
+    assert engine.asked_about == [(("a1",), None, GPT, HOME)]
     assert (engine.started, engine.sent) == ([], [])
+
+
+def test_the_engine_is_asked_about_the_conversation_a_picture_goes_to() -> None:
+    """Each Conversation keeps its own model, whatever the default is now, so
+    the Engine is told which Conversation, and asked once for all its
+    pictures."""
+    subject, engine, _ = harness()
+    subject.ask(None, Question("hello"))
+    subject.use_model(None, OTHER_MODEL)
+    other = Attachment("a2", "image/png", "plan.png", Path("/kept/a2"), 4096)
+
+    subject.ask("ses_1", Question("and these?", attachments=(SHOT, other)))
+
+    assert engine.asked_about == [(("a1", "a2"), "ses_1", OTHER_MODEL, HOME)]
 
 
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:

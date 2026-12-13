@@ -255,6 +255,8 @@ class TestSessions:
         ]
 
     MODELS = f"{URL}/api/model"
+    #: Where a new Conversation would open.
+    FOLDER = Path("/home/tester")
 
     def models_reply(self, *inputs: str) -> dict[tuple[str, str], object]:
         """As opencode 2.2.4 lists a model: what it takes in, by kind."""
@@ -268,11 +270,11 @@ class TestSessions:
 
     def test_a_picture_goes_to_a_model_that_can_see_pictures(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
-        assert engine(http).refusal(PICTURE, GPT5) is None
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) is None
 
     def test_a_picture_is_refused_for_a_model_that_cannot_see_pictures(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text"))
-        assert engine(http).refusal(PICTURE, GPT5) == (
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) == (
             "GPT-5 cannot see pictures. Choose a model that can, "
             "or send the question without the picture."
         )
@@ -281,19 +283,25 @@ class TestSessions:
         """opencode 2.2.4 reads a file of up to 20 MiB into a message."""
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
         large = replace(PICTURE, size=20 * 1024 * 1024 + 1)
-        assert engine(http).refusal(large, GPT5) == (
+        assert engine(http).refusal((large,), None, GPT5, self.FOLDER) == (
             "This picture is larger than 20 MB, the most opencode can send."
         )
 
     def test_with_the_engines_own_model_a_picture_goes(self) -> None:
         """With no model chosen, opencode picks one Thoth cannot name, so the
         model's answer is the one that counts."""
-        assert engine(FakeHttpClient()).refusal(PICTURE, None) is None
+        assert (
+            engine(FakeHttpClient()).refusal((PICTURE,), None, None, self.FOLDER)
+            is None
+        )
 
     def test_a_video_is_refused_until_thoth_sends_its_stills(self) -> None:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
         video = replace(PICTURE, mime="video/mp4", name="bug.mp4")
-        assert engine(http).refusal(video, GPT5) == "Videos cannot be sent yet."
+        assert (
+            engine(http).refusal((video,), None, GPT5, self.FOLDER)
+            == "Videos cannot be sent yet."
+        )
 
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
