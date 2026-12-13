@@ -40,6 +40,14 @@ def name_entry(dialog: Adw.AlertDialog) -> Adw.EntryRow:
     )
 
 
+def folder_row(dialog: Adw.AlertDialog) -> Adw.ActionRow:
+    return next(
+        w
+        for w in widgets(drawn(dialog))
+        if isinstance(w, Adw.ActionRow) and w.get_title() == "Folder"
+    )
+
+
 def choose_folder(dialog: Adw.AlertDialog) -> None:
     find(drawn(dialog), Gtk.Button, "Choose…").emit("clicked")
 
@@ -90,12 +98,7 @@ def test_the_folder_row_shows_the_chosen_folder() -> None:
 
     choose_folder(dialog)
 
-    folder = next(
-        w
-        for w in widgets(drawn(dialog))
-        if isinstance(w, Adw.ActionRow) and w.get_title() == "Folder"
-    )
-    assert folder.get_subtitle() == str(POMODORO)
+    assert folder_row(dialog).get_subtitle() == str(POMODORO)
 
 
 def test_create_hands_on_the_name_and_folder_shown() -> None:
