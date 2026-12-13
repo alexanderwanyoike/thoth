@@ -20,3 +20,10 @@ def test_the_menu_lists_no_project_then_the_saved_projects_by_name() -> None:
         ("thesis", THESIS.folder),
         ("Timer", TIMER.folder),
     ]
+
+
+def test_the_button_reads_no_project_or_the_projects_name() -> None:
+    saved = SavedProjects((TIMER, THESIS))
+
+    assert project_button(saved, Conversation()).face == "No project"
+    assert project_button(saved, Conversation(folder=TIMER.folder)).face == "Timer"
