@@ -61,6 +61,7 @@ class ComposerAttachments:
     def _add(self, source: Path, name: str, *, written: bool) -> None:
         self.problem = None
         if source in self._sources.values():
+            self._changed()
             return
 
         def keep() -> Attachment | str:
