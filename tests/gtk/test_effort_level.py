@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from gi.repository import Gtk
 
-from tests.gtk.conftest import now
+from tests.gtk.conftest import now, widgets
 from thoth.accounts import ModelInfo, Provider
 from thoth.engine import ModelRef
 from thoth.settings import Models
@@ -66,6 +66,33 @@ def test_a_model_with_levels_opens_the_effort_panel() -> None:
     window = composer(SOL.ref.at("high"))
 
     assert opened(window) is window.composer.effort_panel
+
+
+def test_the_effort_popup_shows_the_current_models_mark_on_each_open() -> None:
+    from thoth.model_menu import KnownModels, effort_view
+
+    window = composer(SOL.ref.at("high"))
+    panel = opened(window)
+
+    def marks() -> list[str | None]:
+        return [
+            icon.get_icon_name()
+            for icon in widgets(panel.other_model)
+            if isinstance(icon, Gtk.Image) and icon.has_css_class("harness-logo")
+        ]
+
+    assert marks() == ["osiris-provider-openai-symbolic"]
+    claude = ModelInfo(ModelRef("claude-agent", "opus"), "Opus", variants=("high",))
+    panel.show_view(effort_view(claude.ref, KnownModels((claude,))))
+    assert marks() == ["osiris-maker-anthropic-symbolic"]
+    unknown = ModelInfo(PICKLE.ref, PICKLE.name, variants=("low",))
+    panel.show_view(effort_view(unknown.ref, KnownModels((unknown,))))
+    assert not marks()
+    assert any(
+        isinstance(w, Gtk.Label) and w.get_text() == "B"
+        for w in widgets(panel.other_model)
+    )
+    window.destroy()
 
 
 def test_a_model_with_no_levels_opens_the_model_list() -> None:
