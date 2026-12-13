@@ -164,3 +164,26 @@ def test_stills_past_the_last_frame_are_left_out_not_the_whole_video(
     assert len(stills) == 1
     assert stills[0].at < 2
     assert stills[0].path.stat().st_size > 0
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_stream_recording_that_starts_late_is_timed_from_its_start(
+    tmp_path: Path,
+) -> None:
+    """Review of #198, round 2: timed by its last frame alone, a recording
+    whose first frame is at 30 s read twice its length."""
+    video = tmp_path / "late.webm"
+    with video.open("wb") as out:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+             "testsrc2=size=320x240:rate=10:duration=7", "-output_ts_offset", "30",
+             "-f", "webm", "pipe:1"],
+            check=True, stdout=out,
+        )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert length == pytest.approx(7.0, abs=0.3)
+    assert len(stills) == 3
