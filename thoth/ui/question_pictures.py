@@ -95,24 +95,18 @@ class QuestionPictures(Gtk.Box):
 
 
 def _tile(attachment: Attachment) -> Gtk.Widget:
-    """A file that cannot be drawn: a video for now, or one no longer kept."""
+    """A picture or video that cannot be drawn: no longer kept, not a regular
+    file, or not what its name says."""
     tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     tile.add_css_class("harness-question-file")
-    video = attachment.mime.startswith("video/") and attachment.path.is_file()
-    tile.append(
-        Gtk.Image(
-            icon_name="video-x-generic-symbolic" if video else "image-missing-symbolic",
-            pixel_size=24,
-        )
-    )
+    tile.append(Gtk.Image(icon_name="image-missing-symbolic", pixel_size=24))
     name = Gtk.Label(
         label=attachment.name, max_width_chars=18, ellipsize=Pango.EllipsizeMode.END
     )
     tile.append(name)
-    if not video:
-        gone = Gtk.Label(label="No longer kept")
-        gone.add_css_class("harness-meta")
-        tile.append(gone)
+    gone = Gtk.Label(label="No longer kept")
+    gone.add_css_class("harness-meta")
+    tile.append(gone)
     return tile
 
 
