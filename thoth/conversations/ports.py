@@ -73,6 +73,12 @@ class Deletes(Protocol):
     def delete(self, session: str) -> None: ...
 
 
+class ForgetsAttachments(Protocol):
+    def forget(self, session: str) -> None:
+        """Remove the pictures and videos sent in a deleted Conversation."""
+        ...
+
+
 class Resumes(Protocol):
     def resume(self, session: str) -> list[PastTurn]: ...
 
