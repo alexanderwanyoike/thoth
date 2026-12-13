@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from types import SimpleNamespace
 
-from tests.same_copies import NO_STILLS, SAME_COPIES
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import harness
 from thoth.conversations import (
     Ask,
@@ -75,7 +75,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     assert received[0] == Opened(conversation, "ses_1")
     assert isinstance(received[1], Sent)
     event = Text("ses_1", "hi")
-    Hearing(subject, changes).heard(event)
+    Hearing(subject, changes, NO_SHOWN).heard(event)
     assert heard == [event]
 
 

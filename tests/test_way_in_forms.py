@@ -49,7 +49,19 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
         answer="answer",
         state=state,
         model=ModelRef("provider", "model"),
-        steps=[Step("read", ("notes.txt",))],
+        steps=[
+            Step("read", ("notes.txt",)),
+            Step(
+                "read",
+                ("shot.png",),
+                call="call_1",
+                pictures=(
+                    Attachment(
+                        "call_1-0", "image/png", "shot.png", Path("/kept/call_1-0"), 3
+                    ),
+                ),
+            ),
+        ],
         doing="Reading",
         error="not found" if state is State.FAILED else "",
         changes=[
@@ -57,7 +69,12 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
                 "saved",
                 {"action": "revert_commit", "name": "test", "commit": "abc"},
                 "test",
-            )
+            ),
+            Change(
+                "Made Misty Forest",
+                {"action": "delete_theme", "name": "misty-forest"},
+                picture="/home/test/Pictures/Osiris/misty-forest.png",
+            ),
         ],
         served=2,
         proposals=[Proposal("a-skill", "description", "body")],
@@ -69,6 +86,7 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
         attachments=(
             Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4),
         ),
+        shown=(Attachment("call_9-0", "image/png", "map.png", Path("/kept/m"), 3),),
     )
     form = encode_turn(turn)
     assert form["type"] == "turn"
@@ -171,3 +189,26 @@ def test_picture_forms_that_are_not_a_list_of_forms_give_no_pictures() -> None:
 
     assert attachments_in(None) == ()
     assert attachments_in(["not a form"]) == ()
+
+
+def test_a_change_form_from_an_older_service_or_with_an_odd_picture_has_none() -> None:
+    """Review of #199: written after the code. An older service sends no
+    picture, and a picture that is not text is left out."""
+    from typing import cast
+
+    from thoth.way_in.recorded_change import RecordedChangeForm, decode_recorded_change
+
+    older = {
+        "type": "recorded_change",
+        "summary": "Made x",
+        "undo": None,
+        "program": None,
+    }
+    odd = {**older, "picture": 7}
+
+    assert decode_recorded_change(cast(RecordedChangeForm, older)) == Change(
+        "Made x", None
+    )
+    assert decode_recorded_change(cast(RecordedChangeForm, odd)) == Change(
+        "Made x", None
+    )
