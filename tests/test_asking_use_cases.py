@@ -14,10 +14,11 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
+from thoth.engine import ReferenceRefused
 
 
 class Harness:
-    def __init__(self, fails: HttpError | None = None) -> None:
+    def __init__(self, fails: Exception | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
         self.cut_in: list[str] = []
@@ -72,6 +73,18 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
+
+
+def test_a_picked_file_outside_the_folder_is_reported_not_sent() -> None:
+    """The person sees why, and can ask again without it."""
+    conversation = Conversation()
+    turn = conversation.asked("@id_ed25519")
+    reports = Reports()
+    refused = ReferenceRefused("id_ed25519 is not in /home/tester")
+
+    Ask(Harness(fails=refused), reports).ask(conversation, turn, ())
+
+    assert reports.reported == [NotSent(turn, "id_ed25519 is not in /home/tester")]
 
 
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
