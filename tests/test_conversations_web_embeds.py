@@ -47,6 +47,20 @@ def test_what_cannot_be_downloaded_says_why(tmp_path: Path) -> None:
     """As the port promises, in process as over the socket: a ValueError
     with the reason, which the window shows in place of the picture."""
     http = FakeHttpClient(replies={}, downloads={})
-    http.download = lambda url, limit: (_ for _ in ()).throw(HttpError(404, "gone"))
-    with pytest.raises(ValueError, match="404"):
+    http.download = lambda url, limit: (_ for _ in ()).throw(
+        HttpError(404, "<html><title>404 Not Found</title></html>")
+    )
+    with pytest.raises(ValueError) as refused:
         WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
+    assert str(refused.value) == "HTTP 404"
+
+
+def test_a_download_with_no_status_gives_the_clients_reason(tmp_path: Path) -> None:
+    """Status 0 means no answer, too large or cut off; the client says which."""
+    http = FakeHttpClient(replies={}, downloads={})
+    http.download = lambda url, limit: (_ for _ in ()).throw(
+        HttpError(0, f"larger than {limit} bytes")
+    )
+    with pytest.raises(ValueError) as refused:
+        WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
+    assert str(refused.value) == "larger than 67108864 bytes"
