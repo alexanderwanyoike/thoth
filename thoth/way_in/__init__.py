@@ -14,6 +14,7 @@ from thoth.way_in.approval import (
     encode_approval as encode_approval,
 )
 from thoth.way_in.asking_client import AskingClient as AskingClient
+from thoth.way_in.attachments_client import AttachmentsClient as AttachmentsClient
 from thoth.way_in.auto_mode_client import AutoModeClient as AutoModeClient
 from thoth.way_in.back_client import BackClient as BackClient
 from thoth.way_in.cards_client import (
@@ -32,6 +33,7 @@ from thoth.way_in.conversation import (
     decode_conversation as decode_conversation,
     encode_conversation as encode_conversation,
 )
+from thoth.way_in.embeds_client import EmbedsClient as EmbedsClient
 from thoth.way_in.engine_client import EngineClient as EngineClient
 from thoth.way_in.engine_state import EngineState as EngineState
 from thoth.way_in.form import (

@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from markdown_it import MarkdownIt
-
+from thoth.markdown.answer_parser import AnswerParser
 from thoth.markdown.blocks import (
     Block,
     Code,
+    Embed,
     Heading,
     ListBlock,
     ListItem,
@@ -18,6 +18,7 @@ from thoth.markdown.blocks import (
     Rule,
     Table,
 )
+from thoth.markdown.embeds import embed_file, on_the_web, site_of
 from thoth.markdown.inline import PAD, InlineStyle
 from thoth.markdown.reader import BlockReader
 
@@ -25,6 +26,7 @@ __all__ = [
     "PAD",
     "Block",
     "Code",
+    "Embed",
     "Heading",
     "InlineStyle",
     "ListBlock",
@@ -33,15 +35,17 @@ __all__ = [
     "Quote",
     "Rule",
     "Table",
+    "embed_file",
     "first_line",
     "next_step",
+    "on_the_web",
     "parse",
+    "site_of",
     "unchanged_prefix",
 ]
 
-_PARSER = (
-    MarkdownIt("commonmark", {"html": False}).enable("table").enable("strikethrough")
-)
+_PARSER = AnswerParser("commonmark", {"html": False}).enable("table")
+_PARSER.enable("strikethrough")
 
 
 def parse(text: str, style: InlineStyle) -> list[Block]:

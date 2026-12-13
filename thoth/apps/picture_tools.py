@@ -89,6 +89,7 @@ def add_picture_tools(
             "changed",
             summary=f"Painted a wallpaper for {theme['label']} with {used}",
             undo={"action": "set_wallpaper", "name": name, "wallpaper": previous or ""},
+            picture=actions.find(store, name)["wallpaper"],
         )
         return f"Painted a wallpaper for {theme['label']} with {used}."
 
@@ -114,6 +115,7 @@ def add_picture_tools(
             "changed",
             summary=f"Made {label} with {used}",
             undo={"action": "delete_theme", "name": name},
+            picture=actions.find(store, name)["wallpaper"],
         )
         previous = actions.apply_theme(store, name)
         logged.write(

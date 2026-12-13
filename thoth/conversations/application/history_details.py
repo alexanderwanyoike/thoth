@@ -2,9 +2,9 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 
 from thoth.conversations.application.live_conversations import LiveConversations
+from thoth.conversations.application.past_records import PastRecords
 from thoth.conversations.application.unread import Unread
 from thoth.conversations.domain import Conversation, State
-from thoth.conversations.ports import HistoryRecords
 from thoth.engine import PastTurn
 from thoth.status import Status, status_of
 
@@ -14,13 +14,14 @@ class HistoryDetails:
         self,
         live: LiveConversations,
         unread: Unread,
-        log: HistoryRecords,
+        records: PastRecords,
         running: Callable[[], Collection[str]],
         folder: Callable[[str], Path | None],
     ) -> None:
         self._live = live
         self._unread = unread
-        self._log = log
+        self._log = records.log
+        self._attachments = records.attachments
         self._running = running
         self._folder = folder
 
@@ -42,6 +43,7 @@ class HistoryDetails:
             tokens_spent=self._log.tokens_spent(session),
             changes=self._log.changes_by_question(session),
             proposals=self._log.proposals_by_question(session),
+            attachments=self._attachments.sent_in(session),
         )
         conversation.session = session
         conversation.folder = self._folder(session)

@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from thoth.connectors import OWN_SERVERS
-from thoth.engine import Action
+from thoth.engine import Action, Attachment
 
 
 def _path(resource: str) -> str:
@@ -112,6 +112,8 @@ class Step:
     exit: int | None = None
     #: The Harness's rule that refused it.
     refused_by: str = ""
+    #: The pictures the tool gave back, as the files the service kept.
+    pictures: tuple[Attachment, ...] = ()
 
     @property
     def doing(self) -> str:

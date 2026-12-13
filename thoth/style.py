@@ -140,6 +140,47 @@ HELD_CSS = (
 )
 
 
+#: The effort panel's slider, the same in every Skin: a slim rounded track
+#: filled with the accent to the level in use, a dot on the track at each
+#: level, lighter where filled, and a near-white knob with a soft shadow. GTK
+#: draws the dots as marks under the track, so they are lifted onto it.
+EFFORT_CSS = """
+.harness-effort { margin: 2px 4px; min-width: 264px; }
+.harness-effort-level { color: @harness_accent; font-weight: 600; }
+.harness-effort-slider { padding: 10px 9px 4px; }
+.harness-effort-slider trough {
+    min-height: 4px;
+    border-radius: 999px;
+    background-color: alpha(@harness_fg, 0.14);
+}
+.harness-effort-slider highlight {
+    min-height: 4px;
+    border-radius: 999px;
+    background-color: @harness_accent;
+}
+.harness-effort-slider slider {
+    min-width: 16px;
+    min-height: 16px;
+    margin: -6px;
+    border: none;
+    border-radius: 999px;
+    background-color: mix(@harness_fg, @harness_bg, 0.08);
+    box-shadow: 0 1px 3px alpha(black, 0.4), 0 0 0 1px alpha(black, 0.08);
+}
+.harness-effort-slider marks.bottom { margin-top: -4px; }
+.harness-effort-slider mark indicator {
+    min-width: 4px;
+    min-height: 4px;
+    border-radius: 999px;
+    background-color: alpha(@harness_fg, 0.45);
+}
+.harness-effort-slider mark.filled indicator {
+    background-color: mix(@harness_accent, @harness_fg, 0.6);
+}
+.harness-effort-slider mark.under-knob indicator { opacity: 0; }
+"""
+
+
 def code_font_css(theme: Mapping[str, Any]) -> str:
     """Code in the font the terminal uses, ligatures on as ghostty has them,
     at one size and line height for every look."""

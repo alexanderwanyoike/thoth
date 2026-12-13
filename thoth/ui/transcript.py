@@ -52,6 +52,11 @@ class Transcript(Gtk.Overlay):
         *,
         restyle: bool,
     ) -> None:
+        if len(turns) < len(self.views):
+            # The service's copy has fewer turns than are shown, so the views
+            # no longer line up: a question refused or not confirmed before it
+            # reached the service is not in that copy.
+            self.clear()
         fresh = len(self.views)
         while len(self.views) < len(turns):
             view = make(turns[len(self.views)])

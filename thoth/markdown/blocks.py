@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -50,4 +51,13 @@ class Rule:
     pass
 
 
-Block = Heading | Paragraph | Code | ListBlock | Quote | Table | Rule
+@dataclass(frozen=True)
+class Embed:
+    """A picture or a video the answer shows, by where the model said it is."""
+
+    source: str
+    alt: str
+    kind: Literal["image", "video"]
+
+
+Block = Heading | Paragraph | Code | ListBlock | Quote | Table | Rule | Embed
