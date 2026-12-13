@@ -167,6 +167,20 @@ def restore_live(
     return active
 
 
+def model_use(
+    the_harness: Harness, live: LiveConversations
+) -> Callable[[str | None, ModelRef], None]:
+    """Switch to a chosen model, and put it in play on the session's live
+    Conversation, which Screens take their snapshots from."""
+
+    def use(session: str | None, model: ModelRef) -> None:
+        the_harness.use_model(session, model)
+        if session is not None:
+            on_main_loop(lambda: live.chose(session, model))
+
+    return use
+
+
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     print(str(error), file=sys.stderr)
     engine.work_failed(error)
@@ -284,7 +298,7 @@ def build_runtime(
     )
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
-        ModelSelection(files, home, models, the_harness.use_model),
+        ModelSelection(files, home, models, model_use(the_harness, live)),
         InProcessMedia(
             MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
         ),
