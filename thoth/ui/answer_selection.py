@@ -5,31 +5,35 @@ from collections.abc import Iterator
 from gi.repository import Gdk, Graphene, Gtk, Pango
 
 from thoth.ui.code_view import CodeView
+from thoth.ui.selection_presenter import Break, Position, passage
 
 type Text = Gtk.Label | Gtk.TextView
-type Position = tuple[int, int]
+type Part = tuple[Text, Break]
 
 
-def _table(grid: Gtk.Grid) -> Iterator[tuple[Text, str]]:
+def _table(grid: Gtk.Grid) -> Iterator[Part]:
     for cell in grid:
         column, row, _, _ = grid.query_child(cell)
-        separator = "\n" if row else "\n\n"
-        yield cell, "\t" if column else separator
+        separator = Break.ROW if row else Break.BLOCK
+        yield cell, Break.COLUMN if column else separator
 
 
-def _parts(block: Gtk.Widget) -> Iterator[tuple[Text, str]]:
-    """Text in reading order and the separator before each piece."""
+def _parts(block: Gtk.Widget) -> Iterator[Part]:
     if isinstance(block, Gtk.Label):
-        yield block, "\n\n"
+        yield block, Break.BLOCK
     elif isinstance(block, CodeView):
-        yield block.view, "\n\n"
+        yield block.view, Break.BLOCK
     elif isinstance(block, Gtk.Grid):
         yield from _table(block)
     elif block.has_css_class("harness-list"):
         for index, row in enumerate(block):
             marker, item = row
-            yield marker, "\n" if index else "\n\n"
-            yield item, " "
+            yield marker, Break.ROW if index else Break.BLOCK
+            yield item, Break.AFTER_MARKER
+
+
+def _reading_order(answer: Gtk.Box) -> list[Part]:
+    return [part for block in answer for part in _parts(block)]
 
 
 def _ends_row(widget: Text) -> bool:
@@ -94,7 +98,7 @@ def _highlight(widget: Text, start: int, end: int) -> None:
 
 class AnswerSelection:
     def __init__(self, answer: Gtk.Box):
-        self._parts: list[tuple[Text, str]] = []
+        self._parts: list[Part] = []
         self._anchor: Position | None = None
         self._ranges: dict[Text, tuple[int, int]] = {}
         self._selected = ""
@@ -120,7 +124,7 @@ class AnswerSelection:
         ):
             self._clear()
         else:
-            self._parts = [part for block in answer for part in _parts(block)]
+            self._parts = _reading_order(answer)
 
     def _clear(self) -> None:
         for widget in self._ranges:
@@ -137,7 +141,7 @@ class AnswerSelection:
         target = answer.pick(x, y, Gtk.PickFlags.DEFAULT)
         if target is None or target.get_ancestor(Gtk.Button) is not None:
             return
-        self._parts = [part for block in answer for part in _parts(block)]
+        self._parts = _reading_order(answer)
         if self._parts:
             self._anchor = self._position(answer, x, y)
 
@@ -175,26 +179,20 @@ class AnswerSelection:
             else:
                 buffer = source.get_buffer()
                 buffer.place_cursor(buffer.get_start_iter())
-        self._select(*sorted((self._anchor, cursor)))
+        self._selected, ranges = passage(self._anchor, cursor, self._read)
+        self._show({self._parts[i][0]: bounds for i, bounds in ranges.items()})
 
-    def _select(self, first: Position, last: Position) -> None:
-        pieces = []
-        ranges = {}
-        for index in range(first[0], last[0] + 1):
-            widget, separator = self._parts[index]
-            text = _text(widget)
-            start = first[1] if index == first[0] else 0
-            end = last[1] if index == last[0] else len(text)
-            ranges[widget] = start, end
-            if self._ranges.get(widget) != (start, end):
-                _highlight(widget, start, end)
-            if index != first[0]:
-                pieces.append(separator)
-            pieces.append(text[start:end])
+    def _read(self, index: int) -> tuple[str, Break]:
+        widget, separator = self._parts[index]
+        return _text(widget), separator
+
+    def _show(self, ranges: dict[Text, tuple[int, int]]) -> None:
+        for widget, bounds in ranges.items():
+            if self._ranges.get(widget) != bounds:
+                _highlight(widget, *bounds)
         for widget in self._ranges.keys() - ranges.keys():
             _highlight(widget, 0, 0)
         self._ranges = ranges
-        self._selected = "".join(pieces)
 
     def _key(
         self,
