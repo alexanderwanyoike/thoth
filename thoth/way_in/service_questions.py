@@ -39,7 +39,7 @@ class ServiceQuestions:
         token: Origin,
     ) -> None:
         talk = self._conversation(session, folder)
-        turn = call_on_main_loop(lambda: self._prepare(talk, question.text, token))
+        turn = call_on_main_loop(lambda: self._prepare(talk, question, token))
         try:
             self._client.ask(talk, turn, question)
         except Exception:
@@ -60,12 +60,12 @@ class ServiceQuestions:
             talk = self._client.open_past(session)
         return talk
 
-    def _prepare(self, talk: Conversation, text: str, token: Origin) -> Turn:
+    def _prepare(self, talk: Conversation, question: Question, token: Origin) -> Turn:
         if token in self._pending:
             raise ValueError("Duplicate request token")
         if talk.busy:
             raise ValueError("Conversation is already working")
-        turn = talk.asked(text)
+        turn = talk.asked(question.text, question.attachments)
         self._remember(token, PendingQuestion(talk, turn))
         if talk.session is not None:
             self._refresh(talk.session)
