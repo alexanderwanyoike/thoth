@@ -58,7 +58,7 @@ class Canvas(Gtk.Box):
         self._sources: dict[Tab, GtkSource.View] = {}
         #: The group last opened or chosen in, whose code is current.
         self._focus: Kind | None = None
-        self._programs: dict[str, tuple[Program, list[Path]]] = {}
+        self._programs: dict[Path, tuple[Program, list[Path]]] = {}
         self._tools = tools
         #: Pages opened so far, which keys each one's tab.
         self._pages_opened = 0
@@ -97,10 +97,13 @@ class Canvas(Gtk.Box):
         ``conversation`` brings its own Changes tabs."""
         if conversation != self._conversation:
             self._switch(conversation)
-        self._programs = {p.name: (p, files) for p, files in programs}
+        self._programs = {p.source: (p, files) for p, files in programs}
         self._fill_tree()
         for tab in list(self._open(Kind.CODE)):
-            if tab.key.split("/", 1)[0] not in self._programs:
+            if (
+                tab.folder not in self._programs
+                or Path(tab.key) not in self._programs[tab.folder][1]
+            ):
                 self.close(tab)
         if not self._open(Kind.CODE):
             self.show_files()
@@ -125,14 +128,14 @@ class Canvas(Gtk.Box):
         for program, files in self._programs.values():
             first = _first_file(program, files)
             if first is not None:
-                self.open_file(program.name, first)
+                self.open_file(program.source, first)
                 return
 
-    def open_file(self, name: str, relative: Path) -> None:
-        tab = Tab(Kind.CODE, f"{name}/{relative}", relative.name)
+    def open_file(self, folder: Path, relative: Path) -> None:
+        tab = Tab(Kind.CODE, str(relative), relative.name, folder)
         if tab not in self._pages:
-            program, _ = self._programs[name]
-            file = ProgramFile(program.source, program.label, relative)
+            program, _ = self._programs[folder]
+            file = ProgramFile(folder, program.label, relative)
             content, view = code_page(
                 file,
                 text=self._read(file.path),
@@ -200,10 +203,8 @@ class Canvas(Gtk.Box):
         the home folder."""
         code = next((g for g in self.panels.groups if g.kind is Kind.CODE), None)
         if code is not None and code.selected is not None:
-            name = code.selected.key.split("/", 1)[0]
-            if name in self._programs:
-                return self._programs[name][0].source
-        return next((p.source for p, _ in self._programs.values()), self._tools.home)
+            return code.selected.folder
+        return next(iter(self._programs), self._tools.home)
 
     def close(self, tab: Tab) -> None:
         page = self._pages.get(tab)
@@ -363,8 +364,8 @@ class Canvas(Gtk.Box):
     def _fill_tree(self) -> None:
         self.tree.fill(
             [
-                (name, program.label, files)
-                for name, (program, files) in self._programs.items()
+                (program.source, program.label, files)
+                for program, files in self._programs.values()
             ]
         )
 

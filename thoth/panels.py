@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 
 
 class Kind(Enum):
@@ -18,9 +19,10 @@ class Kind(Enum):
 @dataclass(frozen=True)
 class Tab:
     kind: Kind
-    #: What it shows, unique within its kind: a file's path, a question's message.
+    #: A file's relative path, a question's message or a generated tab ID.
     key: str
     title: str
+    folder: Path | None = None
 
 
 @dataclass
