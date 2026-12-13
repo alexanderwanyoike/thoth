@@ -2,6 +2,7 @@
 lists is decided in thoth/ui/project_presenter.py; this draws it."""
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from gi.repository import Gtk, Pango
@@ -40,23 +41,19 @@ class ProjectMenu(Gtk.MenuButton):
         self.set_visible(button.shown)
         choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for choice in button.choices:
-            choices.append(self._choice(choice.name, choice.folder))
-        new = Gtk.Button(label=NEW_PROJECT)
-        new.add_css_class("flat")
-        new.connect("clicked", lambda _b: self._new())
-        choices.append(new)
+            choices.append(
+                self._row(choice.name, partial(self._on_chosen, choice.folder))
+            )
+        choices.append(self._row(NEW_PROJECT, self._on_new))
         self._menu.set_child(choices)
 
-    def _choice(self, name: str, folder: Path | None) -> Gtk.Button:
-        choice = Gtk.Button(label=name)
-        choice.add_css_class("flat")
-        choice.connect("clicked", lambda _b: self._chosen(folder))
-        return choice
+    def _row(self, label: str, act: Callable[[], object]) -> Gtk.Button:
+        row = Gtk.Button(label=label)
+        row.add_css_class("flat")
 
-    def _new(self) -> None:
-        self.popdown()
-        self._on_new()
+        def clicked(_button: Gtk.Button) -> None:
+            self.popdown()
+            act()
 
-    def _chosen(self, folder: Path | None) -> None:
-        self.popdown()
-        self._on_chosen(folder)
+        row.connect("clicked", clicked)
+        return row
