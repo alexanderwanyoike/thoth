@@ -12,8 +12,14 @@ NEW_PROJECT = "New project…"
 
 
 class ProjectMenu(Gtk.MenuButton):
-    def __init__(self, *, on_chosen: Callable[[Path | None], object]) -> None:
+    def __init__(
+        self,
+        *,
+        on_chosen: Callable[[Path | None], object],
+        on_new: Callable[[], object],
+    ) -> None:
         self._on_chosen = on_chosen
+        self._on_new = on_new
         self._face = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self._face.add_css_class("harness-meta")
         self._menu = Gtk.Popover()
@@ -33,6 +39,7 @@ class ProjectMenu(Gtk.MenuButton):
             choices.append(self._choice(choice.name, choice.folder))
         new = Gtk.Button(label=NEW_PROJECT)
         new.add_css_class("flat")
+        new.connect("clicked", lambda _b: self._new())
         choices.append(new)
         self._menu.set_child(choices)
 
@@ -41,6 +48,10 @@ class ProjectMenu(Gtk.MenuButton):
         choice.add_css_class("flat")
         choice.connect("clicked", lambda _b: self._chosen(folder))
         return choice
+
+    def _new(self) -> None:
+        self.popdown()
+        self._on_new()
 
     def _chosen(self, folder: Path | None) -> None:
         self.popdown()

@@ -70,6 +70,9 @@ class Drawer(Gtk.ApplicationWindow):
             on_providers=self.show_providers,
             on_models=lambda known: self.sidebar.show_models(known),
             on_project=lambda folder: self.app.new_conversation(folder),
+            on_new_project=lambda: self.app.history.ask_to_create_project(
+                then=self.app.new_conversation
+            ),
         )
         # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker

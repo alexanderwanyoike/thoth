@@ -71,6 +71,7 @@ class Composer(Gtk.Box):
         on_providers: Callable[[], None],
         on_models: Callable[[KnownModels], None],
         on_project: Callable[[Path | None], object],
+        on_new_project: Callable[[], object],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self._app = app
@@ -116,7 +117,7 @@ class Composer(Gtk.Box):
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
         self.model_menu = self._model_button()
-        self.project_menu = ProjectMenu(on_chosen=on_project)
+        self.project_menu = ProjectMenu(on_chosen=on_project, on_new=on_new_project)
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
         )
