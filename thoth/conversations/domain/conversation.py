@@ -69,7 +69,9 @@ class Conversation:
         self.session = session
         self.folder = folder
         self.turns: list[Turn] = []
-        #: The model chosen for it or the last that answered, whichever came later.
+        #: The model the next answer uses: the last that answered, or one chosen
+        #: since, which the rest of an answer running when it was chosen does
+        #: not undo.
         self.model: ModelRef | None = None
         #: The answer running when a model was chosen: its later steps may
         #: still name the model before it.
