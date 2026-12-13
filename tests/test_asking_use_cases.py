@@ -28,6 +28,11 @@ class Harness:
         self.cut_in: list[str] = []
         self.withdrawn: list[str] = []
         self.stopped = 0
+        #: Where the Harness follows each Conversation, as it moves.
+        self.folders: dict[str, Path] = {}
+
+    def known_folder(self, session: str) -> Path | None:
+        return self.folders.get(session)
 
     def ask(
         self,
@@ -107,6 +112,26 @@ def test_a_pick_at_offers_nowhere_is_reported_not_sent() -> None:
         NotSent(turn, "Pick id_ed25519 again with @: it is not offered here.")
     ]
     assert harness.asked == []
+    assert picks.folders == [Path("/home/tester/Code/timer")]
+
+
+@pytest.mark.parametrize("call", ("ask", "queue", "send_now"))
+def test_picks_are_held_to_the_folder_a_conversation_moved_to(call: str) -> None:
+    """A Conversation started at home moves into the Program it made; @ then
+    offers that Program's files, so they are checked there."""
+    conversation = Conversation(session="ses_1")
+    harness, picks = Harness(), Picks()
+    harness.folders["ses_1"] = Path("/home/tester/Code/timer")
+
+    if call == "ask":
+        turn = conversation.asked("@main.py")
+        Ask(harness, Reports(), picks).ask(conversation, turn, (SECRET,))
+    else:
+        with pytest.raises(ValueError):
+            getattr(Queue(harness, Reports(), picks), call)(
+                conversation, "@main.py", (SECRET,)
+            )
+
     assert picks.folders == [Path("/home/tester/Code/timer")]
 
 
