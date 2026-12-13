@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from gi.repository import Adw, Gtk
 from osiris.platform import FakeFileSystem
 
-from thoth.conversations import HistoryRead
+from thoth.conversations import HistoryRead, SavedProject, SavedProjects
 from thoth.engine import ModelRef, Past
 from thoth.status import Status
 from thoth.ui.conversation_history import ConversationHistory
@@ -35,6 +35,8 @@ class Opened:
 def sidebar(
     current: str | None = None,
     statuses: Mapping[str, Status] | None = None,
+    pasts: list[Past] | None = None,
+    saved: SavedProjects | None = None,
 ) -> tuple[Sidebar, Opened]:
     opened = Opened()
     widget = Sidebar(
@@ -47,7 +49,16 @@ def sidebar(
         on_delete=lambda session, title: opened.deleted.append((session, title)),
     )
     widget.show_history(
-        sidebar_view([TIMER, THEME], HOME, current=current, statuses=statuses or {})
+        sidebar_view(
+            HistoryRead(
+                [TIMER, THEME] if pasts is None else pasts,
+                frozenset(),
+                saved or SavedProjects(),
+            ),
+            HOME,
+            current=current,
+            statuses=statuses or {},
+        )
     )
     return widget, opened
 
@@ -71,7 +82,12 @@ def test_catalogue_restores_the_maker_under_a_waiting_badge() -> None:
     widget, _ = sidebar()
     model = ModelRef("relay", "openai/gpt-6.2-sol")
     past = Past("g", "Known", HOME, 3, model)
-    view = sidebar_view([past], HOME, current="g", statuses={"g": Status.WAITING})
+    view = sidebar_view(
+        HistoryRead([past], frozenset(), SavedProjects()),
+        HOME,
+        current="g",
+        statuses={"g": Status.WAITING},
+    )
     widget.show_history(view)
     row = widget.list.get_selected_row()
     assert status(row) is row.get_child().get_first_child()
@@ -92,7 +108,12 @@ def test_maker_marks_leave_titles_aligned_even_without_a_known_maker() -> None:
     known = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
     unknown = Past("u", "Unknown", HOME, 2, ModelRef("relay", "other"))
     widget.show_history(
-        sidebar_view([known, unknown, THEME], HOME, current=None, statuses={})
+        sidebar_view(
+            HistoryRead([known, unknown, THEME], frozenset(), SavedProjects()),
+            HOME,
+            current=None,
+            statuses={},
+        )
     )
     for past, icon, tooltip in (
         (known, "osiris-provider-openai-symbolic", "gpt-5"),
@@ -286,7 +307,7 @@ def test_folded_headings_show_a_plain_status_after_the_name_until_reopened() -> 
     statuses = {TIMER.session: Status.WAITING, THEME.session: Status.DONE}
     widget.show_history(
         sidebar_view(
-            [TIMER, THEME],
+            HistoryRead([TIMER, THEME], frozenset(), SavedProjects()),
             HOME,
             current=None,
             statuses=statuses,
@@ -300,7 +321,12 @@ def test_folded_headings_show_a_plain_status_after_the_name_until_reopened() -> 
         assert mark.get_prev_sibling().get_text() == title
         assert row.get_tooltip_text() == state.value
     widget.show_history(
-        sidebar_view([TIMER, THEME], HOME, current=None, statuses=statuses)
+        sidebar_view(
+            HistoryRead([TIMER, THEME], frozenset(), SavedProjects()),
+            HOME,
+            current=None,
+            statuses=statuses,
+        )
     )
     assert status(row_with(widget, "pomodoro")) is None
     assert status(row_with(widget, "Conversations")) is None
@@ -311,7 +337,12 @@ def test_status_badges_keep_the_model_visible_and_name_both() -> None:
     past = Past("g", "Known", HOME, 3, ModelRef("relay", "gpt-5"))
     for state in Status:
         widget.show_history(
-            sidebar_view([past], HOME, current=None, statuses={"g": state})
+            sidebar_view(
+                HistoryRead([past], frozenset(), SavedProjects()),
+                HOME,
+                current=None,
+                statuses={"g": state},
+            )
         )
         row = row_with(widget, past.title)
         mark = row.get_child().get_first_child()
@@ -355,3 +386,24 @@ def test_a_conversation_done_and_unread_stands_out_until_read() -> None:
     assert row.get_tooltip_text() == "Done"
     assert title.has_css_class("harness-unread")
     assert status(row_with(widget, "Build a pomodoro timer")) is None
+
+
+def test_a_saved_project_with_no_conversation_draws_its_new_conversation_button() -> (
+    None
+):
+    """Review of PR 153: only the presenter was tested for this, and the
+    card asks for the drawn line."""
+    recipes = HOME / "Code" / "recipes"
+    saved = SavedProjects(
+        (SavedProject("Recipe book", recipes, "2026-12-12T10:00:00+00:00"),)
+    )
+    widget, opened = sidebar(pasts=[], saved=saved)
+
+    start = next(
+        w
+        for w in widgets(widget)
+        if isinstance(w, Gtk.Button)
+        and w.get_tooltip_text() == "New conversation in Recipe book"
+    )
+    start.emit("clicked")
+    assert opened.new_in == [recipes]

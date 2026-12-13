@@ -43,10 +43,8 @@ class SocketEvents:
             case "Snapshot":
                 if (session := self._snapshot(params)) is not None:
                     self._publish(ConversationRefreshed(session))
-            case "HistoryChanged" if isinstance(
-                changed_session := params.get("session"), str
-            ):
-                self._publish(ConversationRefreshed(changed_session, history=True))
+            case "HistoryChanged":
+                self._history_changed(params.get("session"))
             case "Removed" if isinstance(removed_session := params.get("session"), str):
                 if type(
                     sequence := params.get("sequence")
@@ -64,6 +62,14 @@ class SocketEvents:
                 )
             case "EngineChanged":
                 self._engine.received(cast(EngineState, decode_value(params["value"])))
+
+    def _history_changed(self, session: object) -> None:
+        if isinstance(session, str):
+            self._publish(ConversationRefreshed(session, history=True))
+        elif session is None:
+            # A Project changed, which names no Conversation: the window only
+            # reads its history again.
+            self._publish(ConversationRefreshed("", history=True))
 
     def _changed(self, params: Message) -> None:
         change, sequence = decode_change(cast(ChangeForm, params["change"]))

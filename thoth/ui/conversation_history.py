@@ -71,7 +71,7 @@ class ConversationHistory:
     def _show(self) -> None:
         self._host.window().show_history(
             sidebar_view(
-                self._read.pasts,
+                self._read,
                 self._host.home,
                 current=self._host.session,
                 statuses=self._statuses,

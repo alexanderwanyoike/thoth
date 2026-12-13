@@ -1,9 +1,10 @@
 """What the sidebar shows of the history, decided without GTK."""
 
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path
 
+from thoth.conversations import HistoryRead
 from thoth.engine import ModelRef, Past
 from thoth.history import group
 from thoth.model_menu import KnownModels, button_face, maker_of
@@ -45,7 +46,7 @@ class SidebarView:
 
 
 def sidebar_view(
-    pasts: Sequence[Past],
+    read: HistoryRead,
     home: Path,
     *,
     current: str | None,
@@ -71,7 +72,7 @@ def sidebar_view(
             return None
         return most_urgent(statuses.get(item.session) for item in items)
 
-    projects, loose = group(list(pasts), home)
+    projects, loose = group(read.pasts, home, read.projects)
     return SidebarView(
         tuple(
             ProjectRow(
