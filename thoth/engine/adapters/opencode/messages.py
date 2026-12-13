@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from thoth.engine import (
@@ -53,7 +54,7 @@ def step_time(message: dict[str, Any], before: float | None) -> float | None:
 
 def _uri(entry: Entry) -> str:
     """A Project's file by its path; a server's resource by its own URI."""
-    return f"file://{entry.key}" if entry.kind == "file" else entry.key
+    return Path(entry.key).as_uri() if entry.kind == "file" else entry.key
 
 
 def attachments(question: Question) -> dict[str, list[dict[str, Any]]]:

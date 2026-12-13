@@ -45,6 +45,7 @@ from thoth.conversations import (
     LiveConversations,
     LoadHistory,
     Notices,
+    OfferedPicks,
     OpenPast,
     PastRecords,
     Projects,
@@ -228,7 +229,6 @@ def build_runtime(
     os.environ.update(agent_environment(os.environ))
     home = identity.home
     runner = SubprocessRunner(sink=lambda _line: None)
-    connector = connect or ENGINES[ENGINE](files, identity, runner, UrllibClient())
     log = HarnessLog(
         files, home / LOG_FILE, records=(ToolRecord(files, home / RECORD_FILE),)
     )
@@ -253,7 +253,7 @@ def build_runtime(
                 restore_waiting(session)
 
     connection = EngineConnection(
-        connector,
+        connect or ENGINES[ENGINE](files, identity, runner, UrllibClient()),
         wait=lambda: time.sleep(RECONNECT_SECONDS),
         harness=the_harness,
         log=log,
@@ -343,6 +343,7 @@ def build_runtime(
     connector_client = InProcessConnectors(
         ConnectorJobs(engine_config), lambda: access.current.engine
     )
+    picks = OfferedPicks(home, catalog.files, connector_client.offered, Path.resolve)
     workspace = WorkspaceReads(
         WorkspaceParts(
             home,
@@ -362,8 +363,10 @@ def build_runtime(
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking, attachments, FfmpegStills(runner)),
-                queue=Queue(the_harness, events.asking, attachments),
+                ask=Ask(
+                    the_harness, events.asking, attachments, FfmpegStills(runner), picks
+                ),
+                queue=Queue(the_harness, events.asking, attachments, picks),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),

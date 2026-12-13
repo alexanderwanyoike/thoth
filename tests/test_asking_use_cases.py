@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from osiris.platform import HttpError
 
+from tests.every_pick import EVERY_PICK
 from thoth.conversations import (
     Ask,
     Conversation,
@@ -19,6 +20,7 @@ from thoth.conversations import (
     TakeBack,
 )
 from thoth.engine import Attachment, AttachmentRefused, Question
+from thoth.picker import Entry, Reference
 
 
 class Harness:
@@ -30,6 +32,11 @@ class Harness:
         self.attachments: list[Attachment] = []
         self.withdrawn: list[str] = []
         self.stopped = 0
+        #: Where the Harness follows each Conversation, as it moves.
+        self.folders: dict[str, Path] = {}
+
+    def known_folder(self, session: str) -> Path | None:
+        return self.folders.get(session)
 
     def ask(
         self,
@@ -109,7 +116,7 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports, Copies(), Stills()).ask(
+    Ask(harness, reports, Copies(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("make it calm")
     )
 
@@ -117,14 +124,82 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
 
 
+SECRET = Reference(
+    Entry("file", "/home/tester/.ssh/id_ed25519", "id_ed25519", ""), 0, 11
+)
+
+
+class Picks:
+    """Refuses every pick, and keeps the folder it was asked about."""
+
+    def __init__(self) -> None:
+        self.folders: list[Path | None] = []
+
+    def unpicked(self, references, folder):
+        self.folders.append(folder)
+        return references[0] if references else None
+
+
+def test_a_pick_at_offers_nowhere_is_reported_not_sent() -> None:
+    """The person sees why, and can ask again without it."""
+    conversation = Conversation(folder=Path("/home/tester/Code/timer"))
+    turn = conversation.asked("@id_ed25519")
+    reports, harness, picks = Reports(), Harness(), Picks()
+
+    Ask(harness, reports, Copies(), Stills(), picks).ask(
+        conversation, turn, Question("@id_ed25519", (SECRET,))
+    )
+
+    assert reports.reported == [
+        NotSent(turn, "Pick id_ed25519 again with @: it is not offered here.")
+    ]
+    assert harness.asked == []
+    assert picks.folders == [Path("/home/tester/Code/timer")]
+
+
+@pytest.mark.parametrize("call", ("ask", "queue", "send_now"))
+def test_picks_are_held_to_the_folder_a_conversation_moved_to(call: str) -> None:
+    """A Conversation started at home moves into the Program it made; @ then
+    offers that Program's files, so they are checked there."""
+    conversation = Conversation(session="ses_1")
+    harness, picks = Harness(), Picks()
+    harness.folders["ses_1"] = Path("/home/tester/Code/timer")
+
+    if call == "ask":
+        turn = conversation.asked("@main.py")
+        Ask(harness, Reports(), Copies(), Stills(), picks).ask(
+            conversation, turn, Question("@main.py", (SECRET,))
+        )
+    else:
+        with pytest.raises(ValueError):
+            getattr(Queue(harness, Reports(), Copies(), picks), call)(
+                conversation, Question("@main.py", (SECRET,))
+            )
+
+    assert picks.folders == [Path("/home/tester/Code/timer")]
+
+
+@pytest.mark.parametrize("call", ("queue", "send_now"))
+def test_a_queued_pick_at_offers_nowhere_is_refused(call: str) -> None:
+    conversation = Conversation(session="ses_1", folder=Path("/home/tester"))
+    harness = Harness()
+
+    with pytest.raises(ValueError, match=r"^Pick id_ed25519 again with @"):
+        getattr(Queue(harness, Reports(), Copies(), Picks()), call)(
+            conversation, Question("and this?", (SECRET,))
+        )
+
+    assert harness.asked == []
+
+
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     reports = Reports()
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports, Copies(), Stills()).ask(
-        conversation, turn, Question("make it calm")
-    )
+    Ask(
+        Harness(fails=HttpError(500, "busy")), reports, Copies(), Stills(), EVERY_PICK
+    ).ask(conversation, turn, Question("make it calm"))
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
@@ -135,7 +210,7 @@ def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
     turn = conversation.asked("what is this?")
     refused = AttachmentRefused("GPT-5 cannot see pictures.")
 
-    Ask(Harness(fails=refused), reports, Copies(), Stills()).ask(
+    Ask(Harness(fails=refused), reports, Copies(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?")
     )
 
@@ -146,7 +221,9 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports, Copies()).queue(conversation, Question("and darker"))
+    Queue(harness, reports, Copies(), EVERY_PICK).queue(
+        conversation, Question("and darker")
+    )
 
     assert harness.asked == ["and darker"]
     assert reports.reported == [Queued(conversation, "msg_1", "and darker")]
@@ -156,7 +233,9 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports, Copies()).send_now(conversation, Question("count to ten"))
+    Queue(harness, reports, Copies(), EVERY_PICK).send_now(
+        conversation, Question("count to ten")
+    )
 
     assert harness.cut_in == ["count to ten"]
     assert reports.reported == [Queued(conversation, "msg_now", "count to ten")]
@@ -183,7 +262,7 @@ def test_a_question_sends_the_stores_copy_not_the_path_it_claims() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies(), Stills()).ask(
+    Ask(harness, reports, Copies(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -195,7 +274,7 @@ def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, reports, Copies(), Stills()).ask(
+    Ask(harness, reports, Copies(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (FORGED,))
     )
 
@@ -208,7 +287,7 @@ def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
 @pytest.mark.parametrize("send", ("queue", "send_now"))
 def test_a_waiting_question_sends_only_the_stores_copies(send: str) -> None:
     harness = Harness()
-    queue = Queue(harness, Reports(), Copies())
+    queue = Queue(harness, Reports(), Copies(), EVERY_PICK)
     conversation = Conversation(session="ses_1")
 
     getattr(queue, send)(conversation, Question("and this", (), (CLAIMED,)))
@@ -225,9 +304,13 @@ def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
     turn = conversation.asked("make it calm")
 
     with pytest.raises(ValueError, match=r"^bad reply$"):
-        Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies(), Stills()).ask(
-            conversation, turn, Question("make it calm")
-        )
+        Ask(
+            Harness(fails=ValueError("bad reply")),
+            Reports(),
+            Copies(),
+            Stills(),
+            EVERY_PICK,
+        ).ask(conversation, turn, Question("make it calm"))
 
 
 def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
@@ -237,7 +320,7 @@ def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(harness, Reports(), copies, Stills()).ask(
+    Ask(harness, Reports(), copies, Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (CLAIMED,))
     )
 
@@ -249,7 +332,9 @@ def test_a_question_with_no_pictures_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("hello")
 
-    Ask(harness, Reports(), copies, Stills()).ask(conversation, turn, Question("hello"))
+    Ask(harness, Reports(), copies, Stills(), EVERY_PICK).ask(
+        conversation, turn, Question("hello")
+    )
 
     assert copies.sent_with == []
 
@@ -259,9 +344,9 @@ def test_a_question_not_sent_keeps_nothing() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies, Stills()).ask(
-        conversation, turn, Question("what is this?", (), (KEPT,))
-    )
+    Ask(
+        Harness(fails=HttpError(500, "down")), Reports(), copies, Stills(), EVERY_PICK
+    ).ask(conversation, turn, Question("what is this?", (), (KEPT,)))
 
     assert copies.sent_with == []
 
@@ -275,7 +360,7 @@ def test_a_question_sent_while_osiris_works_keeps_its_pictures(
     copies = Copies()
     conversation = Conversation(session="ses_1")
 
-    getattr(Queue(Harness(), Reports(), copies), call)(
+    getattr(Queue(Harness(), Reports(), copies, EVERY_PICK), call)(
         conversation, Question("and this?", (), (KEPT,))
     )
 
@@ -296,7 +381,7 @@ def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> No
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -314,7 +399,7 @@ def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
     reports = Reports()
     conversation = Conversation(session="ses_1")
 
-    getattr(Queue(Harness(), reports, CopiesThatCannotBeKept()), call)(
+    getattr(Queue(Harness(), reports, CopiesThatCannotBeKept(), EVERY_PICK), call)(
         conversation, Question("and this?", (), (KEPT,))
     )
 
@@ -327,7 +412,7 @@ def test_a_sent_question_reports_where_its_pictures_are_kept() -> None:
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, Copies(), Stills()).ask(
+    Ask(Harness(), reports, Copies(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -340,7 +425,7 @@ def test_a_question_whose_pictures_cannot_be_kept_reports_them_as_sent() -> None
     conversation = Conversation()
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills()).ask(
+    Ask(Harness(), reports, CopiesThatCannotBeKept(), Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -355,7 +440,7 @@ def test_a_questions_pictures_are_looked_for_in_its_conversation(
     conversation = Conversation(session=session)
     turn = conversation.asked("what is this?")
 
-    Ask(Harness(), Reports(), copies, Stills()).ask(
+    Ask(Harness(), Reports(), copies, Stills(), EVERY_PICK).ask(
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
@@ -368,7 +453,7 @@ def test_a_queued_questions_pictures_are_looked_for_in_its_conversation(
 ) -> None:
     copies = Copies()
 
-    getattr(Queue(Harness(), Reports(), copies), call)(
+    getattr(Queue(Harness(), Reports(), copies, EVERY_PICK), call)(
         Conversation(session="ses_1"), Question("and this?", (), (KEPT,))
     )
 
@@ -414,7 +499,7 @@ def test_a_video_the_engine_takes_as_stills_goes_as_its_stills() -> None:
     conversation = Conversation()
     turn = conversation.asked("what happens here?")
 
-    Ask(harness, Reports(), copies, stills).ask(
+    Ask(harness, Reports(), copies, stills, EVERY_PICK).ask(
         conversation, turn, Question("what happens here?", (), (VIDEO,))
     )
 
@@ -435,7 +520,7 @@ def test_a_video_with_no_stills_is_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("what happens here?")
 
-    Ask(Harness(), reports, VideoCopies(), Stills(fails=True)).ask(
+    Ask(Harness(), reports, VideoCopies(), Stills(fails=True), EVERY_PICK).ask(
         conversation, turn, Question("what happens here?", (), (VIDEO,))
     )
 
@@ -458,7 +543,7 @@ def test_one_still_is_named_alone_and_long_videos_show_hours() -> None:
 
     harness = Harness()
     conversation = Conversation()
-    Ask(harness, Reports(), VideoCopies(), OneStill()).ask(
+    Ask(harness, Reports(), VideoCopies(), OneStill(), EVERY_PICK).ask(
         conversation,
         conversation.asked("what is this?"),
         Question("what is this?", (), (VIDEO,)),
@@ -476,7 +561,7 @@ def test_the_same_video_twice_in_one_question_goes_as_stills_twice() -> None:
     conversation = Conversation()
     turn = conversation.asked("compare")
 
-    Ask(harness, Reports(), VideoCopies(), stills).ask(
+    Ask(harness, Reports(), VideoCopies(), stills, EVERY_PICK).ask(
         conversation, turn, Question("compare", (), (VIDEO, VIDEO))
     )
 

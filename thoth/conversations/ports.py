@@ -16,6 +16,7 @@ from thoth.conversations.domain import (
 )
 from thoth.engine import Attachment, Event, Past, PastTurn, Question, ToolPicture
 from thoth.log import Change as ProgramChange
+from thoth.picker import Reference
 from thoth.proposals import Proposal
 
 
@@ -38,8 +39,21 @@ class Reports(Protocol):
     def report(self, change: Change) -> None: ...
 
 
+class Picks(Protocol):
+    def unpicked(
+        self, references: tuple[Reference, ...], folder: Path | None
+    ) -> Reference | None:
+        """The first reference @ does not offer in ``folder``, if any."""
+        ...
+
+
 class Asks(Protocol):
     """The Harness, as asking uses it."""
+
+    def known_folder(self, session: str) -> Path | None:
+        """Where the Harness follows a Conversation, which moves into the
+        Program it makes."""
+        ...
 
     def ask(
         self,

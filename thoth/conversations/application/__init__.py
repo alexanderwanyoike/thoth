@@ -15,6 +15,7 @@ from thoth.conversations.application.keep_attachment import KeepAttachment
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
+from thoth.conversations.application.offered_picks import OfferedPicks
 from thoth.conversations.application.open_past import OpenPast
 from thoth.conversations.application.past_records import PastRecords
 from thoth.conversations.application.projects import Projects
@@ -44,6 +45,7 @@ __all__ = [
     "LiveConversations",
     "LoadHistory",
     "LoggedEngine",
+    "OfferedPicks",
     "OpenPast",
     "PastRecords",
     "Projects",

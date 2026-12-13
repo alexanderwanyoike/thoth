@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from osiris.platform import FakeFileSystem
 
+from tests.every_pick import EVERY_PICK
 from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_conversations_history import Engine
 from tests.test_harness import harness
@@ -54,8 +55,8 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking, SAME_COPIES, NO_STILLS),
-                Queue(subject, asking, SAME_COPIES),
+                Ask(subject, asking, SAME_COPIES, NO_STILLS, EVERY_PICK),
+                Queue(subject, asking, SAME_COPIES, EVERY_PICK),
                 TakeBack(subject),
                 Stop(subject),
             ),

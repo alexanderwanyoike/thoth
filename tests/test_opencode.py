@@ -463,6 +463,26 @@ class TestSessions:
         )
         assert engine(http).refusal((PICTURE,), SESSION, GPT5, self.FOLDER) is None
 
+    @pytest.mark.parametrize(
+        ("name", "uri"),
+        (
+            ("a#b.md", "file:///home/tester/Code/timer/a%23b.md"),
+            ("why?.md", "file:///home/tester/Code/timer/why%3F.md"),
+            ("100%.md", "file:///home/tester/Code/timer/100%25.md"),
+        ),
+    )
+    def test_a_picked_file_is_named_to_opencode_exactly(
+        self, name: str, uri: str
+    ) -> None:
+        """opencode parses the URI; a # or ? in a name would cut it short and
+        a % would read as an escape, naming another file."""
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        picked = Entry("file", f"/home/tester/Code/timer/{name}", name, "")
+        engine(http).send(SESSION, Question("@x", (Reference(picked, 0, 2),)))
+        (_, _, body), *_ = http.requests
+        assert body["files"][0]["uri"] == uri
+
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
         path = f"{URL}/api/session/{SESSION}/prompt"

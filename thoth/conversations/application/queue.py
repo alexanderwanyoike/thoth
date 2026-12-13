@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
 from thoth.conversations.application.kept_question import keep_sent, kept_question
+from thoth.conversations.application.offered_only import offered_only
 from thoth.conversations.domain import Conversation, Queued
-from thoth.conversations.ports import AskingReports, Asks, KeptCopies
+from thoth.conversations.ports import AskingReports, Asks, KeptCopies, Picks
 from thoth.engine import Question
 
 
@@ -16,9 +17,11 @@ class Queue:
     _harness: Asks
     _reports: AskingReports
     _copies: KeptCopies
+    _picks: Picks
 
     def queue(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
+            offered_only(self._picks, self._harness, conversation, question.references)
             kept = kept_question(question, self._copies, conversation.session)
             _, message = self._harness.ask(conversation.session, kept)
             keep_sent(self._copies, conversation.session, message, kept)
@@ -26,6 +29,7 @@ class Queue:
 
     def send_now(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
+            offered_only(self._picks, self._harness, conversation, question.references)
             kept = kept_question(question, self._copies, conversation.session)
             message = self._harness.send_now(conversation.session, kept)
             keep_sent(self._copies, conversation.session, message, kept)
