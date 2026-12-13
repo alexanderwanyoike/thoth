@@ -4,7 +4,7 @@ from osiris.platform import CommandRunner
 
 
 class ProjectFiles:
-    """Read source paths without following links or requiring a Git repository."""
+    """Resolve the selected folder, then skip symlinks within it."""
 
     def __init__(self, runner: CommandRunner, home: Path) -> None:
         self._runner = runner

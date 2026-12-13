@@ -72,7 +72,6 @@ class WorkspaceReads:
 
 
 def _canvas_folder(folder: Path) -> Program:
-    """Use the Canvas wire format without adding a Project to the Program catalog."""
     return Program(
         folder.name, folder.name, "", None, "", (), folder, Installed.NOT_INSTALLED
     )
