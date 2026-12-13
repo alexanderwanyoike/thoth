@@ -1,6 +1,7 @@
 """Thoth keeps its own copy of each image or video the person attaches, in its
 data and not in their Project."""
 
+import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +14,7 @@ from thoth.conversations.adapters.attachment_files import (
     ATTACHMENTS,
     AttachmentFiles,
 )
+from thoth.engine import Attachment
 
 DAY = 24 * 60 * 60
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
@@ -183,3 +185,63 @@ def test_what_is_not_an_image_or_a_video_under_an_id_is_no_kept_copy(
         odd.write_text("not a picture")
 
     assert store.find(odd.name, "shot.png") is None
+
+
+def sent_copy(
+    tmp_path: Path, name: str = "shot.png"
+) -> tuple[AttachmentFiles, Attachment]:
+    source = tmp_path / name
+    source.write_bytes(PNG + b"pixels")
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    return store, store.keep(source, "image/png", name)
+
+
+def test_a_sent_copy_moves_into_its_conversations_folder(tmp_path: Path) -> None:
+    """Unsent copies are dropped after a day; a sent one stays with its
+    Conversation."""
+    store, kept = sent_copy(tmp_path)
+
+    store.sent("ses_1", "msg_1", (kept,))
+
+    moved = tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id
+    assert moved.read_bytes() == PNG + b"pixels"
+    assert not kept.path.exists()
+    store.forget_old_unsent(time.time() + 2 * DAY)
+    assert moved.exists()
+
+
+def test_each_sent_message_is_recorded_with_its_attachments(tmp_path: Path) -> None:
+    store, first = sent_copy(tmp_path, "one.png")
+    second = store.keep(tmp_path / "one.png", "image/png", "two.png")
+
+    store.sent("ses_1", "msg_1", (first,))
+    store.sent("ses_1", "msg_2", (second,))
+
+    record = json.loads(
+        (tmp_path / "home" / ATTACHMENTS / "ses_1" / "sent.json").read_text()
+    )
+    assert record == {
+        "messages": {
+            "msg_1": [
+                {"id": first.id, "mime": "image/png", "name": "one.png", "size": 14}
+            ],
+            "msg_2": [
+                {"id": second.id, "mime": "image/png", "name": "two.png", "size": 14}
+            ],
+        }
+    }
+
+
+@pytest.mark.parametrize("session", ("", "..", "../ses_1", "ses/1", "unsent"))
+def test_a_session_that_could_name_another_folder_keeps_nothing(
+    tmp_path: Path, session: str
+) -> None:
+    """The id comes from the Engine; a folder per Conversation must stay one."""
+    store, kept = sent_copy(tmp_path)
+
+    store.sent(session, "msg_1", (kept,))
+
+    assert kept.path.exists()
+    assert sorted(p.name for p in (tmp_path / "home" / ATTACHMENTS).iterdir()) == [
+        "unsent"
+    ]
