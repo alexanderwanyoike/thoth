@@ -131,3 +131,40 @@ def test_words_after_a_gap_fetch_the_conversation_once_until_it_comes():
     word = encode_change(Text("ses_1", " later"), 12)
     events.receive("Changed", {"change": word, "snapshot": None})
     assert refetched == ["ses_1", "ses_1"]
+
+
+def test_a_snapshot_before_sent_keeps_the_asking_screens_own_pictures():
+    """#188's Tech Debt: the service's turn has no pictures until Sent, and its
+    snapshot made the asking Screen's pictures vanish until then."""
+    from pathlib import Path
+
+    from thoth.engine import Attachment
+
+    shot = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+    view = ConversationsView(lambda work: work())
+    mine, _ = view.snapshot(talk("one"), 1)
+    mine.asked("what is this?", (shot,))
+    theirs = talk("one")
+    theirs.asked("what is this?")
+
+    after, _ = view.snapshot(theirs, 2)
+
+    assert after.turns[-1].attachments == (shot,)
+
+
+def test_a_snapshot_with_pictures_of_its_own_wins():
+    from pathlib import Path
+
+    from thoth.engine import Attachment
+
+    unsent = Attachment("a1", "image/png", "shot.png", Path("/unsent/a1"), 4)
+    kept = Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4)
+    view = ConversationsView(lambda work: work())
+    mine, _ = view.snapshot(talk("one"), 1)
+    mine.asked("what is this?", (unsent,))
+    theirs = talk("one")
+    theirs.asked("what is this?", (kept,))
+
+    after, _ = view.snapshot(theirs, 2)
+
+    assert after.turns[-1].attachments == (kept,)
