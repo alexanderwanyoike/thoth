@@ -38,9 +38,12 @@ def _badge(provider: Provider) -> Gtk.Widget:
     return badge(LOGOS.get(provider.id), provider.name, 20)
 
 
-def _featured_first(providers: list[Provider]) -> list[Provider]:
+def _in_page_order(providers: list[Provider]) -> list[Provider]:
+    """The featured Providers, then the connected ones, then the rest."""
     rank = {name: index for index, name in enumerate(FEATURED)}
-    return sorted(providers, key=lambda p: rank.get(p.id, len(FEATURED)))
+    return sorted(
+        providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.connected)
+    )
 
 
 _AS_THEY_ARE = SettingChoices()
@@ -152,10 +155,10 @@ class ProvidersPage(Gtk.Box):
             self._list.remove(child)
             child = following
         self._others = []
-        for provider in _featured_first(providers):
+        for provider in _in_page_order(providers):
             section = self._section(provider)
             self._list.append(section)
-            if provider.id not in FEATURED:
+            if provider.id not in FEATURED and not provider.connected:
                 self._others.append((provider.name.lower(), section))
         self._filter()
 
@@ -186,7 +189,8 @@ class ProvidersPage(Gtk.Box):
         return section
 
     def _filter(self, *_args: object) -> None:
-        """Other Providers stay out of the way until a search names them."""
+        """Providers neither featured nor connected stay out of the way until
+        a search names them."""
         query = self._search.get_text().strip().lower()
         for name, section in self._others:
             section.set_visible(bool(query) and query in name)
