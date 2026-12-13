@@ -190,6 +190,24 @@ def test_model_choice_uses_the_conversation_selected_when_chosen() -> None:
     assert stand_in.session == "ses_2"
 
 
+def test_a_chosen_model_is_in_play_on_the_conversation_at_once() -> None:
+    """Review of PR 197: the model button and the effort panel read it
+    there, before the choice reaches the service."""
+    from thoth.engine import ModelRef
+    from thoth.settings import Models
+
+    stand_in, _ = app()
+    stand_in.models = Models(None, None)
+    asked(stand_in, "first")
+    talk = stand_in.conversation
+    stand_in.background = lambda _job, _done: None
+    model = ModelRef("openai", "test-model", "low")
+
+    stand_in.choose_model(model)
+
+    assert talk.model_in_play(None) == model
+
+
 def test_a_waiting_question_starts_its_own_answer_if_the_first_ends() -> None:
     from thoth.conversations import State
     from thoth.engine import Finished, Text
