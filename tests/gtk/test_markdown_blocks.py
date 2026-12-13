@@ -21,7 +21,7 @@ from thoth.markdown import (
 from thoth.ui.code_view import COPIED_MS, CodeView
 from thoth.ui.markdown_blocks import block_widget
 
-from .conftest import settle, texts, widgets
+from .conftest import PNG_1X1, settle, texts, widgets
 
 HOME = Path("/home/tester")
 
@@ -130,13 +130,6 @@ def test_a_block_osiris_does_not_know_is_shown_as_its_text() -> None:
 
     assert label.get_text() == "<b>odd</b>"
     assert label.has_css_class("harness-paragraph")
-
-
-PNG_1X1 = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
-    "5ac3e30000000049454e44ae426082"
-)
 
 
 def test_a_picture_in_an_answer_is_drawn_from_its_file(tmp_path) -> None:

@@ -20,7 +20,7 @@ from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 
-from .conftest import find, shown, texts, widgets
+from .conftest import PNG_1X1, find, shown, texts, widgets
 
 STYLE = InlineStyle(code_foreground="#ffffff", code_background="#000000")
 MADE = Change("Made Harbour", {"action": "delete_theme", "name": "harbour"})
@@ -478,13 +478,7 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
 
 
 def test_an_answers_picture_is_found_in_the_conversations_folder(tmp_path) -> None:
-    (tmp_path / "shot.png").write_bytes(
-        bytes.fromhex(
-            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-            "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
-            "5ac3e30000000049454e44ae426082"
-        )
-    )
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
     turn = Turn("show me", "Here:\n\n![the shot](shot.png)", State.DONE)
 
     view = TurnView(turn, TurnCards(program=Gtk.Label), folder=lambda: tmp_path)

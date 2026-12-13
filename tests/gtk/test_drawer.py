@@ -14,7 +14,7 @@ from thoth.conversations import Conversation
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import a_program, texts, widgets
+from .conftest import PNG_1X1, a_program, texts, widgets
 
 
 class FakeAccountArea:
@@ -248,13 +248,7 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
 
 def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
     window, _ = drawer()
-    (tmp_path / "shot.png").write_bytes(
-        bytes.fromhex(
-            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-            "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
-            "5ac3e30000000049454e44ae426082"
-        )
-    )
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
     window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
     window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
     window.refresh()
