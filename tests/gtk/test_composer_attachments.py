@@ -89,3 +89,27 @@ def test_what_is_taken_for_a_question_is_held_no_longer() -> None:
 
     assert subject.take() == (SHOT,)
     assert subject.attached == ()
+
+
+def test_a_pasted_picture_is_removed_once_the_service_has_kept_its_copy(
+    tmp_path: Path,
+) -> None:
+    pasted = tmp_path / "pasted.png"
+    pasted.write_bytes(b"png")
+    subject, _ = holding(SHOT)
+
+    subject.add_pasted(pasted, "shot.png")
+
+    assert subject.attached == (SHOT,)
+    assert not pasted.exists()
+
+
+def test_a_pasted_picture_is_removed_when_it_cannot_be_kept(tmp_path: Path) -> None:
+    pasted = tmp_path / "pasted.png"
+    pasted.write_bytes(b"png")
+    subject, _ = holding()
+
+    subject.add_pasted(pasted, "shot.png")
+
+    assert subject.problem == "shot.png: Attach an image or a video"
+    assert not pasted.exists()
