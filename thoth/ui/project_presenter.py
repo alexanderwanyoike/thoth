@@ -18,6 +18,7 @@ class ProjectChoice:
 class ProjectButton:
     face: str
     choices: tuple[ProjectChoice, ...]
+    shown: bool
 
 
 def project_button(saved: SavedProjects, conversation: Conversation) -> ProjectButton:
@@ -32,5 +33,6 @@ def project_button(saved: SavedProjects, conversation: Conversation) -> ProjectB
         (
             ProjectChoice(NO_PROJECT, None),
             *(ProjectChoice(project.name, project.folder) for project in by_name),
-        )
+        ),
+        conversation.session is None and not conversation.turns,
     )
