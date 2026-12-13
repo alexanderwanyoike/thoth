@@ -351,6 +351,13 @@ def test_switching_from_effort_to_models_keeps_the_popup_width(tmp_path: Path) -
     menu = window.composer.model_list
     assert width == menu.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
     assert width < 400
-    row = menu.list.get_row_at_index(0)
-    assert row.measure(Gtk.Orientation.VERTICAL, -1)[0] >= 40
     window.destroy()
+
+
+def test_model_rows_offer_a_tall_target(tmp_path: Path) -> None:
+    from .test_model_menu import menu
+
+    Look(tmp_path, lambda: None, look_parts())
+    picker, _ = menu()
+    for row in picker.list:
+        assert row.measure(Gtk.Orientation.VERTICAL, -1)[0] >= 40
