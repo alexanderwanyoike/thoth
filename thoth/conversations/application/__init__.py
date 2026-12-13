@@ -14,6 +14,7 @@ from thoth.conversations.application.history_jobs import HistoryJobs
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
+from thoth.conversations.application.offered_picks import OfferedPicks
 from thoth.conversations.application.open_past import OpenPast
 from thoth.conversations.application.projects import Projects
 from thoth.conversations.application.queue import Queue
@@ -40,6 +41,7 @@ __all__ = [
     "LiveConversations",
     "LoadHistory",
     "LoggedEngine",
+    "OfferedPicks",
     "OpenPast",
     "Projects",
     "Queue",
