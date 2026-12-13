@@ -7,6 +7,7 @@ import struct
 import zlib
 from pathlib import Path
 
+import pytest
 from gi.repository import Gtk
 
 from thoth.markdown import (
@@ -195,6 +196,27 @@ def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
 def test_a_picture_that_cannot_be_read_says_so(tmp_path) -> None:
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
     (tmp_path / "shot.png").chmod(0)
+
+    widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
+
+    assert texts(widget) == ["Picture cannot be read: shot.png"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    (
+        b"not a picture at all",
+        # A whole PNG whose image data fails its checksum: its size reads,
+        # the picture does not decode.
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+            "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
+            "5ac3e30000000049454e44ae426082"
+        ),
+    ),
+)
+def test_a_picture_that_will_not_decode_says_so(tmp_path, content: bytes) -> None:
+    (tmp_path / "shot.png").write_bytes(content)
 
     widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
 
