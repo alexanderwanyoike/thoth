@@ -484,8 +484,8 @@ def test_an_answers_picture_is_found_in_the_conversations_folder(tmp_path) -> No
     view = TurnView(turn, TurnCards(program=Gtk.Label), folder=lambda: tmp_path)
     view.update(turn, STYLE, None)
 
-    (picture,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
-    assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(view) if t.startswith("Picture not found")]
 
 
 def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(

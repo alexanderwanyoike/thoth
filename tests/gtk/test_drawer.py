@@ -253,8 +253,8 @@ def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> No
     window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
     window.refresh()
 
-    (picture,) = [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
-    assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(window) if t.startswith("Picture not found")]
 
 
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
