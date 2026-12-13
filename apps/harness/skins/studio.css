@@ -60,7 +60,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     padding: 8px 13px;
 }
 .harness-answer { margin-top: 4px; }
-.harness-paragraph { line-height: 1.55; }
+.harness-paragraph { line-height: 1.35; }
 
 .harness-heading { font-weight: 600; letter-spacing: -0.01em; margin-top: 8px; }
 .harness-heading.level-1 { font-size: 1.25em; }
@@ -145,6 +145,62 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
 .harness-composer textview, .harness-composer textview text {
     background: none;
     min-height: 40px;
+}
+/* A video waiting in the composer: its first frame, a play mark, its length. */
+.harness-attachment-play {
+    color: @harness_fg;
+    background-color: alpha(@harness_bg, 0.7);
+    border-radius: 999px;
+    padding: 6px;
+}
+.harness-attachment-length {
+    margin: 4px;
+    padding: 1px 4px;
+    font-size: 0.75em;
+    font-feature-settings: "tnum";
+    color: @harness_fg;
+    background-color: alpha(@harness_bg, 0.7);
+    border-radius: 4px;
+}
+/* A video a question was sent with; it plays in place. */
+.harness-question-video {
+    border-radius: 12px;
+    background-color: @harness_sunken;
+}
+/* The pictures a question was sent with, above its text. */
+.harness-question-picture {
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid alpha(@harness_fg, 0.09);
+}
+.harness-question-picture picture { border-radius: 12px; }
+.harness-question-file {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background-color: alpha(@harness_raised, 0.85);
+    border: 1px solid alpha(@harness_fg, 0.09);
+}
+/* A picture or video waiting in the composer; its remove button shows on
+   hover and on focus, so the tile stays a picture until it is needed. */
+.harness-attachment-tile {
+    border-radius: 10px;
+    background-color: alpha(@harness_sunken, 0.6);
+    border: 1px solid alpha(@harness_fg, 0.09);
+}
+.harness-attachment-remove {
+    margin: 3px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border-radius: 999px;
+    background-color: alpha(@harness_sunken, 0.85);
+    color: @harness_fg;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+}
+.harness-attachment-tile:hover .harness-attachment-remove,
+.harness-attachment-tile:focus-within .harness-attachment-remove {
+    opacity: 1;
 }
 .harness-send {
     min-width: 32px;

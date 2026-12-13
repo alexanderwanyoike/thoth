@@ -13,6 +13,7 @@ from thoth.conversations.domain import (
     Queued,
     Sent,
 )
+from thoth.engine import ModelRef
 
 
 class LiveConversations:
@@ -65,12 +66,17 @@ class LiveConversations:
         match change:
             case Opened(conversation, session):
                 self.keep(session, conversation)
-            case Sent(turn, message):
+            case Sent(turn, message, attachments):
                 turn.message = message
+                turn.attachments = attachments or turn.attachments
             case NotSent(turn, error):
                 turn.not_sent(error)
             case Queued(conversation, message, text):
                 conversation.queued(message, text)
+
+    def chose(self, session: str, model: ModelRef) -> None:
+        if (conversation := self.get(session)) is not None:
+            conversation.chose(model)
 
     def all(self) -> dict[str, Conversation]:
         return dict(self._conversations)

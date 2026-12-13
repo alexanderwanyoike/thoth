@@ -92,6 +92,7 @@ class CodeView(Gtk.Box):
             top_margin=10,
             bottom_margin=10,
         )
+        self.view = view
         view.add_css_class("harness-code-view")
         # A text view lays its lines out in idle time, after it was first
         # measured with none, and is not measured again: the block showed only

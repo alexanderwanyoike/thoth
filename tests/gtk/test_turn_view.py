@@ -46,6 +46,15 @@ def finished(*changes: Change) -> Turn:
     return Turn("make it calm", "Done.", State.DONE, changes=list(changes))
 
 
+def test_short_paragraphs_leave_a_small_visible_gap() -> None:
+    def height(answer: str) -> int:
+        view = drawn(Turn("What next?", answer, State.DONE))
+        return view.answer.measure(Gtk.Orientation.VERTICAL, 320)[1]
+
+    gap = height("One.\n\nTwo.") - height("One.") - height("Two.")
+    assert 0 < gap <= 8
+
+
 def test_a_turn_that_changed_something_says_what_with_no_undo() -> None:
     view = drawn(finished(MADE, APPLIED))
     assert "Made Harbour  ·  Applied Harbour" in texts(view)

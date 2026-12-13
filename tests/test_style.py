@@ -228,3 +228,12 @@ class TestContextRing:
         track = Colour(ring.track)
         assert track.contrast(card) >= 1.3
         assert all(Colour(ring.at(a)).contrast(track) >= 2 for a in (0.0, 1.0))
+
+
+def test_the_effort_slider_takes_its_colours_from_the_theme() -> None:
+    """Review of PR 197: a fixed white knob and dots stay white in a light
+    Theme; only shadows keep a fixed black."""
+    from thoth.style import EFFORT_CSS
+
+    fixed = re.findall(r"\bwhite\b|#[0-9a-fA-F]{3,8}\b|\brgba?\(", EFFORT_CSS)
+    assert fixed == []

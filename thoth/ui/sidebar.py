@@ -1,6 +1,7 @@
 """The sidebar of Expanded: past Conversations grouped by Project."""
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from gi.repository import Gtk
@@ -8,27 +9,16 @@ from gi.repository import Gtk
 from thoth.model_menu import KnownModels
 from thoth.status import Status
 from thoth.ui.history_presenter import ConversationRow, SidebarView
+from thoth.ui.sidebar_actions import SidebarActions
 from thoth.ui.sidebar_line import SidebarLine
 from thoth.ui.sidebar_mark import conversation_mark, status_icon
 
 
 class Sidebar(Gtk.Box):
-    def __init__(
-        self,
-        *,
-        on_open: Callable[[str], None],
-        on_new: Callable[[Path | None], None],
-        on_archive: Callable[[str], None],
-        on_delete: Callable[[str, str], None],
-        on_fold: Callable[[Path | None], None],
-    ):
+    def __init__(self, actions: SidebarActions):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.add_css_class("harness-sidebar")
-        self._on_open = on_open
-        self._on_new = on_new
-        self._on_archive = on_archive
-        self._on_delete = on_delete
-        self._on_fold = on_fold
+        self._actions = actions
         self._headings: dict[Gtk.ListBoxRow, Path | None] = {}
         self._known = KnownModels()
         self._conversations: dict[SidebarLine, ConversationRow] = {}
@@ -60,6 +50,7 @@ class Sidebar(Gtk.Box):
         self._conversations.clear()
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
+        self._row("New project", icon="folder-new-symbolic", action="new-project")
         for project in view.projects:
             row = self._heading(
                 project.name, project.folder, project.folded, project.status
@@ -69,8 +60,17 @@ class Sidebar(Gtk.Box):
                 tooltip_text=f"New conversation in {project.name}",
             )
             start.add_css_class("flat")
-            start.connect("clicked", lambda _b, f=project.folder: self._on_new(f))
+            start.connect(
+                "clicked", lambda _b, f=project.folder: self._actions.new_in(f)
+            )
             row.box.append(start)
+            _more(
+                row,
+                (
+                    "Remove from sidebar",
+                    partial(self._actions.remove_project, project.folder),
+                ),
+            )
             for conversation in project.conversations:
                 self._conversation(conversation)
         if view.loose or view.loose_folded:
@@ -108,22 +108,11 @@ class Sidebar(Gtk.Box):
         row.add_css_class("harness-sidebar-conversation")
         if conversation.unread:
             row.title.add_css_class("harness-unread")
-        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for label, act in (
-            ("Archive", lambda: self._on_archive(session)),
-            ("Delete…", lambda: self._on_delete(session, title)),
-        ):
-            choice = Gtk.Button(label=label)
-            choice.add_css_class("flat")
-            choice.connect("clicked", lambda _b, act=act: act())
-            actions.append(choice)
-        more = Gtk.MenuButton(
-            icon_name="view-more-symbolic",
-            tooltip_text="More",
-            popover=Gtk.Popover(child=actions),
+        _more(
+            row,
+            ("Archive", lambda: self._actions.archive(session)),
+            ("Delete…", lambda: self._actions.delete(session, title)),
         )
-        more.add_css_class("flat")
-        row.box.append(more)
         if conversation.current:
             self.list.select_row(row)
 
@@ -132,12 +121,30 @@ class Sidebar(Gtk.Box):
             return
         if row in self._headings:
             folder = self._headings[row]
-            self._on_fold(folder)
+            self._actions.fold(folder)
             for heading, group in self._headings.items():
                 if group == folder:
                     heading.grab_focus()
                     break
         elif row.action == "new":
-            self._on_new(None)
+            self._actions.new()
+        elif row.action == "new-project":
+            self._actions.new_project()
         elif row.action is not None:
-            self._on_open(row.action)
+            self._actions.open_past(row.action)
+
+
+def _more(row: SidebarLine, *choices: tuple[str, Callable[[], None]]) -> None:
+    actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    for label, act in choices:
+        choice = Gtk.Button(label=label)
+        choice.add_css_class("flat")
+        choice.connect("clicked", lambda _b, act=act: act())
+        actions.append(choice)
+    more = Gtk.MenuButton(
+        icon_name="view-more-symbolic",
+        tooltip_text="More",
+        popover=Gtk.Popover(child=actions),
+    )
+    more.add_css_class("flat")
+    row.box.append(more)

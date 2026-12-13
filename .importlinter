@@ -107,13 +107,16 @@ source_modules =
     thoth.ui.approval_presenter
     thoth.ui.asking_presenter
     thoth.ui.changes_presenter
+    thoth.ui.composer_attachments
     thoth.ui.config_not_kept
     thoth.ui.connectors_presenter
     thoth.ui.form_presenter
     thoth.ui.history_presenter
     thoth.ui.placement
     thoth.ui.program_card_view
+    thoth.ui.project_presenter
     thoth.ui.proposal_presenter
+    thoth.ui.selection_presenter
     thoth.ui.question_sequence
     thoth.ui.skills_presenter
 forbidden_modules =

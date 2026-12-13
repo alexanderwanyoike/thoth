@@ -34,14 +34,18 @@ def test_thoth_needs_the_osiris_that_carries_the_split() -> None:
     "needed",
     [
         "opencode",
+        "ripgrep",
         "python-markdown-it-py",
         "gtksourceview5",
         "python-mcp",
         "vte4",
         "webkitgtk-6.0",
+        # GTK's video plays through GStreamer; these decode WebM and MP4.
+        "gst-plugins-base",
         "gst-plugins-good",
         "gst-libav",
-        "gst-plugins-base",
+        # Card 7: stills of a video for an Engine that takes no video.
+        "ffmpeg",
     ],
 )
 def test_what_only_thoth_runs_on_is_its_own_to_depend_on(needed: str) -> None:

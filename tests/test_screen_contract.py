@@ -23,6 +23,7 @@ DATA = {
         "NotSent",
         "Opened",
         "Queued",
+        "SavedProjects",
         "Sent",
         "State",
         "Turn",
@@ -30,6 +31,7 @@ DATA = {
     },
     "engine": {
         "Action",
+        "Attachment",
         "Choice",
         "FileChange",
         "FormAnswer",
@@ -37,6 +39,7 @@ DATA = {
         "FormField",
         "ModelRef",
         "Past",
+        "Question",
         "ToolCalled",
     },
     "log": set(),

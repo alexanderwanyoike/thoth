@@ -22,9 +22,13 @@ from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
+from thoth.ui.project_menu import ProjectMenu
+from thoth.ui.project_presenter import project_button
+from thoth.ui.question_pictures import pause_videos
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 from thoth.ui.surface import surface
 from thoth.ui.terminal import Terminal
 from thoth.ui.top_bar import TopBar
@@ -69,6 +73,12 @@ class Drawer(Gtk.ApplicationWindow):
             on_refresh=self.refresh,
             on_providers=self.show_providers,
             on_models=lambda known: self.sidebar.show_models(known),
+            project_menu=ProjectMenu(
+                on_chosen=lambda folder: self.app.new_conversation(folder),
+                on_new=lambda: self.app.history.ask_to_create_project(
+                    then=self.app.new_conversation
+                ),
+            ),
         )
         # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker
@@ -197,13 +207,18 @@ class Drawer(Gtk.ApplicationWindow):
         """The pages beside the sidebar of past Conversations, which the
         sidebar toggle shows and hides."""
         self.sidebar = Sidebar(
-            on_fold=lambda folder: self.app.history.toggle(folder),
-            on_open=lambda session: self._chosen(self.app.open_past, session),
-            on_new=lambda folder: self._chosen(self.app.new_conversation, folder),
-            on_archive=lambda session: self.app.history.archive(session),
-            on_delete=lambda session, title: self.app.history.ask_to_delete(
-                session, title
-            ),
+            SidebarActions(
+                open_past=lambda session: self._chosen(self.app.open_past, session),
+                new=lambda: self._chosen(self.app.new_conversation),
+                new_project=lambda: self.app.history.ask_to_create_project(),
+                new_in=lambda folder: self._chosen(self.app.new_conversation, folder),
+                remove_project=lambda folder: self.app.history.remove_project(folder),
+                archive=lambda session: self.app.history.archive(session),
+                delete=lambda session, title: self.app.history.ask_to_delete(
+                    session, title
+                ),
+                fold=lambda folder: self.app.history.toggle(folder),
+            )
         )
         split = Adw.OverlaySplitView(
             sidebar=self.sidebar,
@@ -290,8 +305,10 @@ class Drawer(Gtk.ApplicationWindow):
 
     def hidden(self) -> None:
         """Put away what floats beside the drawer, which would otherwise stay
-        on the desktop without it."""
+        on the desktop without it, and stop what plays: the drawer is slid
+        away and minimised, never hidden, so its videos are never unmapped."""
         self.composer.model_menu.popdown()
+        pause_videos(self.transcript)
 
     def _chosen[*Ts](self, act: Callable[[*Ts], object], *args: *Ts) -> None:
         """Act on a choice in the sidebar; narrow, the list then folds away."""
@@ -345,6 +362,12 @@ class Drawer(Gtk.ApplicationWindow):
 
     def show_history(self, view: SidebarView) -> None:
         self.sidebar.show_history(view)
+        self._show_project()
+
+    def _show_project(self) -> None:
+        self.composer.project_menu.show_button(
+            project_button(self.app.history.projects, self.app.conversation)
+        )
 
     def clear(self) -> None:
         self.transcript.clear()
@@ -379,6 +402,7 @@ class Drawer(Gtk.ApplicationWindow):
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
         )
+        self._show_project()
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)
         self.transcript.follow()

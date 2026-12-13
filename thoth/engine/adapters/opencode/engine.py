@@ -13,12 +13,14 @@ from osiris.platform import HttpClient, HttpError
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
+    Attachment,
     Event,
     FormAnswer,
     FormAsked,
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     ToolRequested,
@@ -33,12 +35,14 @@ from thoth.engine.adapters.opencode.messages import (
     attachments,
     context_parts,
     file_changes,
+    message_text,
     past_turns,
     tokens_in_use,
 )
+from thoth.engine.adapters.opencode.model_reference import model_ref, reference
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import Service, in_folder
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
 from thoth.titles import title_of
@@ -53,6 +57,10 @@ HISTORY_LIMIT = 200
 UNMARKED_TITLE = "Osiris Harness"
 #: opencode serves at most this many messages a page.
 MESSAGE_LIMIT = 200
+
+
+#: The largest file opencode 2.2.4 reads into a message.
+_LARGEST_FILE = 20 * 1024 * 1024
 
 
 class OpencodeEngine:
@@ -82,16 +90,74 @@ class OpencodeEngine:
         if directory is not None:
             body["location"] = {"directory": str(directory)}
         if model is not None:
-            body["model"] = {"providerID": model.provider, "id": model.model}
+            body["model"] = reference(model)
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        for attachment in attachments:
+            if attachment.kind == "video":
+                return "Videos cannot be sent yet."
+            if attachment.size > _LARGEST_FILE:
+                return (
+                    f"This picture is larger than {_LARGEST_FILE // 2**20} MiB, "
+                    "the most opencode can send."
+                )
+        listed = self._model_info(session, model, folder)
+        if listed is None or "image" in listed["capabilities"]["input"]:
+            return None
+        return (
+            f"{listed['name']} cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        """opencode gives the model no video, only a short note in its place."""
+        return attachment.kind == "video"
+
+    def _model_info(
+        self, session: str | None, model: ModelRef | None, folder: Path
+    ) -> dict[str, Any] | None:
+        """How opencode describes the model a question goes to: the
+        Conversation's own, or ``model`` for a new one, or opencode's default
+        for the folder when there is neither. None when it cannot say: the
+        provider then answers for its model, where a guess here would refuse
+        pictures a model can see."""
+        try:
+            if session is not None:
+                chosen = self._get(f"/api/session/{session}")["data"].get("model")
+                model = chosen and ModelRef(chosen["providerID"], chosen["id"])
+            found: dict[str, Any] = (
+                self._get(f"/api/model/default{in_folder(folder)}")["data"]
+                if model is None
+                else next(
+                    entry
+                    for entry in self._get(f"/api/model{in_folder(folder)}")["data"]
+                    if (entry["providerID"], entry["id"])
+                    == (model.provider, model.model)
+                )
+            )
+            if isinstance(found["capabilities"]["input"], list) and isinstance(
+                found["name"], str
+            ):
+                return found
+        except HttpError, KeyError, TypeError, AttributeError, StopIteration:
+            pass
+        return None
+
+    def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the
         model's next step if it is busy, and answers with the item."""
-        body: dict[str, Any] = {"text": text, **attachments(text, references)}
+        body: dict[str, Any] = {
+            "text": message_text(question),
+            **attachments(question),
+        }
         item = self._post(f"/api/session/{session}/prompt", body)
         return str((item or {}).get("data", {}).get("id", ""))
 
@@ -150,10 +216,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/interrupt?resume=true")
 
     def switch_model(self, session: str, model: ModelRef) -> None:
-        self._post(
-            f"/api/session/{session}/model",
-            {"model": {"providerID": model.provider, "id": model.model}},
-        )
+        self._post(f"/api/session/{session}/model", {"model": reference(model)})
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
         path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
@@ -344,7 +407,7 @@ class OpencodeEngine:
                     Path(session["location"]["directory"]),
                     # Renaming and moving touch "updated"; "idle" is the last work.
                     session["time"].get("idle", session["time"]["updated"]) / 1000,
-                    model=ModelRef(model["providerID"], model["id"]) if model else None,
+                    model=model_ref(model) if model else None,
                 )
             )
         return sorted(found, key=lambda past: past.updated, reverse=True)

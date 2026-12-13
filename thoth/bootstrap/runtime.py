@@ -18,7 +18,7 @@ from osiris.platform import (
 from osiris.programs.programs import Programs
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
-from thoth.accounts import ModelSelection
+from thoth.accounts import Accounts, ModelSelection
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
@@ -36,14 +36,17 @@ from thoth.conversations import (
     AskingJobs,
     Change,
     ConversationNotices,
+    ConversationRefreshed,
     Delete,
     Hearing,
     HistoryDetails,
     HistoryJobs,
+    KeepAttachment,
     LiveConversations,
     LoadHistory,
     Notices,
     OpenPast,
+    PastRecords,
     Projects,
     Queue,
     RecoverConversations,
@@ -56,17 +59,20 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.attachment_files import AttachmentFiles
 from thoth.conversations.adapters.picture_sites_file import PictureSitesFile
+from thoth.conversations.adapters.project_files import ProjectFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.conversations.adapters.web_embeds import WebEmbeds
 from thoth.engine import Engine, ModelRef, Stopped
-from thoth.glib_loop import call_on_main_loop, on_main_loop
+from thoth.glib_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.loop_work import LoopWork
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.ffmpeg_stills import FfmpegStills
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     AdminRequests,
@@ -169,9 +175,45 @@ def restore_live(
     return active
 
 
+def model_use(
+    the_harness: Harness, live: LiveConversations, changes: MainLoopReports[Change]
+) -> Callable[[str | None, ModelRef], None]:
+    """Switch to a chosen model, and put it in play on the session's live
+    Conversation, which Screens take their snapshots from; every Screen
+    following it is told."""
+
+    def use(session: str | None, model: ModelRef) -> None:
+        the_harness.use_model(session, model)
+        if session is not None:
+            on_main_loop(lambda: chosen(session, model))
+
+    def chosen(session: str, model: ModelRef) -> None:
+        live.chose(session, model)
+        changes.deliver(ConversationRefreshed(session))
+
+    return use
+
+
+def keep_listed_levels(selection: ModelSelection, accounts: Accounts) -> None:
+    """A model list that cannot be read or parsed is unknown: the saved level
+    stays, and the connection goes on to restore what was running."""
+    try:
+        models = accounts.models()
+    except Exception:
+        return
+    selection.keep_listed(models)
+
+
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     print(str(error), file=sys.stderr)
     engine.work_failed(error)
+
+
+def kept_attachments(files: FileSystem, home: Path, *, recover: bool) -> KeepAttachment:
+    store = AttachmentFiles(files, home)
+    if recover:
+        store.forget_old_unsent(time.time())
+    return KeepAttachment(store)
 
 
 def build_runtime(
@@ -202,6 +244,7 @@ def build_runtime(
 
     def on_connected(connected: Connected) -> None:
         access.use(connected)
+        keep_listed_levels(selection, connected.accounts)
         if recover:
             active = restore_live(
                 recovery, the_harness, history_details, connected, events.changes.report
@@ -248,7 +291,11 @@ def build_runtime(
     unread = Unread(UnreadFile(files, home))
     projects = Projects(ProjectsFile(files, home), made_now)
     history_details = HistoryDetails(
-        live, unread, log, lambda: the_harness.running, the_harness.known_folder
+        live,
+        unread,
+        PastRecords(log, AttachmentFiles(files, home)),
+        lambda: the_harness.running,
+        the_harness.known_folder,
     )
     recovery = RecoverConversations(
         the_harness.resume,
@@ -256,10 +303,9 @@ def build_runtime(
         history_details.opened,
         call_on_main_loop,
     )
-    screens = ScreenPresence()
     notices = ConversationNotices(
         live,
-        screens,
+        ScreenPresence(),
         unread,
         notice_sink,
         on_main_loop,
@@ -269,7 +315,7 @@ def build_runtime(
     permission_jobs = PermissionJobs(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
-    hearing = Hearing(the_harness, events.changes)
+    hearing = Hearing(the_harness, events.changes, AttachmentFiles(files, home))
     restore_waiting = RestoreWaiting(
         lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
     )
@@ -284,9 +330,12 @@ def build_runtime(
         restore_waiting,
         card_report,
     )
+    selection = ModelSelection(
+        files, home, models, model_use(the_harness, live, events.changes)
+    )
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
-        ModelSelection(files, home, models, the_harness.use_model),
+        selection,
         InProcessMedia(
             MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
         ),
@@ -306,13 +355,15 @@ def build_runtime(
             lambda: access.current.engine,
             account_client.models,
             lambda: account_client.settings().default,
+            ProjectFiles(runner, home).files,
         )
     )
+    attachments = kept_attachments(files, home, recover=recover)
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
-                queue=Queue(the_harness, events.asking),
+                ask=Ask(the_harness, events.asking, attachments, FfmpegStills(runner)),
+                queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),
@@ -326,7 +377,7 @@ def build_runtime(
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
+                delete=Delete(the_harness, notices, AttachmentFiles(files, home)),
                 details=history_details,
                 projects=projects,
                 on_main=call_on_main_loop,
@@ -368,6 +419,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
+            attachments,
             WebPictures(
                 WebEmbeds(UrllibClient(), files, home),
                 PictureSitesFile(files, home),

@@ -86,6 +86,10 @@ def rules_routes(client: Client) -> dict[str, Route]:
     }
 
 
+def attachments_routes(client: Client) -> dict[str, Route]:
+    return {"attachments.keep": Route(client.attachments.keep, (Path, str))}
+
+
 def auto_mode_routes(client: Client) -> dict[str, Route]:
     return {
         "auto_mode.enabled": Route(client.auto_mode.enabled, ()),
@@ -101,6 +105,6 @@ def workspace_routes(client: Client) -> dict[str, Route]:
         "workspace.panel": Route(client.workspace.panel, (str | None, Path | None)),
         "workspace.canvas": Route(client.workspace.canvas, (str | None, Path | None)),
         "workspace.programs": Route(client.workspace.programs, ()),
-        "workspace.files": Route(client.workspace.files, (str,)),
+        "workspace.files": Route(client.workspace.files, (str | Path,)),
         "workspace.label_of": Route(client.workspace.label_of, (str,)),
     }

@@ -13,6 +13,7 @@ from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected
@@ -35,6 +36,7 @@ from thoth.conversations import (
     LiveConversations,
     LoadHistory,
     OpenPast,
+    PastRecords,
     Queue,
     SavedProjects,
     ScreenPresence,
@@ -45,7 +47,7 @@ from thoth.conversations import (
     WorkspaceReads,
 )
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Action, FormAsked, PastTurn
+from thoth.engine import Action, FormAsked, PastTurn, Question
 from thoth.glib_loop import MainLoopReports, on_main_loop
 from thoth.harness import Harness
 from thoth.log import HarnessLog
@@ -171,7 +173,7 @@ def given(**fakes: object) -> Given:
         lambda: not_connected.engine,
     )
     engine_reports = MainLoopReports()
-    hearing = fakes.get("hearing") or Hearing(harness, reports)
+    hearing = fakes.get("hearing") or Hearing(harness, reports, NO_SHOWN)
     connection = fakes.get("connection") or FakeConnection()
 
     def listen():
@@ -190,6 +192,7 @@ def given(**fakes: object) -> Given:
             lambda: not_connected.engine,
             accounts.models,
             lambda: accounts.settings().default,
+            lambda _: [],
         )
     )
     from thoth.ui.sidebar_folds import SidebarFolds
@@ -206,8 +209,8 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
-                    queue=Queue(harness, asking),
+                    ask=Ask(harness, asking, SAME_COPIES, NO_STILLS),
+                    queue=Queue(harness, asking, SAME_COPIES),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
                 ),
@@ -221,9 +224,15 @@ def given(**fakes: object) -> Given:
                     ),
                     open=OpenPast(harness, notices),
                     archive=Archive(harness, notices),
-                    delete=Delete(harness, notices),
+                    delete=Delete(
+                        harness, notices, SimpleNamespace(forget=lambda _: None)
+                    ),
                     details=HistoryDetails(
-                        live, unread, log, lambda: harness.running, harness.known_folder
+                        live,
+                        unread,
+                        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+                        lambda: harness.running,
+                        harness.known_folder,
                     ),
                     projects=SimpleNamespace(),
                 ),
@@ -275,6 +284,7 @@ def given(**fakes: object) -> Given:
                     live.all,
                     unread.sessions,
                 ),
+                SimpleNamespace(keep=lambda *_: None),
                 SimpleNamespace(
                     fetched=lambda *_: None,
                     allowed=lambda *_: True,
@@ -849,7 +859,7 @@ def test_composer_reads_an_independent_client_projection_and_hears_reports() -> 
     )
     app = history_window(client)
     app.start_waiting = lambda: False
-    app.ask("Make a timer")
+    app.ask(Question("Make a timer"))
 
     assert sent == ["Make a timer"]
     assert app.session == "ses_1"

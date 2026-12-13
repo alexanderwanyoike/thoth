@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +14,7 @@ from thoth.conversations import (
 )
 from thoth.engine import (
     Answered,
+    Attachment,
     Choice,
     Delivered,
     Failed,
@@ -38,6 +40,12 @@ from thoth.way_in import decode_change, encode_change
         ToolCalled("ses_1", "call", {"paths": ["a", "b"]}, True, "read"),
         ToolRequested("ses_1", "request", "read", ("a", "b"), "call", ("*",)),
         ToolFinished("ses_1", "call", "output", "error", 1),
+        ToolFinished(
+            "ses_1",
+            "call",
+            "Image read successfully",
+            shown=(Attachment("call-0", "image/png", "shot.png", Path("/kept/c"), 3),),
+        ),
         FormAsked(
             "ses_1",
             "form",

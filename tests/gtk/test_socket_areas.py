@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -18,7 +19,7 @@ from tests.test_wire_values import (
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import Connector, State
 from thoth.conversations import Conversation, HistoryRead, PanelRead
-from thoth.engine import PastTurn
+from thoth.engine import Attachment, PastTurn
 from thoth.glib_loop import on_main_loop
 from thoth.programs import (
     BackOutcome,
@@ -46,6 +47,7 @@ PROPOSAL = Proposal("review", "Review", "body")
 RULE = SavedRule("id", "file", "resource", HOME)
 CONNECTOR = Connector("wiki", url="https://example.test")
 SETTINGS = Models(MODEL, None)
+KEPT = Attachment("a1", "image/png", "shot.png", HOME / "a1", 2048)
 
 CASES = [
     ("accounts", "providers", (), [Provider("provider", "Provider", (METHOD,), False)]),
@@ -94,6 +96,7 @@ CASES = [
     ("connectors", "offered", (HOME,), [ENTRY]),
     ("rules", "rules", (), [RULE]),
     ("rules", "remove", (RULE,), None),
+    ("attachments", "keep", (HOME / "shot.png", "shot.png"), KEPT),
     ("embeds", "fetched", ("https://example.test/shot.png",), HOME / "kept"),
     ("embeds", "allowed", ("example.test",), True),
     ("embeds", "allow", ("example.test",), None),
@@ -104,6 +107,7 @@ CASES = [
     ("workspace", "canvas", ("ses_1", HOME), [(PROGRAM, [HOME / "file"])]),
     ("workspace", "programs", (), [PROGRAM]),
     ("workspace", "files", ("timer",), [HOME / "file"]),
+    ("workspace", "files", (HOME / "notes",), [HOME / "file"]),
     ("workspace", "label_of", ("timer",), "Timer"),
     ("cards", "answer_admin", ("ses_1", "fake-password", "admin-id"), None),
     ("cards", "expire_admin", ("ses_1",), True),
@@ -253,39 +257,13 @@ def test_all_area_calls_cross_the_socket_through_the_client(tmp_path) -> None:
 
 def test_projects_are_created_and_removed_across_the_socket(tmp_path) -> None:
     service, calls = fake_service()
-    path = tmp_path / "box.sock"
-    dispatch = SocketDispatch(
-        service,
-        lambda method, params, scope: server.notify(method, params, scope=scope),
-        presence=lambda _screen, session, visible: service.screen.show(
-            session, visible=visible
-        ),
-    )
-    server = SocketServer(
-        path,
-        os.getuid(),
-        dispatch.call,
-        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
-    )
-    client = SocketClient(path, on_main_loop, home=tmp_path)
-    try:
-        with ThreadPoolExecutor(max_workers=1) as worker:
-
-            def call(work, *args):
-                result = worker.submit(work, *args)
-                assert pump_until(result.done)
-                return result.result()
-
-            call(client.engine.start)
-            call(client.create_project, "Timer", "/home/tester/timer")
-            call(client.remove_project, "/home/tester/Music")
-            assert calls[-2:] == [
-                ("history", "create_project", ("Timer", "/home/tester/timer")),
-                ("history", "remove_project", ("/home/tester/Music",)),
-            ]
-    finally:
-        client.close()
-        server.close()
+    with box_client(tmp_path, service) as (client, call):
+        call(client.create_project, "Timer", "/home/tester/timer")
+        call(client.remove_project, "/home/tester/Music")
+    assert calls[-2:] == [
+        ("history", "create_project", ("Timer", "/home/tester/timer")),
+        ("history", "remove_project", ("/home/tester/Music",)),
+    ]
 
 
 def test_service_presence_and_snapshot_encoding_run_on_the_owner_loop(tmp_path) -> None:
@@ -375,3 +353,47 @@ def test_remote_catalog_missing_program_preserves_the_typed_failure(tmp_path) ->
     finally:
         client.close()
         server.close()
+
+
+@contextmanager
+def box_client(tmp_path, service):
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(service, lambda *_: None, presence=lambda *_: False)
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    client = SocketClient(path, on_main_loop, home=tmp_path)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def call(work, *args):
+                result = worker.submit(work, *args)
+                assert pump_until(result.done)
+                return result.result()
+
+            call(client.engine.start)
+            yield client, call
+    finally:
+        client.close()
+        server.close()
+
+
+def test_a_refused_attachment_raises_the_same_error_through_the_socket(
+    tmp_path,
+) -> None:
+    """The window catches the port's ValueError to show the reason; over the
+    socket it must be the same error with the same words."""
+
+    def refuse(_source, _name):
+        raise ValueError("Thoth can attach images and videos only")
+
+    service, _calls = fake_service()
+    service.attachments = SimpleNamespace(keep=refuse)
+    with (
+        box_client(tmp_path, service) as (client, call),
+        pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"),
+    ):
+        call(client.attachments.keep, HOME / "notes.txt", "notes.txt")

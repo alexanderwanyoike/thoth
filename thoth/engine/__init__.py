@@ -11,13 +11,17 @@ Engine has to fit it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from thoth.engine.domain import Action as Action
+from thoth.engine.domain import (
+    Action as Action,
+    Attachment as Attachment,
+    AttachmentRefused as AttachmentRefused,
+)
 from thoth.picker import Reference
 
 
@@ -34,6 +38,17 @@ class Reply(Enum):
 class ModelRef:
     provider: str
     model: str
+    #: The effort level, as the Engine names it; None is the model's default.
+    variant: str | None = None
+
+    def at(self, variant: str | None) -> ModelRef:
+        """The same model at another effort level."""
+        return replace(self, variant=variant)
+
+    def within(self, levels: Collection[str]) -> ModelRef:
+        """The same model, its level kept only where ``levels``, the levels
+        the model lists, has it; else at its default."""
+        return self if self.variant in levels else self.at(None)
 
 
 @dataclass(frozen=True)
@@ -89,6 +104,15 @@ class ToolRequested:
 
 
 @dataclass(frozen=True)
+class ToolPicture:
+    """A picture a tool gave back, such as one the model read."""
+
+    mime: str
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True)
 class ToolFinished:
     """A tool has run: what it gave back, or why it failed."""
 
@@ -98,6 +122,10 @@ class ToolFinished:
     error: str = ""
     #: A command's exit status, when the tool ran one.
     exit: int | None = None
+    #: As the Engine gave them; the service keeps them as files.
+    pictures: tuple[ToolPicture, ...] = ()
+    #: Those pictures, as the files the service kept.
+    shown: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -198,6 +226,19 @@ class Past:
 
 
 @dataclass(frozen=True)
+class Question:
+    """What the person sends: the text, what they picked in it and the images
+    and videos they attached."""
+
+    text: str
+    references: tuple[Reference, ...] = ()
+    attachments: tuple[Attachment, ...] = ()
+    #: Thoth's own lines for the model, after the person's words: what it
+    #: sent in place of an attachment, say.
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class PastTurn:
     question: str
     answer: str
@@ -238,9 +279,7 @@ class Engine(Protocol):
         model, or its own folder."""
         ...
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send(self, session: str, question: Question) -> str:
         """Send a message, with the files and skills picked in it; while the
         session is busy it waits and steers the model at its next step.
         Answers where it waits."""
@@ -248,6 +287,24 @@ class Engine(Protocol):
 
     def withdraw(self, session: str, message: str) -> None:
         """Take back a message that is still waiting."""
+        ...
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        """Why this Engine will not take a question's attachments to the
+        Conversation ``session``, for the person; None when it takes them. A
+        new Conversation, ``session`` None, opens on ``model`` in ``folder``;
+        one that exists keeps its own model."""
+        ...
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether this Engine takes ``attachment`` only as stills: a video
+        for an Engine that gives the model no video."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
