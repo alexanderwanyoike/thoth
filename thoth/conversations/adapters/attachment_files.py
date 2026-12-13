@@ -1,11 +1,12 @@
 import os
+import re
 import stat
 from pathlib import Path
 from uuid import uuid4
 
 from osiris.platform import FileSystem
 
-from thoth.conversations.domain import NOT_ATTACHABLE
+from thoth.conversations.domain import NOT_ATTACHABLE, media_type_of
 from thoth.engine import Attachment
 
 #: Relative to the home: the person's attached images and videos.
@@ -15,6 +16,8 @@ ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
 _UNSENT_FOR = 24 * 60 * 60
 #: Enough bytes for every kind Thoth reads; see media_type_of.
 _HEAD = 16
+#: The ids keep gives: uuid4 hex, so an id can never name another path.
+_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class AttachmentFiles:
@@ -43,6 +46,19 @@ class AttachmentFiles:
         self._files.make_directory(self._unsent)
         self._files.copy(source, path)
         return Attachment(id_, mime, name, path, path.stat().st_size)
+
+    def kept(self, id_: str, name: str) -> Attachment | None:
+        if not _ID.fullmatch(id_):
+            return None
+        path = self._unsent / id_
+        try:
+            status = path.lstat()
+        except FileNotFoundError:
+            return None
+        mime = media_type_of(self.head(path)) if stat.S_ISREG(status.st_mode) else None
+        if mime is None:
+            return None
+        return Attachment(id_, mime, name, path, status.st_size)
 
     def forget_old_unsent(self, now: float) -> None:
         if not self._files.exists(self._unsent):
