@@ -111,3 +111,14 @@ def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
 
     assert panel.level.get_text() == "Medium"
     assert window.app.models.default == SOL.ref.at("medium")
+
+
+def test_reset_sets_the_level_back_to_default() -> None:
+    window = composer(SOL.ref.at("high"))
+    panel = opened(window)
+
+    panel.reset.emit("clicked")
+
+    assert window.app.models.default == SOL.ref
+    assert panel.slider.get_value() == 0
+    assert panel.level.get_text() == "Default"
