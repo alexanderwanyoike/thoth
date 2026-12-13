@@ -27,3 +27,12 @@ def test_the_button_reads_no_project_or_the_projects_name() -> None:
 
     assert project_button(saved, Conversation()).face == "No project"
     assert project_button(saved, Conversation(folder=TIMER.folder)).face == "Timer"
+
+
+def test_a_folder_with_no_saved_project_is_named_by_the_folder() -> None:
+    """The sidebar's + starts a Conversation in a Program's folder too."""
+    folder = HOME / "Code" / "pomodoro"
+
+    assert project_button(SavedProjects(), Conversation(folder=folder)).face == (
+        "pomodoro"
+    )
