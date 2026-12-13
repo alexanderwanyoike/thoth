@@ -65,6 +65,8 @@ class FakeStore:
     def __init__(self, heads: dict[Path, bytes]) -> None:
         self.heads = heads
         self.kept: list[Path] = []
+        #: The Conversation each find looked in for a sent copy.
+        self.looked_in: list[str | None] = []
 
     def head(self, source: Path) -> bytes:
         return self.heads[source]
@@ -73,7 +75,10 @@ class FakeStore:
         self.kept.append(source)
         return Attachment("a1", mime, name, Path("/kept/a1"), 4)
 
-    def find(self, id_: str, name: str) -> Attachment | None:
+    def find(
+        self, id_: str, name: str, session: str | None = None
+    ) -> Attachment | None:
+        self.looked_in.append(session)
         if id_ != "a1":
             return None
         return Attachment("a1", "image/png", name, Path("/kept/a1"), 4)
@@ -122,3 +127,13 @@ def test_an_attachment_the_store_did_not_keep_is_refused() -> None:
 
     with pytest.raises(ValueError, match=r"^Attach shot\.png again"):
         KeepAttachment(FakeStore({})).kept_copy(sent)
+
+
+def test_a_copy_a_question_names_is_looked_for_in_its_conversation() -> None:
+    """A question tried again names copies already kept with it."""
+    store = FakeStore({})
+    sent = Attachment("a1", "image/png", "shot.png", Path("/anywhere"), 4)
+
+    KeepAttachment(store).kept_copy(sent, "ses_1")
+
+    assert store.looked_in == ["ses_1"]
