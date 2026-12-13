@@ -106,7 +106,8 @@ def _video_face(stream: Gtk.MediaStream) -> Gtk.Widget:
     # The stream comes in as the handler's argument: a closure over it would
     # be a cycle that keeps the video open until Python's collector runs.
     def prepared(prepared_stream: Gtk.MediaStream, _spec: object) -> None:
-        if prepared_stream.is_prepared():
+        # A video GStreamer cannot read is prepared too, with no length.
+        if prepared_stream.is_prepared() and prepared_stream.get_duration() > 0:
             length.set_text(length_of(prepared_stream.get_duration()))
 
     stream.connect("notify::prepared", prepared)
