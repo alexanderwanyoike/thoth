@@ -87,7 +87,11 @@ class ConversationSide:
 
         def show(found: list[tuple[Program, list[Path]]]) -> None:
             drawer = self._host.drawer
-            if self._host.session == session and drawer is not None:
+            if (
+                drawer is not None
+                and self._host.session == session
+                and self._host.conversation.folder == folder
+            ):
                 drawer.show_canvas(found, session)
 
         self._host.background(lambda: workspace.canvas(session, folder), show)
