@@ -21,6 +21,8 @@ class EffortPanel(Gtk.Box):
         self._on_chosen = on_chosen
         self._view: EffortView | None = None
         self._held = False
+        #: The touch sequence holding the knob, if a finger holds it.
+        self._finger: object | None = None
         self._dots: list[Gtk.Widget] = []
         self.add_css_class("harness-effort")
         self.level = Gtk.Label(xalign=0)
@@ -71,6 +73,7 @@ class EffortPanel(Gtk.Box):
         self._view = None
         # A drag can end with no release, as when Escape closes the panel.
         self._held = False
+        self._finger = None
         self.level.set_text(view.level)
         self.model.set_text(view.model)
         self.slider.set_range(0, len(view.stops) - 1)
@@ -102,6 +105,21 @@ class EffortPanel(Gtk.Box):
         """The pointer is down on the slider: the knob glides until let go."""
         self._held = True
 
+    def _touched(self, kind: Gdk.EventType, finger: object) -> None:
+        """Only the touch that took hold of the knob lets go of it."""
+        if kind == Gdk.EventType.TOUCH_BEGIN:
+            if self._finger is None:
+                self._finger = finger
+                self.hold()
+            return
+        if self._finger is None or finger != self._finger:
+            return
+        self._finger = None
+        if kind == Gdk.EventType.TOUCH_END:
+            self.let_go()
+        else:
+            self._put_back()
+
     def _put_back(self) -> None:
         """The system took the touch: back to the stop in use, choosing none."""
         self._held = False
@@ -115,13 +133,17 @@ class EffortPanel(Gtk.Box):
     def on_pointer(
         self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event
     ) -> bool:
-        match event.get_event_type():
-            case Gdk.EventType.BUTTON_PRESS | Gdk.EventType.TOUCH_BEGIN:
+        match kind := event.get_event_type():
+            case Gdk.EventType.BUTTON_PRESS:
                 self.hold()
-            case Gdk.EventType.BUTTON_RELEASE | Gdk.EventType.TOUCH_END:
+            case Gdk.EventType.BUTTON_RELEASE:
                 self.let_go()
-            case Gdk.EventType.TOUCH_CANCEL:
-                self._put_back()
+            case (
+                Gdk.EventType.TOUCH_BEGIN
+                | Gdk.EventType.TOUCH_END
+                | Gdk.EventType.TOUCH_CANCEL
+            ):
+                self._touched(kind, event.get_event_sequence())
         return False
 
     def _changed(
