@@ -27,6 +27,27 @@ def no_fetch(_address: str, done: Callable[[Path | str], None]) -> None:
     done("nothing here fetches it")
 
 
+def fetch_through(
+    fetched: Callable[[str], Path],
+    background: Callable[
+        [Callable[[], Path | str], Callable[[Path | str], None]], None
+    ],
+) -> Fetch:
+    """Have the service fetch in the background, as a fetch could take as
+    long as the download; a refusal comes back as its reason."""
+
+    def fetch(address: str, done: Callable[[Path | str], None]) -> None:
+        def work() -> Path | str:
+            try:
+                return fetched(address)
+            except (ValueError, OSError) as error:
+                return str(error)
+
+        background(work, done)
+
+    return fetch
+
+
 def embed_widget(block: Embed, folder: Path, fetch: Fetch = no_fetch) -> Gtk.Widget:
     if on_the_web(block.source):
         return _fetched(block, fetch)
