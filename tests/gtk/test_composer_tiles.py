@@ -74,3 +74,37 @@ def test_send_with_neither_text_nor_a_picture_sends_nothing() -> None:
     window.composer.send.emit("clicked")
 
     assert window.app.asked == []
+
+
+def test_a_video_shows_as_a_tile_with_a_video_mark(tmp_path: Path) -> None:
+    window, _ = drawer()
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"mp4")
+
+    window.composer.attachments.add(clip, "clip.mp4")
+
+    assert tiles(window) == ["clip.mp4"]
+    marks = [w for w in widgets(window.composer.tiles) if isinstance(w, Gtk.Image)]
+    assert any(m.get_icon_name() == "video-x-generic-symbolic" for m in marks)
+
+
+def test_the_application_keeps_an_attachment_through_the_service() -> None:
+    from types import SimpleNamespace
+
+    from thoth.ui.app import Application
+
+    asked: list[tuple[Path, str]] = []
+
+    def keep(source: Path, name: str) -> str:
+        asked.append((source, name))
+        return "kept"
+
+    host = SimpleNamespace(
+        client=SimpleNamespace(attachments=SimpleNamespace(keep=keep))
+    )
+
+    assert (
+        Application.keep_attachment(host, Path("/home/tester/shot.png"), "shot.png")
+        == "kept"
+    )
+    assert asked == [(Path("/home/tester/shot.png"), "shot.png")]

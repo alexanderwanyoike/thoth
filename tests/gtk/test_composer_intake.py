@@ -78,3 +78,120 @@ def test_a_screenshot_offered_as_png_bytes_shows_as_a_tile(tmp_path: Path) -> No
 
     assert tiles(window) == ["Pasted picture.png"]
     assert typed(window) == ""
+
+
+def copied(window, files: list[Gio.File]) -> None:
+    window.entry.get_clipboard().set_content(
+        Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_array(files))
+    )
+    window.entry.emit("paste-clipboard")
+
+
+def test_copied_picture_files_paste_as_tiles(tmp_path: Path) -> None:
+    window, _ = drawer()
+
+    copied(window, [Gio.File.new_for_path(str(png(tmp_path)))])
+    until(lambda: tiles(window))
+
+    assert tiles(window) == ["shot.png"]
+    assert typed(window) == ""
+
+
+def test_copied_files_that_are_not_pictures_paste_as_their_paths(
+    tmp_path: Path,
+) -> None:
+    window, _ = drawer()
+    notes = tmp_path / "notes.txt"
+    notes.write_text("hi")
+
+    copied(window, [Gio.File.new_for_path(str(notes))])
+    until(lambda: typed(window))
+
+    assert typed(window) == str(notes)
+    assert tiles(window) == []
+
+
+def test_a_dropped_picture_shows_as_a_tile() -> None:
+    window, _ = drawer()
+    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4, 4)
+
+    taken = window.composer.intake.dropped(
+        None, Gdk.Texture.new_for_pixbuf(pixbuf), 0, 0
+    )
+
+    assert taken
+    assert tiles(window) == ["Pasted picture.png"]
+
+
+def test_a_drop_of_anything_else_is_refused() -> None:
+    window, _ = drawer()
+
+    assert not window.composer.intake.dropped(None, "text", 0, 0)
+
+
+def test_the_attach_button_opens_the_dialog_over_the_window(monkeypatch) -> None:
+    window, _ = drawer()
+    opened: list[object] = []
+    monkeypatch.setattr(window.composer.intake, "open_dialog", opened.append)
+
+    window.composer.attach.emit("clicked")
+
+    assert opened == [window]
+
+
+def test_the_dialog_offers_pictures_and_videos(monkeypatch) -> None:
+    from gi.repository import Gtk
+
+    window, _ = drawer()
+    shown: list[Gtk.FileDialog] = []
+    monkeypatch.setattr(
+        Gtk.FileDialog,
+        "open_multiple",
+        lambda dialog, _parent, _cancel, _done: shown.append(dialog),
+    )
+
+    window.composer.intake.open_dialog(window)
+
+    offered = shown[0].get_default_filter().to_gvariant().unpack()
+    assert offered[0] == "Pictures and videos"
+    assert [mime for _kind, mime in offered[1]] == ["image/*", "video/*"]
+
+
+class Finishing:
+    """Stands in for a dialog or a clipboard as its read ends."""
+
+    def __init__(self, files: list[Gio.File] | None = None) -> None:
+        self.files = files
+
+    def open_multiple_finish(self, _result: object) -> list[Gio.File]:
+        if self.files is None:
+            raise GLib.Error("Dismissed by user")
+        return self.files
+
+    def read_texture_finish(self, _result: object) -> None:
+        raise GLib.Error("No picture")
+
+    def read_value_finish(self, _result: object) -> None:
+        raise GLib.Error("No files")
+
+
+def test_files_chosen_in_the_dialog_show_as_tiles(tmp_path: Path) -> None:
+    window, _ = drawer()
+
+    window.composer.intake._dialog_closed(
+        Finishing([Gio.File.new_for_path(str(png(tmp_path)))]), None
+    )
+
+    assert tiles(window) == ["shot.png"]
+
+
+def test_a_dismissed_dialog_or_an_unread_clipboard_adds_nothing() -> None:
+    window, _ = drawer()
+    intake = window.composer.intake
+
+    intake._dialog_closed(Finishing(), None)
+    intake._texture_read(Finishing(), None)
+    intake._files_read(Finishing(), None, window.entry)
+
+    assert tiles(window) == []
+    assert typed(window) == ""
