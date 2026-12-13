@@ -140,42 +140,45 @@ HELD_CSS = (
 )
 
 
-#: The effort panel's slider, the same in every Skin: a slim rounded track
-#: filled with the accent to the level in use, a dot on the track at each
-#: level, lighter where filled, and a near-white knob with a soft shadow. GTK
-#: draws the dots as marks under the track, so they are lifted onto it.
+#: GTK draws marks below the track. Lift them by half the combined height
+#: of the track and a dot to centre them on the fill.
 EFFORT_CSS = """
-.harness-effort { margin: 2px 4px; min-width: 264px; }
+.harness-effort { margin: 6px; min-width: 300px; }
 .harness-effort-level { color: @harness_accent; font-weight: 600; }
-.harness-effort-slider { padding: 10px 9px 4px; }
+.harness-effort-slider { padding: 10px 13px; }
 .harness-effort-slider trough {
-    min-height: 4px;
+    min-height: 16px;
     border-radius: 999px;
-    background-color: alpha(@harness_fg, 0.14);
+    background-color: alpha(@harness_fg, 0.12);
+    box-shadow: inset 0 1px 2px alpha(@harness_sunken, 0.25);
 }
 .harness-effort-slider highlight {
-    min-height: 4px;
+    min-height: 16px;
     border-radius: 999px;
     background-color: @harness_accent;
+    background-image: linear-gradient(to bottom, alpha(@harness_bg, 0.18), transparent);
 }
 .harness-effort-slider slider {
-    min-width: 16px;
-    min-height: 16px;
-    margin: -6px;
-    border: none;
+    min-width: 20px;
+    min-height: 20px;
+    margin: -5px;
+    border: 3px solid @harness_bg;
     border-radius: 999px;
-    background-color: mix(@harness_fg, @harness_bg, 0.08);
-    box-shadow: 0 1px 3px alpha(black, 0.4), 0 0 0 1px alpha(black, 0.08);
+    background-color: @harness_accent;
+    box-shadow: 0 2px 5px alpha(black, 0.26);
 }
-.harness-effort-slider marks.bottom { margin-top: -4px; }
+.harness-effort-slider:hover slider, .harness-effort-slider:focus-visible slider {
+    box-shadow: 0 0 0 5px alpha(@harness_accent, 0.2), 0 2px 5px alpha(black, 0.26);
+}
+.harness-effort-slider marks.bottom { margin-top: -11px; padding-bottom: 5px; }
 .harness-effort-slider mark indicator {
-    min-width: 4px;
-    min-height: 4px;
+    min-width: 6px;
+    min-height: 6px;
     border-radius: 999px;
     background-color: alpha(@harness_fg, 0.45);
 }
 .harness-effort-slider mark.filled indicator {
-    background-color: mix(@harness_accent, @harness_fg, 0.6);
+    background-color: alpha(@harness_on_accent, 0.7);
 }
 .harness-effort-slider mark.under-knob indicator { opacity: 0; }
 """
