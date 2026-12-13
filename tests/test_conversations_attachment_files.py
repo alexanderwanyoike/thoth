@@ -16,6 +16,9 @@ from thoth.conversations.adapters.attachment_files import (
 )
 from thoth.engine import Attachment
 
+#: Conversations' folders, apart from the unsent copies, so that no session
+#: id can name the unsent folder, even on a file system that folds case.
+SESSIONS = ATTACHMENTS / "sessions"
 DAY = 24 * 60 * 60
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
@@ -203,7 +206,7 @@ def test_a_sent_copy_moves_into_its_conversations_folder(tmp_path: Path) -> None
 
     store.sent("ses_1", "msg_1", (kept,))
 
-    moved = tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id
+    moved = tmp_path / "home" / SESSIONS / "ses_1" / kept.id
     assert moved.read_bytes() == PNG + b"pixels"
     assert not kept.path.exists()
     store.forget_old_unsent(time.time() + 2 * DAY)
@@ -211,7 +214,7 @@ def test_a_sent_copy_moves_into_its_conversations_folder(tmp_path: Path) -> None
 
 
 def recorded(tmp_path: Path, session: str, message: str) -> object:
-    folder = tmp_path / "home" / ATTACHMENTS / session / "sent"
+    folder = tmp_path / "home" / SESSIONS / session / "sent"
     return json.loads((folder / f"{message}.json").read_text())
 
 
@@ -236,7 +239,7 @@ def test_a_broken_record_does_not_stop_a_later_message_being_kept(
     tmp_path: Path,
 ) -> None:
     store, kept = sent_copy(tmp_path)
-    folder = tmp_path / "home" / ATTACHMENTS / "ses_1" / "sent"
+    folder = tmp_path / "home" / SESSIONS / "ses_1" / "sent"
     folder.mkdir(parents=True)
     (folder / "msg_1.json").write_text('{"cut sh')
 
@@ -251,14 +254,14 @@ def test_a_picture_named_twice_in_one_question_is_kept_once(tmp_path: Path) -> N
 
     store.sent("ses_1", "msg_1", (kept, kept))
 
-    assert (tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id).exists()
+    assert (tmp_path / "home" / SESSIONS / "ses_1" / kept.id).exists()
     assert recorded(tmp_path, "ses_1", "msg_1") == [entry(kept)]
 
 
 @pytest.mark.parametrize(
     "session",
-    ("ses_1", "4f6c2a1e-8b0d-4a8e-9a43-2c1d5e7f9b10", "sess.1:a", "-x"),
-    ids=("opencode", "uuid", "dots and colons", "a leading dash"),
+    ("ses_1", "4f6c2a1e-8b0d-4a8e-9a43-2c1d5e7f9b10", "sess.1:a", "-x", "unsent"),
+    ids=("opencode", "uuid", "dots and colons", "a leading dash", "unsent"),
 )
 def test_any_session_id_that_names_one_folder_keeps_its_pictures(
     tmp_path: Path, session: str
@@ -268,11 +271,11 @@ def test_any_session_id_that_names_one_folder_keeps_its_pictures(
 
     store.sent(session, "msg_1", (kept,))
 
-    assert (tmp_path / "home" / ATTACHMENTS / session / kept.id).exists()
+    assert (tmp_path / "home" / SESSIONS / session / kept.id).exists()
 
 
 @pytest.mark.parametrize(
-    "session", ("", ".", "..", "../ses_1", "ses/1", "unsent", "a\x00b", "s" * 201)
+    "session", ("", ".", "..", "../ses_1", "ses/1", "a\x00b", "\ud800", "é" * 128)
 )
 def test_a_session_that_could_name_another_folder_keeps_nothing(
     tmp_path: Path, session: str
@@ -283,9 +286,7 @@ def test_a_session_that_could_name_another_folder_keeps_nothing(
     store.sent(session, "msg_1", (kept,))
 
     assert kept.path.exists()
-    assert sorted(p.name for p in (tmp_path / "home" / ATTACHMENTS).iterdir()) == [
-        "unsent"
-    ]
+    assert not (tmp_path / "home" / SESSIONS).exists()
 
 
 def test_forgetting_a_conversation_removes_its_pictures(tmp_path: Path) -> None:
@@ -296,11 +297,11 @@ def test_forgetting_a_conversation_removes_its_pictures(tmp_path: Path) -> None:
 
     store.forget("ses_1")
 
-    assert not (tmp_path / "home" / ATTACHMENTS / "ses_1").exists()
-    assert (tmp_path / "home" / ATTACHMENTS / "ses_2" / other.id).exists()
+    assert not (tmp_path / "home" / SESSIONS / "ses_1").exists()
+    assert (tmp_path / "home" / SESSIONS / "ses_2" / other.id).exists()
 
 
-@pytest.mark.parametrize("session", ("", "..", "unsent", "ses_never_sent"))
+@pytest.mark.parametrize("session", ("", "..", "ses_never_sent"))
 def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
     tmp_path: Path, session: str
 ) -> None:
@@ -310,11 +311,13 @@ def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
 
     store.forget(session)
 
-    assert (tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id).exists()
+    assert (tmp_path / "home" / SESSIONS / "ses_1" / kept.id).exists()
     assert unsent.path.exists()
 
 
-@pytest.mark.parametrize("message", ("", "..", "../msg_1", "msg/1"))
+@pytest.mark.parametrize(
+    "message", ("", "..", "../msg_1", "msg/1", "\ud800", "é" * 126)
+)
 def test_a_message_that_could_name_another_file_keeps_nothing(
     tmp_path: Path, message: str
 ) -> None:
@@ -323,4 +326,20 @@ def test_a_message_that_could_name_another_file_keeps_nothing(
     store.sent("ses_1", message, (kept,))
 
     assert kept.path.exists()
-    assert not (tmp_path / "home" / ATTACHMENTS / "ses_1").exists()
+    assert not (tmp_path / "home" / SESSIONS / "ses_1").exists()
+
+
+def test_a_copy_that_fails_partway_leaves_every_unsent_copy_in_place(
+    tmp_path: Path,
+) -> None:
+    """Nothing moves until all is kept and recorded, so a failure costs no
+    copy and the question can still be sent again."""
+    store, first = sent_copy(tmp_path, "one.png")
+    second = store.keep(tmp_path / "one.png", "image/png", "two.png")
+    second.path.unlink()
+
+    with pytest.raises(OSError):
+        store.sent("ses_1", "msg_1", (first, second))
+
+    assert first.path.exists()
+    assert not list((tmp_path / "home" / SESSIONS).rglob("*.json"))
