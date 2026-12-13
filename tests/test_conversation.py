@@ -392,6 +392,25 @@ def test_once_a_model_answers_it_is_the_model_in_play() -> None:
     assert talk.model_in_play(ModelRef("openai", "gpt-6.1-sol")) == GPT
 
 
+def test_a_model_chosen_after_an_answer_is_the_model_in_play() -> None:
+    """Review of PR 197: the next answer uses it, so the model button and the
+    effort panel show it, not the last model that answered."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
+    chosen = ModelRef("openai", "gpt-6.1-sol", "low")
+    talk.chose(chosen)
+    assert talk.model_in_play(None) == chosen
+
+
+def test_the_next_answer_names_the_model_in_play_again() -> None:
+    talk = Conversation()
+    talk.chose(ModelRef("openai", "gpt-6.1-sol", "low"))
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT
+
+
 MADE = Change("Made Harbour", {"action": "delete_theme", "name": "harbour"})
 APPLIED = Change("Applied Harbour", {"action": "apply_theme", "name": "nord"})
 
