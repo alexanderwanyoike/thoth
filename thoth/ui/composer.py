@@ -8,7 +8,7 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
-from thoth.model_menu import ButtonFace, KnownModels, button_face, effort_panel
+from thoth.model_menu import ButtonFace, KnownModels, button_face, effort_view
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
@@ -331,7 +331,7 @@ class Composer(Gtk.Box):
         """The effort panel for a model with levels, else the model list."""
         if not button.get_active():
             return
-        panel = effort_panel(self._in_use, self._known)
+        panel = effort_view(self._in_use, self._known)
         if panel is not None:
             self.level_panel.show_panel(panel)
             self._open(self.level_panel)

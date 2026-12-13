@@ -7,7 +7,7 @@ from collections.abc import Callable
 from gi.repository import Gdk, Gtk
 
 from thoth.engine import ModelRef
-from thoth.model_menu import EffortChoice, EffortPanel
+from thoth.model_menu import EffortChoice, EffortView
 
 
 class LevelPanel(Gtk.Box):
@@ -66,7 +66,7 @@ class LevelPanel(Gtk.Box):
         self.slider.add_controller(letting_go)
         self.append(self.slider)
 
-    def show_panel(self, panel: EffortPanel) -> None:
+    def show_panel(self, panel: EffortView) -> None:
         self._stops = ()
         self._at = panel.chosen
         self.level.set_text(panel.level)

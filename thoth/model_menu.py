@@ -103,8 +103,8 @@ def effort_levels(
 
 
 @dataclass(frozen=True)
-class EffortPanel:
-    """The panel the model button opens for a model with effort levels."""
+class EffortView:
+    """What the effort panel shows, for a model with effort levels."""
 
     #: The model's name, under the level.
     model: str
@@ -118,13 +118,13 @@ class EffortPanel:
         return self.stops[self.chosen].name
 
 
-def effort_panel(in_use: ModelRef | None, known: KnownModels) -> EffortPanel | None:
+def effort_view(in_use: ModelRef | None, known: KnownModels) -> EffortView | None:
     """None where the model in use has no levels."""
     stops = effort_levels(in_use, known)
     if in_use is None or not stops:
         return None
     chosen = next((index for index, stop in enumerate(stops) if stop.chosen), 0)
-    return EffortPanel(button_face(in_use, known).name, stops, chosen)
+    return EffortView(button_face(in_use, known).name, stops, chosen)
 
 
 def _level_name(level: str | None) -> str:
