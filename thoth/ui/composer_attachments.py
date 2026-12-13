@@ -112,6 +112,12 @@ class ComposerAttachments:
             return False
         return True
 
+    def osiris_is(self, *, busy: bool) -> None:
+        """Drop the word that pictures wait, once Osiris has answered."""
+        if not busy and self.problem == BUSY:
+            self.problem = None
+            self._changed()
+
     def take(self) -> tuple[Attachment, ...]:
         """What goes with the question; the composer takes them only when
         none is waiting."""

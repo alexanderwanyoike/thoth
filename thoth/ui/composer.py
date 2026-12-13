@@ -230,6 +230,7 @@ class Composer(Gtk.Box):
         )
         self.send.set_tooltip_text("Stop" if busy else "Ask")
         self.send_now.set_visible(busy)
+        self.attachments.osiris_is(busy=busy)
         self._in_use = model
         self._draw_model()
         if not self._known.models and not self._gathering:
