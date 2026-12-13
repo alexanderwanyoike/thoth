@@ -116,6 +116,10 @@ class OpencodeEngine:
             "or send the question without the picture."
         )
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        """opencode gives the model no video, only a short note in its place."""
+        return attachment.kind == "video"
+
     def _model_info(
         self, session: str | None, model: ModelRef | None, folder: Path
     ) -> dict[str, Any] | None:

@@ -268,6 +268,11 @@ class Engine(Protocol):
         one that exists keeps its own model."""
         ...
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether this Engine takes ``attachment`` only as stills: a video
+        for an Engine that gives the model no video."""
+        ...
+
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         """Every session's events, for as long as the Engine runs."""
         ...
