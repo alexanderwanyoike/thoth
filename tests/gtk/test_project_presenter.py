@@ -36,3 +36,13 @@ def test_a_folder_with_no_saved_project_is_named_by_the_folder() -> None:
     assert project_button(SavedProjects(), Conversation(folder=folder)).face == (
         "pomodoro"
     )
+
+
+def test_the_button_shows_only_until_the_first_message() -> None:
+    """A Conversation's folder is fixed once it starts."""
+    started = Conversation()
+    started.asked("Build a pomodoro timer")
+
+    assert project_button(SavedProjects(), Conversation()).shown
+    assert not project_button(SavedProjects(), started).shown
+    assert not project_button(SavedProjects(), Conversation(session="ses_1")).shown
