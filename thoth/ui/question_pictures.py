@@ -1,6 +1,6 @@
 from math import ceil
 
-from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk, Pango
 
 from thoth.engine import Attachment
 from thoth.ui.picture_viewer import PictureViewer
@@ -8,6 +8,7 @@ from thoth.ui.pixbuf_texture import texture_of
 
 #: The largest a question's picture is drawn (card 5).
 WIDTH, HEIGHT = 240, 160
+VIDEO_WIDTH = 360
 
 
 def _fitted(attachment: Attachment) -> GdkPixbuf.Pixbuf | None:
@@ -109,4 +110,10 @@ def _player(attachment: Attachment) -> Gtk.Widget:
     player.add_css_class("harness-question-video")
     player.set_overflow(Gtk.Overflow.HIDDEN)
     player.set_size_request(WIDTH, HEIGHT)
-    return player
+    # A recording asks for its own size, 1280 wide or more.
+    return Adw.Clamp(
+        child=player,
+        maximum_size=VIDEO_WIDTH,
+        tightening_threshold=VIDEO_WIDTH,
+        halign=Gtk.Align.END,
+    )
