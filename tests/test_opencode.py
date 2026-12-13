@@ -841,6 +841,33 @@ class TestEvents:
             )
         ]
 
+    @pytest.mark.parametrize(
+        "uri",
+        (
+            "media:3b1f",
+            "data:image/png;base64,not base64!",
+            "data:image/jpeg;base64,iVBORw0KGgo=",
+        ),
+    )
+    def test_a_picture_not_given_inline_as_itself_is_left_out(self, uri: str) -> None:
+        """Written after the code: a blob reference, broken data, and data
+        that says another kind than the part does."""
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {"type": "file", "uri": uri, "mime": "image/png"},
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(SESSION, "call_r34d", "Image read successfully")
+        ]
+
     def test_a_subagent_gives_back_its_answer_without_the_engines_wrapper(
         self,
     ) -> None:
