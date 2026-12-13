@@ -278,6 +278,7 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
+        self.conversation.chose(model)
         self.model_choices.choose(self.session, model)
 
     def programs(self) -> WorkspaceClient:
