@@ -1,4 +1,5 @@
 import hashlib
+import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,24 +39,33 @@ class WebEmbeds:
         self._http = http
         self._files = files
         self._folder = home / EMBEDS
+        self._guard = threading.Lock()
+        #: One lock for each address, so two turns asking at once download once.
+        self._fetching: dict[str, threading.Lock] = {}
 
     def fetched(self, address: str) -> Path:
         if urlsplit(address).scheme != "https":
             raise ValueError(f"Only https addresses are shown: {address}")
         kept = self._folder / hashlib.sha256(address.encode()).hexdigest()
-        if not self._files.exists(kept):
-            try:
-                body = self._http.download(address, limit=_LARGEST)
-            except HttpError as error:
-                raise ValueError(_reason(error)) from error
-            if not _picture_or_video(body):
-                raise ValueError("This is not a picture or a video")
-            # Written beside its place and moved in, so a cut-off write is
-            # never taken for the picture.
-            part = kept.with_suffix(".part")
-            self._files.write_bytes(part, body)
-            part.replace(kept)
+        with self._guard:
+            fetching = self._fetching.setdefault(kept.name, threading.Lock())
+        with fetching:
+            if not self._files.exists(kept):
+                self._keep(address, kept)
         return kept
+
+    def _keep(self, address: str, kept: Path) -> None:
+        try:
+            body = self._http.download(address, limit=_LARGEST)
+        except HttpError as error:
+            raise ValueError(_reason(error)) from error
+        if not _picture_or_video(body):
+            raise ValueError("This is not a picture or a video")
+        # Written beside its place and moved in, so a cut-off write is never
+        # taken for the picture.
+        part = kept.with_suffix(".part")
+        self._files.write_bytes(part, body)
+        part.replace(kept)
 
 
 def _reason(error: HttpError) -> str:
