@@ -117,12 +117,14 @@ class NewProject:
 
     name: str = ""
     folder: Path | None = None
+    #: Kept for Conversations outside a Project, so never one itself.
+    home: Path | None = None
 
     @property
     def can_create(self) -> bool:
-        return self.folder is not None
+        return self.folder is not None and self.folder != self.home
 
     def with_folder(self, folder: Path) -> NewProject:
         filled = self.folder.name if self.folder else ""
         typed = self.name not in ("", filled)
-        return NewProject(self.name if typed else folder.name, folder)
+        return NewProject(self.name if typed else folder.name, folder, self.home)
