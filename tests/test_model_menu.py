@@ -6,8 +6,10 @@ from __future__ import annotations
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
 from thoth.model_menu import (
+    EffortChoice,
     KnownModels,
     button_face,
+    effort_levels,
     in_menu_order,
     maker_of,
     narrowed,
@@ -147,3 +149,22 @@ def test_the_model_button_names_the_effort_level_after_the_model() -> None:
     assert face.name == "GPT-6.2 Sol"
     assert face.maker == "openai"
     assert button_face(sol.ref, KnownModels((sol,))).label == "GPT-6.2 Sol"
+
+
+LEVELLED = ModelInfo(
+    ModelRef("openai", "gpt-6.2-sol"),
+    "GPT-6.2 Sol",
+    family="gpt-6.2",
+    variants=("none", "low", "high"),
+)
+
+
+def test_a_model_with_effort_levels_offers_them_with_its_default_chosen() -> None:
+    """opencode marks no level as the default: leaving it out is the default."""
+    levels = effort_levels(LEVELLED.ref, KnownModels((PICKLE, LEVELLED)))
+    assert levels == (
+        EffortChoice("Default", None, chosen=True),
+        EffortChoice("None", "none"),
+        EffortChoice("Low", "low"),
+        EffortChoice("High", "high"),
+    )
