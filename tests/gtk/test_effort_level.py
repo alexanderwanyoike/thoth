@@ -122,3 +122,17 @@ def test_reset_sets_the_level_back_to_default() -> None:
     assert window.app.models.default == SOL.ref
     assert panel.slider.get_value() == 0
     assert panel.level.get_text() == "Default"
+
+
+def test_the_level_and_model_block_opens_the_model_list() -> None:
+    """To switch model from the panel; the list reads the models afresh."""
+    window = composer(SOL.ref.at("high"))
+    panel = opened(window)
+
+    panel.switch.emit("clicked")
+
+    assert window.composer.model_menu.get_popover().get_child() is (
+        window.composer.model_list
+    )
+    names = [row.model.name for row in window.composer.model_list.list]
+    assert names == ["GPT-6.2 Sol", "Big Pickle"]
