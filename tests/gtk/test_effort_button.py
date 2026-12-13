@@ -78,3 +78,27 @@ def test_a_model_with_no_levels_shows_no_level_control() -> None:
     window.refresh()
 
     assert not window.composer.effort_menu.get_visible()
+
+
+def test_choosing_a_level_chooses_the_model_at_that_level() -> None:
+    """It reaches the Engine as the model's variant, from the next answer."""
+    from tests.gtk.conftest import find
+
+    window = composer(SOL.ref)
+
+    menu = window.composer.effort_menu.get_popover()
+    find(menu, Gtk.Label, "High").get_ancestor(Gtk.Button).emit("clicked")
+
+    assert window.app.models.default == SOL.ref.at("high")
+    assert window.composer.model_label.get_text() == "GPT-6.2 Sol, high"
+
+
+def test_default_leaves_the_level_to_the_model() -> None:
+    from tests.gtk.conftest import find
+
+    window = composer(SOL.ref.at("low"))
+
+    menu = window.composer.effort_menu.get_popover()
+    find(menu, Gtk.Label, "Default").get_ancestor(Gtk.Button).emit("clicked")
+
+    assert window.app.models.default == SOL.ref
