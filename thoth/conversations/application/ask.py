@@ -2,8 +2,9 @@ from dataclasses import dataclass
 
 from osiris.platform import HttpError
 
+from thoth.conversations.application.offered_only import offered_only
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
-from thoth.conversations.ports import AskingReports, Asks
+from thoth.conversations.ports import AskingReports, Asks, Picks
 from thoth.engine import ReferenceRefused
 from thoth.picker import Reference
 
@@ -14,11 +15,13 @@ class Ask:
 
     _harness: Asks
     _reports: AskingReports
+    _picks: Picks
 
     def ask(
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
     ) -> None:
         try:
+            offered_only(self._picks, conversation, references)
             _, message = self._harness.ask(
                 conversation.session,
                 turn.question,

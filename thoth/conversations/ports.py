@@ -34,6 +34,14 @@ class Reports(Protocol):
     def report(self, change: Change) -> None: ...
 
 
+class Picks(Protocol):
+    def unpicked(
+        self, references: tuple[Reference, ...], folder: Path | None
+    ) -> Reference | None:
+        """The first reference @ does not offer in ``folder``, if any."""
+        ...
+
+
 class Asks(Protocol):
     """The Harness, as asking uses it."""
 

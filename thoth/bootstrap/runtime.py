@@ -43,6 +43,7 @@ from thoth.conversations import (
     LiveConversations,
     LoadHistory,
     Notices,
+    OfferedPicks,
     OpenPast,
     Projects,
     Queue,
@@ -291,6 +292,7 @@ def build_runtime(
     connector_client = InProcessConnectors(
         ConnectorJobs(engine_config), lambda: access.current.engine
     )
+    picks = OfferedPicks(home, catalog.files, connector_client.offered)
     workspace = WorkspaceReads(
         WorkspaceParts(
             home,
@@ -308,8 +310,8 @@ def build_runtime(
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
-                queue=Queue(the_harness, events.asking),
+                ask=Ask(the_harness, events.asking, picks),
+                queue=Queue(the_harness, events.asking, picks),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),

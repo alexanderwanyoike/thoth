@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 
+from thoth.conversations.application.offered_only import offered_only
 from thoth.conversations.domain import Conversation, Queued
-from thoth.conversations.ports import AskingReports, Asks
+from thoth.conversations.ports import AskingReports, Asks, Picks
 from thoth.picker import Reference
 
 
@@ -14,11 +15,13 @@ class Queue:
 
     _harness: Asks
     _reports: AskingReports
+    _picks: Picks
 
     def queue(
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
         if conversation.session is not None:
+            offered_only(self._picks, conversation, references)
             _, message = self._harness.ask(conversation.session, text, references)
             self._waiting(conversation, text, message)
 
@@ -26,6 +29,7 @@ class Queue:
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
         if conversation.session is not None:
+            offered_only(self._picks, conversation, references)
             message = self._harness.send_now(conversation.session, text, references)
             self._waiting(conversation, text, message)
 
