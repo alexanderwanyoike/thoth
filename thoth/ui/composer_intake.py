@@ -17,6 +17,9 @@ MEDIA = ("image/*", "video/*")
 
 
 def _media(file: Gio.File) -> bool:
+    """A picture or a video on this computer: only those can be attached."""
+    if file.get_path() is None:
+        return False
     kind, _uncertain = Gio.content_type_guess(file.get_basename(), None)
     mime = Gio.content_type_get_mime_type(kind) or ""
     return mime.startswith(("image/", "video/"))
@@ -65,13 +68,10 @@ class ComposerIntake:
             files = clipboard.read_value_finish(result).get_files()
         except GLib.Error:
             return
-        media = [each for each in files if _media(each)]
-        if media:
-            self.chosen(media)
+        if any(_media(each) for each in files):
+            self.chosen(files)
         else:
-            entry.get_buffer().insert_at_cursor(
-                " ".join(each.get_path() or each.get_uri() for each in files)
-            )
+            entry.get_buffer().paste_clipboard(clipboard, None, entry.get_editable())
 
     def _texture_read(self, clipboard: Gdk.Clipboard, result: Gio.AsyncResult) -> None:
         try:
