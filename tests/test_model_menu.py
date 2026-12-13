@@ -99,6 +99,15 @@ def test_a_model_not_in_the_list_shows_its_id_without_the_provider() -> None:
     assert face.maker is None
 
 
+def test_a_claude_agent_model_without_a_family_is_anthropics() -> None:
+    """The Engine gives most of them no family, and ids such as "opus"."""
+    opus = ModelRef("claude-agent", "opus")
+    listed = KnownModels((ModelInfo(opus, "Opus 5.5"),))
+    assert button_face(opus, listed).maker == "anthropic"
+    # Before the accounts answer, or once signed out, nothing is listed.
+    assert button_face(opus, KnownModels()).maker == "anthropic"
+
+
 def test_with_no_model_chosen_the_button_says_default_model() -> None:
     face = button_face(None, KnownModels((PICKLE,)))
     assert face.name == "Default model"
