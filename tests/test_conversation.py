@@ -415,6 +415,19 @@ def test_a_model_chosen_while_an_answer_runs_outlasts_its_later_steps() -> None:
     assert talk.turns[-1].model == GPT.at("low")
 
 
+def test_a_choice_outlasts_a_steered_answer_a_waiting_message_goes_on_under() -> None:
+    """Review of PR 197: the waiting message starts a new Turn while the
+    run that was going goes on, so its old-model steps undid the choice."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    talk.queued("msg_2", "and in blue")
+    talk.chose(GPT.at("high"))
+    talk.apply(Delivered(S, "msg_2"))
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT.at("high")
+
+
 def test_the_next_answer_names_the_model_in_play_again() -> None:
     talk = Conversation()
     talk.chose(ModelRef("openai", "gpt-6.1-sol", "low"))
