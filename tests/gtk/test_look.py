@@ -298,3 +298,42 @@ def test_no_look_flashes_a_glow_at_the_end_of_a_scroll(tmp_path: Path) -> None:
         rules = re.findall(r"([^{}]*overshoot[^{}]*)\{([^}]*)\}", loaded)
         assert rules, look
         assert all("background-image: none" in body for _, body in rules), look
+
+
+def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
+    tmp_path: Path,
+) -> None:
+    """The owner's design, in every Skin: a dot per level on the track
+    itself, not a tick under it, and a track no thicker than a dot."""
+    from thoth.engine import ModelRef
+    from thoth.model_menu import EffortChoice, EffortPanel
+    from thoth.ui.level_panel import LevelPanel
+
+    sol = ModelRef("openai", "gpt-6.2-sol")
+    stops = tuple(
+        EffortChoice(name, sol.at(level))
+        for name, level in (("Default", None), ("Low", "low"), ("High", "high"))
+    )
+    for skin in ("studio", "bubbles", "transcript"):
+        (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
+        (tmp_path / ".config/osiris/harness/skin").write_text(skin)
+        Look(tmp_path, lambda: None, look_parts())
+        panel = LevelPanel(on_chosen=lambda _m: None, on_models=lambda: None)
+        panel.show_panel(EffortPanel("GPT-6.2 Sol", stops, 1))
+        window = Gtk.Window(child=panel)
+        window.present()
+        settle(lambda shown=panel: shown.get_width() > 0)
+        (trough,) = [w for w in widgets(panel.slider) if w.get_css_name() == "trough"]
+        dots = [w for w in widgets(panel.slider) if w.get_css_name() == "indicator"]
+        track = trough.compute_bounds(panel.slider)[1]
+        sizes = [(dot.get_width(), dot.get_height()) for dot in dots]
+        middles = [
+            (at := dot.compute_bounds(panel.slider)[1]).get_y() + at.get_height() / 2
+            for dot in dots
+        ]
+        window.destroy()
+        assert len(dots) == 3, skin
+        assert all(wide == high >= 3 for wide, high in sizes), (skin, sizes)
+        top, bottom = track.get_y(), track.get_y() + track.get_height()
+        assert all(top <= middle <= bottom for middle in middles), (skin, middles)
+        assert track.get_height() <= 6, skin
