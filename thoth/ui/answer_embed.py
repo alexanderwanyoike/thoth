@@ -10,8 +10,9 @@ from thoth.markdown import Embed, embed_file
 
 #: Tall enough to see a screenshot, short enough to keep the answer readable.
 _HEIGHT = 320
-#: Wider than the drawer gets, so a picture is never decoded larger than shown.
-_WIDEST = 1600
+#: Larger than the drawer shows a picture either way, so a picture is never
+#: decoded larger than shown.
+_LARGEST_SIDE = 1600
 #: Past any screenshot or photo, and far short of a picture whose header
 #: alone would have the window take all memory to decode it.
 _MOST_PIXELS = 80_000_000
@@ -47,7 +48,7 @@ def _picture(file: Path) -> Gdk.Paintable | str:
         return "too large to show"
     try:
         pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(file), min(width, _WIDEST), -1, True
+            str(file), min(width, _LARGEST_SIDE), min(height, _LARGEST_SIDE), True
         )
     except GLib.Error:
         pixbuf = None
