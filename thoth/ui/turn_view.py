@@ -16,6 +16,7 @@ from thoth.markdown import (
     unchanged_prefix,
 )
 from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.answer_selection import AnswerSelection
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.markdown_blocks import block_widget
 from thoth.ui.task_list import task_list
@@ -69,6 +70,7 @@ class TurnView(Gtk.Box):
         self.append(asked)
         self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.answer.add_css_class("harness-answer")
+        self._selection = AnswerSelection(self.answer)
         self.append(self.answer)
         self.record = ActivityRecord()
         self.append(self.record)
@@ -92,6 +94,7 @@ class TurnView(Gtk.Box):
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks
+        self._selection.refresh(self.answer)
         self._extras(turn)
 
     def restyle(
