@@ -231,3 +231,40 @@ def test_a_tall_narrow_picture_is_decoded_no_taller_than_shown(tmp_path) -> None
 
     picture = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Picture))
     assert picture.get_paintable().get_intrinsic_height() <= 1600
+
+
+class Fetch:
+    """Holds each address asked for until the test says what came back."""
+
+    def __init__(self) -> None:
+        self.asked: dict[str, object] = {}
+
+    def __call__(self, address, done) -> None:
+        self.asked[address] = done
+
+
+WEB_SHOT = Embed("https://example.test/shot.png", "a shot", "image")
+
+
+def test_a_picture_on_the_web_is_drawn_once_the_service_has_it(tmp_path) -> None:
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    fetch = Fetch()
+
+    widget = block_widget(WEB_SHOT, None, tmp_path, fetch=fetch)
+    assert texts(widget) == ["Loading picture: https://example.test/shot.png"]
+
+    fetch.asked["https://example.test/shot.png"](tmp_path / "kept")
+    (picture,) = [w for w in widgets(widget) if isinstance(w, Gtk.Picture)]
+    assert picture.get_alternative_text() == "a shot"
+
+
+def test_a_picture_the_service_could_not_fetch_says_why(tmp_path) -> None:
+    fetch = Fetch()
+    widget = block_widget(WEB_SHOT, None, tmp_path, fetch=fetch)
+
+    fetch.asked["https://example.test/shot.png"]("HTTP 404: not found")
+
+    assert texts(widget) == [
+        "Picture could not be downloaded: https://example.test/shot.png"
+        " (HTTP 404: not found)"
+    ]
