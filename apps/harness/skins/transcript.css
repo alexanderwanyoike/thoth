@@ -82,6 +82,27 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     border-top: 1px solid @harness_border;
 }
 .harness-composer textview, .harness-composer textview text { background: none; min-height: 36px; }
+/* A video waiting in the composer: its first frame, a play mark, its length. */
+.harness-attachment-play {
+    color: @harness_fg;
+    background-color: alpha(@harness_bg, 0.7);
+    border-radius: 999px;
+    padding: 6px;
+}
+.harness-attachment-length {
+    margin: 4px;
+    padding: 1px 4px;
+    font-size: 0.75em;
+    font-feature-settings: "tnum";
+    color: @harness_fg;
+    background-color: alpha(@harness_bg, 0.7);
+    border-radius: 4px;
+}
+/* A video a question was sent with; it plays in place. */
+.harness-question-video {
+    border-radius: 4px;
+    background-color: @harness_sunken;
+}
 /* The pictures a question was sent with, above its text. */
 .harness-question-picture {
     padding: 0;

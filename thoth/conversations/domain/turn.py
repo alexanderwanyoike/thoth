@@ -58,6 +58,8 @@ class Turn:
     finished: float | None = None
     #: The pictures and videos the question was sent with.
     attachments: tuple[Attachment, ...] = ()
+    #: The pictures a call with no step gave back, such as a connector's.
+    shown: tuple[Attachment, ...] = ()
 
     @property
     def commits(self) -> list[tuple[str, str]]:

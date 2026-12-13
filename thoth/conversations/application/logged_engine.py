@@ -57,6 +57,9 @@ class LoggedEngine:
     ) -> str | None:
         return self._engine.refusal(attachments, session, model, folder)
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        return self._engine.as_stills(attachment)
+
     def withdraw(self, session: str, message: str) -> None:
         self._engine.withdraw(session, message)
         self._log.write("withdrawn", session=session, message=message)
