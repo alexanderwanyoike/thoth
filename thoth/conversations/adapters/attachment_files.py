@@ -61,6 +61,8 @@ class AttachmentFiles:
             status = os.fstat(descriptor)
             regular = stat.S_ISREG(status.st_mode)
             mime = media_type_of(os.read(descriptor, _HEAD)) if regular else None
+        except OSError:
+            mime = None
         finally:
             os.close(descriptor)
         if mime is None:
