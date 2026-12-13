@@ -84,6 +84,15 @@ class ToolRequested:
 
 
 @dataclass(frozen=True)
+class ToolPicture:
+    """A picture a tool gave back, such as one the model read."""
+
+    mime: str
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True)
 class ToolFinished:
     """A tool has run: what it gave back, or why it failed."""
 
@@ -93,6 +102,7 @@ class ToolFinished:
     error: str = ""
     #: A command's exit status, when the tool ran one.
     exit: int | None = None
+    pictures: tuple[ToolPicture, ...] = ()
 
 
 @dataclass(frozen=True)
