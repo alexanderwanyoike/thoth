@@ -16,7 +16,12 @@ MAKERS = {
     "deepseek": "deepseek",
     "glm": "zhipu",
     "mimo": "xiaomi",
+    "claude": "anthropic",
 }
+
+#: The maker of every model a Provider offers, for the Providers whose models
+#: the Engine lists without a family.
+PROVIDER_MAKERS = {"claude-agent": "anthropic"}
 
 
 def maker_of(family: str) -> str | None:
@@ -29,6 +34,11 @@ def maker_of(family: str) -> str | None:
         ),
         None,
     )
+
+
+def maker_of_model(ref: ModelRef, family: str = "") -> str | None:
+    """The maker of a model by its family, or else by its Provider."""
+    return maker_of(family) or PROVIDER_MAKERS.get(ref.provider)
 
 
 def in_menu_order(models: list[ModelInfo], in_use: ModelRef | None) -> list[ModelInfo]:
@@ -181,7 +191,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
     tooltip = f"{provider}, {in_use.model}"
     info = known.of(in_use)
     if info is None:
-        return ButtonFace(in_use.model, None, tooltip)
+        return ButtonFace(in_use.model, maker_of_model(in_use), tooltip)
     listed = in_use.within(info.variants).variant
     level = _level_name(listed) if listed else ""
     shared = any(
@@ -189,7 +199,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
     )
     return ButtonFace(
         info.name,
-        maker_of(info.family),
+        maker_of_model(info.ref, info.family),
         tooltip,
         provider=provider if shared else "",
         level=level,

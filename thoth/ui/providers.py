@@ -9,8 +9,9 @@ page synchronously.
 """
 
 from collections.abc import Callable
+from typing import cast
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 from thoth.accounts import (
     FEATURED,
@@ -28,6 +29,7 @@ from thoth.way_in import AccountsClient
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
     "openai": "osiris-provider-openai-symbolic",
+    "claude-agent": "osiris-maker-anthropic-symbolic",
     "opencode": "osiris-provider-opencode-symbolic",
     "opencode-go": "osiris-provider-opencode-symbolic",
 }
@@ -47,6 +49,26 @@ def _in_page_order(providers: list[Provider]) -> list[Provider]:
 
 
 _AS_THEY_ARE = SettingChoices()
+
+
+def _model_picker() -> Gtk.DropDown:
+    picker = Gtk.DropDown()
+    factory = Gtk.SignalListItemFactory()
+
+    def setup(_factory: Gtk.SignalListItemFactory, row: Gtk.ListItem) -> None:
+        row.set_child(Gtk.Label(ellipsize=Pango.EllipsizeMode.END, xalign=0))
+
+    def bind(_factory: Gtk.SignalListItemFactory, row: Gtk.ListItem) -> None:
+        label = cast(Gtk.Label, row.get_child())
+        name = cast(Gtk.StringObject, row.get_item()).get_string()
+        label.set_text(name)
+        label.set_tooltip_text(name)
+
+    factory.connect("setup", setup)
+    factory.connect("bind", bind)
+    picker.set_list_factory(picker.get_factory())
+    picker.set_factory(factory)
+    return picker
 
 
 class ProvidersPage(Gtk.Box):
@@ -74,7 +96,7 @@ class ProvidersPage(Gtk.Box):
         self._on_model_chosen = choices.on_default_model
         self._models: list[ModelInfo] = []
         self._picker_handler = 0
-        self._picker = Gtk.DropDown()
+        self._picker = _model_picker()
         self._picker.add_css_class("harness-model-picker")
         model_line = Gtk.Box(spacing=8)
         model_line.append(Gtk.Label(label="Default model", xalign=0, hexpand=True))
