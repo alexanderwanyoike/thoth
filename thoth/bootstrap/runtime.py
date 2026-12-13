@@ -37,6 +37,7 @@ from thoth.conversations import (
     AskingJobs,
     Change,
     ConversationNotices,
+    ConversationRefreshed,
     Delete,
     Hearing,
     HistoryDetails,
@@ -60,7 +61,7 @@ from thoth.conversations.adapters.project_files import ProjectFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
 from thoth.engine import Engine, ModelRef, Stopped
-from thoth.glib_loop import call_on_main_loop, on_main_loop
+from thoth.glib_loop import MainLoopReports, call_on_main_loop, on_main_loop
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
 from thoth.loop_work import LoopWork
@@ -169,15 +170,20 @@ def restore_live(
 
 
 def model_use(
-    the_harness: Harness, live: LiveConversations
+    the_harness: Harness, live: LiveConversations, changes: MainLoopReports[Change]
 ) -> Callable[[str | None, ModelRef], None]:
     """Switch to a chosen model, and put it in play on the session's live
-    Conversation, which Screens take their snapshots from."""
+    Conversation, which Screens take their snapshots from; every Screen
+    following it is told."""
 
     def use(session: str | None, model: ModelRef) -> None:
         the_harness.use_model(session, model)
         if session is not None:
-            on_main_loop(lambda: live.chose(session, model))
+            on_main_loop(lambda: chosen(session, model))
+
+    def chosen(session: str, model: ModelRef) -> None:
+        live.chose(session, model)
+        changes.deliver(ConversationRefreshed(session))
 
     return use
 
@@ -308,7 +314,9 @@ def build_runtime(
         restore_waiting,
         card_report,
     )
-    selection = ModelSelection(files, home, models, model_use(the_harness, live))
+    selection = ModelSelection(
+        files, home, models, model_use(the_harness, live, events.changes)
+    )
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
         selection,
