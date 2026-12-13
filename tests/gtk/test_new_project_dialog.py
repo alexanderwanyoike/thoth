@@ -109,8 +109,7 @@ def test_choosing_home_keeps_create_off_and_says_why() -> None:
 
     assert not dialog.get_response_enabled("create")
     assert folder_row(dialog).get_subtitle() == (
-        "/home/tester holds the Conversations outside a Project. "
-        "Choose another folder."
+        "/home/tester holds the Conversations outside a Project. Choose another folder."
     )
 
 
