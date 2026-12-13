@@ -138,3 +138,15 @@ def test_a_picture_that_cannot_be_read_shows_a_picture_mark(tmp_path: Path) -> N
     assert tiles(window) == ["broken.png"]
     marks = [w for w in widgets(window.composer.tiles) if isinstance(w, Gtk.Image)]
     assert any(m.get_icon_name() == "image-x-generic-symbolic" for m in marks)
+
+
+def test_the_drawer_draws_again_after_a_question_of_pictures_alone(
+    tmp_path: Path,
+) -> None:
+    window, _ = drawer()
+    window.composer.attachments.add(png(tmp_path), "shot.png")
+    window.composer.send.emit("clicked")
+
+    window.refresh()
+
+    assert window.app.attached
