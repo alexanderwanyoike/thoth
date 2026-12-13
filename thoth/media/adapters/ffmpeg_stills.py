@@ -25,7 +25,7 @@ class FfmpegStills:
                 "ffprobe", "-v", "error", "-show_entries", "format=duration",
                 "-of", "default=noprint_wrappers=1:nokey=1", str(video),
             ))  # fmt: skip
-        except (CommandError, ValueError) as error:
+        except (CommandError, OSError, ValueError) as error:
             raise NoStills(str(error)) from error
         if not length > 0:
             raise NoStills(f"{video} has no length")
@@ -46,5 +46,5 @@ class FfmpegStills:
                 "-vf", f"scale=w='min({WIDEST},iw)':h=-2", str(still.path),
                 quiet=True,
             )  # fmt: skip
-        except CommandError as error:
+        except (CommandError, OSError) as error:
             raise NoStills(str(error)) from error
