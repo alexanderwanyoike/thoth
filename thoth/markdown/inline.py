@@ -29,8 +29,14 @@ class InlineStyle:
     code_background: str
 
 
-_OPEN = {"strong_open": "<b>", "em_open": "<i>", "s_open": "<s>"}
-_CLOSE = {"strong_close": "</b>", "em_close": "</i>", "s_close": "</s>"}
+_TAGS = {
+    "strong_open": "<b>",
+    "em_open": "<i>",
+    "s_open": "<s>",
+    "strong_close": "</b>",
+    "em_close": "</i>",
+    "s_close": "</s>",
+}
 
 
 def _quote(url: str) -> str:
@@ -59,10 +65,8 @@ def _inline(tokens: Sequence[Token], style: InlineStyle) -> str:
                 f'background="{style.code_background}">'
                 f"{PAD}{escape(token.content, quote=False)}{PAD}</span>"
             )
-        elif token.type in _OPEN:
-            out.append(_OPEN[token.type])
-        elif token.type in _CLOSE:
-            out.append(_CLOSE[token.type])
+        elif token.type in _TAGS:
+            out.append(_TAGS[token.type])
         elif token.type == "link_open":
             href = str(token.attrs.get("href", ""))
             allowed = href.startswith(LINK_SCHEMES)
