@@ -19,8 +19,19 @@ PROBE = (
 )
 
 
-def runner(length: str) -> FakeRunner:
-    return FakeRunner(results={PROBE: Result((), 0, length + "\n")})
+class Ffmpeg(FakeRunner):
+    """A runner whose ffmpeg writes the still it was asked for, as the real
+    one does."""
+
+    def run(self, *argv: str, check: bool = True, quiet: bool = False) -> Result:
+        result = super().run(*argv, check=check, quiet=quiet)
+        if argv[0] == "ffmpeg":
+            Path(argv[-1]).write_bytes(b"jpeg")
+        return result
+
+
+def runner(length: str) -> Ffmpeg:
+    return Ffmpeg(results={PROBE: Result((), 0, length + "\n")})
 
 
 def test_a_long_video_gives_ten_stills_spread_over_it(tmp_path: Path) -> None:
