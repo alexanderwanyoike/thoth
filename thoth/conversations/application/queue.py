@@ -19,14 +19,14 @@ class Queue:
 
     def queue(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            kept = kept_question(question, self._copies)
+            kept = kept_question(question, self._copies, conversation.session)
             _, message = self._harness.ask(conversation.session, kept)
             keep_sent(self._copies, conversation.session, message, kept)
             self._waiting(conversation, question.text, message)
 
     def send_now(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            kept = kept_question(question, self._copies)
+            kept = kept_question(question, self._copies, conversation.session)
             message = self._harness.send_now(conversation.session, kept)
             keep_sent(self._copies, conversation.session, message, kept)
             self._waiting(conversation, question.text, message)

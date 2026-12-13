@@ -4,12 +4,16 @@ from thoth.conversations.ports import KeptCopies
 from thoth.engine import Attachment, Question
 
 
-def kept_question(question: Question, copies: KeptCopies) -> Question:
+def kept_question(
+    question: Question, copies: KeptCopies, session: str | None
+) -> Question:
     """``question`` with each attachment swapped for Thoth's own copy, so a
     sender cannot name another file for the Engine to read."""
     return replace(
         question,
-        attachments=tuple(copies.kept_copy(sent) for sent in question.attachments),
+        attachments=tuple(
+            copies.kept_copy(sent, session) for sent in question.attachments
+        ),
     )
 
 
