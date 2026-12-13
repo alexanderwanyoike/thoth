@@ -66,7 +66,7 @@ class ServiceQuestions:
             raise ValueError("Duplicate request token")
         if talk.busy:
             raise ValueError("Conversation is already working")
-        turn = talk.asked(question.text, question.attachments)
+        turn = talk.asked(question.text)
         self._remember(token, PendingQuestion(talk, turn))
         if talk.session is not None:
             self._refresh(talk.session)

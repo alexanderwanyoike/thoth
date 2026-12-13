@@ -132,6 +132,14 @@ class SocketAsking(SocketArea):
 
 
 def _kept(forms: object) -> tuple[Attachment, ...]:
+    """The pictures a sent report names; one it cannot read is left out, as
+    the question went either way."""
     if not isinstance(forms, list):
         return ()
-    return tuple(decode_attachment(cast(AttachmentForm, form)) for form in forms)
+    kept = []
+    for form in forms:
+        try:
+            kept.append(decode_attachment(cast(AttachmentForm, form)))
+        except KeyError, TypeError:
+            continue
+    return tuple(kept)

@@ -24,6 +24,8 @@ _ID = re.compile(r"[0-9a-f]{32}")
 _NAME_MAX = 255
 #: In a Conversation's folder: one record a message of what it was sent with.
 _RECORDS = "sent"
+#: Far more than a record of any question's pictures, in bytes.
+_RECORD_MAX = 64 * 1024
 
 
 class AttachmentFiles:
@@ -122,11 +124,25 @@ class AttachmentFiles:
             if path.suffix == ".json"
         }
 
-    def _entries(self, record: Path) -> object:
+    @staticmethod
+    def _entries(record: Path) -> object:
+        """What a record lists, or None for one this store could not have
+        written: not a regular file, larger than any it writes, or not JSON."""
         try:
-            return json.loads(self._files.read(record))
-        except OSError, ValueError:
+            descriptor = os.open(record, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        except OSError:
             return None
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                return None
+            text = os.read(descriptor, _RECORD_MAX + 1)
+            if len(text) > _RECORD_MAX:
+                return None
+            return json.loads(text)
+        except OSError, ValueError, RecursionError:
+            return None
+        finally:
+            os.close(descriptor)
 
     def forget(self, session: str) -> None:
         folder = self._folder_of(session)

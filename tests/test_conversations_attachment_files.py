@@ -444,3 +444,36 @@ def test_a_copy_sent_again_stays_where_it_is_and_is_recorded_again(
     assert again == (found,)
     assert found.path.read_bytes() == PNG + b"pixels"
     assert recorded(tmp_path, "ses_1", "msg_2") == [entry(found)]
+
+
+def odd_record(tmp_path: Path, make: str, kept: Attachment) -> None:
+    """A record for msg_1 naming ``kept``, in a form this store never writes."""
+    folder = tmp_path / "home" / SESSIONS / "ses_1" / "sent"
+    record = folder / "msg_1.json"
+    naming = json.dumps([entry(kept)])
+    if make == "pipe":
+        os.mkfifo(record)
+    elif make == "link":
+        target = tmp_path / "elsewhere.json"
+        target.write_text(naming)
+        record.symlink_to(target)
+    elif make == "huge":
+        record.write_text(naming[:-1] + " " * (1 << 20) + "]")
+    else:
+        record.write_text("[" * 200_000)
+
+
+@pytest.mark.parametrize("make", ("pipe", "link", "huge", "deep"))
+def test_a_record_that_is_not_one_this_store_wrote_reads_as_no_pictures(
+    tmp_path: Path, make: str
+) -> None:
+    """Opening a past Conversation must not wait on a pipe, follow a link,
+    read without end or fail on what it reads."""
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_2", (kept,))
+    odd_record(tmp_path, make, kept)
+
+    sent = store.sent_in("ses_1")
+
+    assert not sent.get("msg_1")
+    assert [each.id for each in sent["msg_2"]] == [kept.id]
