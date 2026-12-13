@@ -25,6 +25,7 @@ class Harness:
     def __init__(self, fails: Exception | None = None) -> None:
         self.fails = fails
         self.asked: list[str] = []
+        self.questions: list[Question] = []
         self.cut_in: list[str] = []
         self.attachments: list[Attachment] = []
         self.withdrawn: list[str] = []
@@ -45,6 +46,7 @@ class Harness:
             if opened is not None:
                 opened(session)
         self.asked.append(question.text)
+        self.questions.append(question)
         self.attachments.extend(question.attachments)
         return session, f"msg_{len(self.asked)}"
 
@@ -411,20 +413,12 @@ def test_a_video_the_engine_takes_as_stills_goes_as_its_stills() -> None:
     harness, copies, stills = Harness(), VideoCopies(), Stills()
     conversation = Conversation()
     turn = conversation.asked("what happens here?")
-    sent: list[Question] = []
-    harness_ask = harness.ask
-
-    def ask(session, question, **kwargs):
-        sent.append(question)
-        return harness_ask(session, question, **kwargs)
-
-    harness.ask = ask  # type: ignore[method-assign]
 
     Ask(harness, Reports(), copies, stills).ask(
         conversation, turn, Question("what happens here?", (), (VIDEO,))
     )
 
-    (question,) = sent
+    (question,) = harness.questions
     assert stills.made_from == [VIDEO.path]
     assert [(a.mime, a.name) for a in question.attachments] == [
         ("image/jpeg", "bug.webm at 0:20"),
