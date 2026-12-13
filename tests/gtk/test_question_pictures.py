@@ -257,3 +257,25 @@ def test_a_picture_is_never_a_pixel_over_its_largest(
     paintable = drawn_picture.get_paintable()
     assert paintable.get_intrinsic_width() <= 240
     assert paintable.get_intrinsic_height() <= 160
+
+
+def test_a_closed_viewer_lets_its_picture_go(tmp_path: Path) -> None:
+    """Review of #193: each turn held its last viewer and its full size
+    picture until another was opened."""
+    view = drawn(asked(picture(tmp_path, "shot.png")))
+    view.pictures.get_first_child().emit("clicked")
+    viewer = view.pictures.viewer
+
+    viewer.close()
+
+    assert view.pictures.viewer is None
+
+
+def test_the_viewer_closes_with_its_window(tmp_path: Path) -> None:
+    from thoth.ui.picture_viewer import PictureViewer
+
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+
+    viewer = PictureViewer(whole, "shot.png", Gtk.Window())
+
+    assert viewer.get_destroy_with_parent()
