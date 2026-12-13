@@ -9,7 +9,7 @@ from uuid import uuid4
 from osiris.platform import FileSystem
 
 from thoth.conversations.domain import NOT_ATTACHABLE, media_type_of
-from thoth.engine import Attachment
+from thoth.engine import Attachment, ToolPicture
 
 #: Relative to the home: the person's attached images and videos.
 ATTACHMENTS = Path(".local/share/osiris/harness/attachments")
@@ -24,6 +24,8 @@ _ID = re.compile(r"[0-9a-f]{32}")
 _NAME_MAX = 255
 #: In a Conversation's folder: one record a message of what it was sent with.
 _RECORDS = "sent"
+#: In a Conversation's folder: the pictures its tools gave back.
+_SHOWN = "shown"
 #: Far more than a record of any question's pictures, in bytes.
 _RECORD_MAX = 64 * 1024
 
@@ -143,6 +145,18 @@ class AttachmentFiles:
             return None
         finally:
             os.close(descriptor)
+
+    def keep_shown(
+        self, session: str, call: str, place: int, picture: ToolPicture
+    ) -> Attachment | None:
+        folder = self._folder_of(session)
+        if folder is None:
+            return None
+        id_ = f"{call}-{place}"
+        path = folder / _SHOWN / id_
+        self._files.make_directory(path.parent)
+        self._files.write_bytes(path, picture.data)
+        return Attachment(id_, picture.mime, picture.name, path, len(picture.data))
 
     def forget(self, session: str) -> None:
         folder = self._folder_of(session)
