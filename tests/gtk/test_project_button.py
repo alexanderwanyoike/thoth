@@ -127,9 +127,7 @@ def test_a_refresh_with_nothing_changed_leaves_the_menu_as_it_is() -> None:
     assert window.composer.project_menu.get_popover().get_child() is rows
 
 
-def test_the_project_button_has_an_arrow_and_a_folder_as_the_model_button_has() -> (
-    None
-):
+def test_the_project_button_has_an_arrow_and_a_folder_as_the_model_button_has() -> None:
     """Beside the model button, which shows an arrow and its maker's mark."""
     window, _ = drawer()
     window.refresh()
