@@ -121,3 +121,35 @@ def test_an_odd_entry_among_the_unsent_copies_does_not_stop_the_sweep(
 def test_a_folder_is_refused_as_not_attachable(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match=r"^Thoth can attach images and videos only$"):
         AttachmentFiles(RealFileSystem(), tmp_path).head(tmp_path)
+
+
+def test_a_kept_file_is_found_again_by_its_id(tmp_path: Path) -> None:
+    source = tmp_path / "shot.png"
+    source.write_bytes(PNG + b"pixels")
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    kept = store.keep(source, "image/png", "shot.png")
+
+    assert store.kept(kept.id, "shot.png") == kept
+
+
+@pytest.mark.parametrize(
+    "id_", ("0" * 32, "../../../etc/passwd", "", "ABCDEF" + "0" * 26, "a" * 31)
+)
+def test_an_id_this_store_did_not_give_finds_nothing(tmp_path: Path, id_: str) -> None:
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    (tmp_path / "home" / ATTACHMENTS / "unsent").mkdir(parents=True)
+
+    assert store.kept(id_, "shot.png") is None
+
+
+def test_a_link_in_the_store_is_not_a_kept_file(tmp_path: Path) -> None:
+    """Only the copies the store wrote are sent, never a file a link points to."""
+    secret = tmp_path / "secret.png"
+    secret.write_bytes(PNG)
+    unsent = tmp_path / "home" / ATTACHMENTS / "unsent"
+    unsent.mkdir(parents=True)
+    (unsent / ("a" * 32)).symlink_to(secret)
+
+    assert (
+        AttachmentFiles(RealFileSystem(), tmp_path / "home").kept("a" * 32, "x") is None
+    )
