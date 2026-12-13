@@ -46,6 +46,15 @@ SESSION = "ses_eb47d80feffe3d0JrczUcoVEMq"
 STEP = "msg_14b827f39001PUnYctEeCQ7CBJ"
 PICKLE = {"id": "big-pickle", "providerID": "opencode"}
 
+
+def posted(http: FakeHttpClient, index: int = 0) -> dict[str, object]:
+    """The body of the ``index``-th POST the adapter made."""
+    bodies = [body for method, _, body in http.requests if method == "POST"]
+    body = bodies[index]
+    assert isinstance(body, dict)
+    return body
+
+
 # A plain answer, as the event stream delivered it (fields trimmed).
 ANSWER = [
     {"type": "server.connected", "data": {}},
@@ -179,6 +188,34 @@ class TestSessions:
         assert isinstance(body, dict)
         assert body["model"] == {"providerID": "openai", "id": "gpt-5.5"}
 
+    def test_a_chosen_effort_level_is_named_on_a_new_session(self) -> None:
+        http = FakeHttpClient(
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+            }
+        )
+        engine(http).start(ModelRef("openai", "gpt-6.2-sol", "low"))
+        assert posted(http)["model"] == {
+            "providerID": "openai",
+            "id": "gpt-6.2-sol",
+            "variant": "low",
+        }
+
+    def test_a_level_is_sent_without_reading_the_model_list(self) -> None:
+        """Review of PR 197: the accounts module drops a level the model does
+        not list once per connection, so a new session or a switch needs
+        only its own call, and does not fail when the list cannot be read."""
+        http = FakeHttpClient(
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+                ("POST", f"{URL}/api/session/{SESSION}/model"): {"data": {}},
+            }
+        )
+        model = ModelRef("openai", "gpt-6.2-sol", "high")
+        engine(http).start(model)
+        engine(http).switch_model(SESSION, model)
+        assert [method for method, _, _ in http.requests] == ["POST", "POST"]
+
     def test_a_session_can_start_in_a_folder(self) -> None:
         http = FakeHttpClient(
             replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
@@ -264,6 +301,20 @@ class TestSessions:
         assert http.requests == [
             ("POST", path, {"model": {"providerID": "openai", "id": "gpt-5.5"}})
         ]
+
+    def test_a_chosen_effort_level_is_named_on_the_session(self) -> None:
+        """opencode keeps the variant in the session's model reference, and
+        uses it from the next model call."""
+        path = f"{URL}/api/session/{SESSION}/model"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        engine(http).switch_model(SESSION, ModelRef("openai", "gpt-6.2-sol", "high"))
+        assert posted(http) == {
+            "model": {
+                "providerID": "openai",
+                "id": "gpt-6.2-sol",
+                "variant": "high",
+            }
+        }
 
     def test_a_tool_server_is_attached_afresh_for_a_folder(self) -> None:
         """opencode 2.0 keeps tool servers per folder: one attached at home is
@@ -423,6 +474,14 @@ class TestEvents:
                 cost=0.0,
             ),
             Finished(SESSION),
+        ]
+
+    def test_an_answer_names_the_effort_level_it_used(self) -> None:
+        started, *rest = ANSWER[2:]
+        data = {**started["data"], "model": {**PICKLE, "variant": "high"}}
+        events = self.events({**started, "data": data}, *rest)
+        assert [e.model for e in events if isinstance(e, Answered)] == [
+            ModelRef("opencode", "big-pickle", "high")
         ]
 
     def test_every_tool_call_is_reported_and_a_permission_becomes_a_request(
@@ -706,7 +765,7 @@ class TestHistory:
         url = f"{URL}/api/session?limit=200"
         http = FakeHttpClient(replies={("GET", url): {"data": rows}})
         pasts = engine(http).conversations()
-        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5"), None]
+        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5", "high"), None]
         assert http.requests == [("GET", url, None)]
 
     def test_the_harnesss_sessions_are_marked_as_its_own(self) -> None:

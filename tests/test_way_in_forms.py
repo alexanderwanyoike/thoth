@@ -106,7 +106,10 @@ def test_conversation_snapshot_survives_a_json_round_trip() -> None:
 
 
 @pytest.mark.parametrize("status", [Status.WORKING, Status.WAITING, Status.DONE, None])
-@pytest.mark.parametrize("model", [ModelRef("openai", "gpt-5"), None])
+@pytest.mark.parametrize(
+    "model",
+    [ModelRef("openai", "gpt-5"), ModelRef("openai", "gpt-6.2-sol", "high"), None],
+)
 def test_history_entry_survives_a_json_round_trip(
     status: Status | None, model: ModelRef | None
 ) -> None:

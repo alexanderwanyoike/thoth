@@ -17,5 +17,9 @@ class ModelChoices:
         self._client = client
         self._actions = OrderedActions(background, refresh, failed)
 
-    def choose(self, session: str | None, model: ModelRef) -> None:
-        self._actions.submit(lambda: self._client.choose_model(session, model))
+    def choose(
+        self, session: str | None, model: ModelRef, switched: Callable[[], object]
+    ) -> None:
+        self._actions.submit(
+            lambda: self._client.choose_model(session, model), switched
+        )

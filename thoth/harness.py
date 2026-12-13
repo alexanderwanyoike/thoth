@@ -281,10 +281,11 @@ class Harness:
         return revert
 
     def use_model(self, session: str | None, model: ModelRef) -> None:
-        """Set the default model and switch the named Conversation, if any."""
-        self._model = model
+        """Switch the named Conversation, if any, then set the default model,
+        so a failed switch leaves the default as it was."""
         if session is not None:
             self._engine.switch_model(session, model)
+        self._model = model
 
     def stop(self, session: str | None) -> None:
         if session is not None:

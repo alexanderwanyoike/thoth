@@ -8,9 +8,9 @@ from typing import Any
 
 from thoth.engine import (
     FileChange,
-    ModelRef,
     PastTurn,
 )
+from thoth.engine.adapters.opencode.model_reference import model_ref
 from thoth.markdown import next_step
 from thoth.picker import Entry, Reference
 
@@ -116,8 +116,6 @@ def past_turns(messages: list[dict[str, Any]]) -> list[PastTurn]:
                 turns[-1] = replace(
                     last,
                     answer=next_step(last.answer) + said,
-                    model=(
-                        ModelRef(model["providerID"], model["id"]) if model else None
-                    ),
+                    model=model_ref(model) if model else None,
                 )
     return turns

@@ -19,6 +19,7 @@ words (Theme, Skin, Wallpaper and the rest) are in the
 | **Media provider** | A service that makes pictures on the person's own key, apart from the Engine. FAL first. | |
 | **Image model** | A model a Media provider offers, read from its live catalog. | |
 | **Default model** / **Fallback model** | The model used unless told otherwise, and the one used when it cannot answer. | |
+| **Effort level** | How hard a model works on an answer, where its Provider offers a choice, such as low or high. Default leaves it to the Provider. Chosen with the model and kept per Conversation like it. opencode calls it a variant, and `ModelRef.variant` keeps its name. | reasoning effort, thinking budget |
 | **Usage** | How much of a Provider's allowance is spent and when it resets. | quota, credits |
 | **Entry point** | A place that opens Thoth with what the person is looking at attached: a key, the panel button, a file, the terminal. | trigger |
 | **Compact** / **Expanded** | Thoth's one surface when narrow (the Conversation alone) and when wide (Conversations, the Conversation and the Canvas). | bar, drawer, panel (Cinnamon's word) |

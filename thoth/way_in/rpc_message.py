@@ -1,7 +1,7 @@
 import json
 from dataclasses import dataclass
 
-VERSION = 8
+VERSION = 9
 VERSION_MISMATCH = -32001
 
 type RpcId = int | str | None
