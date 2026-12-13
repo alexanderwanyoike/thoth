@@ -12,8 +12,8 @@ from gi.repository import Gtk, GtkSource, Pango
 from thoth.conversations import State, Turn
 from thoth.markdown import (
     Block,
+    Embed,
     InlineStyle,
-    Media,
     parse,
     unchanged_prefix,
 )
@@ -101,13 +101,13 @@ class TurnView(Gtk.Box):
             for block, widget in zip(
                 self._blocks[keep:], self._widgets[keep:], strict=False
             )
-            if isinstance(block, Media)
+            if isinstance(block, Embed)
         }
         for widget in self._widgets[keep:]:
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            kept = shown.pop(block, None) if isinstance(block, Media) else None
+            kept = shown.pop(block, None) if isinstance(block, Embed) else None
             widget = kept or block_widget(block, scheme, self._folder())
             self.answer.append(widget)
             self._widgets.append(widget)

@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 from markdown_it.token import Token
 
-from thoth.markdown.blocks import Media
+from thoth.markdown.blocks import Embed
 
 _IMAGES = frozenset((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"))
 _VIDEOS = frozenset((".mp4", ".m4v", ".webm", ".mov", ".mkv", ".ogv"))
@@ -22,7 +22,7 @@ def _kind(source: str) -> Literal["image", "video"] | None:
     return "image" if suffix in _IMAGES else None
 
 
-def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Media]]:
+def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Embed]]:
     """Each picture or video with its token's index. An image is shown
     whatever its file; a link only when it names a picture or a video, so
     links to pages and files stay links, and a picture inside such a link is
@@ -35,23 +35,23 @@ def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Media]]:
             kind = _kind(source) if local else None
             inside.append(kind is not None)
             if kind is not None:
-                yield at, Media(source, _link_text(tokens[at + 1 :]), kind)
+                yield at, Embed(source, _link_text(tokens[at + 1 :]), kind)
         elif token.type == "link_close" and inside:
             inside.pop()
         elif token.type == "image" and local and not any(inside):
-            yield at, Media(source, token.content, _kind(source) or "image")
+            yield at, Embed(source, token.content, _kind(source) or "image")
 
 
-def media_of(tokens: Sequence[Token]) -> list[Media]:
+def embeds_of(tokens: Sequence[Token]) -> list[Embed]:
     return [media for _, media in _found(tokens)]
 
 
-def pieces(tokens: Sequence[Token]) -> list[Sequence[Token] | Media]:
+def pieces(tokens: Sequence[Token]) -> list[Sequence[Token] | Embed]:
     """A paragraph's runs of text with its pictures between them where they
     were written; what sits inside a link comes after, the link's text
     staying in the run."""
     found = dict(_found(tokens))
-    out: list[Sequence[Token] | Media] = []
+    out: list[Sequence[Token] | Embed] = []
     run: list[Token] = []
     depth = 0
     for at, token in enumerate(tokens):
@@ -78,7 +78,7 @@ def on_this_computer(source: str) -> bool:
     return urlsplit(source).scheme in ("", "file")
 
 
-def media_file(source: str, folder: Path) -> Path | None:
+def embed_file(source: str, folder: Path) -> Path | None:
     """The file a picture or a video names: a path, absolute or from the
     Conversation's folder, or a file URI; None for anything on another
     machine."""

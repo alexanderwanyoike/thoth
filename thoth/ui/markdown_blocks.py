@@ -12,15 +12,15 @@ from gi.repository import GLib, Gtk, GtkSource, Pango
 
 from thoth.markdown import (
     Code,
+    Embed,
     Heading,
     ListBlock,
-    Media,
     Paragraph,
     Quote,
     Rule,
     Table,
 )
-from thoth.ui.answer_media import media_widget
+from thoth.ui.answer_embed import embed_widget
 from thoth.ui.code_view import CodeView
 
 _LINK_TAGS = re.compile(r'<a href="[^"]*">|</a>')
@@ -104,8 +104,8 @@ def block_widget(
             widget = _table(block)
         case Rule():
             widget = _rule()
-        case Media():
-            widget = media_widget(block, folder)
+        case Embed():
+            widget = embed_widget(block, folder)
         case _:
             widget = _markup_label(
                 GLib.markup_escape_text(str(block)), "harness-paragraph"

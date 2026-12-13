@@ -10,7 +10,7 @@ from html import escape
 
 from markdown_it.token import Token
 
-from thoth.markdown.media import on_this_computer
+from thoth.markdown.embeds import on_this_computer
 
 LINK_SCHEMES = ("https://", "http://", "mailto:")
 # Thin spaces stand in for padding, which Pango spans do not have.

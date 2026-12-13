@@ -6,7 +6,7 @@ from pathlib import Path
 
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
-from thoth.markdown import Media, media_file
+from thoth.markdown import Embed, embed_file
 
 #: Tall enough to see a screenshot, short enough to keep the answer readable.
 _HEIGHT = 320
@@ -17,9 +17,9 @@ _WIDEST = 1600
 _MOST_PIXELS = 80_000_000
 
 
-def media_widget(block: Media, folder: Path) -> Gtk.Widget:
+def embed_widget(block: Embed, folder: Path) -> Gtk.Widget:
     what = "Video" if block.kind == "video" else "Picture"
-    file = media_file(block.source, folder)
+    file = embed_file(block.source, folder)
     if file is None or not file.is_file():
         return _note(f"{what} not found: {block.source}")
     if not os.access(file, os.R_OK):
@@ -68,11 +68,11 @@ def _picture(file: Path) -> Gdk.Paintable | str:
 def _shown(widget: Gtk.Widget) -> Gtk.Widget:
     widget.set_size_request(-1, _HEIGHT)
     widget.set_halign(Gtk.Align.START)
-    widget.add_css_class("harness-media")
+    widget.add_css_class("harness-embed")
     return widget
 
 
 def _note(text: str) -> Gtk.Widget:
     note = Gtk.Label(label=text, xalign=0)
-    note.add_css_class("harness-media-missing")
+    note.add_css_class("harness-embed-note")
     return note

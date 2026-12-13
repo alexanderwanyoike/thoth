@@ -9,34 +9,34 @@ from thoth.markdown.answer_parser import AnswerParser
 from thoth.markdown.blocks import (
     Block,
     Code,
+    Embed,
     Heading,
     ListBlock,
     ListItem,
-    Media,
     Paragraph,
     Quote,
     Rule,
     Table,
 )
+from thoth.markdown.embeds import embed_file
 from thoth.markdown.inline import PAD, InlineStyle
-from thoth.markdown.media import media_file
 from thoth.markdown.reader import BlockReader
 
 __all__ = [
     "PAD",
     "Block",
     "Code",
+    "Embed",
     "Heading",
     "InlineStyle",
     "ListBlock",
     "ListItem",
-    "Media",
     "Paragraph",
     "Quote",
     "Rule",
     "Table",
+    "embed_file",
     "first_line",
-    "media_file",
     "next_step",
     "parse",
     "unchanged_prefix",

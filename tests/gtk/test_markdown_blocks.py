@@ -11,10 +11,10 @@ from gi.repository import Gtk
 
 from thoth.markdown import (
     Code,
+    Embed,
     Heading,
     ListBlock,
     ListItem,
-    Media,
     Paragraph,
     Quote,
     Rule,
@@ -137,19 +137,19 @@ def test_a_block_osiris_does_not_know_is_shown_as_its_text() -> None:
 def test_a_picture_in_an_answer_is_drawn_from_its_file(tmp_path) -> None:
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
 
-    widget = block_widget(Media("shot.png", "a shot", "image"), None, tmp_path)
+    widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
 
     picture = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Picture))
     paintable = picture.get_paintable()
     assert (paintable.get_intrinsic_width(), paintable.get_intrinsic_height()) == (1, 1)
     assert picture.get_alternative_text() == "a shot"
-    assert widget.has_css_class("harness-media")
+    assert widget.has_css_class("harness-embed")
 
 
 def test_a_video_in_an_answer_can_be_played(tmp_path) -> None:
     (tmp_path / "demo.webm").write_bytes(b"\x1a\x45\xdf\xa3")
 
-    widget = block_widget(Media("demo.webm", "the demo", "video"), None, tmp_path)
+    widget = block_widget(Embed("demo.webm", "the demo", "video"), None, tmp_path)
 
     video = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Video))
     assert video.get_file().get_path() == str(tmp_path / "demo.webm")
@@ -157,10 +157,10 @@ def test_a_video_in_an_answer_can_be_played(tmp_path) -> None:
 
 
 def test_a_picture_whose_file_is_missing_says_so(tmp_path) -> None:
-    widget = block_widget(Media("gone.png", "a shot", "image"), None, tmp_path)
+    widget = block_widget(Embed("gone.png", "a shot", "image"), None, tmp_path)
 
     assert texts(widget) == ["Picture not found: gone.png"]
-    assert widget.has_css_class("harness-media-missing")
+    assert widget.has_css_class("harness-embed-note")
 
 
 def _chunk(kind: bytes, data: bytes) -> bytes:
@@ -187,7 +187,7 @@ def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
     """A small file can claim a huge picture, which would take all memory."""
     (tmp_path / "huge.png").write_bytes(black_and_white_png(20000, 20000))
 
-    widget = block_widget(Media("huge.png", "a shot", "image"), None, tmp_path)
+    widget = block_widget(Embed("huge.png", "a shot", "image"), None, tmp_path)
 
     assert texts(widget) == ["Picture too large to show: huge.png"]
 
@@ -196,6 +196,6 @@ def test_a_picture_that_cannot_be_read_says_so(tmp_path) -> None:
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
     (tmp_path / "shot.png").chmod(0)
 
-    widget = block_widget(Media("shot.png", "a shot", "image"), None, tmp_path)
+    widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
 
     assert texts(widget) == ["Picture cannot be read: shot.png"]

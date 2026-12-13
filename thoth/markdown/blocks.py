@@ -52,7 +52,7 @@ class Rule:
 
 
 @dataclass(frozen=True)
-class Media:
+class Embed:
     """A picture or a video the answer shows, by where the model said it is."""
 
     source: str
@@ -60,4 +60,4 @@ class Media:
     kind: Literal["image", "video"]
 
 
-Block = Heading | Paragraph | Code | ListBlock | Quote | Table | Rule | Media
+Block = Heading | Paragraph | Code | ListBlock | Quote | Table | Rule | Embed

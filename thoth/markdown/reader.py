@@ -9,17 +9,17 @@ from markdown_it.token import Token
 from thoth.markdown.blocks import (
     Block,
     Code,
+    Embed,
     Heading,
     ListBlock,
     ListItem,
-    Media,
     Paragraph,
     Quote,
     Rule,
     Table,
 )
+from thoth.markdown.embeds import embeds_of, pieces
 from thoth.markdown.inline import InlineStyle, markup, run_markup
-from thoth.markdown.media import media_of, pieces
 from thoth.markdown.open_list import OpenList
 
 
@@ -41,7 +41,7 @@ class BlockReader:
         self._rows: list[tuple[str, ...]] = []
         self._in_head = False
         #: Pictures and videos inside a list or a quote, shown after it.
-        self._held: list[Media] = []
+        self._held: list[Embed] = []
 
     def read(self) -> list[Block]:
         for index, token in enumerate(self._tokens):
@@ -62,7 +62,7 @@ class BlockReader:
     def _heading(self) -> None:
         text = self._next_markup().rstrip()
         self._blocks.append(Heading(int(self._token.tag[1]), text))
-        self._blocks.extend(media_of(self._next_children()))
+        self._blocks.extend(embeds_of(self._next_children()))
 
     def _code(self) -> None:
         language = self._token.info.strip().split(" ")[0] or None
@@ -112,7 +112,7 @@ class BlockReader:
 
     def _cell(self) -> None:
         self._row.append(self._next_markup().strip())
-        self._held.extend(media_of(self._next_children()))
+        self._held.extend(embeds_of(self._next_children()))
 
     def _table_closed(self) -> None:
         self._blocks.append(Table(self._header, tuple(self._rows)))
@@ -125,7 +125,7 @@ class BlockReader:
         if self._tokens[self._index - 1].type != "paragraph_open":
             return
         text = markup(self._token, self._style).rstrip()
-        media = media_of(self._token.children or [])
+        media = embeds_of(self._token.children or [])
         items = self._items
         if self._lists and items and not items[-1].markup:
             items[-1] = ListItem(items[-1].depth, items[-1].marker, text)
@@ -138,7 +138,7 @@ class BlockReader:
 
     def _paragraph_pieces(self) -> None:
         for piece in pieces(self._token.children or []):
-            if isinstance(piece, Media):
+            if isinstance(piece, Embed):
                 self._blocks.append(piece)
             elif text := run_markup(piece, self._style).strip():
                 self._blocks.append(Paragraph(text))
