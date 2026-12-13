@@ -111,9 +111,10 @@ class Playing(Prepared):
         return True
 
 
-def test_a_video_stops_when_the_drawer_is_put_away(tmp_path: Path) -> None:
+def test_a_video_stops_when_it_is_no_longer_shown(tmp_path: Path) -> None:
     """Review of #195: Gtk.Video does not pause when it is no longer shown,
-    so its sound went on with the drawer away."""
+    as on a switch to another page. Putting the drawer away is tested with
+    the drawer, which is never hidden."""
     view = drawn(asked(video(tmp_path)))
     window = Gtk.Window(child=view)
     window.present()
