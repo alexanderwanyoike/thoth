@@ -407,3 +407,23 @@ def test_a_copy_not_kept_with_its_conversation_is_given_back_as_it_was(
     store, kept = sent_copy(tmp_path)
 
     assert store.sent("..", "msg_1", (kept,)) == (kept,)
+
+
+def test_a_sent_copy_is_found_again_in_its_own_conversation(tmp_path: Path) -> None:
+    """Trying again sends a question's pictures from where they are kept."""
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_1", (kept,))
+
+    found = store.find(kept.id, "shot.png", "ses_1")
+
+    assert found == replace(kept, path=tmp_path / "home" / SESSIONS / "ses_1" / kept.id)
+
+
+@pytest.mark.parametrize("session", (None, "ses_2", ".."))
+def test_a_sent_copy_is_not_found_from_another_conversation(
+    tmp_path: Path, session: str | None
+) -> None:
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_1", (kept,))
+
+    assert store.find(kept.id, "shot.png", session) is None
