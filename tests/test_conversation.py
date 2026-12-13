@@ -403,6 +403,18 @@ def test_a_model_chosen_after_an_answer_is_the_model_in_play() -> None:
     assert talk.model_in_play(None) == chosen
 
 
+def test_a_model_chosen_while_an_answer_runs_outlasts_its_later_steps() -> None:
+    """Review of PR 197: a step that still names the old level does not
+    take back a level the session is already switched to."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    talk.chose(GPT.at("high"))
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT.at("high")
+    assert talk.turns[-1].model == GPT.at("low")
+
+
 def test_the_next_answer_names_the_model_in_play_again() -> None:
     talk = Conversation()
     talk.chose(ModelRef("openai", "gpt-6.1-sol", "low"))
