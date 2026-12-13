@@ -43,7 +43,7 @@ def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Embed]]:
 
 
 def embeds_of(tokens: Sequence[Token]) -> list[Embed]:
-    return [media for _, media in _found(tokens)]
+    return [embed for _, embed in _found(tokens)]
 
 
 def pieces(tokens: Sequence[Token]) -> list[Sequence[Token] | Embed]:

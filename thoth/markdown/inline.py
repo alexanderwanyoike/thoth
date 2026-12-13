@@ -97,9 +97,9 @@ def _image(token: Token, *, in_web_link: bool) -> str:
 
 def markup(token: Token, style: InlineStyle) -> str:
     """An inline token's text as Pango markup."""
-    return _inline(token.children or [], style)
+    return run_markup(token.children or [], style)
 
 
 def run_markup(tokens: Sequence[Token], style: InlineStyle) -> str:
-    """Part of an inline token's text as Pango markup."""
+    """A run of an inline token's children as Pango markup."""
     return _inline(tokens, style)

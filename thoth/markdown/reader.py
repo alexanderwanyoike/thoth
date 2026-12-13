@@ -126,17 +126,16 @@ class BlockReader:
         paragraph of its own outside lists."""
         if self._tokens[self._index - 1].type != "paragraph_open":
             return
+        if not self._lists and not self._quoting:
+            self._paragraph_pieces()
+            return
         text = markup(self._token, self._style).rstrip()
-        media = embeds_of(self._token.children or [])
         items = self._items
         if self._lists and items and not items[-1].markup:
             items[-1] = ListItem(items[-1].depth, items[-1].marker, text)
         elif self._quoting:
             self._quote_parts.append(text)
-        elif not self._lists:
-            self._paragraph_pieces()
-            return
-        self._held.extend(media)
+        self._held.extend(embeds_of(self._token.children or []))
 
     def _paragraph_pieces(self) -> None:
         for piece in pieces(self._token.children or []):
