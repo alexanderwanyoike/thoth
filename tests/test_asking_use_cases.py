@@ -442,3 +442,28 @@ def test_a_video_with_no_stills_is_not_sent() -> None:
     assert reports.reported == [
         NotSent(turn, "Osiris could not take stills from bug.webm.")
     ]
+
+
+def test_one_still_is_named_alone_and_long_videos_show_hours() -> None:
+    """Written after the code."""
+    from thoth.conversations.application.stills_question import clock
+
+    assert clock(3723.4) == "1:02:03"
+    assert clock(5.9) == "0:05"
+
+    class OneStill(Stills):
+        def stills(self, video: Path, into: Path):
+            length, made = super().stills(video, into)
+            return length, made[:1]
+
+    harness = Harness()
+    conversation = Conversation()
+    Ask(harness, Reports(), VideoCopies(), OneStill()).ask(
+        conversation,
+        conversation.asked("what is this?"),
+        Question("what is this?", (), (VIDEO,)),
+    )
+
+    assert harness.questions[0].notes == (
+        "bug.webm is a video 1:23 long. Osiris sent it as 1 still, at 0:20.",
+    )
