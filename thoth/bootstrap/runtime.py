@@ -333,7 +333,7 @@ def build_runtime(
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
+                delete=Delete(the_harness, notices, AttachmentFiles(files, home)),
                 details=history_details,
                 projects=projects,
                 on_main=call_on_main_loop,

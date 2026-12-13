@@ -73,6 +73,12 @@ class Deletes(Protocol):
     def delete(self, session: str) -> None: ...
 
 
+class ForgetsAttachments(Protocol):
+    def forget(self, session: str) -> None:
+        """Remove the pictures and videos sent in a deleted Conversation."""
+        ...
+
+
 class Resumes(Protocol):
     def resume(self, session: str) -> list[PastTurn]: ...
 
@@ -174,6 +180,12 @@ class KeptCopies(Protocol):
         says why there is none."""
         ...
 
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        """Keep a sent message's attachments with its Conversation."""
+        ...
+
 
 class AttachmentStore(Protocol):
     def head(self, source: Path) -> bytes:
@@ -188,4 +200,11 @@ class AttachmentStore(Protocol):
     def find(self, id_: str, name: str) -> Attachment | None:
         """The copy kept under ``id_``, or None for an id this store did not
         give."""
+        ...
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        """Move a sent message's copies to its Conversation, with a record of
+        which message had them."""
         ...

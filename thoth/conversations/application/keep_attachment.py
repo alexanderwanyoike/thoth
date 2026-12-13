@@ -26,3 +26,8 @@ class KeepAttachment:
         if kept is None:
             raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
         return kept
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        self._store.sent(session, message, attached)

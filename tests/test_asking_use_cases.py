@@ -68,6 +68,15 @@ FORGED = Attachment("a2", "image/png", "shot.png", Path("/etc/shadow"), 4)
 
 
 class Copies:
+    def __init__(self) -> None:
+        #: Each sent message's attachments, with its Conversation.
+        self.sent_with: list[tuple[str, str, tuple[Attachment, ...]]] = []
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        self.sent_with.append((session, message, attached))
+
     def kept_copy(self, sent: Attachment) -> Attachment:
         if sent.id == KEPT.id:
             return KEPT
@@ -204,3 +213,92 @@ def test_an_unrelated_error_while_asking_is_not_taken_for_a_refusal() -> None:
         Ask(Harness(fails=ValueError("bad reply")), Reports(), Copies()).ask(
             conversation, turn, Question("make it calm")
         )
+
+
+def test_a_sent_questions_pictures_are_kept_with_its_message() -> None:
+    """The store drops unsent copies after a day; a past Conversation must
+    still show what was sent."""
+    harness, copies = Harness(), Copies()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, Reports(), copies).ask(
+        conversation, turn, Question("what is this?", (), (CLAIMED,))
+    )
+
+    assert copies.sent_with == [("ses_1", "msg_1", (KEPT,))]
+
+
+def test_a_question_with_no_pictures_keeps_nothing() -> None:
+    harness, copies = Harness(), Copies()
+    conversation = Conversation()
+    turn = conversation.asked("hello")
+
+    Ask(harness, Reports(), copies).ask(conversation, turn, Question("hello"))
+
+    assert copies.sent_with == []
+
+
+def test_a_question_not_sent_keeps_nothing() -> None:
+    copies = Copies()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(fails=HttpError(500, "down")), Reports(), copies).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert copies.sent_with == []
+
+
+@pytest.mark.parametrize(
+    ("call", "message"), (("queue", "msg_1"), ("send_now", "msg_now"))
+)
+def test_a_question_sent_while_osiris_works_keeps_its_pictures(
+    call: str, message: str
+) -> None:
+    copies = Copies()
+    conversation = Conversation(session="ses_1")
+
+    getattr(Queue(Harness(), Reports(), copies), call)(
+        conversation, Question("and this?", (), (KEPT,))
+    )
+
+    assert copies.sent_with == [("ses_1", message, (KEPT,))]
+
+
+class CopiesThatCannotBeKept(Copies):
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        raise OSError("No space left on device")
+
+
+def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> None:
+    """The Engine has it: showing it as not sent would have the person send
+    it twice."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1")
+
+
+@pytest.mark.parametrize(
+    ("call", "message"), (("queue", "msg_1"), ("send_now", "msg_now"))
+)
+def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
+    call: str, message: str
+) -> None:
+    reports = Reports()
+    conversation = Conversation(session="ses_1")
+
+    getattr(Queue(Harness(), reports, CopiesThatCannotBeKept()), call)(
+        conversation, Question("and this?", (), (KEPT,))
+    )
+
+    assert reports.reported == [Queued(conversation, message, "and this?")]

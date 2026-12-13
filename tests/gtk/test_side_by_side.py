@@ -323,7 +323,9 @@ def app() -> tuple[App, FakeEngine]:
         ),
         open=OpenPast(harness_then, stand_in.notices),
         archive=Archive(harness_then, stand_in.notices),
-        delete=Delete(harness_then, stand_in.notices),
+        delete=Delete(
+            harness_then, stand_in.notices, SimpleNamespace(forget=lambda _: None)
+        ),
         details=HistoryDetails(
             live,
             stand_in.unread,
