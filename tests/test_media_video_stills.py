@@ -94,3 +94,14 @@ def test_a_still_ffmpeg_cannot_make_gives_no_stills(tmp_path: Path) -> None:
 
     with pytest.raises(NoStills):
         FfmpegStills(run).stills(VIDEO, tmp_path)
+
+
+def test_a_machine_with_no_ffmpeg_gives_no_stills(tmp_path: Path) -> None:
+    """Review of #198: a missing ffprobe raised past Ask, so the question
+    failed with no reason."""
+    run = FakeRunner(
+        results={"ffprobe": FileNotFoundError(2, "No such file", "ffprobe")}
+    )
+
+    with pytest.raises(NoStills):
+        FfmpegStills(run).stills(VIDEO, tmp_path)
