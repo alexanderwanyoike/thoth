@@ -187,6 +187,24 @@ def test_a_touch_drag_chooses_once_when_the_finger_lifts() -> None:
     assert chosen == [SOL.ref.at("medium")]
 
 
+def test_a_cancelled_touch_chooses_nothing_and_the_knob_goes_back() -> None:
+    """Review of PR 197: the system took the touch, so the person did not
+    let go on a level."""
+    from gi.repository import Gdk
+
+    window = composer(SOL.ref.at("low"))
+    panel = opened(window)
+    chosen = choices(window)
+
+    touch(panel, Gdk.EventType.TOUCH_BEGIN)
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 3.0)
+    touch(panel, Gdk.EventType.TOUCH_CANCEL)
+
+    assert chosen == []
+    assert panel.slider.get_value() == 1
+    assert panel.level.get_text() == "Low"
+
+
 def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
