@@ -229,3 +229,17 @@ def test_a_question_of_pictures_alone_has_no_pencil(tmp_path: Path) -> None:
     view.update(turn, STYLE, None)
 
     assert not icon_button(view, "document-edit-symbolic").get_visible()
+
+
+def test_the_viewer_does_not_enlarge_a_small_picture(tmp_path: Path) -> None:
+    """Review of #193: a 40 by 30 picture filled most of the screen, blurred."""
+    from thoth.ui.picture_viewer import PictureViewer
+
+    small = picture(tmp_path, "small.png", 40, 30)
+    whole = Gdk.Texture.new_from_filename(str(small.path))
+
+    viewer = PictureViewer(whole, "small.png", None)
+
+    assert viewer.get_default_size() == (40, 30)
+    assert viewer.get_child().get_content_fit() == Gtk.ContentFit.SCALE_DOWN
+    viewer.close()
