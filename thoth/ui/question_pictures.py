@@ -12,8 +12,8 @@ WIDTH, HEIGHT = 240, 160
 VIDEO_WIDTH = 360
 
 
-def _fitted(data: bytes) -> GdkPixbuf.Pixbuf | None:
-    """The picture scaled down to fit WIDTH by HEIGHT, never up."""
+def _fitted(data: bytes, largest: tuple[int, int]) -> GdkPixbuf.Pixbuf | None:
+    """The picture scaled down to fit ``largest``, never up."""
     try:
         loader = GdkPixbuf.PixbufLoader()
         loader.write(data)
@@ -24,20 +24,27 @@ def _fitted(data: bytes) -> GdkPixbuf.Pixbuf | None:
     if whole is None or whole.get_width() <= 0 or whole.get_height() <= 0:
         return None
     width, height = whole.get_width(), whole.get_height()
-    scale = min(WIDTH / width, HEIGHT / height, 1)
+    most_wide, most_high = largest
+    scale = min(most_wide / width, most_high / height, 1)
     # Rounding up keeps a thin picture at least a pixel; min keeps the cap.
     return whole.scale_simple(
-        min(WIDTH, ceil(width * scale)),
-        min(HEIGHT, ceil(height * scale)),
+        min(most_wide, ceil(width * scale)),
+        min(most_high, ceil(height * scale)),
         GdkPixbuf.InterpType.BILINEAR,
     )
 
 
 class QuestionPictures(Gtk.Box):
-    """The pictures and videos a question was sent with, above its text."""
+    """The pictures and videos a question was sent with, above its text, each
+    scaled down to fit ``largest``."""
 
-    def __init__(self) -> None:
-        super().__init__(spacing=6, halign=Gtk.Align.END, visible=False)
+    def __init__(
+        self,
+        largest: tuple[int, int] = (WIDTH, HEIGHT),
+        halign: Gtk.Align = Gtk.Align.END,
+    ) -> None:
+        super().__init__(spacing=6, halign=halign, visible=False)
+        self._largest = largest
         self.add_css_class("harness-question-pictures")
         self._shown: tuple[Attachment, ...] = ()
         #: The picture open at full size, if any.
@@ -61,7 +68,7 @@ class QuestionPictures(Gtk.Box):
             if attachment.mime.startswith("image/")
             else None
         )
-        fitted = _fitted(data) if data is not None else None
+        fitted = _fitted(data, self._largest) if data is not None else None
         if fitted is None:
             return _tile(attachment)
         opener = Gtk.Button(tooltip_text=attachment.name)
