@@ -11,7 +11,12 @@ from thoth.model_menu import EffortChoice, EffortPanel
 
 
 class LevelPanel(Gtk.Box):
-    def __init__(self, *, on_chosen: Callable[[ModelRef], object]) -> None:
+    def __init__(
+        self,
+        *,
+        on_chosen: Callable[[ModelRef], object],
+        on_models: Callable[[], object],
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self._on_chosen = on_chosen
         self._stops: tuple[EffortChoice, ...] = ()
@@ -22,12 +27,22 @@ class LevelPanel(Gtk.Box):
         self.model = Gtk.Label(xalign=0)
         self.model.add_css_class("harness-meta")
         self.model.add_css_class("dim-label")
-        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        model_line = Gtk.Box(spacing=4)
+        model_line.append(self.model)
+        chevron = Gtk.Label(label="\u203a")
+        chevron.add_css_class("dim-label")
+        model_line.append(chevron)
+        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         names.append(self.level)
-        names.append(self.model)
+        names.append(model_line)
+        self.switch = Gtk.Button(
+            child=names, hexpand=True, tooltip_text="Choose another model"
+        )
+        self.switch.add_css_class("flat")
+        self.switch.connect("clicked", lambda _b: on_models())
         top = Gtk.Box(spacing=10)
         top.append(Gtk.Image(icon_name="power-profile-performance-symbolic"))
-        top.append(names)
+        top.append(self.switch)
         self.reset = Gtk.Button(
             icon_name="edit-undo-symbolic",
             tooltip_text="Back to Default",

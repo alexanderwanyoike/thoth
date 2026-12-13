@@ -115,7 +115,9 @@ class Composer(Gtk.Box):
         self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
-        self.level_panel = LevelPanel(on_chosen=self._level_chosen)
+        self.level_panel = LevelPanel(
+            on_chosen=self._level_chosen, on_models=self._show_model_list
+        )
         self.model_menu = self._model_button()
         self.project_menu = project_menu
         self.send = Gtk.Button(
@@ -334,6 +336,9 @@ class Composer(Gtk.Box):
             self.level_panel.show_panel(panel)
             self._open(self.level_panel)
             return
+        self._show_model_list()
+
+    def _show_model_list(self) -> None:
         self._open(self.model_list)
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
