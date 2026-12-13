@@ -29,9 +29,17 @@ class EffortMenu(Gtk.MenuButton):
         self.set_visible(bool(levels))
         rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for level in levels:
-            row = Gtk.Button(label=level.name)
-            row.add_css_class("flat")
-            if isinstance(name := row.get_child(), Gtk.Label):
-                name.set_xalign(0)
-            rows.append(row)
+            rows.append(_row(level))
         self._menu.set_child(rows)
+
+
+def _row(level: EffortChoice) -> Gtk.Button:
+    line = Gtk.Box(spacing=8)
+    line.append(Gtk.Label(label=level.name, xalign=0, hexpand=True))
+    # Every row has the mark, seen only on the chosen one, so names line up.
+    line.append(
+        Gtk.Image(icon_name="object-select-symbolic", opacity=int(level.chosen))
+    )
+    row = Gtk.Button(child=line)
+    row.add_css_class("flat")
+    return row
