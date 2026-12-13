@@ -504,3 +504,19 @@ def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(
 
     (after,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
     assert after is before
+
+
+def test_an_answers_web_picture_is_asked_of_the_service(tmp_path) -> None:
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    turn = Turn("show me", "![the shot](https://example.test/s.png)", State.DONE)
+    asked: list[str] = []
+
+    def fetch(address, done) -> None:
+        asked.append(address)
+        done(tmp_path / "kept")
+
+    view = TurnView(turn, TurnCards(program=Gtk.Label), fetch=fetch)
+    view.update(turn, STYLE, None)
+
+    assert asked == ["https://example.test/s.png"]
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
