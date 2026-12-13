@@ -20,6 +20,8 @@ from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
+from thoth.ui.project_menu import ProjectMenu
+from thoth.ui.project_presenter import project_button
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
@@ -68,6 +70,12 @@ class Drawer(Gtk.ApplicationWindow):
             on_refresh=self.refresh,
             on_providers=self.show_providers,
             on_models=lambda known: self.sidebar.show_models(known),
+            project_menu=ProjectMenu(
+                on_chosen=lambda folder: self.app.new_conversation(folder),
+                on_new=lambda: self.app.history.ask_to_create_project(
+                    then=self.app.new_conversation
+                ),
+            ),
         )
         # The composer's parts the application reaches through the window.
         self.entry, self.picker = composer.entry, composer.picker
@@ -349,6 +357,12 @@ class Drawer(Gtk.ApplicationWindow):
 
     def show_history(self, view: SidebarView) -> None:
         self.sidebar.show_history(view)
+        self._show_project()
+
+    def _show_project(self) -> None:
+        self.composer.project_menu.show_button(
+            project_button(self.app.history.projects, self.app.conversation)
+        )
 
     def clear(self) -> None:
         self.transcript.clear()
@@ -383,6 +397,7 @@ class Drawer(Gtk.ApplicationWindow):
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
         )
+        self._show_project()
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)
         self.transcript.follow()

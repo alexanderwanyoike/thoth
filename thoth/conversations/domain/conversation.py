@@ -79,6 +79,11 @@ class Conversation:
         self.waiting: list[Waiting] = []
 
     @property
+    def begun(self) -> bool:
+        """A first message was asked, even one the Engine refused."""
+        return self.session is not None or bool(self.turns)
+
+    @property
     def title(self) -> str | None:
         return title_of(self.turns[0].question) if self.turns else None
 
