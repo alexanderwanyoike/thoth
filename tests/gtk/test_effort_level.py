@@ -85,32 +85,73 @@ def test_the_panel_shows_the_level_over_the_model_and_a_stop_per_level() -> None
     assert panel.slider.get_value() == 3
 
 
+def choices(window) -> list[ModelRef]:
+    """Each model the composer chooses from now on."""
+    chosen: list[ModelRef] = []
+    window.app.choose_model = chosen.append
+    return chosen
+
+
 def test_dragging_the_slider_names_the_nearest_level_and_letting_go_chooses_it() -> (
     None
 ):
     """The knob moves freely under the pointer and rests on the stop it is
-    let go nearest, which is then chosen, the panel still open."""
+    let go nearest, which is then chosen, the panel still open. A press and
+    a release cannot be made under Xvfb from Python, so the test calls what
+    the panel's event controller calls on each."""
     window = composer(SOL.ref)
     panel = opened(window)
+    chosen = choices(window)
 
+    panel.hold()
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.8)
     assert panel.level.get_text() == "Medium"
-    assert window.app.models.default == SOL.ref
+    assert chosen == []
 
-    panel.settle()
+    panel.let_go()
     assert panel.slider.get_value() == 2
-    assert window.app.models.default == SOL.ref.at("medium")
+    assert chosen == [SOL.ref.at("medium")]
     assert window.composer.model_menu.get_active()
+
+
+def test_a_drag_held_on_a_stop_chooses_nothing_until_let_go() -> None:
+    """Review of PR 197: GTK clamps a drag past the end to a whole value,
+    which chose the end stop while the knob was still held."""
+    window = composer(SOL.ref)
+    panel = opened(window)
+    chosen = choices(window)
+
+    panel.hold()
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 3.0)
+    assert chosen == []
+
+    panel.let_go()
+    panel.let_go()
+    assert chosen == [SOL.ref.at("high")]
+
+
+def test_letting_go_on_the_stop_in_use_chooses_nothing() -> None:
+    window = composer(SOL.ref.at("low"))
+    panel = opened(window)
+    chosen = choices(window)
+
+    panel.hold()
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.2)
+    panel.let_go()
+
+    assert chosen == []
 
 
 def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
 
+    chosen = choices(window)
+
     panel.slider.emit("move-slider", Gtk.ScrollType.STEP_FORWARD)
 
     assert panel.level.get_text() == "Medium"
-    assert window.app.models.default == SOL.ref.at("medium")
+    assert chosen == [SOL.ref.at("medium")]
 
 
 def test_reset_sets_the_level_back_to_default() -> None:
@@ -122,6 +163,27 @@ def test_reset_sets_the_level_back_to_default() -> None:
     assert window.app.models.default == SOL.ref
     assert panel.slider.get_value() == 0
     assert panel.level.get_text() == "Default"
+
+
+def test_reset_clears_a_level_the_model_no_longer_offers() -> None:
+    """Review of PR 197: the stale level sits at Default's stop already, so
+    moving the slider there changed nothing and the level stayed kept."""
+    window = composer(SOL.ref.at("max"))
+    panel = opened(window)
+
+    panel.reset.emit("clicked")
+
+    assert window.app.models.default == SOL.ref
+
+
+def test_reset_at_default_chooses_nothing() -> None:
+    window = composer(SOL.ref)
+    panel = opened(window)
+    chosen = choices(window)
+
+    panel.reset.emit("clicked")
+
+    assert chosen == []
 
 
 def test_the_level_and_model_block_opens_the_model_list() -> None:
