@@ -122,6 +122,8 @@ def _player(attachment: Attachment) -> Gtk.Widget:
         autoplay=False,
         tooltip_text=attachment.name,
     )
+    # Gtk.Video plays on when it is no longer shown; its sound must not.
+    player.connect("unmap", _pause)
     player.add_css_class("harness-question-video")
     player.set_overflow(Gtk.Overflow.HIDDEN)
     player.set_size_request(WIDTH, HEIGHT)
@@ -132,3 +134,9 @@ def _player(attachment: Attachment) -> Gtk.Widget:
         tightening_threshold=VIDEO_WIDTH,
         halign=Gtk.Align.END,
     )
+
+
+def _pause(player: Gtk.Video) -> None:
+    stream = player.get_media_stream()
+    if stream is not None:
+        stream.pause()
