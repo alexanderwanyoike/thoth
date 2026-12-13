@@ -46,6 +46,29 @@ SESSION = "ses_eb47d80feffe3d0JrczUcoVEMq"
 STEP = "msg_14b827f39001PUnYctEeCQ7CBJ"
 PICKLE = {"id": "big-pickle", "providerID": "opencode"}
 
+# The models opencode lists, as GET /api/model gives them (fields trimmed).
+LISTED: dict[tuple[str, str], object] = {
+    ("GET", f"{URL}/api/model"): {
+        "data": [
+            {
+                "id": "gpt-6.2-sol",
+                "providerID": "openai",
+                "variants": [{"id": "low"}, {"id": "high"}],
+            },
+            {"id": "big-pickle", "providerID": "opencode"},
+        ]
+    }
+}
+
+
+def posted(http: FakeHttpClient, index: int = 0) -> dict[str, object]:
+    """The body of the ``index``-th POST the adapter made."""
+    bodies = [body for method, _, body in http.requests if method == "POST"]
+    body = bodies[index]
+    assert isinstance(body, dict)
+    return body
+
+
 # A plain answer, as the event stream delivered it (fields trimmed).
 ANSWER = [
     {"type": "server.connected", "data": {}},
@@ -181,16 +204,45 @@ class TestSessions:
 
     def test_a_chosen_effort_level_is_named_on_a_new_session(self) -> None:
         http = FakeHttpClient(
-            replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+                **LISTED,
+            }
         )
         engine(http).start(ModelRef("openai", "gpt-6.2-sol", "low"))
-        _, _, body = http.requests[0]
-        assert isinstance(body, dict)
-        assert body["model"] == {
+        assert posted(http)["model"] == {
             "providerID": "openai",
             "id": "gpt-6.2-sol",
             "variant": "low",
         }
+
+    @pytest.mark.parametrize(
+        "model",
+        [
+            # Dropped by the Provider since it was saved.
+            ModelRef("openai", "gpt-6.2-sol", "xhigh"),
+            # Written by hand into the settings file.
+            ModelRef("openai", "gpt-6.2-sol", "high, low"),
+            # A model with no levels at all.
+            ModelRef("opencode", "big-pickle", "high"),
+            # A model opencode does not list.
+            ModelRef("openai", "gpt-1", "high"),
+        ],
+    )
+    def test_a_level_the_model_does_not_list_is_left_out(self, model: ModelRef) -> None:
+        """Left out, the variant is the Provider's own default."""
+        http = FakeHttpClient(
+            replies={
+                ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
+                ("POST", f"{URL}/api/session/{SESSION}/model"): {"data": {}},
+                **LISTED,
+            }
+        )
+        engine(http).start(model)
+        engine(http).switch_model(SESSION, model)
+        started, switched = (posted(http, n)["model"] for n in (0, 1))
+        assert "variant" not in started
+        assert "variant" not in switched
 
     def test_a_session_can_start_in_a_folder(self) -> None:
         http = FakeHttpClient(
@@ -282,21 +334,15 @@ class TestSessions:
         """opencode keeps the variant in the session's model reference, and
         uses it from the next model call."""
         path = f"{URL}/api/session/{SESSION}/model"
-        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}, **LISTED})
         engine(http).switch_model(SESSION, ModelRef("openai", "gpt-6.2-sol", "high"))
-        assert http.requests == [
-            (
-                "POST",
-                path,
-                {
-                    "model": {
-                        "providerID": "openai",
-                        "id": "gpt-6.2-sol",
-                        "variant": "high",
-                    }
-                },
-            )
-        ]
+        assert posted(http) == {
+            "model": {
+                "providerID": "openai",
+                "id": "gpt-6.2-sol",
+                "variant": "high",
+            }
+        }
 
     def test_a_tool_server_is_attached_afresh_for_a_folder(self) -> None:
         """opencode 2.0 keeps tool servers per folder: one attached at home is
