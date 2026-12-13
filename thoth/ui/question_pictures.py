@@ -34,7 +34,7 @@ def _fitted(data: bytes, largest: tuple[int, int]) -> GdkPixbuf.Pixbuf | None:
     )
 
 
-class QuestionPictures(Gtk.Box):
+class QuestionPictures(Adw.WrapBox):
     """The pictures and videos a question was sent with, above its text, each
     scaled down to fit ``largest``."""
 
@@ -43,7 +43,13 @@ class QuestionPictures(Gtk.Box):
         largest: tuple[int, int] = (WIDTH, HEIGHT),
         halign: Gtk.Align = Gtk.Align.END,
     ) -> None:
-        super().__init__(spacing=6, halign=halign, visible=False)
+        super().__init__(
+            child_spacing=6,
+            line_spacing=6,
+            align=1.0 if halign == Gtk.Align.END else 0.0,
+            halign=halign,
+            visible=False,
+        )
         self._largest = largest
         self.add_css_class("harness-question-pictures")
         self._shown: tuple[Attachment, ...] = ()

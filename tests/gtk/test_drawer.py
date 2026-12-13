@@ -836,6 +836,36 @@ def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> No
     assert window.canvas.get_width() >= least
 
 
+def test_tool_pictures_wrap_when_the_canvas_is_widened(tmp_path: Path) -> None:
+    from tests.gtk.test_composer_picker import settle
+    from tests.gtk.test_question_pictures import picture, pictures
+    from thoth.activity import Step
+    from thoth.conversations import State
+
+    window, _ = drawer()
+    resized(window, 1600)
+    window.show_canvas([(a_program(source=tmp_path), [])])
+    shots = tuple(picture(tmp_path, f"shot-{i}.png", 200, 240) for i in range(5))
+    turn = window.app.conversation.asked("show the screenshots")
+    turn.steps.append(Step("read", ("screenshots",), pictures=shots))
+    turn.end(State.DONE)
+    window.refresh()
+    split = window.canvas.get_ancestor(Gtk.Paned)
+    split.set_position(1200)
+    settle()
+
+    assert window.canvas.get_mapped()
+    split.set_position(600)
+    settle()
+
+    assert split.get_position() == 600
+    shown = [p for p in pictures(window.transcript.scroller) if p.get_mapped()]
+    assert len(shown) == len(shots)
+    first = shown[0].compute_bounds(window)[1]
+    last = shown[-1].compute_bounds(window)[1]
+    assert last.get_y() > first.get_y()
+
+
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
     """No icon by its time: Changes is opened from the Canvas (#195)."""
     from thoth.conversations import State
