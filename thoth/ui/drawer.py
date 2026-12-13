@@ -20,6 +20,7 @@ from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
+from thoth.ui.project_presenter import project_button
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
@@ -381,6 +382,9 @@ class Drawer(Gtk.ApplicationWindow):
             model=conversation.model_in_play(self.app.models.default),
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
+        )
+        self.composer.project_menu.show_button(
+            project_button(self.app.history.projects, conversation)
         )
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)

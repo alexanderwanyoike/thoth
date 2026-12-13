@@ -15,6 +15,7 @@ from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.model_menu import ModelMenu
+from thoth.ui.project_menu import ProjectMenu
 from thoth.way_in import AccountsClient
 
 
@@ -113,6 +114,7 @@ class Composer(Gtk.Box):
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
         self.model_menu = self._model_button()
+        self.project_menu = ProjectMenu()
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
         )
@@ -141,6 +143,7 @@ class Composer(Gtk.Box):
         controls.append(Gtk.Box(hexpand=True))
         controls.append(self.allow_line)
         controls.append(self.model_menu)
+        controls.append(self.project_menu)
         controls.append(self.send_now)
         controls.append(self.send)
         self.add_css_class("harness-composer")
