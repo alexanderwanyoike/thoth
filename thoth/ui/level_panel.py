@@ -28,6 +28,14 @@ class LevelPanel(Gtk.Box):
         top = Gtk.Box(spacing=10)
         top.append(Gtk.Image(icon_name="power-profile-performance-symbolic"))
         top.append(names)
+        self.reset = Gtk.Button(
+            icon_name="edit-undo-symbolic",
+            tooltip_text="Back to Default",
+            valign=Gtk.Align.CENTER,
+        )
+        self.reset.add_css_class("flat")
+        self.reset.connect("clicked", lambda _b: self.slider.set_value(0))
+        top.append(self.reset)
         self.append(top)
         self.slider = Gtk.Scale(draw_value=False, hexpand=True)
         # Unrounded, so the knob glides under the pointer between stops.
