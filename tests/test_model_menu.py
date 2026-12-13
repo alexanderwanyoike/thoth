@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
 from thoth.model_menu import (
@@ -218,3 +220,20 @@ def test_a_level_the_model_no_longer_offers_sits_at_default() -> None:
     panel = effort_panel(LEVELLED.ref.at("max"), KnownModels((LEVELLED,)))
     assert panel is not None
     assert panel.chosen == 0
+
+
+@pytest.mark.parametrize(
+    "in_use",
+    [
+        # A level the Provider dropped since it was saved.
+        LEVELLED.ref.at("xhigh"),
+        # A model with no levels.
+        PICKLE.ref.at("high"),
+        # A model the accounts no longer list.
+        ModelRef("openai", "gpt-5", "high"),
+    ],
+)
+def test_the_button_names_only_a_level_the_model_lists(in_use: ModelRef) -> None:
+    """Review of PR 197: as the Engine adapter sends it, any other level is
+    the default, which the button does not name."""
+    assert button_face(in_use, KnownModels((PICKLE, LEVELLED))).level == ""
