@@ -75,7 +75,8 @@ LEVEL_NAMES = {"xhigh": "Extra high"}
 
 @dataclass(frozen=True)
 class EffortChoice:
-    """A row of the effort level menu, and the model at its level to choose."""
+    """A stop on the effort slider: its level's name, and the model at that
+    level."""
 
     name: str
     model: ModelRef
