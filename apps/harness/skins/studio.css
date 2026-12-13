@@ -60,7 +60,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     padding: 8px 13px;
 }
 .harness-answer { margin-top: 4px; }
-.harness-paragraph { line-height: 1.55; }
+.harness-paragraph { line-height: 1.35; }
 
 .harness-heading { font-weight: 600; letter-spacing: -0.01em; margin-top: 8px; }
 .harness-heading.level-1 { font-size: 1.25em; }

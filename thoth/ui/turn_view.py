@@ -68,7 +68,7 @@ class TurnView(Gtk.Box):
         asked.append(self._pencil)
         asked.append(question)
         self.append(asked)
-        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.answer.add_css_class("harness-answer")
         self._selection = AnswerSelection(self.answer)
         self.append(self.answer)
