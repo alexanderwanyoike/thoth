@@ -41,7 +41,7 @@ from thoth.engine import (
     ToolRequested,
 )
 from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
-from thoth.engine.adapters.opencode.service import SERVICE_FILE
+from thoth.engine.adapters.opencode.service import SERVICE_FILE, in_folder
 from thoth.picker import Entry, Reference
 
 URL = "http://127.0.0.1:49374"
@@ -254,9 +254,9 @@ class TestSessions:
             )
         ]
 
-    MODELS = f"{URL}/api/model"
-    #: Where a new Conversation would open.
+    #: The Conversation's folder; its Project's config can add models.
     FOLDER = Path("/home/tester")
+    MODELS = f"{URL}/api/model{in_folder(FOLDER)}"
 
     def models_reply(self, *inputs: str) -> dict[tuple[str, str], object]:
         """As opencode 2.2.4 lists a model: what it takes in, by kind."""
@@ -302,6 +302,44 @@ class TestSessions:
             engine(http).refusal((video,), None, GPT5, self.FOLDER)
             == "Videos cannot be sent yet."
         )
+
+    def test_a_conversation_is_asked_about_by_its_own_model(self) -> None:
+        """The default only says what a new Conversation opens on."""
+        session = {"data": {"model": {"providerID": "openai", "id": "gpt-5"}}}
+        http = FakeHttpClient(
+            replies={
+                ("GET", f"{URL}/api/session/{SESSION}"): session,
+                **self.models_reply("text"),
+            }
+        )
+        default = ModelRef("deepseek", "deepseek-reasoner")
+        assert engine(http).refusal((PICTURE,), SESSION, default, self.FOLDER) == (
+            "GPT-5 cannot see pictures. Choose a model that can, "
+            "or send the question without the picture."
+        )
+
+    def test_a_conversation_on_the_engines_own_model_takes_a_picture(self) -> None:
+        http = FakeHttpClient(
+            replies={("GET", f"{URL}/api/session/{SESSION}"): {"data": {"id": SESSION}}}
+        )
+        assert engine(http).refusal((PICTURE,), SESSION, GPT5, self.FOLDER) is None
+
+    @pytest.mark.parametrize(
+        "listed",
+        (
+            HttpError(500, "busy"),
+            {"data": [{"providerID": "openai", "id": "gpt-5"}]},
+            {"data": [{"providerID": "openai", "id": "o3", "name": "o3"}]},
+        ),
+        ids=("unreachable", "an unknown shape", "not listed"),
+    )
+    def test_a_picture_goes_when_opencode_cannot_say_what_the_model_takes(
+        self, listed: object
+    ) -> None:
+        """The provider then answers for its model; a guess here would refuse
+        pictures a model can see."""
+        http = FakeHttpClient(replies={("GET", self.MODELS): listed})
+        assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) is None
 
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
