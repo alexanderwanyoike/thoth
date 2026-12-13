@@ -1554,3 +1554,32 @@ def test_the_harness_asks_the_engine_whether_a_video_goes_as_stills() -> None:
 
     assert subject.as_stills(video)
     assert not subject.as_stills(picture)
+
+
+def test_asking_how_a_video_goes_waits_for_the_engine_to_connect() -> None:
+    """Review of #198: the stand-in Engine refused, so a question with a
+    picture sent before the first connect failed instead of waiting."""
+
+    class StandIn(FakeEngine):
+        def as_stills(self, attachment: Attachment) -> bool:
+            raise RuntimeError("The Engine has not connected yet.")
+
+    subject = Harness(
+        StandIn(),
+        directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
+        connected=False,
+    )
+    engine = FakeEngine()
+    answers: list[bool] = []
+    video = Attachment("v1", "video/webm", "clip.webm", HOME / "clip.webm", 4)
+    asking = threading.Thread(
+        target=lambda: answers.append(subject.as_stills(video)), daemon=True
+    )
+    asking.start()
+    time.sleep(0.05)
+
+    subject.reconnect(engine, restarted=True)
+    asking.join(timeout=5)
+
+    assert answers == [True]
