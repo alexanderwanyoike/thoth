@@ -35,9 +35,10 @@ def in_menu_order(models: list[ModelInfo], in_use: ModelRef | None) -> list[Mode
     """The model in use first, then the featured Providers' models, then the
     rest, each in the Engine's order."""
     rank = {provider: index for index, provider in enumerate(FEATURED)}
+    first = in_use.at(None) if in_use is not None else None
     return sorted(
         models,
-        key=lambda m: (m.ref != in_use, rank.get(m.ref.provider, len(FEATURED))),
+        key=lambda m: (m.ref != first, rank.get(m.ref.provider, len(FEATURED))),
     )
 
 
