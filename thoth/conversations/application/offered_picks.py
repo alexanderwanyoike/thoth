@@ -19,6 +19,8 @@ class OfferedPicks:
     _files: Callable[[str], list[Path]]
     #: The servers and resources the connectors offer in a folder.
     _resources: Callable[[Path], list[Entry]]
+    #: Where a path really is, through any link.
+    _real: Callable[[Path], Path]
 
     def unpicked(
         self, references: tuple[Reference, ...], folder: Path | None
@@ -38,5 +40,15 @@ class OfferedPicks:
         if "file" in kinds and program is not None:
             # A folder in ~/Code the person made themselves offers no files.
             with suppress(NoSuchProgram):
-                offered += project_files(folder, self._files(program))
+                offered += project_files(folder, self._inside(folder, program))
         return offered
+
+    def _inside(self, folder: Path, program: str) -> list[Path]:
+        """The Program's files that are in its folder, through any link, as
+        the Engine follows links when it reads."""
+        real = self._real(folder)
+        return [
+            file
+            for file in self._files(program)
+            if self._real(folder / file).is_relative_to(real)
+        ]

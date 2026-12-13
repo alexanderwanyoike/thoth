@@ -292,7 +292,7 @@ def build_runtime(
     connector_client = InProcessConnectors(
         ConnectorJobs(engine_config), lambda: access.current.engine
     )
-    picks = OfferedPicks(home, catalog.files, connector_client.offered)
+    picks = OfferedPicks(home, catalog.files, connector_client.offered, Path.resolve)
     workspace = WorkspaceReads(
         WorkspaceParts(
             home,
