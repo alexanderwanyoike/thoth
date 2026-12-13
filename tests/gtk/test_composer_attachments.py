@@ -211,3 +211,13 @@ def test_removing_a_picture_clears_the_last_problem() -> None:
     subject.remove(SHOT)
 
     assert subject.problem is None
+
+
+def test_a_file_not_on_this_computer_says_why() -> None:
+    """Review of #191: such a file was left out without a word."""
+    subject, changes = holding()
+
+    subject.not_here("cat.png")
+
+    assert subject.problem == "cat.png: Attach a file on this computer"
+    assert changes == [1]

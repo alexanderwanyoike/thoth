@@ -8,6 +8,7 @@ from pathlib import Path
 
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib
 
+from .conftest import texts
 from .test_composer_tiles import png, tiles
 from .test_drawer import drawer
 
@@ -258,3 +259,12 @@ def test_a_picture_that_also_comes_as_text_pastes_as_its_text() -> None:
 
     assert typed(window) == "A1 B1"
     assert tiles(window) == []
+
+
+def test_a_dropped_file_that_is_not_on_this_computer_says_why() -> None:
+    window, _ = drawer()
+    remote = Gio.File.new_for_uri("https://example.com/cat.png")
+
+    window.composer.intake.dropped(None, Gdk.FileList.new_from_array([remote]), 0, 0)
+
+    assert "cat.png: Attach a file on this computer" in texts(window.composer)
