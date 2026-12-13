@@ -5,8 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from markdown_it import MarkdownIt
-
+from thoth.markdown.answer_parser import AnswerParser
 from thoth.markdown.blocks import (
     Block,
     Code,
@@ -43,9 +42,8 @@ __all__ = [
     "unchanged_prefix",
 ]
 
-_PARSER = (
-    MarkdownIt("commonmark", {"html": False}).enable("table").enable("strikethrough")
-)
+_PARSER = AnswerParser("commonmark", {"html": False}).enable("table")
+_PARSER.enable("strikethrough")
 
 
 def parse(text: str, style: InlineStyle) -> list[Block]:

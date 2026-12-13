@@ -53,7 +53,8 @@ def media_file(source: str, folder: Path) -> Path | None:
     machine."""
     parts = urlsplit(source)
     if parts.scheme == "file":
-        return Path(unquote(parts.path))
+        local = parts.netloc in ("", "localhost")
+        return Path(unquote(parts.path)) if local else None
     if parts.scheme:
         return None
     return folder / source
