@@ -272,6 +272,31 @@ def test_a_model_names_its_family_where_the_engine_knows_it() -> None:
     assert [m.family for m in accounts(http).models()] == ["gpt-6.1", ""]
 
 
+def test_a_model_offers_its_effort_levels_as_the_engine_names_them() -> None:
+    """opencode 2.x calls them variants; it lists no default among them, as
+    leaving the variant out is the Provider's own default."""
+    sol = {
+        "id": "gpt-6.2-sol",
+        "providerID": "openai",
+        "name": "GPT-6.2 Sol",
+        "variants": [
+            {"id": "none"},
+            {"id": "low", "body": {"reasoningEffort": "low"}},
+            {"id": "medium"},
+            {"id": "high"},
+            {"id": "xhigh"},
+        ],
+    }
+    pickle = {"id": "big-pickle", "providerID": "opencode", "name": "Big Pickle"}
+    http = FakeHttpClient(
+        replies={("GET", f"{URL}/api/model"): {"data": [sol, pickle]}}
+    )
+    assert [m.variants for m in accounts(http).models()] == [
+        ("none", "low", "medium", "high", "xhigh"),
+        (),
+    ]
+
+
 def test_a_provider_names_each_sign_in_page_it_can_start() -> None:
     provider = Provider(
         "openai",
