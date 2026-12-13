@@ -584,3 +584,14 @@ def test_a_pipe_at_a_tools_pictures_place_does_not_stop_the_engine(
         with (shown / "call_1-0").open("rb"):
             pass
     assert kept == [None]
+
+
+def test_a_tools_picture_is_kept_as_the_kind_its_bytes_are(tmp_path: Path) -> None:
+    """Review of #200: written after the code. The Engine's label is not
+    trusted; the bytes say what the picture is."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    jpeg = ToolPicture("image/png", "photo.png", b"\xff\xd8\xff\xe0 a photo")
+
+    kept = store.keep_shown("ses_1", "call_1", 0, jpeg)
+
+    assert kept is not None and kept.mime == "image/jpeg"
