@@ -119,7 +119,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
                 ),
                 OpenPast(engine, unread),
                 Archive(engine, unread),
-                Delete(engine, unread),
+                Delete(engine, unread, SimpleNamespace(forget=lambda _: None)),
                 details,
                 SimpleNamespace(),
             ),

@@ -219,7 +219,9 @@ def given(**fakes: object) -> Given:
                     ),
                     open=OpenPast(harness, notices),
                     archive=Archive(harness, notices),
-                    delete=Delete(harness, notices),
+                    delete=Delete(
+                        harness, notices, SimpleNamespace(forget=lambda _: None)
+                    ),
                     details=HistoryDetails(
                         live, unread, log, lambda: harness.running, harness.known_folder
                     ),
