@@ -206,3 +206,26 @@ def test_a_picture_that_became_a_pipe_does_not_open_or_block(tmp_path: Path) -> 
 
     assert done()
     assert view.pictures.viewer is None
+
+
+def test_a_question_of_pictures_alone_has_no_pencil(tmp_path: Path) -> None:
+    """Review of #193: the pencil stood alone, and editing gave the composer
+    the question's words, which are none, losing the pictures."""
+    from thoth.ui.go_back_choices import GoBackChoices
+    from thoth.ui.turn_cards import TurnCards
+    from thoth.ui.turn_view import TurnView
+
+    from .test_turn_view import STYLE, icon_button
+
+    turn = asked(picture(tmp_path, "shot.png"), question="")
+    turn.message = "msg_1"
+    view = TurnView(
+        turn,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda _t: None, try_again=lambda _t: None, may_go_back=lambda _t: True
+        ),
+    )
+    view.update(turn, STYLE, None)
+
+    assert not icon_button(view, "document-edit-symbolic").get_visible()
