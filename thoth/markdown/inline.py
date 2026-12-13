@@ -78,17 +78,18 @@ def _inline(tokens: Sequence[Token], style: InlineStyle) -> str:
         elif token.type == "link_close" and linking.pop():
             out.append("</a>")
         elif token.type == "image":
-            out.append(_image(token))
+            out.append(_image(token, in_web_link=any(linking)))
     return "".join(out)
 
 
-def _image(token: Token) -> str:
-    """A picture on this computer is a block of its own; any other is its
-    words, linked when it is on the web."""
+def _image(token: Token, *, in_web_link: bool) -> str:
+    """A picture on this computer is a block of its own, leaving its words
+    only to a web link it is the text of; any other picture is its words,
+    linked when it is on the web."""
     source = str(token.attrs["src"])
-    if on_this_computer(source):
-        return ""
     words = escape(token.content, quote=False)
+    if on_this_computer(source):
+        return words if in_web_link else ""
     if source.startswith(LINK_SCHEMES):
         return f'<a href="{escape(_quote(source))}">{words}</a>'
     return words
