@@ -16,12 +16,17 @@ class ProjectChoice:
 
 @dataclass(frozen=True)
 class ProjectButton:
+    face: str
     choices: tuple[ProjectChoice, ...]
 
 
-def project_button(saved: SavedProjects, _conversation: Conversation) -> ProjectButton:
+def project_button(saved: SavedProjects, conversation: Conversation) -> ProjectButton:
     by_name = sorted(saved.projects, key=lambda project: project.name.casefold())
+    face = next(
+        (p.name for p in by_name if p.folder == conversation.folder), NO_PROJECT
+    )
     return ProjectButton(
+        face,
         (
             ProjectChoice(NO_PROJECT, None),
             *(ProjectChoice(project.name, project.folder) for project in by_name),
