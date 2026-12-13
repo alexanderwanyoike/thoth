@@ -247,6 +247,14 @@ class TestEmbeds:
             Embed("/home/tester/p.png", "p", "image"),
         ]
 
+    def test_a_paragraph_that_is_only_a_bold_picture_leaves_no_empty_text(
+        self,
+    ) -> None:
+        """An empty pair of tags would draw as a blank line above it."""
+        assert parse("**![p](/home/tester/p.png)**", STYLE) == [
+            Embed("/home/tester/p.png", "p", "image")
+        ]
+
     def test_a_picture_that_is_a_web_links_text_keeps_the_link_its_words(
         self,
     ) -> None:
