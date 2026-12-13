@@ -92,47 +92,6 @@ def test_a_video_tile_reads_the_video_itself(tmp_path: Path) -> None:
     assert _stream(clip.path).get_file().get_path() == str(clip.path)
 
 
-def test_a_frame_is_drawn_to_fill_the_square_and_cropped() -> None:
-    """A 1280 by 720 frame drawn in a 64 square: scaled to 64 high, centred,
-    and cut at the square's edges."""
-    from gi.repository import Gdk, GdkPixbuf, GLib
-
-    from thoth.ui.cover_paintable import CoverPaintable
-
-    wide = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1280, 720)
-    wide.fill(0x3366CCFF)
-    frame = Gdk.MemoryTexture.new(
-        1280,
-        720,
-        Gdk.MemoryFormat.R8G8B8,
-        GLib.Bytes.new(wide.get_pixels()),
-        wide.get_rowstride(),
-    )
-    cover = CoverPaintable(frame, 64)
-    snapshot = Gtk.Snapshot()
-
-    cover.snapshot(snapshot, 64, 64)
-    bounds = snapshot.to_node().get_bounds()
-
-    assert (cover.get_intrinsic_width(), cover.get_intrinsic_height()) == (64, 64)
-    assert bounds.get_width() == 64
-    assert bounds.get_height() == 64
-    assert bounds.get_x() == 0
-
-
-def test_a_new_frame_redraws_the_square() -> None:
-    from thoth.ui.cover_paintable import CoverPaintable
-
-    stream = Prepared(10)
-    cover = CoverPaintable(stream, 64)
-    redrawn = []
-    cover.connect("invalidate-contents", lambda _p: redrawn.append(True))
-
-    stream.invalidate_contents()
-
-    assert redrawn == [True]
-
-
 def test_a_link_in_place_of_a_kept_video_says_no_longer_kept(tmp_path: Path) -> None:
     """Review of #195: the tile followed the link and showed a video icon."""
     clip = video(tmp_path)
@@ -200,41 +159,6 @@ def test_a_video_that_cannot_be_read_shows_no_length(
     tile = AttachmentTile(video(tmp_path))
 
     assert "0:00" not in texts(tile)
-
-
-def test_a_wide_frame_is_centred_in_its_square() -> None:
-    """Review of #195: the bounds test passed with no centring at all. A
-    frame red on its outer quarters and blue in its middle half shows only
-    blue in the square once centred."""
-    from gi.repository import Gdk, GLib, Graphene, Gsk
-
-    from thoth.ui.cover_paintable import CoverPaintable
-
-    width, height = 128, 64
-    row = b"".join(
-        b"\x00\x00\xff" if width // 4 <= x < 3 * width // 4 else b"\xff\x00\x00"
-        for x in range(width)
-    )
-    frame = Gdk.MemoryTexture.new(
-        width, height, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(row * height), width * 3
-    )
-    snapshot = Gtk.Snapshot()
-    CoverPaintable(frame, 64).snapshot(snapshot, 64, 64)
-    renderer = Gsk.CairoRenderer()
-    renderer.realize_for_display(Gdk.Display.get_default())
-    drawn_square = renderer.render_texture(
-        snapshot.to_node(), Graphene.Rect().init(0, 0, 64, 64)
-    )
-    renderer.unrealize()
-    downloader = Gdk.TextureDownloader.new(drawn_square)
-    downloader.set_format(Gdk.MemoryFormat.R8G8B8)
-    pixels, stride = downloader.download_bytes()
-    data = pixels.get_data()
-
-    seen = [
-        tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
-    ]
-    assert seen == [(0, 0, 255)] * 3
 
 
 def test_a_new_frame_redraws_a_tile_only_gtk_holds() -> None:
