@@ -11,10 +11,12 @@ from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.hearing import Hearing
 from thoth.conversations.application.history_details import HistoryDetails
 from thoth.conversations.application.history_jobs import HistoryJobs
+from thoth.conversations.application.keep_attachment import KeepAttachment
 from thoth.conversations.application.live_conversations import LiveConversations
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.logged_engine import LoggedEngine
 from thoth.conversations.application.open_past import OpenPast
+from thoth.conversations.application.past_records import PastRecords
 from thoth.conversations.application.projects import Projects
 from thoth.conversations.application.queue import Queue
 from thoth.conversations.application.recover_conversations import RecoverConversations
@@ -37,10 +39,12 @@ __all__ = [
     "Hearing",
     "HistoryDetails",
     "HistoryJobs",
+    "KeepAttachment",
     "LiveConversations",
     "LoadHistory",
     "LoggedEngine",
     "OpenPast",
+    "PastRecords",
     "Projects",
     "Queue",
     "RecoverConversations",

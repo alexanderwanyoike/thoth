@@ -9,6 +9,7 @@ from gi.repository import GLib
 
 from tests.test_harness import HOME
 from thoth.conversations import NotSent, Sent
+from thoth.engine import Question
 
 from .test_side_by_side import app, asked
 
@@ -78,7 +79,7 @@ def test_a_request_given_while_a_question_is_on_its_way_waits_for_its_own(
     assert stand_in.conversation is sending
     assert stand_in.drawer.drafts == []
     turn = sending.turns[-1]
-    sending.session, message = stand_in.harness.ask(None, "make it calm")
+    sending.session, message = stand_in.harness.ask(None, Question("make it calm"))
     stand_in.conversation = sending
     report = Sent(turn, message)
     stand_in.live.opened(report)
@@ -117,9 +118,9 @@ def test_an_entry_point_waits_for_the_next_question_after_creation_fails(
         raise HttpError(500, "busy")
 
     engine.start = fail_once
-    stand_in.ask("first")
+    stand_in.ask(Question("first"))
     original = stand_in.conversation
-    stand_in.ask("second")
+    stand_in.ask(Question("second"))
     stand_in.start_in(tmp_path, "a new request")
     work.pop(0)()
 

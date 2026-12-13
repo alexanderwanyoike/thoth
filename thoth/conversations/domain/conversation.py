@@ -13,6 +13,7 @@ from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
     Answered,
+    Attachment,
     Delivered,
     Event,
     Failed,
@@ -131,8 +132,8 @@ class Conversation:
         answer after it unasked."""
         return self.can_go_back(turn) and turn is self.turns[-1]
 
-    def asked(self, question: str) -> Turn:
-        turn = Turn(question)
+    def asked(self, question: str, attachments: tuple[Attachment, ...] = ()) -> Turn:
+        turn = Turn(question, attachments=attachments)
         if self.turns:
             self.turns[-1].keep_child_cards(turn)
         self.turns.append(turn)
@@ -145,12 +146,14 @@ class Conversation:
         tokens_spent: int = 0,
         changes: list[list[Change]] | None = None,
         proposals: list[list[Proposal]] | None = None,
+        attachments: dict[str, tuple[Attachment, ...]] | None = None,
     ) -> Conversation:
         """A past Conversation as it ended, with what each answer changed.
 
         ``changes`` and ``proposals`` hold one list per question the log saw,
         matched to the latest answers: answers from before the log began have
-        none."""
+        none. ``attachments`` holds what each message was sent with."""
+        sent_with = attachments or {}
         talk = cls()
         talk.tokens_spent = tokens_spent
         for turn in past:
@@ -162,6 +165,7 @@ class Conversation:
                     turn.model,
                     message=turn.message,
                     finished=turn.finished,
+                    attachments=sent_with.get(turn.message, ()),
                 )
             )
             talk.model = turn.model or talk.model
@@ -294,13 +298,21 @@ class Conversation:
         match event:
             case Asking():
                 self._asking(turn, event)
-            case ToolFinished(_, call, output, error, exit_status):
+            case ToolFinished(_, call, output, error, exit_status, _, shown):
                 turn.steps = [
-                    replace(step, output=output, error=error, exit=exit_status)
+                    replace(
+                        step,
+                        output=output,
+                        error=error,
+                        exit=exit_status,
+                        pictures=shown,
+                    )
                     if step.call == call
                     else step
                     for step in turn.steps
                 ]
+                if not any(step.call == call for step in turn.steps):
+                    turn.shown += shown
             case ToolCalled():
                 self._called(turn, event)
             case Allowed(_, action, resources, call):

@@ -12,6 +12,8 @@ from osiris.platform import HttpError
 
 from thoth.engine import (
     Action,
+    Attachment,
+    AttachmentRefused,
     Engine,
     Event,
     Failed,
@@ -21,6 +23,7 @@ from thoth.engine import (
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     Stopped,
@@ -36,7 +39,6 @@ from thoth.permissions import (
     Refused,
     RequestPolicy,
 )
-from thoth.picker import Reference
 from thoth.titles import title_of
 
 #: Passed to the model with every action the person denies.
@@ -104,8 +106,7 @@ class Harness:
     def ask(
         self,
         session: str | None,
-        text: str,
-        references: tuple[Reference, ...] = (),
+        question: Question,
         *,
         directory: Path | None = None,
         opened: Callable[[str], None] | None = None,
@@ -118,13 +119,24 @@ class Harness:
         self._connected.wait()
         with self._in_turn(turn):
             if session is None:
-                session = self._start(text, directory or self._home, opened)
+                self._refuse(question, None, directory or self._home)
+                session = self._start(question.text, directory or self._home, opened)
             else:
                 folder = self.known_folder(session) or self.folder_of(session)
                 self._ready(folder)
                 self._folders[session] = folder
+                self._refuse(question, session, folder)
             self._running.add(session)
-            return session, self._engine.send(session, text, references)
+            return session, self._engine.send(session, question)
+
+    def _refuse(self, question: Question, session: str | None, folder: Path) -> None:
+        if not question.attachments:
+            return
+        reason = self._engine.refusal(
+            question.attachments, session, self._model, folder
+        )
+        if reason is not None:
+            raise AttachmentRefused(reason)
 
     def _start(
         self, text: str, directory: Path, opened: Callable[[str], None] | None
@@ -148,12 +160,10 @@ class Harness:
                 self._serving += 1
                 self._turns.notify_all()
 
-    def send_now(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send_now(self, session: str, question: Question) -> str:
         """Send while a Conversation works, stopping its step at once."""
         working = session in self._running
-        _, message = self.ask(session, text, references)
+        _, message = self.ask(session, question)
         if working:
             self._cutting_in.add(session)
             self._engine.cut_in(session)
@@ -290,6 +300,11 @@ class Harness:
     def stop(self, session: str | None) -> None:
         if session is not None:
             self._engine.stop(session)
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        # Asked before ask() itself waits; the stand-in Engine cannot answer.
+        self._connected.wait()
+        return self._engine.as_stills(attachment)
 
     def running_sudo(self) -> str | None:
         """The session an admin request is for: of those running, the one

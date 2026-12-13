@@ -41,10 +41,12 @@ from thoth.conversations import (
     Hearing,
     HistoryDetails,
     HistoryJobs,
+    KeepAttachment,
     LiveConversations,
     LoadHistory,
     Notices,
     OpenPast,
+    PastRecords,
     Projects,
     Queue,
     RecoverConversations,
@@ -56,6 +58,7 @@ from thoth.conversations import (
     WorkspaceParts,
     WorkspaceReads,
 )
+from thoth.conversations.adapters.attachment_files import AttachmentFiles
 from thoth.conversations.adapters.project_files import ProjectFiles
 from thoth.conversations.adapters.projects_file import ProjectsFile
 from thoth.conversations.adapters.unread_file import UnreadFile
@@ -66,6 +69,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.loop_work import LoopWork
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.ffmpeg_stills import FfmpegStills
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     AdminRequests,
@@ -202,6 +206,13 @@ def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     engine.work_failed(error)
 
 
+def kept_attachments(files: FileSystem, home: Path, *, recover: bool) -> KeepAttachment:
+    store = AttachmentFiles(files, home)
+    if recover:
+        store.forget_old_unsent(time.time())
+    return KeepAttachment(store)
+
+
 def build_runtime(
     files: FileSystem,
     identity: Identity,
@@ -277,7 +288,11 @@ def build_runtime(
     unread = Unread(UnreadFile(files, home))
     projects = Projects(ProjectsFile(files, home), made_now)
     history_details = HistoryDetails(
-        live, unread, log, lambda: the_harness.running, the_harness.known_folder
+        live,
+        unread,
+        PastRecords(log, AttachmentFiles(files, home)),
+        lambda: the_harness.running,
+        the_harness.known_folder,
     )
     recovery = RecoverConversations(
         the_harness.resume,
@@ -285,10 +300,9 @@ def build_runtime(
         history_details.opened,
         call_on_main_loop,
     )
-    screens = ScreenPresence()
     notices = ConversationNotices(
         live,
-        screens,
+        ScreenPresence(),
         unread,
         notice_sink,
         on_main_loop,
@@ -298,7 +312,7 @@ def build_runtime(
     permission_jobs = PermissionJobs(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
-    hearing = Hearing(the_harness, events.changes)
+    hearing = Hearing(the_harness, events.changes, AttachmentFiles(files, home))
     restore_waiting = RestoreWaiting(
         lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
     )
@@ -341,11 +355,12 @@ def build_runtime(
             ProjectFiles(runner, home).files,
         )
     )
+    attachments = kept_attachments(files, home, recover=recover)
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
-                queue=Queue(the_harness, events.asking),
+                ask=Ask(the_harness, events.asking, attachments, FfmpegStills(runner)),
+                queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),
@@ -359,7 +374,7 @@ def build_runtime(
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
+                delete=Delete(the_harness, notices, AttachmentFiles(files, home)),
                 details=history_details,
                 projects=projects,
                 on_main=call_on_main_loop,
@@ -401,6 +416,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
+            attachments,
         )
     )
 

@@ -6,7 +6,7 @@ from osiris.platform import FakeFileSystem, FakeHttpClient, HttpError
 from tests.test_harness import harness as make_harness
 from tests.test_opencode import SESSION, URL, engine, stream
 from thoth.conversations import Conversation
-from thoth.engine import Action, Finished, Reply, ToolRequested
+from thoth.engine import Action, Finished, Question, Reply, ToolRequested
 from thoth.harness import Harness
 from thoth.log import HarnessLog
 from thoth.permissions import Allowed, Answer, Asking, AskThePerson, AutoMode
@@ -54,7 +54,7 @@ def test_only_our_children_ask_in_the_moved_conversation(auto: bool) -> None:
     log = HarnessLog(FakeFileSystem(), HOME / "log")
     harness = Harness(adapter, directory=HOME, policy=lambda: policy)
     policy = AutoMode(harness, log) if auto else AskThePerson(log)
-    harness.ask(SESSION, "check")
+    harness.ask(SESSION, Question("check"))
     harness.move(SESSION, HOME / "project")
     decisions = [harness.handle(event) for event in adapter.events()]
     if auto:
@@ -134,7 +134,7 @@ def test_reconnect_finds_a_waiting_descendant_even_when_the_parent_is_idle() -> 
 
 def test_child_card_remains_answerable_after_the_parent_finishes() -> None:
     subject, backend, _ = make_harness()
-    session, _ = subject.ask(None, "check")
+    session, _ = subject.ask(None, Question("check"))
     talk = Conversation(session=session)
     first = talk.asked("check")
     request = ToolRequested(

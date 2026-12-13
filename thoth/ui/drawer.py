@@ -22,6 +22,7 @@ from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.project_menu import ProjectMenu
 from thoth.ui.project_presenter import project_button
+from thoth.ui.question_pictures import pause_videos
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
@@ -302,8 +303,10 @@ class Drawer(Gtk.ApplicationWindow):
 
     def hidden(self) -> None:
         """Put away what floats beside the drawer, which would otherwise stay
-        on the desktop without it."""
+        on the desktop without it, and stop what plays: the drawer is slid
+        away and minimised, never hidden, so its videos are never unmapped."""
         self.composer.model_menu.popdown()
+        pause_videos(self.transcript)
 
     def _chosen[*Ts](self, act: Callable[[*Ts], object], *args: *Ts) -> None:
         """Act on a choice in the sidebar; narrow, the list then folds away."""

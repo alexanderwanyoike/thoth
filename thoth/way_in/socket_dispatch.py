@@ -3,6 +3,7 @@ from dataclasses import replace
 from thoth.glib_loop import call_on_main_loop
 from thoth.way_in.area_routes import (
     accounts_routes,
+    attachments_routes,
     auto_mode_routes,
     connectors_routes,
     media_routes,
@@ -55,6 +56,7 @@ class SocketDispatch:
         routes = (
             core_routes(client, cards, reports)
             | accounts_routes(client)
+            | attachments_routes(client)
             | auto_mode_routes(client)
             | connectors_routes(client)
             | media_routes(client)

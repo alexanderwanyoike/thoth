@@ -4,13 +4,14 @@ from pathlib import Path
 from threading import Thread
 
 from thoth.conversations import AskingChange, Change, Conversation, HistoryRead, Turn
-from thoth.picker import Reference
+from thoth.engine import Question
 from thoth.programs import WentBack
 from thoth.status import Status
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_accounts import SocketAccounts
 from thoth.way_in.socket_asking import SocketAsking
+from thoth.way_in.socket_attachments import SocketAttachments
 from thoth.way_in.socket_auto_mode import SocketAutoMode
 from thoth.way_in.socket_cards import SocketCards
 from thoth.way_in.socket_connectors import SocketConnectors
@@ -48,6 +49,7 @@ class SocketClient:
         self.connectors = SocketConnectors(rpc)
         self.rules = SocketRules(rpc)
         self.auto_mode = SocketAutoMode(rpc)
+        self.attachments = SocketAttachments(rpc)
         self.engine = SocketEngine(
             rpc,
             deliver,
@@ -75,20 +77,14 @@ class SocketClient:
 
         Thread(target=read, daemon=True).start()
 
-    def ask(
-        self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.ask(conversation, turn, references)
+    def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
+        self._asking.ask(conversation, turn, question)
 
-    def queue(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.queue(conversation, text, references)
+    def queue(self, conversation: Conversation, question: Question) -> None:
+        self._asking.queue(conversation, question)
 
-    def send_now(
-        self, conversation: Conversation, text: str, references: tuple[Reference, ...]
-    ) -> None:
-        self._asking.send_now(conversation, text, references)
+    def send_now(self, conversation: Conversation, question: Question) -> None:
+        self._asking.send_now(conversation, question)
 
     def take_back(self, session: str, message: str) -> None:
         self._history.take_back(session, message)
