@@ -110,9 +110,13 @@ class EffortPanel(Gtk.Box):
         self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event
     ) -> bool:
         match event.get_event_type():
-            case Gdk.EventType.BUTTON_PRESS:
+            case Gdk.EventType.BUTTON_PRESS | Gdk.EventType.TOUCH_BEGIN:
                 self.hold()
-            case Gdk.EventType.BUTTON_RELEASE:
+            case (
+                Gdk.EventType.BUTTON_RELEASE
+                | Gdk.EventType.TOUCH_END
+                | Gdk.EventType.TOUCH_CANCEL
+            ):
                 self.let_go()
         return False
 
