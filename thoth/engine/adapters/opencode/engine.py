@@ -83,7 +83,7 @@ class OpencodeEngine:
         if directory is not None:
             body["location"] = {"directory": str(directory)}
         if model is not None:
-            body["model"] = reference(model)
+            body["model"] = reference(self._listed(model))
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
@@ -151,7 +151,24 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/interrupt?resume=true")
 
     def switch_model(self, session: str, model: ModelRef) -> None:
-        self._post(f"/api/session/{session}/model", {"model": reference(model)})
+        self._post(
+            f"/api/session/{session}/model", {"model": reference(self._listed(model))}
+        )
+
+    def _listed(self, model: ModelRef) -> ModelRef:
+        """``model`` at its level only where opencode lists that level for it:
+        a level kept in the settings can outlive the Provider's list."""
+        if model.variant is None:
+            return model
+        levels = next(
+            (
+                [variant["id"] for variant in entry.get("variants", [])]
+                for entry in self._get("/api/model")["data"]
+                if (entry["providerID"], entry["id"]) == (model.provider, model.model)
+            ),
+            [],
+        )
+        return model.within(levels)
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
         path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
