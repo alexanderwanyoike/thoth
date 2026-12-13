@@ -107,9 +107,8 @@ class TurnView(Gtk.Box):
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            widget = shown.pop(block, None) if isinstance(block, Media) else None
-            if widget is None:
-                widget = block_widget(block, scheme, self._folder())
+            kept = shown.pop(block, None) if isinstance(block, Media) else None
+            widget = kept or block_widget(block, scheme, self._folder())
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks
