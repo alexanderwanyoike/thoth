@@ -117,9 +117,15 @@ class OpencodeEngine:
         )
 
     def _model_of(self, session: str) -> ModelRef | None:
-        """The model a Conversation keeps; None when it is opencode's own."""
-        chosen = self._get(f"/api/session/{session}")["data"].get("model")
-        return None if chosen is None else ModelRef(chosen["providerID"], chosen["id"])
+        """The model a Conversation keeps; None when it is opencode's own or
+        opencode cannot say, as for the model list."""
+        try:
+            chosen = self._get(f"/api/session/{session}")["data"].get("model")
+            if chosen is None:
+                return None
+            return ModelRef(chosen["providerID"], chosen["id"])
+        except HttpError, KeyError, TypeError, AttributeError:
+            return None
 
     def _listed(self, model: ModelRef, folder: Path) -> dict[str, Any] | None:
         """How opencode lists ``model`` in ``folder``. None when it cannot
