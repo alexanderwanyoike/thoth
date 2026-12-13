@@ -37,7 +37,7 @@ from thoth.permissions import (
     Refused,
     RequestPolicy,
 )
-from thoth.picker import Reference, in_folder
+from thoth.picker import Reference, may_send
 from thoth.titles import title_of
 
 #: Passed to the model with every action the person denies.
@@ -477,6 +477,5 @@ class Harness:
 
 def _refuse_outside(references: tuple[Reference, ...], folder: Path) -> None:
     for reference in references:
-        entry = reference.entry
-        if entry.kind == "file" and not in_folder(entry.key, folder):
-            raise ReferenceRefused(f"{entry.label} is not in {folder}")
+        if not may_send(reference.entry, folder):
+            raise ReferenceRefused(f"{reference.entry.label} is not in {folder}")

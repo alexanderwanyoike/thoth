@@ -163,6 +163,8 @@ allowed_importers =
     # picture's link points.
     thoth.media.adapters.catalog
     thoth.media.adapters.fal
+    # urllib.parse reads where a picked resource's URI points.
+    thoth.picker
 
 [importlinter:contract:mcp-is-confined]
 name = Only Thoth's tool servers speak MCP

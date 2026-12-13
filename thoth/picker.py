@@ -7,6 +7,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 SIGNS = ("@", "/")
 SIGN = {
@@ -61,11 +62,26 @@ def project_files(source: Path, files: list[Path]) -> list[Entry]:
     return [Entry("file", str(source / path), str(path), "") for path in files]
 
 
-def in_folder(key: str, folder: Path) -> bool:
-    """Whether a picked file's path is in ``folder``, as @ offers only those.
-    By its words alone: a link in the folder is the person's own doing."""
-    path = Path(os.path.normpath(key))
-    return path.is_absolute() and path.is_relative_to(os.path.normpath(folder))
+def may_send(entry: Entry, folder: Path) -> bool:
+    """Whether the Engine may read ``entry`` for a Conversation in ``folder``:
+    a file @ offered there, or a resource it would not read from disk
+    outside it."""
+    if entry.kind == "file":
+        return _in_folder(entry.key, folder)
+    if entry.kind != "resource":
+        return True
+    uri = urlsplit(entry.key)
+    if uri.scheme.lower() == "file":
+        return uri.netloc in ("", "localhost") and _in_folder(unquote(uri.path), folder)
+    # opencode 2.2.4 reads media: from its store of every session's files.
+    return uri.scheme.lower() != "media"
+
+
+def _in_folder(path: str, folder: Path) -> bool:
+    """By the path's words alone: a link in the folder is the person's own
+    doing."""
+    normal = Path(os.path.normpath(path))
+    return normal.is_absolute() and normal.is_relative_to(os.path.normpath(folder))
 
 
 @dataclass(frozen=True)
