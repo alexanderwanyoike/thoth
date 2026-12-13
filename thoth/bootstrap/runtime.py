@@ -10,6 +10,7 @@ from pathlib import Path
 from osiris.apps import tools_command
 from osiris.platform import (
     FileSystem,
+    HttpError,
     Identity,
     ProcFs,
     SubprocessRunner,
@@ -18,7 +19,7 @@ from osiris.platform import (
 from osiris.programs.programs import Programs
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
-from thoth.accounts import ModelSelection
+from thoth.accounts import Accounts, ModelSelection
 from thoth.bootstrap.admin_object import AdminObject
 from thoth.bootstrap.connection import Connected, EngineConnection
 from thoth.bootstrap.engine_access import EngineAccess
@@ -181,6 +182,16 @@ def model_use(
     return use
 
 
+def keep_listed_levels(selection: ModelSelection, accounts: Accounts) -> None:
+    """A model list that cannot be read leaves the saved level as it is, so
+    the connection does not wait on it."""
+    try:
+        models = accounts.models()
+    except HttpError, OSError:
+        return
+    selection.keep_listed(models)
+
+
 def report_work_failure(engine: InProcessEngine, error: Exception) -> None:
     print(str(error), file=sys.stderr)
     engine.work_failed(error)
@@ -214,6 +225,7 @@ def build_runtime(
 
     def on_connected(connected: Connected) -> None:
         access.use(connected)
+        keep_listed_levels(selection, connected.accounts)
         if recover:
             active = restore_live(
                 recovery, the_harness, history_details, connected, events.changes.report
@@ -296,9 +308,10 @@ def build_runtime(
         restore_waiting,
         card_report,
     )
+    selection = ModelSelection(files, home, models, model_use(the_harness, live))
     account_client = InProcessAccounts(
         lambda: access.current.accounts,
-        ModelSelection(files, home, models, model_use(the_harness, live)),
+        selection,
         InProcessMedia(
             MediaSettings(FileFalKey(files, home), FileLimitSetting(files, home))
         ),
