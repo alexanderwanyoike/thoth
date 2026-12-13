@@ -48,6 +48,7 @@ class ProjectMenu(Gtk.MenuButton):
             choices.append(
                 self._row(choice.name, partial(self._on_chosen, choice.folder))
             )
+        choices.append(Gtk.Separator())
         choices.append(self._row(NEW_PROJECT, self._on_new))
         self._menu.set_child(choices)
 
