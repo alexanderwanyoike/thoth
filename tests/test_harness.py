@@ -1578,6 +1578,7 @@ def test_asking_how_a_video_goes_waits_for_the_engine_to_connect() -> None:
     )
     asking.start()
     time.sleep(0.05)
+    assert answers == []
 
     subject.reconnect(engine, restarted=True)
     asking.join(timeout=5)

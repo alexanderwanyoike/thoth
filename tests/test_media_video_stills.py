@@ -187,3 +187,12 @@ def test_a_stream_recording_that_starts_late_is_timed_from_its_start(
 
     assert length == pytest.approx(7.0, abs=0.3)
     assert len(stills) == 3
+
+
+def test_a_still_an_older_ffmpeg_did_not_write_is_left_out(tmp_path: Path) -> None:
+    """Review of #198, round 2: an older ffmpeg exits 0 past the last frame
+    and writes nothing; the plain fake does the same. Written after the code."""
+    run = FakeRunner(results={PROBE: Result((), 0, "2.0\n")})
+
+    with pytest.raises(NoStills):
+        FfmpegStills(run).stills(VIDEO, tmp_path)
