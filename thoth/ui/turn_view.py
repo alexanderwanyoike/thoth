@@ -5,6 +5,7 @@ they look is the Skin's, in which colour the Theme's."""
 import time
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
 from gi.repository import Gtk, GtkSource, Pango
 
@@ -25,6 +26,11 @@ from thoth.ui.working_row import WorkingRow
 _NO_CHOICES = GoBackChoices()
 
 
+def _no_folder() -> Path:
+    """With no Conversation folder, only absolute paths find a file."""
+    return Path("/")
+
+
 class TurnView(Gtk.Box):
     """One question and its answer, redrawn only where the answer changed."""
 
@@ -34,11 +40,13 @@ class TurnView(Gtk.Box):
         cards: TurnCards,
         choices: GoBackChoices = _NO_CHOICES,
         clock: Callable[[], float] = time.monotonic,
+        folder: Callable[[], Path] = _no_folder,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
         self._card_makers = cards
         self._choices = choices
+        self._folder = folder
         question = Gtk.Label(
             label=turn.question,
             xalign=0,
@@ -88,7 +96,7 @@ class TurnView(Gtk.Box):
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            widget = block_widget(block, scheme)
+            widget = block_widget(block, scheme, self._folder())
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks

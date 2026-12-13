@@ -3,6 +3,8 @@ Skin styles; what the blocks are is decided in thoth/markdown."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from gi.repository import Gtk
 
 from thoth.markdown import (
@@ -21,9 +23,11 @@ from thoth.ui.markdown_blocks import block_widget
 
 from .conftest import settle, texts, widgets
 
+HOME = Path("/home/tester")
+
 
 def test_a_heading_says_its_level() -> None:
-    label = block_widget(Heading(2, "Timer"), None)
+    label = block_widget(Heading(2, "Timer"), None, HOME)
 
     assert label.get_text() == "Timer"
     assert label.has_css_class("harness-heading")
@@ -32,8 +36,8 @@ def test_a_heading_says_its_level() -> None:
 
 def test_a_quote_and_a_paragraph_carry_their_own_classes() -> None:
     quote, paragraph = (
-        block_widget(Quote("as said"), None),
-        block_widget(Paragraph("plain"), None),
+        block_widget(Quote("as said"), None, HOME),
+        block_widget(Paragraph("plain"), None, HOME),
     )
 
     assert (quote.get_text(), quote.has_css_class("harness-quote")) == ("as said", True)
@@ -46,7 +50,7 @@ def test_a_quote_and_a_paragraph_carry_their_own_classes() -> None:
 def test_a_list_shows_each_items_marker_and_text_indented_by_depth() -> None:
     block = ListBlock((ListItem(0, "-", "first"), ListItem(1, "1.", "inner")))
 
-    widget = block_widget(block, None)
+    widget = block_widget(block, None, HOME)
 
     assert texts(widget) == ["-", "first", "1.", "inner"]
     rows = [row for row in widgets(widget) if row.get_parent() is widget]
@@ -54,7 +58,7 @@ def test_a_list_shows_each_items_marker_and_text_indented_by_depth() -> None:
 
 
 def test_a_table_puts_its_header_above_its_rows() -> None:
-    widget = block_widget(Table(("Key", "Does"), (("Space", "Pause"),)), None)
+    widget = block_widget(Table(("Key", "Does"), (("Space", "Pause"),)), None, HOME)
 
     assert isinstance(widget, Gtk.Grid)
     header, cell = widget.get_child_at(1, 0), widget.get_child_at(0, 1)
@@ -69,17 +73,17 @@ def test_a_table_puts_its_header_above_its_rows() -> None:
 
 
 def test_a_rule_is_a_line_the_skin_draws() -> None:
-    assert block_widget(Rule(), None).has_css_class("harness-rule")
+    assert block_widget(Rule(), None, HOME).has_css_class("harness-rule")
 
 
 def test_markup_that_does_not_parse_is_shown_as_plain_text() -> None:
-    label = block_widget(Paragraph("<b>unclosed"), None)
+    label = block_widget(Paragraph("<b>unclosed"), None, HOME)
 
     assert label.get_text() == "<b>unclosed"
 
 
 def test_a_code_block_names_its_language_and_holds_its_source() -> None:
-    widget = block_widget(Code("python", "print(1)\n"), None)
+    widget = block_widget(Code("python", "print(1)\n"), None, HOME)
 
     assert isinstance(widget, CodeView)
     assert "python" in texts(widget)
@@ -90,7 +94,7 @@ def test_a_code_block_names_its_language_and_holds_its_source() -> None:
 
 
 def test_a_code_block_with_no_language_is_called_code() -> None:
-    widget = block_widget(Code(None, "x\n"), None)
+    widget = block_widget(Code(None, "x\n"), None, HOME)
 
     assert "code" in texts(widget)
     assert widget.buffer.get_language() is None
@@ -122,7 +126,7 @@ def test_a_copied_code_block_offers_to_copy_again_after_a_moment() -> None:
 
 
 def test_a_block_osiris_does_not_know_is_shown_as_its_text() -> None:
-    label = block_widget("<b>odd</b>", None)
+    label = block_widget("<b>odd</b>", None, HOME)
 
     assert label.get_text() == "<b>odd</b>"
     assert label.has_css_class("harness-paragraph")
