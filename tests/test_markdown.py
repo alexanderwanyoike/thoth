@@ -257,6 +257,13 @@ class TestEmbeds:
             Embed("/home/tester/p.png", "p", "image"),
         ]
 
+    def test_a_picture_in_a_heading_in_a_quote_follows_the_quote(self) -> None:
+        (*_, quote, embed) = parse("> # H ![p](/home/tester/p.png)\n> body", STYLE)
+        assert (quote, embed) == (
+            Quote("body"),
+            Embed("/home/tester/p.png", "p", "image"),
+        )
+
 
 class TestEmbedFile:
     """Where a picture or a video the model named is on the computer."""
