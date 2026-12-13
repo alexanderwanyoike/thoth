@@ -99,12 +99,8 @@ class Canvas(Gtk.Box):
             self._switch(conversation)
         self._programs = {p.source: (p, files) for p, files in programs}
         self._fill_tree()
-        for tab in list(self._open(Kind.CODE)):
-            if (
-                tab.folder not in self._programs
-                or Path(tab.key) not in self._programs[tab.folder][1]
-            ):
-                self.close(tab)
+        for tab in self.panels.stale_files({p.source: files for p, files in programs}):
+            self.close(tab)
         if not self._open(Kind.CODE):
             self.show_files()
 
