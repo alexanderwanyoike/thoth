@@ -240,6 +240,13 @@ class TestEmbeds:
             Embed("/home/tester/a.png", "a", "image"),
         ]
 
+    def test_a_picture_inside_bold_text_follows_the_paragraph(self) -> None:
+        """Split there, each run would hold half of a markup tag."""
+        assert parse("**bold ![p](/home/tester/p.png) more**", STYLE) == [
+            Paragraph("<b>bold  more</b>"),
+            Embed("/home/tester/p.png", "p", "image"),
+        ]
+
 
 class TestEmbedFile:
     """Where a picture or a video the model named is on the computer."""
