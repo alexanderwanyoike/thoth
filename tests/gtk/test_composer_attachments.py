@@ -165,3 +165,29 @@ def test_a_file_that_cannot_be_kept_stops_waiting() -> None:
 
     assert subject.waiting == ()
     assert subject.attached == ()
+
+
+def test_pictures_go_only_when_osiris_is_not_busy() -> None:
+    """Review of #191: a message that waits while Osiris works carries its
+    text alone, so its pictures would be lost; they wait in the composer."""
+    subject, _ = holding(SHOT)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert not subject.ready(busy=True)
+    assert subject.problem == "Send pictures and videos once Osiris has answered"
+    assert subject.attached == (SHOT,)
+    assert subject.ready(busy=False)
+
+
+def test_a_question_is_not_ready_while_a_file_is_waiting() -> None:
+    later = Later()
+    subject = ComposerAttachments(kept(SHOT), later, lambda: None)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert not subject.ready(busy=False)
+
+
+def test_text_alone_is_ready_while_osiris_is_busy() -> None:
+    subject, _ = holding()
+
+    assert subject.ready(busy=True)

@@ -174,3 +174,17 @@ def test_send_waits_while_a_picture_is_still_being_kept(tmp_path: Path) -> None:
 def typed(window) -> str:
     buffer = window.entry.get_buffer()
     return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+
+
+def test_pictures_wait_in_the_composer_while_osiris_works(tmp_path: Path) -> None:
+    window, _ = drawer()
+    window.app.conversation.asked("count to sixty")
+    window.refresh()
+    window.composer.attachments.add(png(tmp_path), "shot.png")
+    window.entry.get_buffer().set_text("and this?")
+
+    window.composer._cut_in(None)
+
+    assert window.app.sent_now == []
+    assert tiles(window) == ["shot.png"]
+    assert "Send pictures and videos once Osiris has answered" in texts(window.composer)
