@@ -14,11 +14,8 @@ class EffortMenu(Gtk.MenuButton):
         self._on_chosen = on_chosen
         self._shown: tuple[EffortChoice, ...] | None = None
         self._menu = Gtk.Popover()
-        face = Gtk.Box(spacing=4)
-        face.append(Gtk.Image(icon_name="pan-down-symbolic"))
-        face.append(Gtk.Image(icon_name="power-profile-balanced-symbolic"))
         super().__init__(
-            child=face,
+            child=Gtk.Image(icon_name="power-profile-performance-symbolic"),
             tooltip_text="Effort level",
             visible=False,
             popover=self._menu,
