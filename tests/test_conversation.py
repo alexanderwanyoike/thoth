@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from thoth.activity import Step
@@ -9,6 +11,7 @@ from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
     Choice,
     Delivered,
     Event,
@@ -221,6 +224,27 @@ def test_a_step_carries_what_its_tool_call_gave_back() -> None:
     assert (step.output, step.exit, step.error) == ("NetworkManager\nUPower\n", 0, "")
 
 
+def test_a_step_carries_the_pictures_its_tool_gave_back() -> None:
+    """Card 9: the turn draws them under the answer."""
+    shown = Attachment("call_1-0", "image/png", "shot.png", Path("/kept/call_1-0"), 3)
+    talk = Conversation()
+    talk.asked("what is in shot.png?")
+    talk.apply(Allowed(S, "read", ("shot.png",), "call_1"))
+    talk.apply(ToolFinished(S, "call_1", "Image read successfully", shown=(shown,)))
+    assert talk.turns[-1].steps[0].pictures == (shown,)
+
+
+def test_pictures_from_a_call_with_no_step_go_on_its_turn() -> None:
+    """Review of #200: opencode runs connector tools through its code tool,
+    execute, which is no step; their pictures come back on it."""
+    shown = Attachment("call_9-0", "image/png", "map.png", Path("/kept/call_9-0"), 3)
+    talk = Conversation()
+    talk.asked("show me the map")
+    talk.apply(ToolCalled(S, "call_9", {"code": "..."}, True, "execute"))
+    talk.apply(ToolFinished(S, "call_9", "done", shown=(shown,)))
+    assert talk.turns[-1].shown == (shown,)
+
+
 def test_a_step_whose_tool_failed_carries_why() -> None:
     talk = Conversation()
     talk.asked("read the notes")
@@ -390,6 +414,50 @@ def test_once_a_model_answers_it_is_the_model_in_play() -> None:
     talk.asked("hello")
     talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
     assert talk.model_in_play(ModelRef("openai", "gpt-6.1-sol")) == GPT
+
+
+def test_a_model_chosen_after_an_answer_is_the_model_in_play() -> None:
+    """Review of PR 197: the next answer uses it, so the model button and the
+    effort panel show it, not the last model that answered."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
+    chosen = ModelRef("openai", "gpt-6.1-sol", "low")
+    talk.chose(chosen)
+    assert talk.model_in_play(None) == chosen
+
+
+def test_a_model_chosen_while_an_answer_runs_outlasts_its_later_steps() -> None:
+    """Review of PR 197: a step that still names the old level does not
+    take back a level the session is already switched to."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    talk.chose(GPT.at("high"))
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT.at("high")
+    assert talk.turns[-1].model == GPT.at("low")
+
+
+def test_a_choice_outlasts_a_steered_answer_a_waiting_message_goes_on_under() -> None:
+    """Review of PR 197: the waiting message starts a new Turn while the
+    run that was going goes on, so its old-model steps undid the choice."""
+    talk = Conversation()
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    talk.queued("msg_2", "and in blue")
+    talk.chose(GPT.at("high"))
+    talk.apply(Delivered(S, "msg_2"))
+    talk.apply(Answered(S, GPT.at("low"), tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT.at("high")
+
+
+def test_the_next_answer_names_the_model_in_play_again() -> None:
+    talk = Conversation()
+    talk.chose(ModelRef("openai", "gpt-6.1-sol", "low"))
+    talk.asked("hello")
+    talk.apply(Answered(S, GPT, tokens(1, 1), cost=0.0))
+    assert talk.model_in_play(None) == GPT
 
 
 MADE = Change("Made Harbour", {"action": "delete_theme", "name": "harbour"})
@@ -739,3 +807,23 @@ def test_a_past_conversation_comes_back_with_the_skills_its_answers_proposed() -
         proposals=[[tidy], []],
     )
     assert [t.proposals for t in talk.turns] == [[tidy], []]
+
+
+SHOT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+
+
+def test_a_question_asked_with_pictures_carries_them() -> None:
+    turn = Conversation().asked("what is this?", (SHOT,))
+    assert turn.attachments == (SHOT,)
+
+
+def test_a_restored_question_carries_the_pictures_sent_with_its_message() -> None:
+    """Matched by message: the Engine's past turns know nothing of them."""
+    talk = Conversation.restored(
+        [
+            PastTurn("hello", "hi", None, message="msg_1"),
+            PastTurn("what is this?", "a cat", None, message="msg_2"),
+        ],
+        attachments={"msg_2": (SHOT,)},
+    )
+    assert [turn.attachments for turn in talk.turns] == [(), (SHOT,)]

@@ -103,6 +103,7 @@ def test_a_described_picture_becomes_the_applied_theme() -> None:
         Change(
             f"Made Misty Forest with {DEFAULT_IMAGE_MODEL}",
             {"action": "delete_theme", "name": "misty-forest"},
+            picture=str(picture),
         ),
         Change("Applied Misty Forest", {"action": "apply_theme", "name": "nord"}),
     ]
@@ -313,6 +314,7 @@ def test_a_painted_picture_becomes_the_wallpaper_of_one_half_of_a_pair() -> None
         Change(
             f"Painted a wallpaper for Van with {DEFAULT_IMAGE_MODEL}",
             {"action": "set_wallpaper", "name": "van", "wallpaper": "generated"},
+            picture=str(picture),
         )
     ]
 

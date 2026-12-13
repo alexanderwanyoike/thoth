@@ -28,9 +28,9 @@ from gi.repository import Adw, GLib, Gtk
 
 from thoth.conversations import AskingChange, Conversation, Opened
 from thoth.desktop import WINDOW_BUS
-from thoth.engine import ModelRef
+from thoth.engine import Attachment, ModelRef, Question
 from thoth.loop_work import LoopWork
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.programs import ProgramChange
 from thoth.settings import Models
 from thoth.ui.admin_cards import AdminCards
@@ -103,7 +103,7 @@ class Application(Adw.Application):
             self.client.programs,
             host=self,
             background=lambda work, done: self.background(work, done),
-            ask=lambda text: self.ask(text),
+            ask=lambda text: self.ask(Question(text)),
         )
         self.question_changes = QuestionChanges(self.client.programs, self.client, self)
         self.side = ConversationSide(self)
@@ -278,7 +278,13 @@ class Application(Adw.Application):
         return self.client.accounts.media
 
     def choose_model(self, model: ModelRef) -> None:
-        self.model_choices.choose(self.session, model)
+        conversation = self.conversation
+        self.model_choices.choose(
+            self.session, model, lambda: conversation.chose(model)
+        )
+
+    def keep_attachment(self, source: Path, name: str) -> Attachment:
+        return self.client.attachments.keep(source, name)
 
     def programs(self) -> WorkspaceClient:
         return self.client.workspace
@@ -380,12 +386,12 @@ class Application(Adw.Application):
             conversation.busy or self.asking.waiting(conversation)
         )
 
-    def ask(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        self.asking.ask(text, references)
+    def ask(self, question: Question) -> None:
+        self.asking.ask(question)
         self.window().refresh()
 
-    def send_now(self, text: str, references: tuple[Reference, ...] = ()) -> None:
-        self.asking.send_now(text, references)
+    def send_now(self, question: Question) -> None:
+        self.asking.send_now(question)
 
     def unqueue(self, message: str) -> str:
         """Take a waiting message back from the Engine; its text."""

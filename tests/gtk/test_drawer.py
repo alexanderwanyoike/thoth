@@ -11,10 +11,11 @@ from gi.repository import Adw, GLib, Gtk
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
 from thoth.conversations import Conversation, SavedProjects
+from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import a_program, texts, widgets
+from .conftest import PNG_1X1, a_program, texts, widgets
 
 
 class FakeAccountArea:
@@ -44,6 +45,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
+        self.home = Path("/home/tester")
         self.client = SimpleNamespace(accounts=FakeAccountArea())
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
@@ -73,6 +75,8 @@ class FakeApp(Adw.Application):
         self.sent_now: list[str] = []
         self.offers: dict[str, list[object]] = {"@": [], "/": []}
         self.referenced: list[tuple[object, ...]] = []
+        #: The pictures and videos each question took, in order.
+        self.attached: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
         # The Settings tabs and the proposal cards read this fake directly.
@@ -121,13 +125,23 @@ class FakeApp(Adw.Application):
     def background(self, work, done) -> None:
         done(work())
 
+    def keep_attachment(self, source, name: str) -> object:
+        """The service keeps a copy; here the file stands for its copy."""
+        from thoth.engine import Attachment
+
+        if not name.endswith((".png", ".mp4")):
+            raise ValueError("Attach an image or a video")
+        mime = "image/png" if name.endswith(".png") else "video/mp4"
+        return Attachment(f"id-{name}", mime, name, source, 4)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
-    def ask(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.asked.append(text)
-        self.referenced.append(references)
-        self.conversation.asked(text)
+    def ask(self, question: Question) -> None:
+        self.asked.append(question.text)
+        self.referenced.append(question.references)
+        self.attached.append(question.attachments)
+        self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
         return self.offers[sign]
@@ -166,9 +180,9 @@ class FakeApp(Adw.Application):
             show_all_changes=lambda: None,
         )
 
-    def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.sent_now.append(text)
-        self.referenced.append(references)
+    def send_now(self, question: Question) -> None:
+        self.sent_now.append(question.text)
+        self.referenced.append(question.references)
 
     @property
     def program_cards(self) -> object:
@@ -245,6 +259,77 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     first.note = "This answer cannot be undone."
     window.redraw(first)
     assert "This answer cannot be undone." in texts(window)
+
+
+def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
+    window.refresh()
+
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(window) if t.startswith("Picture not found")]
+
+
+def test_an_answers_web_picture_is_fetched_by_the_service(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    asked: list[str] = []
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True,
+        fetched=lambda address: asked.append(address) or tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert asked == ["https://e.test/a.png"]
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_web_picture_the_service_refused_says_why(tmp_path) -> None:
+    window, _ = drawer()
+
+    def refused(address):
+        raise ValueError("Show pictures on the box")
+
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True, fetched=refused
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert (
+        "Picture could not be downloaded: https://e.test/a.png "
+        "(Show pictures on the box)"
+    ) in texts(window)
+
+
+def test_a_web_picture_shows_once_its_site_is_allowed(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    sites: set[str] = set()
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: site in sites,
+        allow=sites.add,
+        fetched=lambda address: tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+    assert not [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+    show = next(
+        w
+        for w in widgets(window)
+        if isinstance(w, Gtk.Button) and w.get_label() == "Show"
+    )
+    show.emit("clicked")
+
+    assert sites == {"e.test"}
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
 
 
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
@@ -1390,6 +1475,26 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
+    """Review of #195, round 2: the drawer is slid away and minimised, never
+    hidden, so a player that paused only on unmap played on with sound."""
+    from tests.gtk.test_videos import Playing, video
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("what happens here?")
+    turn.attachments = (video(tmp_path),)
+    window.refresh()
+    window.present()
+    player = next(w for w in widgets(window) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.hidden()
+
+    assert not stream.get_playing()
 
 
 def test_a_conversation_with_fewer_turns_than_shown_is_drawn_again() -> None:

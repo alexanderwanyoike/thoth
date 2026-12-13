@@ -4,6 +4,8 @@ from types import SimpleNamespace
 
 from osiris.platform import FakeFileSystem
 
+from tests.every_pick import EVERY_PICK
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_conversations_history import Engine
 from tests.test_harness import harness
 from thoth.conversations import (
@@ -25,7 +27,7 @@ from thoth.conversations import (
     TakeBack,
 )
 from thoth.conversations.adapters.projects_file import ProjectsFile
-from thoth.engine import Past, Text
+from thoth.engine import Past, Question, Text
 from thoth.history import Project, group
 from thoth.way_in import Client
 from thoth.way_in.in_process import InProcessClient
@@ -53,8 +55,8 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking),
-                Queue(subject, asking),
+                Ask(subject, asking, SAME_COPIES, NO_STILLS, EVERY_PICK),
+                Queue(subject, asking, SAME_COPIES, EVERY_PICK),
                 TakeBack(subject),
                 Stop(subject),
             ),
@@ -72,19 +74,21 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
             SimpleNamespace(),
             SimpleNamespace(),
             SimpleNamespace(),
+            SimpleNamespace(),
+            SimpleNamespace(),
         )
     )
     client.subscribe_asking(received.append)
     client.subscribe_changes(heard.append)
     conversation = Conversation()
     turn = conversation.asked("hello")
-    client.ask(conversation, turn, ())
+    client.ask(conversation, turn, Question("hello"))
 
     assert engine.sent == [("ses_1", "hello")]
     assert received[0] == Opened(conversation, "ses_1")
     assert isinstance(received[1], Sent)
     event = Text("ses_1", "hi")
-    Hearing(subject, changes).heard(event)
+    Hearing(subject, changes, NO_SHOWN).heard(event)
     assert heard == [event]
 
 
@@ -100,6 +104,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         LiveConversations,
         LoadHistory,
         OpenPast,
+        PastRecords,
         SavedProjects,
         Unread,
     )
@@ -114,7 +119,13 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         proposals_by_question=lambda _: [],
     )
     home = Path("/home/tester")
-    details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
+    details = HistoryDetails(
+        live,
+        unread,
+        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+        frozenset,
+        lambda _: home,
+    )
     client = InProcessClient(
         InProcessParts(
             SimpleNamespace(take_back=SimpleNamespace(take_back=lambda *_: None)),
@@ -128,7 +139,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
                 ),
                 OpenPast(engine, unread),
                 Archive(engine, unread),
-                Delete(engine, unread),
+                Delete(engine, unread, SimpleNamespace(forget=lambda _: None)),
                 details,
                 SimpleNamespace(),
             ),
@@ -139,6 +150,8 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
             ),
             Reports(),
             Reports(),
+            SimpleNamespace(),
+            SimpleNamespace(),
             SimpleNamespace(),
             SimpleNamespace(),
             SimpleNamespace(),
@@ -184,7 +197,7 @@ def projects_client(files: FakeFileSystem, *pasts: Past) -> InProcessClient:
                 details=SimpleNamespace(),
                 projects=projects,
             ),
-            *(SimpleNamespace() for _ in range(13)),
+            *(SimpleNamespace() for _ in range(15)),
         )
     )
 

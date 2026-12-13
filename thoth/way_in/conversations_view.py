@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from threading import get_ident
 
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, Turn
 from thoth.engine import Text
 from thoth.loop_call import call_on_loop
 
@@ -34,6 +34,7 @@ class ConversationsView:
             self._talks[session] = talk
             return talk
         current.folder = talk.folder
+        _keep_own_pictures(current.turns, talk.turns)
         current.turns = talk.turns
         current.model = talk.model
         current.tokens_spent = talk.tokens_spent
@@ -95,3 +96,19 @@ class ConversationsView:
                 talk.unqueued(message)
 
         self.on_owner(remove)
+
+
+def _keep_own_pictures(mine: list[Turn], theirs: list[Turn]) -> None:
+    """The service's turn has no pictures until the question is Sent; the
+    asking Screen keeps its own on that turn until then. Only the latest turn
+    on each side can be that question, and only while it has no message."""
+    if not mine or not theirs:
+        return
+    own, new = mine[-1], theirs[-1]
+    if (
+        own.attachments
+        and not new.attachments
+        and not new.message
+        and own.question == new.question
+    ):
+        new.attachments = own.attachments

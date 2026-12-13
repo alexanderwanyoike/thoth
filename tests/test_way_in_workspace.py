@@ -52,6 +52,36 @@ def test_panel_reads_branch_connectors_and_context_from_the_service() -> None:
     )
 
 
+def test_the_context_window_is_the_models_at_any_effort_level() -> None:
+    """Review of PR 197: the Conversation's model carries its level, the
+    model list does not, so a level hid the context window."""
+    from thoth.accounts import ModelInfo
+    from thoth.context import ContextUse
+    from thoth.conversations import Conversation, LiveConversations
+    from thoth.engine import ModelRef
+
+    live = LiveConversations()
+    model = ModelRef("openai", "gpt-6.2-sol")
+    conversation = Conversation()
+    conversation.chose(model.at("high"))
+    live.keep("ses_1", conversation)
+    client = WorkspaceReads(
+        SimpleNamespace(
+            home=HOME,
+            folder=lambda _: PROJECT,
+            conversation=live.get,
+            runner=lambda: SimpleNamespace(capture=lambda *_: "feature"),
+            connector_states=lambda _: {},
+            contexts=lambda: SimpleNamespace(
+                context_use=lambda _: ContextUse({"questions": 10}, used=100)
+            ),
+            models=lambda: [ModelInfo(model, "GPT-6.2 Sol", 1000, variants=("high",))],
+            default_model=lambda: None,
+        )
+    )
+    assert client.panel("ses_1", None).window == 1000
+
+
 def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> None:
     from thoth.conversations import Conversation, LiveConversations
     from thoth.log import Change

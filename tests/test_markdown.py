@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from thoth.markdown import (
     PAD,
     Code,
+    Embed,
     Heading,
     InlineStyle,
     ListBlock,
@@ -15,6 +18,7 @@ from thoth.markdown import (
     Quote,
     Rule,
     Table,
+    embed_file,
     first_line,
     parse,
     unchanged_prefix,
@@ -133,6 +137,206 @@ class TestBlocks:
 
     def test_a_rule(self) -> None:
         assert parse("a\n\n---\n\nb", STYLE) == [Paragraph("a"), Rule(), Paragraph("b")]
+
+
+class TestEmbeds:
+    """Pictures and videos an answer shows, which the window draws in place."""
+
+    def test_an_image_is_a_picture_block(self) -> None:
+        assert only("![a shot](/home/tester/shot.png)") == Embed(
+            "/home/tester/shot.png", "a shot", "image"
+        )
+
+    def test_a_picture_follows_the_text_it_was_written_in(self) -> None:
+        assert parse("Here it is:\n![a shot](/home/tester/shot.png)", STYLE) == [
+            Paragraph("Here it is:"),
+            Embed("/home/tester/shot.png", "a shot", "image"),
+        ]
+
+    @pytest.mark.parametrize("name", ("demo.mp4", "demo.webm", "demo.MOV", "demo.mkv"))
+    def test_an_image_of_a_video_file_is_a_video(self, name: str) -> None:
+        assert only(f"![the demo](/home/tester/{name})") == Embed(
+            f"/home/tester/{name}", "the demo", "video"
+        )
+
+    def test_a_link_to_a_picture_or_a_video_shows_it_after_its_text(self) -> None:
+        assert parse("See [the demo](/home/tester/demo.mp4).", STYLE) == [
+            Paragraph("See the demo."),
+            Embed("/home/tester/demo.mp4", "the demo", "video"),
+        ]
+
+    def test_a_link_to_anything_else_shows_nothing_more(self) -> None:
+        assert parse("See [notes](/home/tester/notes.txt).", STYLE) == [
+            Paragraph("See notes.")
+        ]
+
+    def test_a_picture_in_a_list_follows_the_list(self) -> None:
+        """A list is drawn as one block, so its pictures come after it."""
+        assert parse("- before\n- ![after](/home/tester/after.png)", STYLE) == [
+            ListBlock((ListItem(0, "\u2022", "before"), ListItem(0, "\u2022", ""))),
+            Embed("/home/tester/after.png", "after", "image"),
+        ]
+
+    def test_a_picture_in_a_quote_follows_the_quote(self) -> None:
+        assert parse("> look\n> ![it](/home/tester/it.png)", STYLE) == [
+            Quote("look"),
+            Embed("/home/tester/it.png", "it", "image"),
+        ]
+
+    @pytest.mark.parametrize(
+        "markdown",
+        (
+            "![a shot](file:///home/tester/shot.png)",
+            "[a shot](file:///home/tester/shot.png)",
+        ),
+    )
+    def test_a_file_uri_is_a_picture_too(self, markdown: str) -> None:
+        """The parser refuses file links by default, as a web page must."""
+        (*_, last) = parse(markdown, STYLE)
+        assert last == Embed("file:///home/tester/shot.png", "a shot", "image")
+
+    def test_a_picture_on_the_web_is_shown(self) -> None:
+        """Many have no extension in their address, so an image is a picture
+        whatever its address ends with."""
+        assert parse("![a shot](https://example.test/render?id=7)", STYLE) == [
+            Embed("https://example.test/render?id=7", "a shot", "image")
+        ]
+
+    def test_a_link_to_a_video_on_the_web_is_shown_after_its_link(self) -> None:
+        assert parse("[the demo](https://example.test/demo.mp4)", STYLE) == [
+            Paragraph('<a href="https://example.test/demo.mp4">the demo</a>'),
+            Embed("https://example.test/demo.mp4", "the demo", "video"),
+        ]
+
+    @pytest.mark.parametrize(
+        "markdown",
+        ("![a shot](http://example.test/shot.png)", "![a shot](ftp://e.test/s.png)"),
+        ids=("http", "ftp"),
+    )
+    def test_a_picture_not_sent_securely_is_a_link_to_it(self, markdown: str) -> None:
+        """Only https is fetched: what comes over plain http can be changed
+        on the way."""
+        (block,) = parse(markdown, STYLE)
+        assert isinstance(block, Paragraph)
+        assert "a shot" in block.markup
+
+    def test_a_picture_written_into_the_answer_shows_its_words(self) -> None:
+        assert parse("![a red dot](data:image/png;base64,iVBORw0KGgo=)", STYLE) == [
+            Paragraph("a red dot")
+        ]
+
+    def test_a_picture_keeps_its_place_in_the_text(self) -> None:
+        assert parse("See ![a](/home/tester/a.png) here", STYLE) == [
+            Paragraph("See"),
+            Embed("/home/tester/a.png", "a", "image"),
+            Paragraph("here"),
+        ]
+
+    def test_a_paragraph_that_starts_with_a_picture_shows_it_first(self) -> None:
+        assert parse("![a](/home/tester/a.png) and text", STYLE) == [
+            Embed("/home/tester/a.png", "a", "image"),
+            Paragraph("and text"),
+        ]
+
+    def test_a_picture_that_links_to_a_video_is_the_video(self) -> None:
+        assert parse("[![a](/home/tester/a.png)](/home/tester/a.mp4)", STYLE) == [
+            Embed("/home/tester/a.mp4", "a", "video")
+        ]
+
+    def test_a_picture_in_a_heading_follows_the_heading(self) -> None:
+        assert parse("# Timer ![a](/home/tester/a.png)", STYLE) == [
+            Heading(1, "Timer"),
+            Embed("/home/tester/a.png", "a", "image"),
+        ]
+
+    def test_a_picture_in_a_table_follows_the_table(self) -> None:
+        assert parse("| Look |\n|---|\n| ![a](/home/tester/a.png) |", STYLE) == [
+            Table(("Look",), (("",),)),
+            Embed("/home/tester/a.png", "a", "image"),
+        ]
+
+    def test_a_picture_inside_bold_text_follows_the_paragraph(self) -> None:
+        """Split there, each run would hold half of a markup tag."""
+        assert parse("**bold ![p](/home/tester/p.png) more**", STYLE) == [
+            Paragraph("<b>bold  more</b>"),
+            Embed("/home/tester/p.png", "p", "image"),
+        ]
+
+    def test_a_paragraph_that_is_only_a_bold_picture_leaves_no_empty_text(
+        self,
+    ) -> None:
+        """An empty pair of tags would draw as a blank line above it."""
+        assert parse("**![p](/home/tester/p.png)**", STYLE) == [
+            Embed("/home/tester/p.png", "p", "image")
+        ]
+
+    def test_a_picture_that_is_a_web_links_text_keeps_the_link_its_words(
+        self,
+    ) -> None:
+        assert parse(
+            "[![p](/home/tester/p.png)](https://example.test/page)", STYLE
+        ) == [
+            Paragraph('<a href="https://example.test/page">p</a>'),
+            Embed("/home/tester/p.png", "p", "image"),
+        ]
+
+    def test_a_picture_in_a_heading_in_a_quote_follows_the_quote(self) -> None:
+        (*_, quote, embed) = parse("> # H ![p](/home/tester/p.png)\n> body", STYLE)
+        assert (quote, embed) == (
+            Quote("body"),
+            Embed("/home/tester/p.png", "p", "image"),
+        )
+
+
+class TestEmbedFile:
+    """Where a picture or a video the model named is on the computer."""
+
+    FOLDER = Path("/home/tester/Code/timer")
+
+    @pytest.mark.parametrize(
+        ("source", "file"),
+        (
+            ("/home/tester/shot.png", Path("/home/tester/shot.png")),
+            ("file:///home/tester/my%20shot.png", Path("/home/tester/my shot.png")),
+            ("out/shot.png", Path("/home/tester/Code/timer/out/shot.png")),
+            ("./shot.png", Path("/home/tester/Code/timer/shot.png")),
+            ("file://localhost/home/tester/shot.png", Path("/home/tester/shot.png")),
+        ),
+    )
+    def test_a_path_or_a_file_uri_is_a_file(self, source: str, file: Path) -> None:
+        assert embed_file(source, self.FOLDER) == file
+
+    @pytest.mark.parametrize(
+        ("markdown", "file"),
+        (
+            ("![a](<my shot.png>)", "/home/tester/Code/timer/my shot.png"),
+            ("![a](my%20shot.png)", "/home/tester/Code/timer/my shot.png"),
+            (
+                "![a](\u0444\u043e\u0442\u043e.png)",
+                "/home/tester/Code/timer/\u0444\u043e\u0442\u043e.png",
+            ),
+            ("![a](shot.png?raw=1#top)", "/home/tester/Code/timer/shot.png"),
+            ("![a](</home/tester/my shot.png>)", "/home/tester/my shot.png"),
+        ),
+    )
+    def test_a_path_is_the_file_it_names_as_written(
+        self, markdown: str, file: str
+    ) -> None:
+        """The parser percent-encodes every link; the file has the plain name."""
+        (block,) = parse(markdown, STYLE)
+        assert isinstance(block, Embed)
+        assert embed_file(block.source, self.FOLDER) == Path(file)
+
+    @pytest.mark.parametrize(
+        "source",
+        (
+            "https://example.test/shot.png",
+            "ftp://example.test/shot.png",
+            "file://example.test/home/tester/shot.png",
+        ),
+    )
+    def test_an_address_on_another_machine_is_not_a_file(self, source: str) -> None:
+        assert embed_file(source, self.FOLDER) is None
 
 
 class TestStreaming:
