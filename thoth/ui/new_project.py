@@ -57,7 +57,7 @@ def new_project_dialog(
 
     def chosen(path: Path) -> None:
         nonlocal held
-        held = NewProject(name.get_text(), held.folder, held.home).with_folder(path)
+        held = held.with_folder(path)
         name.set_text(held.name)
         folder.set_subtitle(held.folder_note)
         dialog.set_response_enabled("create", held.can_create)
