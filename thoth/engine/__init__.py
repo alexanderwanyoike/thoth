@@ -17,7 +17,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from thoth.engine.domain import Action as Action, Attachment as Attachment
+from thoth.engine.domain import (
+    Action as Action,
+    Attachment as Attachment,
+    AttachmentRefused as AttachmentRefused,
+)
 from thoth.picker import Reference
 
 
@@ -227,11 +231,6 @@ class Revert:
 
     files: tuple[FileChange, ...]
     restorable: bool
-
-
-class AttachmentRefused(Exception):
-    """The Engine will not take an attachment; the message says why, for the
-    person."""
 
 
 @runtime_checkable
