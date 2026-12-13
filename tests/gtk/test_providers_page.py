@@ -317,6 +317,17 @@ def test_an_account_to_sign_in_to_again_shows_and_says_how() -> None:
     assert everything.index("Claude Agent") < everything.index("Groq")
 
 
+def test_an_expired_account_offers_to_sign_in_again_or_add_a_key() -> None:
+    expired = Provider("openai", "OpenAI", (CHATGPT, KEY), False, "Expired")
+    accounts = FakeAccounts(listed=[expired])
+    page = ProvidersPage(accounts, background=now)
+    labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
+    assert "Sign in with ChatGPT" not in labels
+    assert "Add key" in labels
+    find(page, Gtk.Button, "Sign in again").emit("clicked")
+    assert accounts.started == [("openai", "chatgpt-token-sharing")]
+
+
 def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:
     accounts = FakeAccounts(
         listed=[Provider("opencode-go", "OpenCode Go", (KEY,), True)]
