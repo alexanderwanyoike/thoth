@@ -24,7 +24,7 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     padding: 8px 12px;
 }
 .harness-answer { margin-top: 2px; }
-.harness-paragraph { line-height: 1.45; }
+.harness-paragraph { line-height: 1.3; }
 
 .harness-heading { font-weight: 700; margin-top: 6px; }
 .harness-heading.level-1 { font-size: 1.3em; }
