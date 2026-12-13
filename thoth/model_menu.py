@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from thoth.accounts import FEATURED, ModelInfo
 from thoth.engine import ModelRef
@@ -123,6 +123,10 @@ class EffortView:
     def nearest(self, value: float) -> int:
         """The stop nearest ``value`` on the slider."""
         return min(max(round(value), 0), len(self.stops) - 1)
+
+    def kept_at(self, stop: int) -> EffortView:
+        """This view once ``stop``'s level is chosen."""
+        return replace(self, chosen=stop, in_use=self.stops[stop].model)
 
     def choice_at(self, stop: int) -> ModelRef | None:
         """The model at ``stop``'s level to choose, or None where it is kept."""
