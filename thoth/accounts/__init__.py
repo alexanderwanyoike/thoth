@@ -40,6 +40,9 @@ class Provider:
     name: str
     methods: tuple[Method, ...]
     connected: bool
+    #: Why the person must sign in again, as the Engine says it, when they
+    #: have an account here and none of them works.
+    needs_sign_in: str | None = None
 
     def sign_in_pages(self) -> list[SignInPage]:
         return [
