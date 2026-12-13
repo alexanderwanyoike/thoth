@@ -13,6 +13,9 @@ class ComposerTiles(Gtk.Box):
     def __init__(self, on_remove: Callable[[Attachment], None]) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self._on_remove = on_remove
+        #: The tiles drawn so far, by attachment, so a change reads no picture
+        #: again.
+        self._drawn: dict[str, AttachmentTile] = {}
         self._row = Gtk.Box(spacing=6)
         self._row.add_css_class("harness-attachment-row")
         self._scroller = Gtk.ScrolledWindow(
@@ -33,9 +36,8 @@ class ComposerTiles(Gtk.Box):
     ) -> None:
         while (child := self._row.get_first_child()) is not None:
             self._row.remove(child)
-        for attachment in attached:
-            tile = AttachmentTile(attachment)
-            tile.remove.connect("clicked", lambda _b, a=attachment: self._on_remove(a))
+        self._drawn = {each.id: self._tile(each) for each in attached}
+        for tile in self._drawn.values():
             self._row.append(tile)
         for name in waiting:
             self._row.append(_waiting_tile(name))
@@ -43,6 +45,13 @@ class ComposerTiles(Gtk.Box):
         self._scroller.set_visible(shown)
         self._problem.show_message(problem)
         self.set_visible(shown or bool(problem))
+
+    def _tile(self, attachment: Attachment) -> AttachmentTile:
+        if (drawn := self._drawn.get(attachment.id)) is not None:
+            return drawn
+        tile = AttachmentTile(attachment)
+        tile.remove.connect("clicked", lambda _b: self._on_remove(attachment))
+        return tile
 
     def waiting(self) -> list[Gtk.Widget]:
         return [
