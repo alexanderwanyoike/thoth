@@ -13,38 +13,27 @@ from typing import cast
 
 from gi.repository import Gtk, Pango
 
-from thoth.accounts import (
-    FEATURED,
-    ModelInfo,
-    Provider,
-    SignIn,
-    SignInState,
-)
+from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.background import Background, Later
+from thoth.model_menu import PROVIDER_MAKERS
 from thoth.ui.badge import badge
-from thoth.ui.provider_parts import add_key, connected_chip
+from thoth.ui.maker_icon import maker_icon
+from thoth.ui.provider_parts import add_key, connected_chip, needs_sign_in_chip
+from thoth.ui.providers_presenter import ProviderCard, provider_cards
 from thoth.ui.setting_choices import SettingChoices
 from thoth.way_in import AccountsClient
 
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
-    "openai": "osiris-provider-openai-symbolic",
-    "claude-agent": "osiris-maker-anthropic-symbolic",
+    "openai": maker_icon("openai"),
     "opencode": "osiris-provider-opencode-symbolic",
     "opencode-go": "osiris-provider-opencode-symbolic",
 }
 
 
 def _badge(provider: Provider) -> Gtk.Widget:
-    return badge(LOGOS.get(provider.id), provider.name, 20)
-
-
-def _in_page_order(providers: list[Provider]) -> list[Provider]:
-    """The featured Providers, then the connected ones, then the rest."""
-    rank = {name: index for index, name in enumerate(FEATURED)}
-    return sorted(
-        providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.connected)
-    )
+    icon = LOGOS.get(provider.id) or maker_icon(PROVIDER_MAKERS.get(provider.id))
+    return badge(icon, provider.name, 20)
 
 
 _AS_THEY_ARE = SettingChoices()
@@ -126,7 +115,7 @@ class ProvidersPage(Gtk.Box):
         self.append(self._list)
         self.append(self._search)
         self.append(self._problem)
-        self._others: list[tuple[str, Gtk.Widget]] = []
+        self._cards: list[tuple[ProviderCard, Gtk.Widget]] = []
         self.reload()
 
     def reload(self) -> None:
@@ -155,15 +144,15 @@ class ProvidersPage(Gtk.Box):
             following = child.get_next_sibling()
             self._list.remove(child)
             child = following
-        self._others = []
-        for provider in _in_page_order(providers):
-            section = self._section(provider)
+        self._cards = []
+        for card in provider_cards(providers):
+            section = self._section(card)
             self._list.append(section)
-            if provider.id not in FEATURED and not provider.connected:
-                self._others.append((provider.name.lower(), section))
+            self._cards.append((card, section))
         self._filter()
 
-    def _section(self, provider: Provider) -> Gtk.Widget:
+    def _section(self, card: ProviderCard) -> Gtk.Widget:
+        provider = card.provider
         section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         section.add_css_class("harness-provider-card")
         row = Gtk.Box(spacing=10)
@@ -171,15 +160,18 @@ class ProvidersPage(Gtk.Box):
         row.append(_badge(provider))
         row.append(Gtk.Label(label=provider.name, xalign=0, hexpand=True))
         section.append(row)
-        if provider.connected:
-            row.append(connected_chip())
-            pages = provider.sign_in_pages()
-            if pages:
-                row.append(self._sign_in_again_button(provider.id, pages[0].method))
-            return section
-        for page in provider.sign_in_pages():
+        if provider.has_account:
+            chip = connected_chip if provider.connected else needs_sign_in_chip
+            row.append(chip())
+        if (method := card.sign_in_again) is not None:
+            row.append(self._sign_in_again_button(provider.id, method))
+        if provider.needs_sign_in is not None:
+            why = Gtk.Label(label=provider.needs_sign_in, xalign=0, wrap=True)
+            why.add_css_class("harness-meta")
+            section.append(why)
+        for page in card.sign_in:
             section.append(self._sign_in_button(provider.id, page.label, page.method))
-        if any(m.kind == "key" for m in provider.methods):
+        if card.add_key:
             add_key(
                 section,
                 lambda key: self._background(
@@ -190,11 +182,9 @@ class ProvidersPage(Gtk.Box):
         return section
 
     def _filter(self, *_args: object) -> None:
-        """Providers neither featured nor connected stay out of the way until
-        a search names them."""
         query = self._search.get_text().strip().lower()
-        for name, section in self._others:
-            section.set_visible(bool(query) and query in name)
+        for card, section in self._cards:
+            section.set_visible(card.visible(query))
 
     def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
