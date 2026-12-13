@@ -57,10 +57,7 @@ class AttachmentFiles:
         self._files.copy(source, path)
         return Attachment(id_, mime, name, path, path.stat().st_size)
 
-    def find(
-        self, id_: str, name: str, session: str | None = None
-    ) -> Attachment | None:
-        """The copy kept under ``id_``: unsent, or sent in ``session``."""
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
         if not _ID.fullmatch(id_):
             return None
         folder = self._folder_of(session) if session is not None else None

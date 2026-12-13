@@ -204,9 +204,7 @@ class AttachmentStore(Protocol):
         """Copy the file into Thoth's own data, as a new attachment."""
         ...
 
-    def find(
-        self, id_: str, name: str, session: str | None = None
-    ) -> Attachment | None:
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
         """The copy kept under ``id_``, unsent or sent in ``session``, or None
         for an id this store did not give."""
         ...
