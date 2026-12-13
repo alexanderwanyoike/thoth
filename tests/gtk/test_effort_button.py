@@ -113,3 +113,14 @@ def test_the_level_cannot_be_chosen_while_the_service_is_out_of_reach() -> None:
     window.refresh()
 
     assert not window.composer.effort_menu.get_sensitive()
+
+
+def test_the_level_button_is_a_gauge_alone() -> None:
+    """The model button already names the level, and the composer's row has
+    little room in a narrow drawer: the level button takes an icon's."""
+    window = composer(SOL.ref)
+
+    face = window.composer.effort_menu.get_child()
+    assert [w.get_icon_name() for w in widgets(face) if isinstance(w, Gtk.Image)] == [
+        "power-profile-performance-symbolic"
+    ]
