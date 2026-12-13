@@ -49,7 +49,19 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
         answer="answer",
         state=state,
         model=ModelRef("provider", "model"),
-        steps=[Step("read", ("notes.txt",))],
+        steps=[
+            Step("read", ("notes.txt",)),
+            Step(
+                "read",
+                ("shot.png",),
+                call="call_1",
+                pictures=(
+                    Attachment(
+                        "call_1-0", "image/png", "shot.png", Path("/kept/call_1-0"), 3
+                    ),
+                ),
+            ),
+        ],
         doing="Reading",
         error="not found" if state is State.FAILED else "",
         changes=[
