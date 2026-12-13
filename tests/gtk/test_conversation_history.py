@@ -13,8 +13,7 @@ TIMER = HOME / "Code" / "timer"
 MADE = "2026-12-12T10:00:00+00:00"
 
 
-def shown_after_reading(read):
-    shown = []
+def history_reading(read, shown):
     host = SimpleNamespace(
         home=HOME,
         session=None,
@@ -23,7 +22,12 @@ def shown_after_reading(read):
         folds=SimpleNamespace(folders=frozenset()),
     )
     client = SimpleNamespace(load_history=lambda: read, history_statuses=dict)
-    ConversationHistory(host, client).load()
+    return ConversationHistory(host, client)
+
+
+def shown_after_reading(read):
+    shown = []
+    history_reading(read, shown).load()
     return shown
 
 
