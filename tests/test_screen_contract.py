@@ -9,7 +9,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "thoth"
 
 DATA = {
-    "accounts": {"FEATURED", "ModelInfo", "Provider", "SignIn", "SignInState"},
+    "accounts": {
+        "FEATURED",
+        "ModelInfo",
+        "Provider",
+        "SignIn",
+        "SignInPage",
+        "SignInState",
+    },
     "conversations": {
         "AdminClosed",
         "AdminOpened",
