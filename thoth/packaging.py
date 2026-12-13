@@ -57,6 +57,8 @@ Exec = {SETUP}
 RUNTIME = (
     "opencode", "python-markdown-it-py", "gtksourceview5", "python-mcp", "vte4",
     "webkitgtk-6.0",
+    # GTK's video plays through GStreamer; these decode WebM and MP4.
+    "gst-plugins-base", "gst-plugins-good", "gst-libav",
 )  # fmt: skip
 
 
