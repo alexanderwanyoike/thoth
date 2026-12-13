@@ -3,6 +3,7 @@ drawn, and follows the Canvas while it is on screen."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from thoth.conversations import Conversation
@@ -41,3 +42,19 @@ def test_the_panel_on_screen_follows_the_canvas() -> None:
     side = host(SimpleNamespace(conversation_panel=panel))
     ConversationSide(side).update_canvas()
     assert side.panels == 1
+
+
+def test_a_late_canvas_read_cannot_replace_another_project_draft() -> None:
+    shown, pending = [], []
+    side = host(
+        SimpleNamespace(
+            conversation_panel=SimpleNamespace(get_mapped=lambda: False),
+            show_canvas=lambda files, _: shown.append(files),
+        )
+    )
+    side.conversation.folder = Path("/work/first")
+    side.background = lambda _, done: pending.append(done)
+    ConversationSide(side).update_canvas()
+    side.conversation.folder = Path("/work/second")
+    pending.pop()([])
+    assert shown == []
