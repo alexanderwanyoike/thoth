@@ -2,17 +2,20 @@
 Send now, and the picker that offers what can be mentioned."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Protocol
 
 from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
-from thoth.engine import ModelRef, Question
+from thoth.engine import Attachment, ModelRef, Question
 from thoth.model_menu import ButtonFace, KnownModels, button_face
 from thoth.picker import Entry
 from thoth.settings import Models
 from thoth.ui.badge import badge
+from thoth.ui.composer_attachments import ComposerAttachments
 from thoth.ui.composer_picker import Picker
+from thoth.ui.composer_tiles import ComposerTiles
 from thoth.ui.model_menu import ICONS, ModelMenu
 from thoth.way_in import AccountsClient
 
@@ -50,6 +53,8 @@ class ComposerHost(Protocol):
     ) -> None: ...
 
     def choose_model(self, model: ModelRef) -> None: ...
+
+    def keep_attachment(self, source: Path, name: str) -> Attachment: ...
 
 
 #: What Allow everything does, said where it is switched.
@@ -141,6 +146,11 @@ class Composer(Gtk.Box):
         controls.append(self.send_now)
         controls.append(self.send)
         self.add_css_class("harness-composer")
+        self.attachments = ComposerAttachments(
+            app.keep_attachment, app.background, self._attachments_changed
+        )
+        self.tiles = ComposerTiles(on_remove=self.attachments.remove)
+        self.append(self.tiles)
         self.append(typed)
         self.append(controls)
         self.picker = Picker(
@@ -263,9 +273,14 @@ class Composer(Gtk.Box):
         text = buffer.get_text(
             buffer.get_start_iter(), buffer.get_end_iter(), False
         ).strip()
-        if text:
+        if text or self.attachments.attached:
             buffer.set_text("")
-            send(Question(text, self.picker.references(text)))
+            attached = self.attachments.take()
+            self._attachments_changed()
+            send(Question(text, self.picker.references(text), attached))
+
+    def _attachments_changed(self) -> None:
+        self.tiles.draw(self.attachments.attached, self.attachments.problem)
 
     def _composer_key(
         self,
