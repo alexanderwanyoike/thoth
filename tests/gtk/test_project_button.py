@@ -24,9 +24,7 @@ def test_a_new_conversation_shows_the_project_button_reading_no_project() -> Non
     button = window.composer.project_menu
     assert button.get_visible()
     assert "No project" in texts(button)
-    # The level button, hidden with no model, is the model button's own.
-    assert window.composer.model_menu.get_next_sibling() is window.composer.effort_menu
-    assert window.composer.effort_menu.get_next_sibling() is button
+    assert window.composer.model_menu.get_next_sibling() is button
 
 
 def test_the_menu_lists_the_saved_projects_and_new_project() -> None:
