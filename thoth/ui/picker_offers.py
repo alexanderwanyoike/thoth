@@ -36,6 +36,7 @@ class OffersHost(Protocol):
 class PickerOffers:
     def __init__(self, host: OffersHost) -> None:
         self._host = host
+        self._directory: Path | None = None
         #: What the picker lists, by the sign that opens it.
         self._offers: dict[str, list[Entry]] = {}
 
@@ -48,6 +49,11 @@ class PickerOffers:
         load."""
         host = self._host
         directory = host.directory
+        if directory != self._directory:
+            self._directory = directory
+            if self._offers:
+                self._offers.clear()
+                host.window().picker.refresh()
         workspace = host.programs()
         skill_jobs, connector_jobs = host.client.skills, host.client.connectors
 
