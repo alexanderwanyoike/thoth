@@ -288,7 +288,9 @@ def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> No
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
-    assert reports.reported[-1] == Sent(turn, "msg_1")
+    sent = reports.reported[-1]
+    assert isinstance(sent, Sent)
+    assert (sent.turn, sent.message) == (turn, "msg_1")
 
 
 @pytest.mark.parametrize(
