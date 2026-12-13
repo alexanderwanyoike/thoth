@@ -71,6 +71,8 @@ class FakeApp(Adw.Application):
         self.sent_now: list[str] = []
         self.offers: dict[str, list[object]] = {"@": [], "/": []}
         self.referenced: list[tuple[object, ...]] = []
+        #: The pictures and videos each question took, in order.
+        self.attached: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
         # The Settings tabs and the proposal cards read this fake directly.
@@ -119,12 +121,22 @@ class FakeApp(Adw.Application):
     def background(self, work, done) -> None:
         done(work())
 
+    def keep_attachment(self, source, name: str) -> object:
+        """The service keeps a copy; here the file stands for its copy."""
+        from thoth.engine import Attachment
+
+        if not name.endswith((".png", ".mp4")):
+            raise ValueError("Attach an image or a video")
+        mime = "image/png" if name.endswith(".png") else "video/mp4"
+        return Attachment(f"id-{name}", mime, name, source, 4)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
     def ask(self, question: Question) -> None:
         self.asked.append(question.text)
         self.referenced.append(question.references)
+        self.attached.append(question.attachments)
         self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
