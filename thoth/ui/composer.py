@@ -172,6 +172,10 @@ class Composer(Gtk.Box):
         self._maker_mark: Gtk.Widget = Gtk.Box()
         self._model_face.append(self._maker_mark)
         self._model_face.append(self.model_label)
+        self.level_label = Gtk.Label(visible=False)
+        self.level_label.add_css_class("harness-meta")
+        self.level_label.add_css_class("dim-label")
+        self._model_face.append(self.level_label)
         self._provider_label = Gtk.Label(visible=False)
         self._provider_label.add_css_class("dim-label")
         self._model_face.append(self._provider_label)
@@ -247,7 +251,9 @@ class Composer(Gtk.Box):
         if face == self._face:
             return
         self._face = face
-        self.model_label.set_text(face.label)
+        self.model_label.set_text(face.name)
+        self.level_label.set_text(face.level)
+        self.level_label.set_visible(bool(face.level))
         self._provider_label.set_text(face.provider)
         self._provider_label.set_visible(bool(face.provider))
         self.model_menu.set_tooltip_text(face.tooltip)

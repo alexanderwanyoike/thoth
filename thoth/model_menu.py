@@ -120,12 +120,8 @@ class ButtonFace:
     marked: bool = True
     #: The Provider's name, where another Provider offers the same model.
     provider: str = ""
-    #: The effort level in use; "" for the model's default.
+    #: The effort level in use, as the effort panel names it; "" at Default.
     level: str = ""
-
-    @property
-    def label(self) -> str:
-        return f"{self.name}, {self.level}" if self.level else self.name
 
 
 def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
@@ -135,7 +131,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
         return ButtonFace("Default model", None, marked=False)
     provider = dict(known.providers).get(in_use.provider, in_use.provider)
     tooltip = f"{provider}, {in_use.model}"
-    level = _level_name(in_use.variant).lower() if in_use.variant else ""
+    level = _level_name(in_use.variant) if in_use.variant else ""
     info = next((m for m in known.models if m.ref == in_use.at(None)), None)
     if info is None:
         return ButtonFace(in_use.model, None, tooltip, level=level)
