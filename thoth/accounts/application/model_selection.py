@@ -34,10 +34,12 @@ class ModelSelection:
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
         with self._choosing:
+            # Kept only once the Engine has taken it: a failed switch must not
+            # leave the default on a model that never took effect.
+            self._use(session, model)
             chosen = Models(model, self._models.fallback)
             save_models(self._files, self._home, chosen)
             self._models = chosen
-            self._use(session, model)
             return chosen
 
     def keep_listed(self, models: Iterable[ModelInfo]) -> None:
