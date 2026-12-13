@@ -70,6 +70,24 @@ class KnownModels:
 
 
 @dataclass(frozen=True)
+class EffortChoice:
+    """A row of the effort level menu; a level of None is the model's own."""
+
+    name: str
+    variant: str | None
+    chosen: bool = False
+
+
+def effort_levels(in_use: ModelRef, known: KnownModels) -> tuple[EffortChoice, ...]:
+    """Default, then the levels of the model in use as the Engine lists them."""
+    info = next(m for m in known.models if m.ref == in_use.at(None))
+    return (
+        EffortChoice("Default", None, chosen=True),
+        *(EffortChoice(level.capitalize(), level) for level in info.variants),
+    )
+
+
+@dataclass(frozen=True)
 class ButtonFace:
     """What the model button shows of the model in use."""
 
