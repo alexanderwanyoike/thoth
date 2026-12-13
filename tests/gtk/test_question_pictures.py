@@ -120,3 +120,36 @@ def test_a_picture_whose_file_is_now_a_link_is_not_drawn(tmp_path: Path) -> None
 
     assert pictures(view) == []
     assert "No longer kept" in texts(view)
+
+
+def test_a_file_that_is_not_a_picture_draws_a_tile(tmp_path: Path) -> None:
+    notes = tmp_path / "notes.png"
+    notes.write_text("not a picture")
+
+    view = drawn(asked(Attachment("a1", "image/png", "notes.png", notes, 13)))
+
+    assert pictures(view) == []
+    assert "notes.png" in texts(view)
+
+
+def test_drawing_the_same_pictures_again_changes_nothing(tmp_path: Path) -> None:
+    from .test_turn_view import STYLE
+
+    turn = asked(picture(tmp_path, "shot.png"))
+    view = drawn(turn)
+    before = pictures(view)
+
+    view.update(turn, STYLE, None)
+
+    assert pictures(view) == before
+
+
+def test_other_keys_leave_the_picture_open(tmp_path: Path) -> None:
+    from thoth.ui.picture_viewer import PictureViewer
+
+    viewer = PictureViewer(picture(tmp_path, "shot.png").path, "shot.png", None)
+    viewer.present()
+
+    assert not viewer.close_on_key(Gdk.KEY_a)
+    assert viewer.get_visible()
+    viewer.close()

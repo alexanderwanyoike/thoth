@@ -164,3 +164,10 @@ def test_a_picture_form_of_the_wrong_types_is_left_out_of_its_turn() -> None:
     ]
 
     assert decode_turn(form).attachments == (good,)
+
+
+def test_picture_forms_that_are_not_a_list_of_forms_give_no_pictures() -> None:
+    from thoth.way_in.attachment import attachments_in
+
+    assert attachments_in(None) == ()
+    assert attachments_in(["not a form"]) == ()
