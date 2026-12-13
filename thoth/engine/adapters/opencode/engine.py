@@ -103,7 +103,10 @@ class OpencodeEngine:
             if attachment.kind == "video":
                 return "Videos cannot be sent yet."
             if attachment.size > _LARGEST_FILE:
-                return "This picture is larger than 20 MB, the most opencode can send."
+                return (
+                    f"This picture is larger than {_LARGEST_FILE // 2**20} MiB, "
+                    "the most opencode can send."
+                )
         used = model if session is None else self._model_of(session)
         listed = self._listed(used, folder) if used is not None else None
         if listed is None or "image" in listed["capabilities"]["input"]:
