@@ -329,7 +329,9 @@ class Composer(Gtk.Box):
         """The effort panel for a model with levels, else the model list."""
         if not button.get_active():
             return
-        if effort_panel(self._in_use, self._known) is not None:
+        panel = effort_panel(self._in_use, self._known)
+        if panel is not None:
+            self.level_panel.show_panel(panel)
             self._open(self.level_panel)
             return
         self._open(self.model_list)
