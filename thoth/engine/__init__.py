@@ -199,6 +199,9 @@ class Question:
     text: str
     references: tuple[Reference, ...] = ()
     attachments: tuple[Attachment, ...] = ()
+    #: Thoth's own lines for the model, after the person's words: what it
+    #: sent in place of an attachment, say.
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

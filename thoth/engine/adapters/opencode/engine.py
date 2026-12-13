@@ -35,6 +35,7 @@ from thoth.engine.adapters.opencode.messages import (
     attachments,
     context_parts,
     file_changes,
+    message_text,
     past_turns,
     tokens_in_use,
 )
@@ -148,7 +149,10 @@ class OpencodeEngine:
     def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the
         model's next step if it is busy, and answers with the item."""
-        body: dict[str, Any] = {"text": question.text, **attachments(question)}
+        body: dict[str, Any] = {
+            "text": message_text(question),
+            **attachments(question),
+        }
         item = self._post(f"/api/session/{session}/prompt", body)
         return str((item or {}).get("data", {}).get("id", ""))
 
