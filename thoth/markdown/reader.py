@@ -40,7 +40,8 @@ class BlockReader:
         self._header: tuple[str, ...] = ()
         self._rows: list[tuple[str, ...]] = []
         self._in_head = False
-        #: Pictures and videos inside a list or a quote, shown after it.
+        #: Pictures and videos inside a list, a quote, a heading or a table,
+        #: shown after the outermost.
         self._held: list[Embed] = []
 
     def read(self) -> list[Block]:
@@ -62,7 +63,8 @@ class BlockReader:
     def _heading(self) -> None:
         text = self._next_markup().rstrip()
         self._blocks.append(Heading(int(self._token.tag[1]), text))
-        self._blocks.extend(embeds_of(self._next_children()))
+        self._held.extend(embeds_of(self._next_children()))
+        self._release_held()
 
     def _code(self) -> None:
         language = self._token.info.strip().split(" ")[0] or None
