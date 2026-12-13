@@ -150,9 +150,9 @@ class AttachmentFiles:
         self, session: str, call: str, place: int, picture: ToolPicture
     ) -> Attachment | None:
         folder = self._folder_of(session)
-        if folder is None:
-            return None
         id_ = f"{call}-{place}"
+        if folder is None or not _named_alone(id_):
+            return None
         path = folder / _SHOWN / id_
         self._files.make_directory(path.parent)
         self._files.write_bytes(path, picture.data)
