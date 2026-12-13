@@ -301,7 +301,7 @@ def test_forgetting_a_conversation_removes_its_pictures(tmp_path: Path) -> None:
     assert (tmp_path / "home" / SESSIONS / "ses_2" / other.id).exists()
 
 
-@pytest.mark.parametrize("session", ("", "..", "ses_never_sent"))
+@pytest.mark.parametrize("session", ("", "..", "unsent", "ses_never_sent"))
 def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
     tmp_path: Path, session: str
 ) -> None:
