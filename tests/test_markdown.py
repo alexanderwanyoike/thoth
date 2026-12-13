@@ -183,6 +183,18 @@ class TestMedia:
             Media("/home/tester/it.png", "it", "image"),
         ]
 
+    @pytest.mark.parametrize(
+        "markdown",
+        (
+            "![a shot](file:///home/tester/shot.png)",
+            "[a shot](file:///home/tester/shot.png)",
+        ),
+    )
+    def test_a_file_uri_is_a_picture_too(self, markdown: str) -> None:
+        """The parser refuses file links by default, as a web page must."""
+        (*_, last) = parse(markdown, STYLE)
+        assert last == Media("file:///home/tester/shot.png", "a shot", "image")
+
 
 class TestMediaFile:
     """Where a picture or a video the model named is on the computer."""
@@ -196,13 +208,19 @@ class TestMediaFile:
             ("file:///home/tester/my%20shot.png", Path("/home/tester/my shot.png")),
             ("out/shot.png", Path("/home/tester/Code/timer/out/shot.png")),
             ("./shot.png", Path("/home/tester/Code/timer/shot.png")),
+            ("file://localhost/home/tester/shot.png", Path("/home/tester/shot.png")),
         ),
     )
     def test_a_path_or_a_file_uri_is_a_file(self, source: str, file: Path) -> None:
         assert media_file(source, self.FOLDER) == file
 
     @pytest.mark.parametrize(
-        "source", ("https://example.test/shot.png", "ftp://example.test/shot.png")
+        "source",
+        (
+            "https://example.test/shot.png",
+            "ftp://example.test/shot.png",
+            "file://example.test/home/tester/shot.png",
+        ),
     )
     def test_an_address_on_another_machine_is_not_a_file(self, source: str) -> None:
         assert media_file(source, self.FOLDER) is None
