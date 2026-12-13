@@ -13,6 +13,7 @@ from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.same_copies import SAME_COPIES
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected
@@ -93,9 +94,6 @@ from thoth.way_in.in_process_screen import InProcessScreen
 from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import look_parts, settle
-
-#: Every attachment is its own kept copy: these tests send none.
-SAME_COPIES = SimpleNamespace(kept_copy=lambda sent: sent)
 
 HOME = Path("/home/tester")
 
