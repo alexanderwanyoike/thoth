@@ -275,6 +275,7 @@ def given(**fakes: object) -> Given:
                     live.all,
                     unread.sessions,
                 ),
+                SimpleNamespace(fetched=lambda *_: None),
             )
         ),
     )
