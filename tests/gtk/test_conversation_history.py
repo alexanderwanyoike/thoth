@@ -3,7 +3,12 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from thoth.conversations import HistoryRead, SavedProject, SavedProjects
+from thoth.conversations import (
+    Conversation,
+    HistoryRead,
+    SavedProject,
+    SavedProjects,
+)
 from thoth.ui import conversation_history
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.history_presenter import ProjectRow
@@ -122,6 +127,7 @@ def test_a_project_asked_for_from_the_composer_is_handed_back_once_saved(
     host = SimpleNamespace(
         window=object,
         home=HOME,
+        conversation=Conversation(),
         background=lambda work, then: then(work()),
         load_history=lambda: done.append("reloaded"),
     )
