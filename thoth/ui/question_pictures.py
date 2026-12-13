@@ -82,7 +82,12 @@ class QuestionPictures(Gtk.Box):
         self.viewer = PictureViewer(
             whole, attachment.name, root if isinstance(root, Gtk.Window) else None
         )
+        self.viewer.connect("close-request", self._closed)
         self.viewer.present()
+
+    def _closed(self, _viewer: PictureViewer) -> bool:
+        self.viewer = None
+        return False
 
 
 def _tile(attachment: Attachment) -> Gtk.Widget:

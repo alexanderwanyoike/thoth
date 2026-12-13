@@ -11,7 +11,9 @@ class PictureViewer(Gtk.Window):
     def __init__(
         self, whole: Gdk.Texture, name: str, parent: Gtk.Window | None
     ) -> None:
-        super().__init__(title=name, transient_for=parent, modal=True)
+        super().__init__(
+            title=name, transient_for=parent, modal=True, destroy_with_parent=True
+        )
         self.add_css_class("harness-picture-viewer")
         picture = Gtk.Picture(paintable=whole, content_fit=Gtk.ContentFit.SCALE_DOWN)
         self.set_child(picture)
