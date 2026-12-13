@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from gi.repository import Gdk, GdkPixbuf, Gtk
 
 from thoth.conversations import State, Turn
@@ -147,9 +148,171 @@ def test_drawing_the_same_pictures_again_changes_nothing(tmp_path: Path) -> None
 def test_other_keys_leave_the_picture_open(tmp_path: Path) -> None:
     from thoth.ui.picture_viewer import PictureViewer
 
-    viewer = PictureViewer(picture(tmp_path, "shot.png").path, "shot.png", None)
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+    viewer = PictureViewer(whole, "shot.png", None)
     viewer.present()
 
     assert not viewer.close_on_key(Gdk.KEY_a)
     assert viewer.get_visible()
     viewer.close()
+
+
+def _within(seconds: int):
+    """Fail, not hang, when a read blocks. A timeout raised inside a GTK
+    handler is only printed, so the returned check says whether it fired."""
+    import signal
+
+    fired = []
+
+    def late(_signal, _frame):
+        fired.append(True)
+        raise TimeoutError("blocked")
+
+    signal.signal(signal.SIGALRM, late)
+    signal.alarm(seconds)
+
+    def done() -> bool:
+        signal.alarm(0)
+        return not fired
+
+    return done
+
+
+def test_a_pipe_at_a_kept_path_draws_a_tile_without_blocking(tmp_path: Path) -> None:
+    """Review of #193: a read of a pipe never returns, and the window hung each
+    time the Conversation was drawn."""
+    import os
+
+    pipe = tmp_path / "a1"
+    os.mkfifo(pipe)
+    done = _within(5)
+
+    view = drawn(asked(Attachment("a1", "image/png", "shot.png", pipe, 4)))
+
+    assert done()
+    assert pictures(view) == []
+    assert "No longer kept" in texts(view)
+
+
+def test_a_picture_that_became_a_pipe_does_not_open_or_block(tmp_path: Path) -> None:
+    import os
+
+    shot = picture(tmp_path, "shot.png")
+    view = drawn(asked(shot))
+    shot.path.unlink()
+    os.mkfifo(shot.path)
+    done = _within(5)
+
+    view.pictures.get_first_child().emit("clicked")
+
+    assert done()
+    assert view.pictures.viewer is None
+
+
+def test_a_question_of_pictures_alone_has_no_pencil(tmp_path: Path) -> None:
+    """Review of #193: the pencil stood alone, and editing gave the composer
+    the question's words, which are none, losing the pictures."""
+    from thoth.ui.go_back_choices import GoBackChoices
+    from thoth.ui.turn_cards import TurnCards
+    from thoth.ui.turn_view import TurnView
+
+    from .test_turn_view import STYLE, icon_button
+
+    turn = asked(picture(tmp_path, "shot.png"), question="")
+    turn.message = "msg_1"
+    view = TurnView(
+        turn,
+        TurnCards(program=lambda _n: Gtk.Label()),
+        GoBackChoices(
+            edit=lambda _t: None, try_again=lambda _t: None, may_go_back=lambda _t: True
+        ),
+    )
+    view.update(turn, STYLE, None)
+
+    assert not icon_button(view, "document-edit-symbolic").get_visible()
+
+
+def test_the_viewer_does_not_enlarge_a_small_picture(tmp_path: Path) -> None:
+    """Review of #193: a 40 by 30 picture filled most of the screen, blurred."""
+    from thoth.ui.picture_viewer import PictureViewer
+
+    small = picture(tmp_path, "small.png", 40, 30)
+    whole = Gdk.Texture.new_from_filename(str(small.path))
+
+    viewer = PictureViewer(whole, "small.png", None)
+
+    assert viewer.get_default_size() == (40, 30)
+    assert viewer.get_child().get_content_fit() == Gtk.ContentFit.SCALE_DOWN
+    viewer.close()
+
+
+@pytest.mark.parametrize(("width", "height"), ((295, 100), (3001, 100)))
+def test_a_picture_is_never_a_pixel_over_its_largest(
+    tmp_path: Path, width: int, height: int
+) -> None:
+    """Review of #193: rounding up a scaled width gave 241 for these."""
+    view = drawn(asked(picture(tmp_path, "wide.png", width, height)))
+
+    (drawn_picture,) = pictures(view)
+    paintable = drawn_picture.get_paintable()
+    assert paintable.get_intrinsic_width() <= 240
+    assert paintable.get_intrinsic_height() <= 160
+
+
+def test_a_closed_viewer_lets_its_picture_go(tmp_path: Path) -> None:
+    """Review of #193: each turn held its last viewer and its full size
+    picture until another was opened."""
+    view = drawn(asked(picture(tmp_path, "shot.png")))
+    view.pictures.get_first_child().emit("clicked")
+    viewer = view.pictures.viewer
+
+    viewer.close()
+
+    assert view.pictures.viewer is None
+
+
+def test_the_viewer_closes_with_its_window(tmp_path: Path) -> None:
+    from thoth.ui.picture_viewer import PictureViewer
+
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+
+    viewer = PictureViewer(whole, "shot.png", Gtk.Window())
+
+    assert viewer.get_destroy_with_parent()
+
+
+def test_escape_through_the_key_controller_closes_the_viewer(tmp_path: Path) -> None:
+    """Review of #193: the tests called close_on_key, not the controller."""
+    from thoth.ui.picture_viewer import PictureViewer
+
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+    viewer = PictureViewer(whole, "shot.png", None)
+    viewer.present()
+    keys = next(
+        each
+        for each in viewer.observe_controllers()
+        if isinstance(each, Gtk.EventControllerKey)
+    )
+
+    keys.emit("key-pressed", Gdk.KEY_Escape, 9, Gdk.ModifierType(0))
+
+    assert not viewer.get_visible()
+
+
+def test_a_picture_over_the_limit_is_not_read(tmp_path: Path, monkeypatch) -> None:
+    from thoth.ui import kept_bytes
+
+    monkeypatch.setattr(kept_bytes, "LIMIT", 10)
+    shot = picture(tmp_path, "shot.png")
+
+    assert kept_bytes.kept_bytes(shot.path) is None
+
+
+def test_a_file_that_is_not_a_picture_does_not_open(tmp_path: Path) -> None:
+    shot = picture(tmp_path, "shot.png")
+    view = drawn(asked(shot))
+    shot.path.write_text("not a picture any more")
+
+    view.pictures.get_first_child().emit("clicked")
+
+    assert view.pictures.viewer is None

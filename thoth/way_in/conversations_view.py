@@ -100,7 +100,15 @@ class ConversationsView:
 
 def _keep_own_pictures(mine: list[Turn], theirs: list[Turn]) -> None:
     """The service's turn has no pictures until the question is Sent; the
-    asking Screen keeps its own on that turn until then."""
-    for own, new in zip(mine, theirs, strict=False):
-        if own.attachments and not new.attachments and own.question == new.question:
-            new.attachments = own.attachments
+    asking Screen keeps its own on that turn until then. Only the latest turn
+    on each side can be that question, and only while it has no message."""
+    if not mine or not theirs:
+        return
+    own, new = mine[-1], theirs[-1]
+    if (
+        own.attachments
+        and not new.attachments
+        and not new.message
+        and own.question == new.question
+    ):
+        new.attachments = own.attachments

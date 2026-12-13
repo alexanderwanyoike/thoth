@@ -168,3 +168,39 @@ def test_a_snapshot_with_pictures_of_its_own_wins():
     after, _ = view.snapshot(theirs, 2)
 
     assert after.turns[-1].attachments == (kept,)
+
+
+def _shot(where: str = "/kept/a1"):
+    from pathlib import Path
+
+    from thoth.engine import Attachment
+
+    return Attachment("a1", "image/png", "shot.png", Path(where), 4)
+
+
+def test_pictures_of_a_refused_question_do_not_go_to_the_same_words_sent_again():
+    """Review of #193: the refused turn stays on the Screen only, so the
+    service's turns are one fewer, and matching by place gave its pictures to
+    the question sent again without them."""
+    view = ConversationsView(lambda work: work())
+    mine, _ = view.snapshot(Conversation(session="ses_1"), 1)
+    mine.asked("what is this?", (_shot(),))
+    mine.asked("what is this?")
+    theirs = Conversation(session="ses_1")
+    theirs.asked("what is this?")
+
+    after, _ = view.snapshot(theirs, 2)
+
+    assert after.turns[-1].attachments == ()
+
+
+def test_pictures_are_not_kept_on_a_turn_the_service_has_sent_without_them():
+    view = ConversationsView(lambda work: work())
+    mine, _ = view.snapshot(talk("one"), 1)
+    mine.asked("what is this?", (_shot(),))
+    theirs = talk("one")
+    theirs.asked("what is this?").message = "msg_2"
+
+    after, _ = view.snapshot(theirs, 2)
+
+    assert after.turns[-1].attachments == ()
