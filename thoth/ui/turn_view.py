@@ -13,6 +13,7 @@ from thoth.conversations import State, Turn
 from thoth.markdown import (
     Block,
     InlineStyle,
+    Media,
     parse,
     unchanged_prefix,
 )
@@ -92,11 +93,23 @@ class TurnView(Gtk.Box):
     ) -> None:
         blocks = parse(turn.answer, style)
         keep = unchanged_prefix(self._blocks, blocks)
+        # A picture or a video after a block still being written is taken
+        # down with it; its widget is kept, so it is not decoded again. A
+        # restyle forgets the blocks to draw all anew, so the two can differ.
+        shown = {
+            block: widget
+            for block, widget in zip(
+                self._blocks[keep:], self._widgets[keep:], strict=False
+            )
+            if isinstance(block, Media)
+        }
         for widget in self._widgets[keep:]:
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            widget = block_widget(block, scheme, self._folder())
+            widget = shown.pop(block, None) if isinstance(block, Media) else None
+            if widget is None:
+                widget = block_widget(block, scheme, self._folder())
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks
