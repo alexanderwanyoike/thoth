@@ -2,8 +2,9 @@ from dataclasses import dataclass
 
 from osiris.platform import HttpError
 
+from thoth.conversations.application.kept_question import kept_question
 from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
-from thoth.conversations.ports import AskingReports, Asks
+from thoth.conversations.ports import AskingReports, Asks, KeptCopies
 from thoth.engine import AttachmentRefused, Question
 
 
@@ -13,18 +14,19 @@ class Ask:
 
     _harness: Asks
     _reports: AskingReports
+    _copies: KeptCopies
 
     def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         try:
             _, message = self._harness.ask(
                 conversation.session,
-                question,
+                kept_question(question, self._copies),
                 directory=conversation.folder,
                 opened=lambda session: self._reports.report(
                     Opened(conversation, session)
                 ),
             )
-        except (HttpError, AttachmentRefused) as error:
+        except (HttpError, AttachmentRefused, ValueError) as error:
             self._reports.report(NotSent(turn, str(error)))
             return
         self._reports.report(Sent(turn, message))

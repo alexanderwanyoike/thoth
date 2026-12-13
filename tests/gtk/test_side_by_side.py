@@ -101,6 +101,9 @@ from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import now
 
+#: Every attachment is its own kept copy: these tests send none.
+SAME_COPIES = SimpleNamespace(kept_copy=lambda sent: sent)
+
 
 class FakeDrawer:
     def __init__(self) -> None:
@@ -382,8 +385,8 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once),
-                queue=Queue(harness_now, at_once),
+                ask=Ask(harness_now, at_once, SAME_COPIES),
+                queue=Queue(harness_now, at_once, SAME_COPIES),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
             ),

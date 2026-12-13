@@ -1395,7 +1395,7 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     engine.start = slow_start
     reports = SimpleNamespace(report=lambda _change: None)
-    ask = Ask(subject, reports)
+    ask = Ask(subject, reports, SimpleNamespace(kept_copy=lambda sent: sent))
     first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
     threads = [
         threading.Thread(

@@ -94,6 +94,9 @@ from thoth.way_in.in_process_skills import InProcessSkills
 
 from .conftest import look_parts, settle
 
+#: Every attachment is its own kept copy: these tests send none.
+SAME_COPIES = SimpleNamespace(kept_copy=lambda sent: sent)
+
 HOME = Path("/home/tester")
 
 
@@ -203,8 +206,8 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
-                    queue=Queue(harness, asking),
+                    ask=Ask(harness, asking, SAME_COPIES),
+                    queue=Queue(harness, asking, SAME_COPIES),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
                 ),

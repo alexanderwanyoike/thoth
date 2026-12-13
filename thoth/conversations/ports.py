@@ -168,6 +168,13 @@ class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
 
 
+class KeptCopies(Protocol):
+    def kept_copy(self, sent: Attachment) -> Attachment:
+        """Thoth's own copy of an attachment a question names; a ValueError
+        says why there is none."""
+        ...
+
+
 class AttachmentStore(Protocol):
     def head(self, source: Path) -> bytes:
         """The first bytes of a file the person attached, enough to know its
