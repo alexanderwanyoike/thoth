@@ -69,7 +69,7 @@ def new_project_dialog(
 
     def answered(_dialog: Adw.AlertDialog, response: str) -> None:
         if response == "create" and held.folder is not None:
-            create(name.get_text(), held.folder)
+            create(held.name.strip(), held.folder)
 
     choose.connect("clicked", lambda _b: choose_folder(chosen))
     name.connect("changed", typed)
