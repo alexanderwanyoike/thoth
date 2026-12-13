@@ -20,13 +20,7 @@ class FfmpegStills:
         self._runner = runner
 
     def stills(self, video: Path, into: Path) -> tuple[float, tuple[Still, ...]]:
-        try:
-            length = float(self._runner.capture(
-                "ffprobe", "-v", "error", "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1", str(video),
-            ))  # fmt: skip
-        except (CommandError, OSError, ValueError) as error:
-            raise NoStills(str(error)) from error
+        length = self._length(video)
         if not length > 0:
             raise NoStills(f"{video} has no length")
         count = min(MOST, ceil(length / APART))
@@ -37,6 +31,24 @@ class FfmpegStills:
         for still in stills:
             self._still(video, still)
         return length, stills
+
+    def _length(self, video: Path) -> float:
+        """The length in the header or, for a video recorded as a stream with
+        none there, the time of its last frame."""
+        try:
+            header = self._runner.capture(
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", str(video),
+            ).strip()  # fmt: skip
+            if header not in ("", "N/A"):
+                return float(header)
+            frames = self._runner.capture(
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(video),
+            ).split()  # fmt: skip
+            return float(frames[-1]) if frames else 0.0
+        except (CommandError, OSError, ValueError) as error:
+            raise NoStills(str(error)) from error
 
     def _still(self, video: Path, still: Still) -> None:
         try:
