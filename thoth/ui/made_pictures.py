@@ -1,4 +1,3 @@
-import mimetypes
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -13,7 +12,8 @@ def made_pictures(paths: Iterable[str | None]) -> tuple[Attachment, ...]:
     return tuple(
         Attachment(
             path,
-            mimetypes.guess_type(path)[0] or "image/png",
+            # The picture tools write PNG; the name is no guide to the kind.
+            "image/png",
             Path(path).name,
             Path(path),
             0,

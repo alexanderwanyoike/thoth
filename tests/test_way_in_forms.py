@@ -188,3 +188,26 @@ def test_picture_forms_that_are_not_a_list_of_forms_give_no_pictures() -> None:
 
     assert attachments_in(None) == ()
     assert attachments_in(["not a form"]) == ()
+
+
+def test_a_change_form_from_an_older_service_or_with_an_odd_picture_has_none() -> None:
+    """Review of #199: written after the code. An older service sends no
+    picture, and a picture that is not text is left out."""
+    from typing import cast
+
+    from thoth.way_in.recorded_change import RecordedChangeForm, decode_recorded_change
+
+    older = {
+        "type": "recorded_change",
+        "summary": "Made x",
+        "undo": None,
+        "program": None,
+    }
+    odd = {**older, "picture": 7}
+
+    assert decode_recorded_change(cast(RecordedChangeForm, older)) == Change(
+        "Made x", None
+    )
+    assert decode_recorded_change(cast(RecordedChangeForm, odd)) == Change(
+        "Made x", None
+    )
