@@ -179,6 +179,19 @@ class TestSessions:
         assert isinstance(body, dict)
         assert body["model"] == {"providerID": "openai", "id": "gpt-5.5"}
 
+    def test_a_chosen_effort_level_is_named_on_a_new_session(self) -> None:
+        http = FakeHttpClient(
+            replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
+        )
+        engine(http).start(ModelRef("openai", "gpt-6.2-sol", "low"))
+        _, _, body = http.requests[0]
+        assert isinstance(body, dict)
+        assert body["model"] == {
+            "providerID": "openai",
+            "id": "gpt-6.2-sol",
+            "variant": "low",
+        }
+
     def test_a_session_can_start_in_a_folder(self) -> None:
         http = FakeHttpClient(
             replies={("POST", f"{URL}/api/session"): {"data": {"id": SESSION}}}
