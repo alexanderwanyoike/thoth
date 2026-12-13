@@ -251,6 +251,37 @@ def test_a_file_outside_the_conversations_folder_is_not_sent(key: str) -> None:
     assert (engine.started, engine.sent) == ([], [])
 
 
+@pytest.mark.parametrize(
+    "uri",
+    ("file:///home/someone/.ssh/id_ed25519", "media:sha256-0f3a"),
+    ids=("a file outside", "a stored file"),
+)
+def test_a_resource_that_opencode_would_read_from_disk_must_be_in_the_folder(
+    uri: str,
+) -> None:
+    """opencode 2.2.4 reads a file: URI from disk and a media: one from its own
+    store; any other URI it refuses itself."""
+    subject, engine, _ = harness()
+    picked = Reference(Entry("resource", uri, "key", ""), start=0, end=4)
+
+    with pytest.raises(ValueError, match=r"^key is not in "):
+        subject.ask(None, "@key", (picked,))
+
+    assert engine.sent == []
+
+
+@pytest.mark.parametrize(
+    "uri",
+    (f"file://{HOME}/notes/plan.md", "ui://calendar/today"),
+    ids=("a file inside", "a server's own"),
+)
+def test_a_resource_from_the_folder_or_a_server_goes(uri: str) -> None:
+    subject, engine, _ = harness()
+    picked = Reference(Entry("resource", uri, "plan", ""), start=0, end=5)
+    subject.ask(None, "@plan", (picked,))
+    assert engine.referenced == [("ses_1", (picked,))]
+
+
 def test_a_file_in_the_conversations_folder_goes() -> None:
     subject, engine, _ = harness()
     plan = Reference(Entry("file", f"{HOME}/plan.md", "plan.md", ""), start=0, end=8)
