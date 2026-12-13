@@ -128,3 +128,26 @@ def test_a_video_with_no_length_in_its_header_still_gives_stills(
     assert length == pytest.approx(7.0, abs=0.3)
     assert len(stills) == 3
     assert all(still.path.stat().st_size > 0 for still in stills)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_stills_past_the_last_frame_are_left_out_not_the_whole_video(
+    tmp_path: Path,
+) -> None:
+    """Review of #198: a recording whose sound runs on past its picture has
+    no frame at the later times, and one missing still refused them all."""
+    video = tmp_path / "talk.webm"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+         "testsrc2=size=320x240:rate=10:duration=2", "-f", "lavfi", "-i",
+         "sine=duration=12", str(video)],
+        check=True,
+    )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    _length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert len(stills) == 1
+    assert stills[0].at < 2
+    assert stills[0].path.stat().st_size > 0
