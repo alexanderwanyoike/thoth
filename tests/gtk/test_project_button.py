@@ -37,6 +37,15 @@ def test_the_menu_lists_the_saved_projects_and_new_project() -> None:
     assert texts(menu) == ["No project", "Timer", "New project…"]
 
 
+def face(window) -> str:
+    (label,) = [
+        w
+        for w in widgets(window.composer.project_menu.get_child())
+        if isinstance(w, Gtk.Label)
+    ]
+    return label.get_text()
+
+
 def choose(window, name: str) -> None:
     menu = window.composer.project_menu.get_popover()
     find(menu, Gtk.Button, name).emit("clicked")
@@ -61,7 +70,7 @@ def test_choosing_a_project_starts_the_conversation_there_keeping_the_text() -> 
     choose(window, "Timer")
 
     assert app.conversation.folder == TIMER.folder
-    assert window.composer.project_menu.get_child().get_text() == "Timer"
+    assert face(window) == "Timer"
     buffer = window.entry.get_buffer()
     assert buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False) == (
         "Build a pomodoro timer"
@@ -103,7 +112,7 @@ def test_the_button_takes_a_new_projects_name_once_the_history_is_read() -> None
     window.app.history.projects = SavedProjects((TIMER,))
     window.show_history(SidebarView((), ()))
 
-    assert window.composer.project_menu.get_child().get_text() == "Timer"
+    assert face(window) == "Timer"
 
 
 def test_a_refresh_with_nothing_changed_leaves_the_menu_as_it_is() -> None:
