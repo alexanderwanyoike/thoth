@@ -343,7 +343,9 @@ def test_switching_from_effort_to_models_keeps_the_popup_width(tmp_path: Path) -
     Look(tmp_path, lambda: None, look_parts())
     window = composer(SOL.ref.at("medium"))
     panel = opened(window)
-    panel.model.set_text("Claude Opus with extended thinking and long context (Preview)")
+    panel.model.set_text(
+        "Claude Opus with extended thinking and long context (Preview)"
+    )
     width = panel.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
     panel.other_model.emit("clicked")
     menu = window.composer.model_list
