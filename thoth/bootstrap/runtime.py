@@ -257,7 +257,7 @@ def build_runtime(
     history_details = HistoryDetails(
         live,
         unread,
-        PastRecords(log),
+        PastRecords(log, AttachmentFiles(files, home)),
         lambda: the_harness.running,
         the_harness.known_folder,
     )

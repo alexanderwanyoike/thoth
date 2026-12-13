@@ -226,7 +226,7 @@ def given(**fakes: object) -> Given:
                     details=HistoryDetails(
                         live,
                         unread,
-                        PastRecords(log),
+                        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
                         lambda: harness.running,
                         harness.known_folder,
                     ),

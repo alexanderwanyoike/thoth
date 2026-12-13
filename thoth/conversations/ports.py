@@ -170,6 +170,12 @@ class HistoryRecords(Protocol):
     def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
 
 
+class SentAttachments(Protocol):
+    def sent_in(self, session: str) -> dict[str, tuple[Attachment, ...]]:
+        """What each message of a Conversation was sent with."""
+        ...
+
+
 class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
 

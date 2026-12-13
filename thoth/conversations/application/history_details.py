@@ -21,6 +21,7 @@ class HistoryDetails:
         self._live = live
         self._unread = unread
         self._log = records.log
+        self._attachments = records.attachments
         self._running = running
         self._folder = folder
 
@@ -42,6 +43,7 @@ class HistoryDetails:
             tokens_spent=self._log.tokens_spent(session),
             changes=self._log.changes_by_question(session),
             proposals=self._log.proposals_by_question(session),
+            attachments=self._attachments.sent_in(session),
         )
         conversation.session = session
         conversation.folder = self._folder(session)

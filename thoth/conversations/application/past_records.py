@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from thoth.conversations.ports import HistoryRecords
+from thoth.conversations.ports import HistoryRecords, SentAttachments
 
 
 @dataclass(frozen=True)
@@ -9,3 +9,4 @@ class PastRecords:
     the Engine keeps."""
 
     log: HistoryRecords
+    attachments: SentAttachments

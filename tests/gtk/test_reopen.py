@@ -4,6 +4,7 @@ tokens and its Program cards."""
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from osiris.platform import FakeFileSystem
 
@@ -27,7 +28,7 @@ def test_a_reopened_conversation_offers_its_program_card_again() -> None:
     details = HistoryDetails(
         LiveConversations(),
         Unread(Kept()),
-        PastRecords(log),
+        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
         frozenset,
         lambda _session: None,
     )
@@ -49,7 +50,10 @@ def test_recovery_identifies_old_answers_that_the_restarted_engine_lost():
     details = HistoryDetails(
         live,
         Unread(Kept()),
-        PastRecords(HarnessLog(FakeFileSystem(), Path("/home/tester") / LOG_FILE)),
+        PastRecords(
+            HarnessLog(FakeFileSystem(), Path("/home/tester") / LOG_FILE),
+            SimpleNamespace(sent_in=lambda _: {}),
+        ),
         frozenset,
         lambda _: None,
     )
