@@ -145,3 +145,18 @@ def test_the_slider_marks_each_stop() -> None:
 
     marks = [w for w in widgets(panel.slider) if w.get_css_name() == "mark"]
     assert len(marks) == 4
+
+
+def test_the_dots_on_the_filled_track_show_over_it_and_the_knob_hides_its_own() -> None:
+    """GTK draws marks under the track, where the accent fill hid them; the
+    dot under the knob would show through it."""
+    from tests.gtk.conftest import widgets
+
+    panel = opened(composer(SOL.ref.at("medium")))
+
+    (marks,) = [w for w in widgets(panel.slider) if w.get_css_name() == "marks"]
+    (trough,) = [w for w in widgets(panel.slider) if w.get_css_name() == "trough"]
+    assert marks.get_prev_sibling() is trough
+    dots = [w for w in widgets(marks) if w.get_css_name() == "mark"]
+    assert [d.has_css_class("filled") for d in dots] == [True, True, False, False]
+    assert [d.has_css_class("under-knob") for d in dots] == [False, False, True, False]
