@@ -3,6 +3,7 @@ Skin styles; what the blocks are is decided in thoth/markdown."""
 
 from __future__ import annotations
 
+import os
 import struct
 import zlib
 from pathlib import Path
@@ -193,6 +194,7 @@ def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
     assert texts(widget) == ["Picture too large to show: huge.png"]
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file of any mode")
 def test_a_picture_that_cannot_be_read_says_so(tmp_path) -> None:
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
     (tmp_path / "shot.png").chmod(0)
