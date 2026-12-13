@@ -135,7 +135,7 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
         return ButtonFace("Default model", None, marked=False)
     provider = dict(known.providers).get(in_use.provider, in_use.provider)
     tooltip = f"{provider}, {in_use.model}"
-    level = in_use.variant or ""
+    level = _level_name(in_use.variant).lower() if in_use.variant else ""
     info = next((m for m in known.models if m.ref == in_use.at(None)), None)
     if info is None:
         return ButtonFace(in_use.model, None, tooltip, level=level)
