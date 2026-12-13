@@ -91,7 +91,7 @@ def _attaches(request: Request) -> bool:
         return False
     try:
         values = decode_arguments(request.params)
-    except ValueError, TypeError, KeyError:
+    except ValueError, TypeError, KeyError, RecursionError:
         return False
     return any(
         isinstance(value, tuple) and any(isinstance(each, Attachment) for each in value)
