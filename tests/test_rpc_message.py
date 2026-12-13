@@ -188,3 +188,15 @@ def test_only_the_box_may_send_a_picture_with_a_question(method: str) -> None:
 
     assert refused["error"]["message"] == "Attach on the box"
     assert dispatched == [method, method]
+
+
+def test_a_remote_question_whose_arguments_cannot_be_read_is_left_to_its_route() -> (
+    None
+):
+    """The route refuses it with the error every unreadable call gets."""
+    dispatched: list[str] = []
+    ask = {"jsonrpc": "2.0", "id": 2, "method": "conversation.ask", "params": {}}
+
+    ready_session(False, dispatched).receive(line_of(ask))
+
+    assert dispatched == ["conversation.ask"]
