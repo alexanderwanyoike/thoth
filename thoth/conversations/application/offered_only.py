@@ -9,9 +9,8 @@ def offered_only(
     conversation: Conversation,
     references: tuple[Reference, ...],
 ) -> None:
-    """Refuse a question that names what @ does not offer in its
-    Conversation's folder: a Screen names a pick by its path or URI, and the
-    Engine reads it to the model."""
+    """Refuse a question that names what @ does not offer in the folder its
+    Conversation is in now."""
     if not references:
         return
     session = conversation.session

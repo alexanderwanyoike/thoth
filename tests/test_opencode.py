@@ -242,8 +242,6 @@ class TestSessions:
     ) -> None:
         """opencode parses the URI; a # or ? in a name would cut it short and
         a % would read as an escape, naming another file."""
-        from thoth.picker import Entry, Reference
-
         path = f"{URL}/api/session/{SESSION}/prompt"
         http = FakeHttpClient(replies={("POST", path): {"data": {}}})
         picked = Entry("file", f"/home/tester/Code/timer/{name}", name, "")
