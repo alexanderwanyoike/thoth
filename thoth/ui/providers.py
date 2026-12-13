@@ -29,6 +29,7 @@ from thoth.way_in import AccountsClient
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
     "openai": "osiris-provider-openai-symbolic",
+    "claude-agent": "osiris-maker-anthropic-symbolic",
     "opencode": "osiris-provider-opencode-symbolic",
     "opencode-go": "osiris-provider-opencode-symbolic",
 }

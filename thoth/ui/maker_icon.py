@@ -2,6 +2,7 @@
 
 _ICONS = {
     "openai": "osiris-provider-openai-symbolic",
+    "anthropic": "osiris-maker-anthropic-symbolic",
     "nvidia": "osiris-maker-nvidia-symbolic",
     "deepseek": "osiris-maker-deepseek-symbolic",
     "zhipu": "osiris-maker-zhipu-symbolic",

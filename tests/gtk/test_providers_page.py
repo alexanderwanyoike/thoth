@@ -244,6 +244,13 @@ def test_a_provider_osiris_has_a_logo_for_shows_it_and_others_get_a_monogram() -
     assert monograms == ["G"]
 
 
+def test_claude_agent_wears_the_claude_mark() -> None:
+    accounts = FakeAccounts(listed=[Provider("claude-agent", "Claude Agent", (), True)])
+    page = ProvidersPage(accounts, background=now)
+    icons = [w.get_icon_name() for w in widgets(page) if isinstance(w, Gtk.Image)]
+    assert "osiris-maker-anthropic-symbolic" in icons
+
+
 def test_a_connected_provider_wears_a_connected_chip_with_a_check() -> None:
     accounts = FakeAccounts(listed=[Provider("openai", "OpenAI", (CHATGPT,), True)])
     page = ProvidersPage(accounts, background=now)
