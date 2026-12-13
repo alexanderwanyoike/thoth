@@ -65,3 +65,18 @@ def test_choosing_a_project_starts_the_conversation_there_keeping_the_text() -> 
     assert buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False) == (
         "Build a pomodoro timer"
     )
+
+
+def test_new_project_asks_for_one_and_starts_the_conversation_in_it() -> None:
+    window, _ = drawer()
+    app = window.app
+    asked, started = [], []
+    app.history.ask_to_create_project = lambda then=None: asked.append(then)
+    app.new_conversation = lambda folder=None: started.append(folder)
+    window.refresh()
+
+    choose(window, "New project…")
+    (created,) = asked
+    created(TIMER.folder)
+
+    assert started == [TIMER.folder]
