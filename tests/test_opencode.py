@@ -458,6 +458,14 @@ class TestEvents:
             Finished(SESSION),
         ]
 
+    def test_an_answer_names_the_effort_level_it_used(self) -> None:
+        started, *rest = ANSWER[2:]
+        data = {**started["data"], "model": {**PICKLE, "variant": "high"}}
+        events = self.events({**started, "data": data}, *rest)
+        assert [e.model for e in events if isinstance(e, Answered)] == [
+            ModelRef("opencode", "big-pickle", "high")
+        ]
+
     def test_every_tool_call_is_reported_and_a_permission_becomes_a_request(
         self,
     ) -> None:
@@ -739,7 +747,7 @@ class TestHistory:
         url = f"{URL}/api/session?limit=200"
         http = FakeHttpClient(replies={("GET", url): {"data": rows}})
         pasts = engine(http).conversations()
-        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5"), None]
+        assert [p.model for p in pasts] == [ModelRef("openai", "gpt-5", "high"), None]
         assert http.requests == [("GET", url, None)]
 
     def test_the_harnesss_sessions_are_marked_as_its_own(self) -> None:
