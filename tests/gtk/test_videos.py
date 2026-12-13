@@ -63,3 +63,15 @@ def test_a_video_no_longer_kept_draws_a_tile_that_says_so(tmp_path: Path) -> Non
 
     assert [w for w in widgets(view) if isinstance(w, Gtk.Video)] == []
     assert "No longer kept" in texts(view)
+
+
+def test_a_video_in_the_conversation_is_never_wider_than_360(tmp_path: Path) -> None:
+    """A recording is 1280 wide or more; the turn must not grow to it."""
+    from gi.repository import Adw
+
+    view = drawn(asked(video(tmp_path)))
+
+    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
+    clamp = player.get_parent()
+    assert isinstance(clamp, Adw.Clamp)
+    assert clamp.get_maximum_size() == 360
