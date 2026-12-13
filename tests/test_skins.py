@@ -32,6 +32,8 @@ CLASSES = (
     "harness-chip",
     "harness-meta",
     "harness-composer",
+    "harness-attachment-tile",
+    "harness-attachment-remove",
     "harness-provider",
     "harness-key-form",
     "harness-code-form",

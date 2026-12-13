@@ -2,17 +2,21 @@
 Send now, and the picker that offers what can be mentioned."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Protocol
 
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 from thoth.conversations import Conversation
-from thoth.engine import ModelRef, Question
+from thoth.engine import Attachment, ModelRef, Question
 from thoth.model_menu import ButtonFace, KnownModels, button_face
 from thoth.picker import Entry
 from thoth.settings import Models
 from thoth.ui.badge import badge
+from thoth.ui.composer_attachments import ComposerAttachments
+from thoth.ui.composer_intake import ComposerIntake
 from thoth.ui.composer_picker import Picker
+from thoth.ui.composer_tiles import ComposerTiles
 from thoth.ui.model_menu import ICONS, ModelMenu
 from thoth.way_in import AccountsClient
 
@@ -50,6 +54,8 @@ class ComposerHost(Protocol):
     ) -> None: ...
 
     def choose_model(self, model: ModelRef) -> None: ...
+
+    def keep_attachment(self, source: Path, name: str) -> Attachment: ...
 
 
 #: What Allow everything does, said where it is switched.
@@ -134,13 +140,17 @@ class Composer(Gtk.Box):
         self.allow_line = Gtk.Box(spacing=6, tooltip_text=ALLOW_EVERYTHING)
         self.allow_line.append(self.allow_everything)
         self.allow_line.append(allowing)
+        self.attach = self._attach_button()
         controls = Gtk.Box(spacing=6)
+        controls.append(self.attach)
         controls.append(Gtk.Box(hexpand=True))
         controls.append(self.allow_line)
         controls.append(self.model_menu)
         controls.append(self.send_now)
         controls.append(self.send)
         self.add_css_class("harness-composer")
+        self._attachment_parts()
+        self.append(self.tiles)
         self.append(typed)
         self.append(controls)
         self.picker = Picker(
@@ -149,6 +159,30 @@ class Composer(Gtk.Box):
             anchor=self,
             on_open=lambda _sign: self._app.refresh_offers(),
         )
+
+    def _attach_button(self) -> Gtk.Button:
+        attach = Gtk.Button(
+            icon_name="mail-attachment-symbolic",
+            tooltip_text="Attach pictures or videos",
+            valign=Gtk.Align.CENTER,
+        )
+        attach.add_css_class("flat")
+        attach.connect("clicked", self._attach_chosen)
+        return attach
+
+    def _attachment_parts(self) -> None:
+        """The tiles above the text, and the paste, drop and dialog that
+        fill them."""
+        self.attachments = ComposerAttachments(
+            self._app.keep_attachment, self._app.background, self._attachments_changed
+        )
+        self.tiles = ComposerTiles(on_remove=self.attachments.remove)
+        self.intake = ComposerIntake(
+            self.entry,
+            self.attachments,
+            Path(GLib.get_user_runtime_dir()) / "osiris" / "harness" / "pasted",
+        )
+        self.add_controller(self.intake.drop_target)
 
     def _model_button(self) -> Gtk.MenuButton:
         """The model in use, by its maker's mark and its name, opening the
@@ -196,6 +230,7 @@ class Composer(Gtk.Box):
         )
         self.send.set_tooltip_text("Stop" if busy else "Ask")
         self.send_now.set_visible(busy)
+        self.attachments.osiris_is(busy=busy)
         self._in_use = model
         self._draw_model()
         if not self._known.models and not self._gathering:
@@ -263,9 +298,20 @@ class Composer(Gtk.Box):
         text = buffer.get_text(
             buffer.get_start_iter(), buffer.get_end_iter(), False
         ).strip()
-        if text:
+        if not self.attachments.ready(busy=self._app.conversation.busy):
+            return
+        if text or self.attachments.attached:
             buffer.set_text("")
-            send(Question(text, self.picker.references(text)))
+            attached = self.attachments.take()
+            self._attachments_changed()
+            send(Question(text, self.picker.references(text), attached))
+
+    def _attach_chosen(self, _button: Gtk.Button) -> None:
+        root = self.get_root()
+        self.intake.open_dialog(root if isinstance(root, Gtk.Window) else None)
+
+    def _attachments_changed(self) -> None:
+        self.tiles.draw(self.attachments.held, self.attachments.problem)
 
     def _composer_key(
         self,
