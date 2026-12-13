@@ -109,6 +109,7 @@ class ModelMenu(Gtk.Box):
         """The levels of the model in use, under a heading, a few to a line."""
         while (old := self.levels.get_first_child()) is not None:
             self.levels.remove(old)
+        self.levels.set_visible(bool(levels))
         heading = Gtk.Label(label="Effort", xalign=0)
         heading.add_css_class("harness-meta")
         self.levels.append(heading)
