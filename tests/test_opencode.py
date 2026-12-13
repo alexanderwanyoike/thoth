@@ -216,33 +216,20 @@ class TestSessions:
             "variant": "low",
         }
 
-    @pytest.mark.parametrize(
-        "model",
-        [
-            # Dropped by the Provider since it was saved.
-            ModelRef("openai", "gpt-6.2-sol", "xhigh"),
-            # Written by hand into the settings file.
-            ModelRef("openai", "gpt-6.2-sol", "high, low"),
-            # A model with no levels at all.
-            ModelRef("opencode", "big-pickle", "high"),
-            # A model opencode does not list.
-            ModelRef("openai", "gpt-1", "high"),
-        ],
-    )
-    def test_a_level_the_model_does_not_list_is_left_out(self, model: ModelRef) -> None:
-        """Left out, the variant is the Provider's own default."""
+    def test_a_level_is_sent_without_reading_the_model_list(self) -> None:
+        """Review of PR 197: the accounts module drops a level the model does
+        not list once per connection, so a new session or a switch needs
+        only its own call, and does not fail when the list cannot be read."""
         http = FakeHttpClient(
             replies={
                 ("POST", f"{URL}/api/session"): {"data": {"id": SESSION}},
                 ("POST", f"{URL}/api/session/{SESSION}/model"): {"data": {}},
-                **LISTED,
             }
         )
+        model = ModelRef("openai", "gpt-6.2-sol", "high")
         engine(http).start(model)
         engine(http).switch_model(SESSION, model)
-        started, switched = (posted(http, n)["model"] for n in (0, 1))
-        assert "variant" not in started
-        assert "variant" not in switched
+        assert [method for method, _, _ in http.requests] == ["POST", "POST"]
 
     def test_a_session_can_start_in_a_folder(self) -> None:
         http = FakeHttpClient(
