@@ -99,17 +99,19 @@ class AttachmentFiles:
         ):
             return attached
         once = tuple({each.id: each for each in attached}.values())
+        # A question tried again names copies already kept here.
+        unsent = tuple(each for each in once if each.path != folder / each.id)
         self._files.make_directory(folder / _RECORDS)
         # Every copy kept and recorded before any unsent one goes: a failure
         # leaves the question able to be sent again.
-        for each in once:
+        for each in unsent:
             self._files.copy(each.path, folder / each.id)
         record = [
             {"id": each.id, "mime": each.mime, "name": each.name, "size": each.size}
             for each in once
         ]
         self._files.write(folder / _RECORDS / f"{message}.json", json.dumps(record))
-        for each in once:
+        for each in unsent:
             self._files.remove(each.path)
         return tuple(replace(each, path=folder / each.id) for each in once)
 
