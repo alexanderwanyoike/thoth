@@ -195,6 +195,21 @@ class TestMedia:
         (*_, last) = parse(markdown, STYLE)
         assert last == Media("file:///home/tester/shot.png", "a shot", "image")
 
+    def test_a_picture_on_the_web_is_a_link_to_it_for_now(self) -> None:
+        assert parse("![a shot](https://example.test/shot.png)", STYLE) == [
+            Paragraph('<a href="https://example.test/shot.png">a shot</a>')
+        ]
+
+    def test_a_link_to_a_video_on_the_web_is_only_a_link_for_now(self) -> None:
+        assert parse("[the demo](https://example.test/demo.mp4)", STYLE) == [
+            Paragraph('<a href="https://example.test/demo.mp4">the demo</a>')
+        ]
+
+    def test_a_picture_written_into_the_answer_shows_its_words(self) -> None:
+        assert parse("![a red dot](data:image/png;base64,iVBORw0KGgo=)", STYLE) == [
+            Paragraph("a red dot")
+        ]
+
 
 class TestMediaFile:
     """Where a picture or a video the model named is on the computer."""
