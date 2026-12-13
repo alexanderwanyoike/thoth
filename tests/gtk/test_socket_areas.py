@@ -94,6 +94,7 @@ CASES = [
     ("connectors", "offered", (HOME,), [ENTRY]),
     ("rules", "rules", (), [RULE]),
     ("rules", "remove", (RULE,), None),
+    ("embeds", "fetched", ("https://example.test/shot.png",), HOME / "kept"),
     ("auto_mode", "enabled", (), True),
     ("auto_mode", "set", (False,), None),
     ("workspace", "location", ("ses_1", HOME), LOCATION),
