@@ -82,6 +82,7 @@ class OpencodeAccounts:
                 entry["name"],
                 (entry.get("limit") or {}).get("context", 0),
                 entry.get("family", ""),
+                tuple(variant["id"] for variant in entry.get("variants", [])),
             )
             for entry in reply["data"]
         ]

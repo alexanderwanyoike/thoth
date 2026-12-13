@@ -79,6 +79,8 @@ class ModelInfo:
     context: int = 0
     #: The line of models it belongs to, such as "gpt-6.1"; "" where unknown.
     family: str = ""
+    #: Its effort levels, as the Engine names them; none is its own default.
+    variants: tuple[str, ...] = ()
 
 
 @runtime_checkable
