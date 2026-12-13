@@ -140,3 +140,16 @@ def test_the_project_button_has_an_arrow_and_a_folder_as_the_model_button_has() 
         if isinstance(w, Gtk.Image)
     ]
     assert icons == ["pan-down-symbolic", "folder-symbolic"]
+
+
+def test_new_project_is_set_apart_from_the_projects() -> None:
+    """It makes a Project rather than choosing one."""
+    window, _ = drawer()
+    window.app.history.projects = SavedProjects((TIMER,))
+    window.refresh()
+
+    rows = window.composer.project_menu.get_popover().get_child()
+    last = rows.get_last_child()
+
+    assert last.get_label() == "New project…"
+    assert isinstance(last.get_prev_sibling(), Gtk.Separator)
