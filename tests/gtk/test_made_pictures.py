@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gi.repository import Gtk
 
+from thoth.activity import Step
 from thoth.conversations import State, Turn
 from thoth.log import Change
 
@@ -60,3 +61,18 @@ def test_a_turn_with_no_made_pictures_shows_none() -> None:
     view = drawn(turn)
 
     assert not view.made.get_visible()
+
+
+def test_a_picture_another_tool_gave_back_shows_under_the_answer(
+    tmp_path: Path,
+) -> None:
+    """Card 9: the person sees what the model saw, such as a PNG it read."""
+    shot = picture(tmp_path, "shot.png", 800, 600)
+    turn = Turn("what is in shot.png?", "A clock.", State.DONE)
+    turn.steps = [Step("read", ("shot.png",), call="call_1", pictures=(shot,))]
+
+    view = drawn(turn)
+
+    shown = [w for w in widgets(view.made) if isinstance(w, Gtk.Picture)]
+    assert len(shown) == 1
+    assert view.made.get_visible()
