@@ -300,11 +300,9 @@ def test_no_look_flashes_a_glow_at_the_end_of_a_scroll(tmp_path: Path) -> None:
         assert all("background-image: none" in body for _, body in rules), look
 
 
-def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
+def test_the_effort_slider_centres_its_stops_on_a_tall_track(
     tmp_path: Path,
 ) -> None:
-    """The owner's design, in every Skin: a dot per level on the track
-    itself, not a tick under it, and a track no thicker than a dot."""
     from thoth.engine import ModelRef
     from thoth.model_menu import EffortChoice, EffortView
     from thoth.ui.effort_panel import EffortPanel
@@ -334,6 +332,6 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
         window.destroy()
         assert len(dots) == 3, skin
         assert all(wide == high >= 3 for wide, high in sizes), (skin, sizes)
-        top, bottom = track.get_y(), track.get_y() + track.get_height()
-        assert all(top <= middle <= bottom for middle in middles), (skin, middles)
-        assert track.get_height() <= 6, skin
+        assert track.get_height() >= 14, skin
+        centre = track.get_y() + track.get_height() / 2
+        assert all(abs(middle - centre) <= 1 for middle in middles), (skin, middles)
