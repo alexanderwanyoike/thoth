@@ -88,9 +88,13 @@ def effort_levels(
     info = next((m for m in known.models if m.ref == in_use.at(None)), None)
     if info is None or not info.variants:
         return ()
-    return (
-        EffortChoice("Default", None, chosen=True),
-        *(EffortChoice(level.capitalize(), level) for level in info.variants),
+    return tuple(
+        EffortChoice(
+            level.capitalize() if level else "Default",
+            level,
+            chosen=level == in_use.variant,
+        )
+        for level in (None, *info.variants)
     )
 
 
