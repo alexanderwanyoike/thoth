@@ -170,7 +170,7 @@ class MainLoopCall(Protocol):
 
 class KeptCopies(Protocol):
     def kept_copy(self, sent: Attachment) -> Attachment:
-        """Thoth's own copy of an attachment a question names; a ValueError
+        """Thoth's own copy of an attachment a question names; NoKeptCopy
         says why there is none."""
         ...
 
