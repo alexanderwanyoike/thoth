@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from threading import Lock
-from typing import cast
 from uuid import uuid4
 
 from thoth.conversations import (
@@ -12,8 +11,8 @@ from thoth.conversations import (
     Sent,
     Turn,
 )
-from thoth.engine import Attachment, Question
-from thoth.way_in.attachment import AttachmentForm, decode_attachment
+from thoth.engine import Question
+from thoth.way_in.attachment import attachments_in
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_client import RpcClient
@@ -112,7 +111,7 @@ class SocketAsking(SocketArea):
             case "sent" if turn is not None and isinstance(
                 message := report.get("message"), str
             ):
-                kept = _kept(report.get("attachments"))
+                kept = attachments_in(report.get("attachments"))
                 for each in pending.turns():
                     each.message = message
                     each.attachments = kept or each.attachments
@@ -129,17 +128,3 @@ class SocketAsking(SocketArea):
                 talk.queued(message, text)
                 return Queued(talk, message, text)
         return None
-
-
-def _kept(forms: object) -> tuple[Attachment, ...]:
-    """The pictures a sent report names; one it cannot read is left out, as
-    the question went either way."""
-    if not isinstance(forms, list):
-        return ()
-    kept = []
-    for form in forms:
-        try:
-            kept.append(decode_attachment(cast(AttachmentForm, form)))
-        except KeyError, TypeError:
-            continue
-    return tuple(kept)
