@@ -91,6 +91,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         LiveConversations,
         LoadHistory,
         OpenPast,
+        PastRecords,
         SavedProjects,
         Unread,
     )
@@ -105,7 +106,13 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         proposals_by_question=lambda _: [],
     )
     home = Path("/home/tester")
-    details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
+    details = HistoryDetails(
+        live,
+        unread,
+        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+        frozenset,
+        lambda _: home,
+    )
     client = InProcessClient(
         InProcessParts(
             SimpleNamespace(take_back=SimpleNamespace(take_back=lambda *_: None)),

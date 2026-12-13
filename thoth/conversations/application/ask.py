@@ -25,7 +25,7 @@ class Ask:
 
     def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         try:
-            kept = kept_question(question, self._copies)
+            kept = kept_question(question, self._copies, conversation.session)
             session, message = self._harness.ask(
                 conversation.session,
                 kept,
@@ -37,5 +37,5 @@ class Ask:
         except (HttpError, AttachmentRefused, NoKeptCopy) as error:
             self._reports.report(NotSent(turn, str(error)))
             return
-        keep_sent(self._copies, session, message, kept)
-        self._reports.report(Sent(turn, message))
+        kept_now = keep_sent(self._copies, session, message, kept)
+        self._reports.report(Sent(turn, message, kept_now))

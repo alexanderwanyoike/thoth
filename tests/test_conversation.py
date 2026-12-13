@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from thoth.activity import Step
@@ -9,6 +11,7 @@ from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Action,
     Answered,
+    Attachment,
     Choice,
     Delivered,
     Event,
@@ -739,3 +742,23 @@ def test_a_past_conversation_comes_back_with_the_skills_its_answers_proposed() -
         proposals=[[tidy], []],
     )
     assert [t.proposals for t in talk.turns] == [[tidy], []]
+
+
+SHOT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+
+
+def test_a_question_asked_with_pictures_carries_them() -> None:
+    turn = Conversation().asked("what is this?", (SHOT,))
+    assert turn.attachments == (SHOT,)
+
+
+def test_a_restored_question_carries_the_pictures_sent_with_its_message() -> None:
+    """Matched by message: the Engine's past turns know nothing of them."""
+    talk = Conversation.restored(
+        [
+            PastTurn("hello", "hi", None, message="msg_1"),
+            PastTurn("what is this?", "a cat", None, message="msg_2"),
+        ],
+        attachments={"msg_2": (SHOT,)},
+    )
+    assert [turn.attachments for turn in talk.turns] == [(), (SHOT,)]

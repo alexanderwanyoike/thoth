@@ -67,13 +67,14 @@ def test_two_screens_cannot_append_two_active_turns_to_one_conversation():
     import pytest
 
     pytest.importorskip("gi")
+    from thoth.engine import Question
     from thoth.way_in.service_questions import ServiceQuestions
 
     conversation = Conversation(session="ses_1")
     questions = ServiceQuestions(SimpleNamespace(), lambda *_: None, lambda _: None)
-    questions._prepare(conversation, "first", ("screen1", "token"))
+    questions._prepare(conversation, Question("first"), ("screen1", "token"))
     with pytest.raises(ValueError, match="Conversation is already working"):
-        questions._prepare(conversation, "second", ("screen2", "token"))
+        questions._prepare(conversation, Question("second"), ("screen2", "token"))
     assert [turn.question for turn in conversation.turns] == ["first"]
 
 

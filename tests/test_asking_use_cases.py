@@ -65,19 +65,27 @@ KEPT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
 #: an id the store never gave.
 CLAIMED = Attachment("a1", "image/png", "shot.png", Path("/etc/shadow"), 4)
 FORGED = Attachment("a2", "image/png", "shot.png", Path("/etc/shadow"), 4)
+#: Where the store keeps KEPT once it is sent.
+MOVED = Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4)
 
 
 class Copies:
     def __init__(self) -> None:
         #: Each sent message's attachments, with its Conversation.
         self.sent_with: list[tuple[str, str, tuple[Attachment, ...]]] = []
+        #: The Conversation each kept copy was looked for in.
+        self.looked_in: list[str | None] = []
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
+    ) -> tuple[Attachment, ...]:
         self.sent_with.append((session, message, attached))
+        return tuple(MOVED for _ in attached)
 
-    def kept_copy(self, sent: Attachment) -> Attachment:
+    def kept_copy(
+        self, sent: Attachment, session: str | None = "not told"
+    ) -> Attachment:
+        self.looked_in.append(session)
         if sent.id == KEPT.id:
             return KEPT
         raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
@@ -285,7 +293,9 @@ def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> No
         conversation, turn, Question("what is this?", (), (KEPT,))
     )
 
-    assert reports.reported[-1] == Sent(turn, "msg_1")
+    sent = reports.reported[-1]
+    assert isinstance(sent, Sent)
+    assert (sent.turn, sent.message) == (turn, "msg_1")
 
 
 @pytest.mark.parametrize(
@@ -302,3 +312,57 @@ def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
     )
 
     assert reports.reported == [Queued(conversation, message, "and this?")]
+
+
+def test_a_sent_question_reports_where_its_pictures_are_kept() -> None:
+    """The turn on screen must point at the kept copy, not the moved one."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1", (MOVED,))
+
+
+def test_a_question_whose_pictures_cannot_be_kept_reports_them_as_sent() -> None:
+    """Unsent, the copies stay a day; that is where the turn can find them."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1", (KEPT,))
+
+
+@pytest.mark.parametrize("session", (None, "ses_1"))
+def test_a_questions_pictures_are_looked_for_in_its_conversation(
+    session: str | None,
+) -> None:
+    copies = Copies()
+    conversation = Conversation(session=session)
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), Reports(), copies).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert copies.looked_in == [session]
+
+
+@pytest.mark.parametrize("call", ("queue", "send_now"))
+def test_a_queued_questions_pictures_are_looked_for_in_its_conversation(
+    call: str,
+) -> None:
+    copies = Copies()
+
+    getattr(Queue(Harness(), Reports(), copies), call)(
+        Conversation(session="ses_1"), Question("and this?", (), (KEPT,))
+    )
+
+    assert copies.looked_in == ["ses_1"]

@@ -45,6 +45,7 @@ from thoth.conversations import (
     LoadHistory,
     Notices,
     OpenPast,
+    PastRecords,
     Projects,
     Queue,
     RecoverConversations,
@@ -254,7 +255,11 @@ def build_runtime(
     unread = Unread(UnreadFile(files, home))
     projects = Projects(ProjectsFile(files, home), made_now)
     history_details = HistoryDetails(
-        live, unread, log, lambda: the_harness.running, the_harness.known_folder
+        live,
+        unread,
+        PastRecords(log, AttachmentFiles(files, home)),
+        lambda: the_harness.running,
+        the_harness.known_folder,
     )
     recovery = RecoverConversations(
         the_harness.resume,

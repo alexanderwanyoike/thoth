@@ -5,7 +5,7 @@ import pytest
 
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import ModelRef, Past
+from thoth.engine import Attachment, ModelRef, Past
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
@@ -66,6 +66,9 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
         message="message_1",
         note="notice",
         finished=None if state is State.ANSWERING else 100.5,
+        attachments=(
+            Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4),
+        ),
     )
     form = encode_turn(turn)
     assert form["type"] == "turn"

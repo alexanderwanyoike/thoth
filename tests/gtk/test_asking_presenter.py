@@ -4,6 +4,7 @@ loop, and shows what it reports on the Conversation. It draws nothing."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from thoth.conversations import (
     AskingChange,
@@ -14,7 +15,7 @@ from thoth.conversations import (
     Sent,
     State,
 )
-from thoth.engine import FormAsked, Question, Stopped, Text
+from thoth.engine import Attachment, FormAsked, Question, Stopped, Text
 from thoth.ui.asking_presenter import AskingPresenter
 
 
@@ -61,6 +62,16 @@ def test_a_question_asked_is_shown_then_sent() -> None:
     turn = conversation.turns[-1]
     assert turn.question == "make it calm"
     assert jobs.done == [("ask", turn, "make it calm")]
+
+
+def test_a_question_asked_with_pictures_shows_them_on_its_turn() -> None:
+    conversation = Conversation()
+    subject, _ = presenter(conversation)
+    shot = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+
+    subject.ask(Question("what is this?", (), (shot,)))
+
+    assert conversation.turns[-1].attachments == (shot,)
 
 
 def test_a_question_asked_while_an_answer_runs_is_queued() -> None:

@@ -36,6 +36,7 @@ from thoth.conversations import (
     LiveConversations,
     LoadHistory,
     OpenPast,
+    PastRecords,
     Queue,
     SavedProjects,
     ScreenPresence,
@@ -223,7 +224,11 @@ def given(**fakes: object) -> Given:
                         harness, notices, SimpleNamespace(forget=lambda _: None)
                     ),
                     details=HistoryDetails(
-                        live, unread, log, lambda: harness.running, harness.known_folder
+                        live,
+                        unread,
+                        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+                        lambda: harness.running,
+                        harness.known_folder,
                     ),
                     projects=SimpleNamespace(),
                 ),

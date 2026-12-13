@@ -4,11 +4,12 @@ tokens and its Program cards."""
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from osiris.platform import FakeFileSystem
 
 from tests.test_conversations_history import Kept
-from thoth.conversations import HistoryDetails, LiveConversations, Unread
+from thoth.conversations import HistoryDetails, LiveConversations, PastRecords, Unread
 from thoth.engine import ModelRef, PastTurn
 from thoth.log import LOG_FILE, HarnessLog
 
@@ -25,7 +26,11 @@ def test_a_reopened_conversation_offers_its_program_card_again() -> None:
         program="pomodoro",
     )
     details = HistoryDetails(
-        LiveConversations(), Unread(Kept()), log, frozenset, lambda _session: None
+        LiveConversations(),
+        Unread(Kept()),
+        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+        frozenset,
+        lambda _session: None,
     )
     talk = details.restored("ses_1", [PastTurn("build me a timer", "Made it.", GPT)])
     assert talk.turns[0].programs == ["pomodoro"]
@@ -45,7 +50,10 @@ def test_recovery_identifies_old_answers_that_the_restarted_engine_lost():
     details = HistoryDetails(
         live,
         Unread(Kept()),
-        HarnessLog(FakeFileSystem(), Path("/home/tester") / LOG_FILE),
+        PastRecords(
+            HarnessLog(FakeFileSystem(), Path("/home/tester") / LOG_FILE),
+            SimpleNamespace(sent_in=lambda _: {}),
+        ),
         frozenset,
         lambda _: None,
     )

@@ -48,6 +48,21 @@ def queue_and_withdraw(call, screen, conversation, asking, service_parts):
     ]
 
 
+def ask_with_a_picture(call, screen, asking, service_parts):
+    service, engine = service_parts
+    conversation = Conversation()
+    turn = conversation.asked("hello")
+    call(screen.ask, conversation, turn, Question("hello", (REVIEW,), (SHOT,)))
+    assert pump_until(lambda: len(asking) == 2)
+    assert asking == [Opened(conversation, "ses_1"), Sent(turn, "msg_1", (SHOT,))]
+    assert engine.sent == [("ses_1", "hello")]
+    assert call(screen.conversation, "ses_1") is conversation
+    assert service.conversation("ses_1").turns[-1].attachments == (SHOT,)
+    # Where the service kept them, so the Screen's turn can show them.
+    assert turn.attachments == (SHOT,)
+    return conversation
+
+
 def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
     tmp_path,
 ):
@@ -87,13 +102,7 @@ def test_screen_lists_reads_asks_streams_stops_and_answers_cards_on_box_socket(
             assert [past.session for past in call(screen.load_history).pasts] == [
                 "ses_1"
             ]
-            conversation = Conversation()
-            turn = conversation.asked("hello")
-            call(screen.ask, conversation, turn, Question("hello", (REVIEW,), (SHOT,)))
-            assert pump_until(lambda: len(asking) == 2)
-            assert asking == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
-            assert engine.sent == [("ses_1", "hello")]
-            assert call(screen.conversation, "ses_1") is conversation
+            conversation = ask_with_a_picture(call, screen, asking, (service, engine))
 
             call(lambda: screen.screen.show("ses_1", visible=True))
             queue_and_withdraw(call, screen, conversation, asking, (service, engine))

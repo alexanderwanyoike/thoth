@@ -32,6 +32,7 @@ from thoth.conversations import (
     LoadHistory,
     LoggedEngine,
     OpenPast,
+    PastRecords,
     Queue,
     RestoreWaiting,
     SavedProjects,
@@ -329,7 +330,7 @@ def app() -> tuple[App, FakeEngine]:
         details=HistoryDetails(
             live,
             stand_in.unread,
-            log,
+            PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
             lambda: stand_in.harness.running,
             lambda session: stand_in.harness.known_folder(session),
         ),
