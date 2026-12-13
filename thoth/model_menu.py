@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from thoth.accounts import FEATURED, ModelInfo
 from thoth.engine import ModelRef
 
@@ -56,3 +58,46 @@ def narrowed(
         m for m in models if m not in starts and any(wanted in w for w in words(m))
     ]
     return starts + contains
+
+
+@dataclass(frozen=True)
+class KnownModels:
+    """The models the accounts reach, and each Provider's name by its id."""
+
+    models: tuple[ModelInfo, ...] = ()
+    providers: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class ButtonFace:
+    """What the model button shows of the model in use."""
+
+    name: str
+    maker: str | None
+    tooltip: str = "Model"
+    #: A maker's mark, or a monogram where the maker is not known; none when
+    #: no model is chosen.
+    marked: bool = True
+    #: The Provider's name, where another Provider offers the same model.
+    provider: str = ""
+
+
+def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
+    """The model in use as its row in the menu names it; one the accounts no
+    longer list, by its id alone."""
+    if in_use is None:
+        return ButtonFace("Default model", None, marked=False)
+    provider = dict(known.providers).get(in_use.provider, in_use.provider)
+    tooltip = f"{provider}, {in_use.model}"
+    info = next((m for m in known.models if m.ref == in_use), None)
+    if info is None:
+        return ButtonFace(in_use.model, None, tooltip)
+    shared = any(
+        m.name == info.name and m.ref.provider != in_use.provider for m in known.models
+    )
+    return ButtonFace(
+        info.name,
+        maker_of(info.family),
+        tooltip,
+        provider=provider if shared else "",
+    )

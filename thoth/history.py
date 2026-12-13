@@ -32,16 +32,17 @@ def group(
 
     A saved Project with no Conversation yet comes first, the newest made
     first. The rest keep the order given, newest first, so a Project's place
-    is that of its most recent Conversation.
+    is that of its most recent Conversation. The home folder is never a
+    Project, even saved or hidden: its Conversations are the loose ones.
     """
     names = {created.folder: created.name for created in saved.projects}
     projects: dict[Path, Project] = {}
     loose: list[Past] = []
     for past in pasts:
-        if past.directory in saved.hidden:
-            continue
         if past.directory == home:
             loose.append(past)
+            continue
+        if past.directory in saved.hidden:
             continue
         project = projects.setdefault(
             past.directory,
@@ -51,7 +52,7 @@ def group(
     empty = [
         Project(created.name, created.folder)
         for created in sorted(saved.projects, key=lambda c: c.made, reverse=True)
-        if created.folder not in projects
+        if created.folder not in projects and created.folder != home
     ]
     return [*empty, *projects.values()], loose
 

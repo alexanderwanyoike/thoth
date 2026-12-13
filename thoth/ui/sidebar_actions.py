@@ -14,3 +14,4 @@ class SidebarActions:
     remove_project: Callable[[Path], None]
     archive: Callable[[str], None]
     delete: Callable[[str, str], None]
+    fold: Callable[[Path | None], None]

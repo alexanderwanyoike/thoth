@@ -13,6 +13,7 @@ from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
 from thoth.ui.history_presenter import deleting_view, sidebar_view
 from thoth.ui.new_project import folder_chooser, new_project_dialog
+from thoth.ui.sidebar_folds import SidebarFolds
 from thoth.way_in import Client
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ class HistoryHost(Protocol):
     def window(self) -> Drawer: ...
 
     home: Path
+    folds: SidebarFolds
 
     def background[T](
         self, work: Callable[[], T], done: Callable[[T], None]
@@ -50,22 +52,44 @@ class ConversationHistory:
     def __init__(self, host: HistoryHost, client: Client) -> None:
         self._host = host
         self._client = client
+        self._read = HistoryRead([], frozenset())
+        self._statuses: dict[str, Status] = {}
+        self._reveal: str | None = None
 
     def load(self) -> None:
         def show(read: HistoryRead) -> None:
-            self._host.window().show_history(
-                sidebar_view(
-                    read.pasts,
-                    self._host.home,
-                    read.projects,
-                    current=self._host.session,
-                    statuses=self.statuses(),
-                )
-            )
+            self._read = read
+            self._statuses = self.statuses()
+            if self._reveal is not None:
+                self._unfold(self._reveal)
+                self._reveal = None
+            self._show()
             if self._host.session in read.moved:
                 self._host.update_panel()
 
         self._host.background(self._client.load_history, show)
+
+    def _show(self) -> None:
+        self._host.window().show_history(
+            sidebar_view(
+                self._read,
+                self._host.home,
+                current=self._host.session,
+                statuses=self._statuses,
+                folded=self._host.folds.folders,
+            )
+        )
+
+    def toggle(self, folder: Path | None) -> None:
+        self._host.folds.toggle(folder or self._host.home)
+        self._show()
+
+    def _unfold(self, session: str) -> bool:
+        for past in self._read.pasts:
+            if past.session == session and past.directory in self._host.folds.folders:
+                self._host.folds.toggle(past.directory)
+                return True
+        return False
 
     def statuses(self) -> dict[str, Status]:
         return self._client.history_statuses()
@@ -116,7 +140,11 @@ class ConversationHistory:
         self._host.load_history()
 
     def open_past(self, session: str) -> None:
-        if session == self._host.session or not self._host.leave():
+        if session == self._host.session:
+            if self._unfold(session):
+                self._show()
+            return
+        if not self._host.leave():
             return
         # Kept by its session so events reach it while resume is under way.
         live = self._client.conversation(session)
@@ -130,6 +158,7 @@ class ConversationHistory:
                 self._host.conversation = past
                 self._host.window().clear()
             self._host.window().refresh()
+            self._reveal = session
             self._host.load_history()
             self._host.update_canvas()
 
