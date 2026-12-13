@@ -1,0 +1,61 @@
+"""Copy a range of the rendered answer, not its Markdown source."""
+
+import pytest
+from gi.repository import Gdk, Gtk, Pango
+
+from thoth.conversations import State, Turn
+
+from .conftest import settle, widgets
+from .test_turn_view import drawn
+
+
+def position(answer: Gtk.Box, label: Gtk.Label, prefix: str) -> tuple[float, float]:
+    rect = label.get_layout().index_to_pos(len(prefix.encode()))
+    x, y = label.get_layout_offsets()
+    return label.translate_coordinates(
+        answer, x + rect.x / Pango.SCALE, y + rect.height / Pango.SCALE / 2
+    )
+
+
+@pytest.mark.parametrize("backwards", [True, False])
+def test_drag_across_blocks_copies_only_the_selected_text(backwards: bool) -> None:
+    turn = Turn(
+        "What should I pack?",
+        "## Café kit\n\nPack **water**.\n\n- Tea\n- Milk\n\n"
+        "| A | B |\n| - | - |\n| 1 | 2 |\n\n```sh\nls\n```\n\n> Go home",
+        State.DONE,
+    )
+    view = drawn(turn)
+    answer = view.answer
+    window = Gtk.Window(child=view, default_width=410)
+    window.present()
+    try:
+        labels = [w for w in widgets(answer) if isinstance(w, Gtk.Label)]
+        assert settle(lambda: labels[-1].get_height() > 0)
+        start = position(answer, labels[0], "Café ")
+        end = position(answer, labels[-1], "Go")
+        if backwards:
+            start, end = end, start
+        copied: list[str] = []
+        clipboard = answer.get_clipboard()
+        clipboard.set("unchanged")
+        for controller in answer.observe_controllers():
+            if isinstance(controller, Gtk.GestureDrag):
+                controller.emit("drag-begin", *start)
+                delta = end[0] - start[0], end[1] - start[1]
+                controller.emit("drag-update", *delta)
+                controller.emit("drag-end", *delta)
+        for controller in answer.observe_controllers():
+            if isinstance(controller, Gtk.EventControllerKey):
+                controller.emit(
+                    "key-pressed", Gdk.KEY_c, 0, Gdk.ModifierType.CONTROL_MASK
+                )
+        clipboard.read_text_async(
+            None, lambda board, result: copied.append(board.read_text_finish(result))
+        )
+        assert settle(lambda: bool(copied))
+        assert copied == [
+            "kit\n\nPack water.\n\n• Tea\n• Milk\n\nA\tB\n1\t2\n\nls\n\nGo"
+        ]
+    finally:
+        window.destroy()
