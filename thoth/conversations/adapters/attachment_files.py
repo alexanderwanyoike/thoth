@@ -154,8 +154,12 @@ class AttachmentFiles:
         if folder is None or not _named_alone(id_):
             return None
         path = folder / _SHOWN / id_
-        self._files.make_directory(path.parent)
-        self._files.write_bytes(path, picture.data)
+        try:
+            self._files.make_directory(path.parent)
+            self._files.write_bytes(path, picture.data)
+        except OSError:
+            # The answer goes on without it; the Engine's stream must not stop.
+            return None
         return Attachment(id_, picture.mime, picture.name, path, len(picture.data))
 
     def forget(self, session: str) -> None:
