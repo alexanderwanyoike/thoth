@@ -107,3 +107,16 @@ def test_a_click_on_a_picture_opens_it_whole_and_escape_closes_it(
     assert viewer.get_title() == "shot.png"
     viewer.close_on_key(Gdk.KEY_Escape)
     assert not viewer.get_visible()
+
+
+def test_a_picture_whose_file_is_now_a_link_is_not_drawn(tmp_path: Path) -> None:
+    """#188's Tech Debt: a kept copy is a regular file; a link in its place
+    is not followed."""
+    elsewhere = picture(tmp_path, "elsewhere.png")
+    link = tmp_path / "a1"
+    link.symlink_to(elsewhere.path)
+
+    view = drawn(asked(Attachment("a1", "image/png", "shot.png", link, 4)))
+
+    assert pictures(view) == []
+    assert "No longer kept" in texts(view)
