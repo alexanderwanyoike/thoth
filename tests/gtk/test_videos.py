@@ -166,3 +166,22 @@ def test_a_video_stops_when_the_drawer_is_put_away(tmp_path: Path) -> None:
     window.set_visible(False)
 
     assert not stream.get_playing()
+
+
+def test_a_removed_video_tile_lets_its_video_go_at_once() -> None:
+    """Review of #195: two reference cycles kept the stream, its open file
+    and its GStreamer threads until Python's cycle collector ran."""
+    import gc
+
+    from thoth.ui.attachment_tile import _video_face
+
+    gone: list[bool] = []
+    gc.disable()
+    try:
+        stream = Prepared(83)
+        stream.weak_ref(lambda: gone.append(True))
+        face = _video_face(stream)
+        del stream, face
+        assert gone == [True]
+    finally:
+        gc.enable()
