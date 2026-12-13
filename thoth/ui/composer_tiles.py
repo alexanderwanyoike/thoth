@@ -50,7 +50,7 @@ class ComposerTiles(Gtk.Box):
         if (drawn := self._drawn.get(attachment.id)) is not None:
             return drawn
         tile = AttachmentTile(attachment)
-        tile.remove.connect("clicked", lambda _b: self._on_remove(attachment))
+        tile.remove_button.connect("clicked", lambda _b: self._on_remove(attachment))
         return tile
 
     def waiting(self) -> list[Gtk.Widget]:

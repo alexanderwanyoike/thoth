@@ -50,7 +50,7 @@ def test_the_remove_button_removes_its_tile(tmp_path: Path) -> None:
     window.composer.attachments.add(png(tmp_path, "one.png"), "one.png")
     window.composer.attachments.add(png(tmp_path, "two.png"), "two.png")
 
-    window.composer.tiles.shown()[0].remove.emit("clicked")
+    window.composer.tiles.shown()[0].remove_button.emit("clicked")
 
     assert tiles(window) == ["two.png"]
 

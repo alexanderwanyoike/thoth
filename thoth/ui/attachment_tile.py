@@ -60,14 +60,14 @@ class AttachmentTile(Gtk.Overlay):
         # The Skin rounds the tile; the picture must not draw past its corners.
         self.set_overflow(Gtk.Overflow.HIDDEN)
         self.set_child(self._face(attachment))
-        self.remove = Gtk.Button(
+        self.remove_button = Gtk.Button(
             icon_name="window-close-symbolic",
             tooltip_text=f"Remove {attachment.name}",
             halign=Gtk.Align.END,
             valign=Gtk.Align.START,
         )
-        self.remove.add_css_class("harness-attachment-remove")
-        self.add_overlay(self.remove)
+        self.remove_button.add_css_class("harness-attachment-remove")
+        self.add_overlay(self.remove_button)
 
     @staticmethod
     def _face(attachment: Attachment) -> Gtk.Widget:
