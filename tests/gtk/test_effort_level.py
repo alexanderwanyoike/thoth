@@ -107,7 +107,7 @@ def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
 
-    panel.slider.emit("change-value", Gtk.ScrollType.STEP_FORWARD, 0)
+    panel.slider.emit("move-slider", Gtk.ScrollType.STEP_FORWARD)
 
     assert panel.level.get_text() == "Medium"
     assert window.app.models.default == SOL.ref.at("medium")
