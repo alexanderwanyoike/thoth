@@ -131,3 +131,15 @@ def test_a_new_frame_redraws_the_square() -> None:
     stream.invalidate_contents()
 
     assert redrawn == [True]
+
+
+def test_a_link_in_place_of_a_kept_video_says_no_longer_kept(tmp_path: Path) -> None:
+    """Review of #195: the tile followed the link and showed a video icon."""
+    clip = video(tmp_path)
+    link = tmp_path / "v1"
+    link.symlink_to(clip.path)
+
+    view = drawn(asked(Attachment("v1", "video/webm", "recording.webm", link, 4)))
+
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Video)] == []
+    assert "No longer kept" in texts(view)
