@@ -265,3 +265,40 @@ def test_a_question_sent_while_osiris_works_keeps_its_pictures(
     )
 
     assert copies.sent_with == [("ses_1", message, (KEPT,))]
+
+
+class CopiesThatCannotBeKept(Copies):
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        raise OSError("No space left on device")
+
+
+def test_a_question_whose_pictures_cannot_be_kept_is_still_reported_sent() -> None:
+    """The Engine has it: showing it as not sent would have the person send
+    it twice."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1")
+
+
+@pytest.mark.parametrize(
+    ("call", "message"), (("queue", "msg_1"), ("send_now", "msg_now"))
+)
+def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
+    call: str, message: str
+) -> None:
+    reports = Reports()
+    conversation = Conversation(session="ses_1")
+
+    getattr(Queue(Harness(), reports, CopiesThatCannotBeKept()), call)(
+        conversation, Question("and this?", (), (KEPT,))
+    )
+
+    assert reports.reported == [Queued(conversation, message, "and this?")]
