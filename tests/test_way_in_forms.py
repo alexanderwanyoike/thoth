@@ -57,7 +57,12 @@ def test_turn_survives_a_json_round_trip(state: State) -> None:
                 "saved",
                 {"action": "revert_commit", "name": "test", "commit": "abc"},
                 "test",
-            )
+            ),
+            Change(
+                "Made Misty Forest",
+                {"action": "delete_theme", "name": "misty-forest"},
+                picture="/home/test/Pictures/Osiris/misty-forest.png",
+            ),
         ],
         served=2,
         proposals=[Proposal("a-skill", "description", "body")],
