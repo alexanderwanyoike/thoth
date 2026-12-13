@@ -148,6 +148,25 @@ def test_a_removed_video_tile_lets_its_video_go_at_once() -> None:
         gc.enable()
 
 
+def test_a_closed_conversation_lets_its_videos_go(tmp_path: Path) -> None:
+    """Each video holds about 17 open files. Turns that were never let go
+    took the window past its 1024 after a few Conversations, and GLib aborts
+    when it can open no more."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    window.app.conversation.asked("look", attachments=(video(tmp_path),))
+    window.refresh()
+    gone: list[bool] = []
+    player = next(w for w in widgets(window.transcript) if isinstance(w, Gtk.Video))
+    player.weak_ref(lambda: gone.append(True))
+    del player
+
+    window.clear()
+
+    assert settle(lambda: gone == [True])
+
+
 def test_a_video_that_cannot_be_read_shows_no_length(
     tmp_path: Path, monkeypatch
 ) -> None:
