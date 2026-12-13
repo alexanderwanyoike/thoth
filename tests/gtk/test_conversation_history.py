@@ -200,3 +200,32 @@ def test_a_project_saved_after_the_first_message_starts_nothing(monkeypatch):
         then(work())
 
     assert started == []
+
+
+def test_a_project_saved_after_a_refused_first_message_starts_nothing(monkeypatch):
+    """Review of PR 182, round 2: an ask the Engine refused leaves a turn
+    and no session, and that question and its error must stay."""
+    creates, pending, started = [], [], []
+
+    def dialog(_choose_folder, create, home=None):
+        creates.append(create)
+        return SimpleNamespace(present=lambda _window: None)
+
+    monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
+    host = SimpleNamespace(
+        window=object,
+        home=HOME,
+        conversation=Conversation(),
+        background=lambda work, then: pending.append((work, then)),
+        load_history=lambda: None,
+    )
+    client = SimpleNamespace(create_project=lambda _name, _folder: None)
+
+    ConversationHistory(host, client).ask_to_create_project(then=started.append)
+    (create,) = creates
+    create("Timer", TIMER)
+    host.conversation.turns.append(object())
+    for work, then in pending:
+        then(work())
+
+    assert started == []
