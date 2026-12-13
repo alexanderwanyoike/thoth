@@ -29,6 +29,14 @@ class ComposerAttachments:
         return tuple(self._attached)
 
     def add(self, source: Path, name: str) -> None:
+        self._add(source, name, written=False)
+
+    def add_pasted(self, written: Path, name: str) -> None:
+        """Add a picture the window wrote to hand over, and remove that file
+        once the service has kept its copy or refused it."""
+        self._add(written, name, written=True)
+
+    def _add(self, source: Path, name: str, *, written: bool) -> None:
         self.problem = None
 
         def keep() -> Attachment | str:
@@ -36,21 +44,9 @@ class ComposerAttachments:
                 return self._keep(source, name)
             except (ValueError, OSError) as error:
                 return f"{name}: {error}"
-
-        self._background(keep, self._added)
-
-    def add_pasted(self, written: Path, name: str) -> None:
-        """Add a picture the window wrote to hand over, and remove that file
-        once the service has kept its copy or refused it."""
-        self.problem = None
-
-        def keep() -> Attachment | str:
-            try:
-                return self._keep(written, name)
-            except (ValueError, OSError) as error:
-                return f"{name}: {error}"
             finally:
-                written.unlink(missing_ok=True)
+                if written:
+                    source.unlink(missing_ok=True)
 
         self._background(keep, self._added)
 
