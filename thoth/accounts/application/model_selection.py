@@ -1,11 +1,18 @@
-from collections.abc import Callable
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from threading import Lock
+from typing import TYPE_CHECKING
 
 from osiris.platform import FileSystem
 
 from thoth.engine import ModelRef
 from thoth.settings import Models, save_models
+
+if TYPE_CHECKING:
+    # Defined in the module's __init__, which imports this one.
+    from thoth.accounts import ModelInfo
 
 
 class ModelSelection:
@@ -32,3 +39,13 @@ class ModelSelection:
             self._models = chosen
             self._use(session, model)
             return chosen
+
+    def keep_listed(self, models: Iterable[ModelInfo]) -> None:
+        """Drop a saved level the default model does not list in ``models``,
+        which a hand edit or the Provider can leave behind."""
+        default = self._models.default
+        if default is None or default.variant is None:
+            return
+        levels = next((m.variants for m in models if m.ref == default.at(None)), ())
+        if (listed := default.within(levels)) != default:
+            self.choose_model(None, listed)
