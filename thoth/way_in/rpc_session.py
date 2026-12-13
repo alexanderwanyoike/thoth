@@ -3,6 +3,7 @@ import traceback
 from collections.abc import Callable
 from time import monotonic
 
+from thoth.engine import Attachment
 from thoth.way_in.remote_report import remote_notification, remote_result
 from thoth.way_in.rpc_message import (
     VERSION,
@@ -14,6 +15,7 @@ from thoth.way_in.rpc_message import (
     request_from,
 )
 from thoth.way_in.socket_policy import BOX, SocketPolicy
+from thoth.way_in.wire_value import decode_arguments
 
 type Dispatch = Callable[[str, Message], object]
 
@@ -22,6 +24,9 @@ _BOX_ONLY = {
     "cards.answer_admin": "Approve on the box",
     "attachments.keep": "Attach on the box",
 }
+#: Calls that carry a question, which a remote peer may make only with no
+#: pictures: the owner chose that pictures come from the box alone.
+_ASKING = {"conversation.ask", "conversation.queue", "conversation.send_now"}
 
 
 class RpcSession:
@@ -65,6 +70,8 @@ class RpcSession:
     def execute(self, request: Request) -> Message:
         if not self._on_box and request.method in _BOX_ONLY:
             return reply(request.id, RpcFailure(-32006, _BOX_ONLY[request.method]))
+        if not self._on_box and _attaches(request):
+            return reply(request.id, RpcFailure(-32006, "Attach on the box"))
         try:
             result = self._dispatch(request.method, request.params)
             if not self._on_box and not isinstance(result, RpcFailure):
@@ -75,3 +82,18 @@ class RpcSession:
             traceback.print_exc()
             result = RpcFailure(-32603, "Internal error")
         return reply(request.id, result)
+
+
+def _attaches(request: Request) -> bool:
+    """Whether a question names a picture; arguments that cannot be read are
+    left for the route to refuse."""
+    if request.method not in _ASKING:
+        return False
+    try:
+        values = decode_arguments(request.params)
+    except ValueError, TypeError, KeyError:
+        return False
+    return any(
+        isinstance(value, tuple) and any(isinstance(each, Attachment) for each in value)
+        for value in values
+    )
