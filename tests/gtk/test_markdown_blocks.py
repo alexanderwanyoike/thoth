@@ -3,6 +3,8 @@ Skin styles; what the blocks are is decided in thoth/markdown."""
 
 from __future__ import annotations
 
+import struct
+import zlib
 from pathlib import Path
 
 from gi.repository import Gtk
@@ -159,3 +161,32 @@ def test_a_picture_whose_file_is_missing_says_so(tmp_path) -> None:
 
     assert texts(widget) == ["Picture not found: gone.png"]
     assert widget.has_css_class("harness-media-missing")
+
+
+def png_of_size(width: int, height: int) -> bytes:
+    """A PNG's signature and header only: enough for its size to be read."""
+    header = b"IHDR" + struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return (
+        PNG_1X1[:8]
+        + struct.pack(">I", 13)
+        + header
+        + struct.pack(">I", zlib.crc32(header))
+    )
+
+
+def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
+    """A small file can claim a huge picture, which would take all memory."""
+    (tmp_path / "huge.png").write_bytes(png_of_size(30000, 30000))
+
+    widget = block_widget(Media("huge.png", "a shot", "image"), None, tmp_path)
+
+    assert texts(widget) == ["Picture too large to show: huge.png"]
+
+
+def test_a_picture_that_cannot_be_read_says_so(tmp_path) -> None:
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    (tmp_path / "shot.png").chmod(0)
+
+    widget = block_widget(Media("shot.png", "a shot", "image"), None, tmp_path)
+
+    assert texts(widget) == ["Picture cannot be read: shot.png"]
