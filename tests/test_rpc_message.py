@@ -140,14 +140,18 @@ def ready_session(on_box: bool, dispatched: list[str]) -> RpcSession:
     return session
 
 
-def test_only_the_box_may_have_the_service_fetch_an_answers_picture() -> None:
+@pytest.mark.parametrize("method", ("embeds.fetched", "embeds.allowed", "embeds.allow"))
+def test_only_the_box_may_have_the_service_fetch_an_answers_picture(
+    method: str,
+) -> None:
     """The service answers with a path on the box, which a peer on the remote
-    socket cannot open; and it must not fetch addresses for one."""
-    fetch = {"jsonrpc": "2.0", "id": 2, "method": "embeds.fetched", "params": {}}
+    socket cannot open; and it must not fetch addresses for one, or allow
+    sites in the person's name."""
+    fetch = {"jsonrpc": "2.0", "id": 2, "method": method, "params": {}}
     dispatched: list[str] = []
 
     remote = ready_session(False, dispatched).receive(line_of(fetch))
     ready_session(True, dispatched).receive(line_of(fetch))
 
     assert remote["error"]["message"] == "Show pictures on the box"
-    assert dispatched == ["embeds.fetched"]
+    assert dispatched == [method]
