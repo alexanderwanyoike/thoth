@@ -24,8 +24,11 @@ def _fitted(data: bytes) -> GdkPixbuf.Pixbuf | None:
         return None
     width, height = whole.get_width(), whole.get_height()
     scale = min(WIDTH / width, HEIGHT / height, 1)
+    # Rounding up keeps a thin picture at least a pixel; min keeps the cap.
     return whole.scale_simple(
-        ceil(width * scale), ceil(height * scale), GdkPixbuf.InterpType.BILINEAR
+        min(WIDTH, ceil(width * scale)),
+        min(HEIGHT, ceil(height * scale)),
+        GdkPixbuf.InterpType.BILINEAR,
     )
 
 
