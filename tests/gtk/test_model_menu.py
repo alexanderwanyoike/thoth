@@ -180,3 +180,9 @@ def test_the_model_in_use_offers_its_effort_levels_below_the_models() -> None:
     assert widget.levels.get_visible()
     assert widget.levels.get_next_sibling() is widget.providers
     assert texts(widget.levels) == ["Effort", "Default", "Low", "High", "Extra high"]
+
+
+def test_a_model_in_use_with_no_levels_shows_no_effort_section() -> None:
+    widget, _ = levelled_menu(LEVELLED.ref)
+    widget.show_models([LEVELLED, PICKLE], PICKLE.ref, PROVIDERS)
+    assert not widget.levels.get_visible()
