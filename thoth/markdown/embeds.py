@@ -48,14 +48,16 @@ def embeds_of(tokens: Sequence[Token]) -> list[Embed]:
 
 def pieces(tokens: Sequence[Token]) -> list[Sequence[Token] | Embed]:
     """A paragraph's runs of text with its pictures between them where they
-    were written; what sits inside a link comes after, the link's text
-    staying in the run."""
+    were written; what sits inside a link or emphasis comes after, their
+    text staying in the run."""
     found = dict(_found(tokens))
     out: list[Sequence[Token] | Embed] = []
     run: list[Token] = []
     depth = 0
     for at, token in enumerate(tokens):
-        depth += (token.type == "link_open") - (token.type == "link_close")
+        # Any open tag, a link's or emphasis', holds the picture: splitting
+        # there would cut the tag in two.
+        depth += token.nesting
         if depth == 0 and token.type == "image" and at in found:
             out += [run, found.pop(at)]
             run = []
