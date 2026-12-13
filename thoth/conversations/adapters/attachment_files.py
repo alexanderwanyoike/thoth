@@ -57,10 +57,21 @@ class AttachmentFiles:
         self._files.copy(source, path)
         return Attachment(id_, mime, name, path, path.stat().st_size)
 
-    def find(self, id_: str, name: str) -> Attachment | None:
+    def find(
+        self, id_: str, name: str, session: str | None = None
+    ) -> Attachment | None:
+        """The copy kept under ``id_``: unsent, or sent in ``session``."""
         if not _ID.fullmatch(id_):
             return None
-        path = self._unsent / id_
+        folder = self._folder_of(session) if session is not None else None
+        for place in (self._unsent, folder):
+            if place is not None and (found := self._kept_in(place, id_, name)):
+                return found
+        return None
+
+    @staticmethod
+    def _kept_in(folder: Path, id_: str, name: str) -> Attachment | None:
+        path = folder / id_
         try:
             # One descriptor, never through a link: what is checked is what
             # is read.
