@@ -43,3 +43,11 @@ def test_a_site_question_the_service_refused_says_why(call: str) -> None:
     refused = Rpc(RemoteError(-32600, "Show pictures on the box"))
     with pytest.raises(ValueError, match=r"^Show pictures on the box$"):
         getattr(SocketEmbeds(cast(RpcClient, refused)), call)("example.test")
+
+
+@pytest.mark.parametrize("call", ("allowed", "allow"))
+def test_a_site_question_with_no_answer_says_so(call: str) -> None:
+    """A timed-out call has no message, which left the reason empty."""
+    late = Rpc(TimeoutError())
+    with pytest.raises(ValueError, match=r"^The service did not answer in time$"):
+        getattr(SocketEmbeds(cast(RpcClient, late)), call)("example.test")
