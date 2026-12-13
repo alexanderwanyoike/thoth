@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 
 import pytest
@@ -114,3 +115,30 @@ def test_a_picture_cut_off_while_kept_is_downloaded_again(tmp_path: Path) -> Non
 
     kept = WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
     assert kept.read_bytes() == PNG
+
+
+def test_an_address_asked_for_twice_at_once_is_downloaded_once(tmp_path: Path) -> None:
+    """A restyle draws an answer again while its pictures are still coming."""
+    started, release = threading.Event(), threading.Event()
+    downloads: list[str] = []
+
+    def download(url: str, limit: int) -> bytes:
+        downloads.append(url)
+        started.set()
+        release.wait(5)
+        return PNG
+
+    http = FakeHttpClient(replies={}, downloads={})
+    http.download = download
+    embeds = WebEmbeds(http, RealFileSystem(), tmp_path)
+    first = threading.Thread(target=embeds.fetched, args=(SHOT,))
+    second = threading.Thread(target=embeds.fetched, args=(SHOT,))
+    first.start()
+    started.wait(5)
+    second.start()
+    second.join(0.2)
+    release.set()
+    first.join(5)
+    second.join(5)
+
+    assert downloads == [SHOT]
