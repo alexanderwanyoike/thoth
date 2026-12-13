@@ -56,7 +56,7 @@ class FfmpegStills:
         when the sound of a recording runs on past its picture."""
         try:
             self._runner.run(
-                "ffmpeg", "-v", "error", "-y", "-ss", f"{still.at:.3f}",
+                "ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{still.at:.3f}",
                 "-i", str(video), "-frames:v", "1",
                 "-vf", f"scale=w='min({WIDEST},iw)':h=-2", str(still.path),
                 quiet=True,
