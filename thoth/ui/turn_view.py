@@ -143,8 +143,11 @@ class TurnView(Gtk.Box):
         self._clear_extras()
         self._turn = turn
         self.pictures.draw(turn.attachments)
+        # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
-            self._choices.edit is not None and self._choices.may_go_back(turn)
+            bool(turn.question)
+            and self._choices.edit is not None
+            and self._choices.may_go_back(turn)
         )
         self.record.show_steps(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):
