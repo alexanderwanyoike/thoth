@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from thoth.engine import (
     FileChange,
-    ModelRef,
     PastTurn,
+    Question,
 )
+from thoth.engine.adapters.opencode.model_reference import model_ref
 from thoth.markdown import next_step
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 
 
 def context_parts(message: dict[str, Any]) -> list[tuple[str, str]]:
@@ -52,16 +54,15 @@ def step_time(message: dict[str, Any], before: float | None) -> float | None:
 
 def _uri(entry: Entry) -> str:
     """A Project's file by its path; a server's resource by its own URI."""
-    return f"file://{entry.key}" if entry.kind == "file" else entry.key
+    return Path(entry.key).as_uri() if entry.kind == "file" else entry.key
 
 
-def attachments(
-    text: str, references: tuple[Reference, ...]
-) -> dict[str, list[dict[str, Any]]]:
+def attachments(question: Question) -> dict[str, list[dict[str, Any]]]:
     """Picked files, resources and skills, each with where the text mentions
     it; a picked server is only named in the text."""
+    text = question.text
     found: dict[str, list[dict[str, Any]]] = {}
-    for ref in references:
+    for ref in question.references:
         mention = {
             "start": ref.start,
             "end": ref.end,
@@ -79,7 +80,25 @@ def attachments(
             found.setdefault("skills", []).append(
                 {"id": ref.entry.key, "mention": mention}
             )
+    for attachment in question.attachments:
+        found.setdefault("files", []).append(
+            {"uri": attachment.path.as_uri(), "name": attachment.name}
+        )
     return found
+
+
+#: How a note starts in a message's text; a past question ends before it.
+_NOTE = "\n\n[Osiris: "
+
+
+def message_text(question: Question) -> str:
+    """The person's words, then each of Thoth's notes."""
+    return question.text + "".join(f"{_NOTE}{note}]" for note in question.notes)
+
+
+def persons_words(text: str) -> str:
+    """A message's text without the notes Thoth put after it."""
+    return text.split(_NOTE, 1)[0]
 
 
 def file_changes(files: list[dict[str, Any]]) -> tuple[FileChange, ...]:
@@ -96,7 +115,7 @@ def past_turns(messages: list[dict[str, Any]]) -> list[PastTurn]:
         if message.get("type") == "user":
             turns.append(
                 PastTurn(
-                    message.get("text", ""),
+                    persons_words(message.get("text", "")),
                     "",
                     None,
                     message.get("id", ""),
@@ -116,8 +135,6 @@ def past_turns(messages: list[dict[str, Any]]) -> list[PastTurn]:
                 turns[-1] = replace(
                     last,
                     answer=next_step(last.answer) + said,
-                    model=(
-                        ModelRef(model["providerID"], model["id"]) if model else None
-                    ),
+                    model=model_ref(model) if model else None,
                 )
     return turns

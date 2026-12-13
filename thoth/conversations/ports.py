@@ -8,8 +8,13 @@ from pathlib import Path
 from typing import Protocol
 
 from thoth.context import ContextUse
-from thoth.conversations.domain import AskingChange, Change, Notice, SavedProjects
-from thoth.engine import Event, Past, PastTurn
+from thoth.conversations.domain import (
+    AskingChange,
+    Change,
+    Notice,
+    SavedProjects,
+)
+from thoth.engine import Attachment, Event, Past, PastTurn, Question, ToolPicture
 from thoth.log import Change as ProgramChange
 from thoth.picker import Reference
 from thoth.proposals import Proposal
@@ -34,26 +39,40 @@ class Reports(Protocol):
     def report(self, change: Change) -> None: ...
 
 
+class Picks(Protocol):
+    def unpicked(
+        self, references: tuple[Reference, ...], folder: Path | None
+    ) -> Reference | None:
+        """The first reference @ does not offer in ``folder``, if any."""
+        ...
+
+
 class Asks(Protocol):
     """The Harness, as asking uses it."""
+
+    def known_folder(self, session: str) -> Path | None:
+        """Where the Harness follows a Conversation, which moves into the
+        Program it makes."""
+        ...
 
     def ask(
         self,
         session: str | None,
-        text: str,
-        references: tuple[Reference, ...] = (),
+        question: Question,
         *,
         directory: Path | None = None,
         opened: Callable[[str], None] | None = None,
     ) -> tuple[str, str]: ...
 
-    def send_now(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str: ...
+    def send_now(self, session: str, question: Question) -> str: ...
 
     def withdraw(self, session: str, message: str) -> None: ...
 
     def stop(self, session: str | None) -> None: ...
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether the Engine takes ``attachment`` only as stills."""
+        ...
 
 
 class PastConversations(Protocol):
@@ -70,6 +89,12 @@ class Archives(Protocol):
 
 class Deletes(Protocol):
     def delete(self, session: str) -> None: ...
+
+
+class ForgetsAttachments(Protocol):
+    def forget(self, session: str) -> None:
+        """Remove the pictures and videos sent in a deleted Conversation."""
+        ...
 
 
 class Resumes(Protocol):
@@ -163,5 +188,71 @@ class HistoryRecords(Protocol):
     def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
 
 
+class SentAttachments(Protocol):
+    def sent_in(self, session: str) -> dict[str, tuple[Attachment, ...]]:
+        """What each message of a Conversation was sent with."""
+        ...
+
+
 class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
+
+
+class KeptCopies(Protocol):
+    def kept_copy(self, sent: Attachment, session: str | None) -> Attachment:
+        """Thoth's own copy of an attachment a question names, unsent or sent
+        before in ``session``; NoKeptCopy says why there is none."""
+        ...
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> tuple[Attachment, ...]:
+        """Keep a sent message's attachments with its Conversation, and give
+        back where each now is."""
+        ...
+
+
+class AttachmentStore(Protocol):
+    def head(self, source: Path) -> bytes:
+        """The first bytes of a file the person attached, enough to know its
+        kind."""
+        ...
+
+    def keep(self, source: Path, mime: str, name: str) -> Attachment:
+        """Copy the file into Thoth's own data, as a new attachment."""
+        ...
+
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
+        """The copy kept under ``id_``, unsent or sent in ``session``, or None
+        for an id this store did not give."""
+        ...
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> tuple[Attachment, ...]:
+        """Move a sent message's copies to its Conversation, with a record of
+        which message had them, and give back where each now is."""
+        ...
+
+
+class ShownPictures(Protocol):
+    def keep_shown(
+        self, session: str, call: str, place: int, picture: ToolPicture
+    ) -> Attachment | None:
+        """Keep a picture a tool gave back, in its Conversation's own folder;
+        None for a session or call that would name another folder."""
+        ...
+
+
+class Downloads(Protocol):
+    def fetched(self, address: str) -> Path:
+        """The kept copy of a picture or a video at an https address."""
+        ...
+
+
+class PictureSites(Protocol):
+    """The sites the person allowed answers to show pictures from."""
+
+    def allowed(self) -> frozenset[str]: ...
+
+    def allow(self, site: str) -> None: ...

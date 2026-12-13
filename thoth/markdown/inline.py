@@ -10,6 +10,8 @@ from html import escape
 
 from markdown_it.token import Token
 
+from thoth.markdown.embeds import shown
+
 LINK_SCHEMES = ("https://", "http://", "mailto:")
 # Thin spaces stand in for padding, which Pango spans do not have.
 PAD = chr(0x2009)
@@ -29,8 +31,14 @@ class InlineStyle:
     code_background: str
 
 
-_OPEN = {"strong_open": "<b>", "em_open": "<i>", "s_open": "<s>"}
-_CLOSE = {"strong_close": "</b>", "em_close": "</i>", "s_close": "</s>"}
+_TAGS = {
+    "strong_open": "<b>",
+    "em_open": "<i>",
+    "s_open": "<s>",
+    "strong_close": "</b>",
+    "em_close": "</i>",
+    "s_close": "</s>",
+}
 
 
 def _quote(url: str) -> str:
@@ -59,10 +67,8 @@ def _inline(tokens: Sequence[Token], style: InlineStyle) -> str:
                 f'background="{style.code_background}">'
                 f"{PAD}{escape(token.content, quote=False)}{PAD}</span>"
             )
-        elif token.type in _OPEN:
-            out.append(_OPEN[token.type])
-        elif token.type in _CLOSE:
-            out.append(_CLOSE[token.type])
+        elif token.type in _TAGS:
+            out.append(_TAGS[token.type])
         elif token.type == "link_open":
             href = str(token.attrs.get("href", ""))
             allowed = href.startswith(LINK_SCHEMES)
@@ -71,9 +77,29 @@ def _inline(tokens: Sequence[Token], style: InlineStyle) -> str:
                 out.append(f'<a href="{escape(_quote(href))}">')
         elif token.type == "link_close" and linking.pop():
             out.append("</a>")
+        elif token.type == "image":
+            out.append(_image(token, in_web_link=any(linking)))
     return "".join(out)
+
+
+def _image(token: Token, *, in_web_link: bool) -> str:
+    """A picture an answer can show is a block of its own, leaving its words
+    only to a web link it is the text of; any other picture is its words,
+    linked when it has an address."""
+    source = str(token.attrs["src"])
+    words = escape(token.content, quote=False)
+    if shown(source):
+        return words if in_web_link else ""
+    if source.startswith(LINK_SCHEMES):
+        return f'<a href="{escape(_quote(source))}">{words}</a>'
+    return words
 
 
 def markup(token: Token, style: InlineStyle) -> str:
     """An inline token's text as Pango markup."""
-    return _inline(token.children or [], style)
+    return run_markup(token.children or [], style)
+
+
+def run_markup(tokens: Sequence[Token], style: InlineStyle) -> str:
+    """A run of an inline token's children as Pango markup."""
+    return _inline(tokens, style)

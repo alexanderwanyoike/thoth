@@ -86,6 +86,12 @@ class ModelInfo:
     context: int = 0
     #: The line of models it belongs to, such as "gpt-6.1"; "" where unknown.
     family: str = ""
+    #: Its effort levels, as the Engine names them; none is its own default.
+    variants: tuple[str, ...] = ()
+
+    def matches(self, model: ModelRef) -> bool:
+        """``model`` is this one, at any of its levels."""
+        return self.ref == model.at(None)
 
 
 @runtime_checkable

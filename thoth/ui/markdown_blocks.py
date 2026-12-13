@@ -6,11 +6,13 @@ how they look is the Skin's, in which colour the Theme's.
 """
 
 import re
+from pathlib import Path
 
 from gi.repository import GLib, Gtk, GtkSource, Pango
 
 from thoth.markdown import (
     Code,
+    Embed,
     Heading,
     ListBlock,
     Paragraph,
@@ -18,6 +20,7 @@ from thoth.markdown import (
     Rule,
     Table,
 )
+from thoth.ui.answer_embed import Fetch, embed_widget, no_fetch
 from thoth.ui.code_view import CodeView
 
 _LINK_TAGS = re.compile(r'<a href="[^"]*">|</a>')
@@ -81,7 +84,12 @@ def _rule() -> Gtk.Widget:
     return rule
 
 
-def block_widget(block: object, scheme: GtkSource.StyleScheme | None) -> Gtk.Widget:
+def block_widget(
+    block: object,
+    scheme: GtkSource.StyleScheme | None,
+    folder: Path,
+    fetch: Fetch = no_fetch,
+) -> Gtk.Widget:
     """A kind of block this window does not know yet is shown as its text."""
     widget: Gtk.Widget
     match block:
@@ -101,6 +109,8 @@ def block_widget(block: object, scheme: GtkSource.StyleScheme | None) -> Gtk.Wid
             widget = _table(block)
         case Rule():
             widget = _rule()
+        case Embed():
+            widget = embed_widget(block, folder, fetch)
         case _:
             widget = _markup_label(
                 GLib.markup_escape_text(str(block)), "harness-paragraph"
