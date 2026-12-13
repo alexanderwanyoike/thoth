@@ -19,17 +19,21 @@ class Queue:
 
     def queue(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            _, message = self._harness.ask(
-                conversation.session, kept_question(question, self._copies)
-            )
+            kept = kept_question(question, self._copies)
+            _, message = self._harness.ask(conversation.session, kept)
+            self._sent(conversation.session, message, kept)
             self._waiting(conversation, question.text, message)
 
     def send_now(self, conversation: Conversation, question: Question) -> None:
         if conversation.session is not None:
-            message = self._harness.send_now(
-                conversation.session, kept_question(question, self._copies)
-            )
+            kept = kept_question(question, self._copies)
+            message = self._harness.send_now(conversation.session, kept)
+            self._sent(conversation.session, message, kept)
             self._waiting(conversation, question.text, message)
+
+    def _sent(self, session: str, message: str, kept: Question) -> None:
+        if kept.attachments:
+            self._copies.sent(session, message, kept.attachments)
 
     def _waiting(self, conversation: Conversation, text: str, message: str) -> None:
         self._reports.report(Queued(conversation, message, text))

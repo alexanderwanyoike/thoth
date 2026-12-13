@@ -25,9 +25,10 @@ class Ask:
 
     def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         try:
-            _, message = self._harness.ask(
+            kept = kept_question(question, self._copies)
+            session, message = self._harness.ask(
                 conversation.session,
-                kept_question(question, self._copies),
+                kept,
                 directory=conversation.folder,
                 opened=lambda session: self._reports.report(
                     Opened(conversation, session)
@@ -36,4 +37,6 @@ class Ask:
         except (HttpError, AttachmentRefused, NoKeptCopy) as error:
             self._reports.report(NotSent(turn, str(error)))
             return
+        if kept.attachments:
+            self._copies.sent(session, message, kept.attachments)
         self._reports.report(Sent(turn, message))
