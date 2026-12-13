@@ -39,6 +39,21 @@ class ComposerAttachments:
 
         self._background(keep, self._added)
 
+    def add_pasted(self, written: Path, name: str) -> None:
+        """Add a picture the window wrote to hand over, and remove that file
+        once the service has kept its copy or refused it."""
+        self.problem = None
+
+        def keep() -> Attachment | str:
+            try:
+                return self._keep(written, name)
+            except (ValueError, OSError) as error:
+                return f"{name}: {error}"
+            finally:
+                written.unlink(missing_ok=True)
+
+        self._background(keep, self._added)
+
     def _added(self, kept: Attachment | str) -> None:
         if isinstance(kept, str):
             self.problem = kept
