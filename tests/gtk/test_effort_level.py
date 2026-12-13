@@ -70,3 +70,14 @@ def test_a_model_with_no_levels_opens_the_model_list() -> None:
     window = composer(PICKLE.ref)
 
     assert opened(window) is window.composer.model_list
+
+
+def test_the_panel_shows_the_level_over_the_model_and_a_stop_per_level() -> None:
+    """Default first, then Low, Medium and High, with High chosen."""
+    panel = opened(composer(SOL.ref.at("high")))
+
+    assert panel.level.get_text() == "High"
+    assert panel.model.get_text() == "GPT-6.2 Sol"
+    stops = panel.slider.get_adjustment()
+    assert (stops.get_lower(), stops.get_upper()) == (0, 3)
+    assert panel.slider.get_value() == 3
