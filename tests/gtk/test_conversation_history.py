@@ -39,6 +39,16 @@ def test_a_created_project_with_no_conversations_is_shown():
     assert [view.projects for view in shown] == [(ProjectRow("Timer", TIMER, ()),)]
 
 
+def test_the_history_holds_the_saved_projects_of_its_latest_read():
+    """The composer offers them to a new Conversation."""
+    saved = SavedProjects((SavedProject("Timer", TIMER, MADE),))
+    history = history_reading(HistoryRead([], frozenset(), saved), [])
+
+    history.load()
+
+    assert history.projects == saved
+
+
 def test_creating_a_project_reaches_the_client_off_the_main_loop_then_reloads():
     pending, done = [], []
     host = SimpleNamespace(
