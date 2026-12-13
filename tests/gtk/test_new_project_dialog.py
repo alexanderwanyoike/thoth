@@ -138,6 +138,19 @@ def test_create_hands_on_the_name_and_folder_shown() -> None:
     assert created == [("Timer", POMODORO)]
 
 
+def test_create_hands_on_the_name_without_its_outer_spaces() -> None:
+    created: list[tuple[str, Path]] = []
+    dialog = new_project_dialog(
+        choosing(POMODORO), lambda name, folder: created.append((name, folder))
+    )
+    choose_folder(dialog)
+    name_entry(dialog).set_text("  Timer ")
+
+    dialog.emit("response", "create")
+
+    assert created == [("Timer", POMODORO)]
+
+
 def test_cancel_creates_nothing() -> None:
     created: list[tuple[str, Path]] = []
     dialog = new_project_dialog(
