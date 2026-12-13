@@ -25,8 +25,12 @@ class ProjectMenu(Gtk.MenuButton):
         self._face = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self._face.add_css_class("harness-meta")
         self._menu = Gtk.Popover()
+        face = Gtk.Box(spacing=4)
+        face.append(Gtk.Image(icon_name="pan-down-symbolic"))
+        face.append(Gtk.Image(icon_name="folder-symbolic"))
+        face.append(self._face)
         super().__init__(
-            child=self._face,
+            child=face,
             tooltip_text="Project",
             visible=False,
             popover=self._menu,
