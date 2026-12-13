@@ -13,6 +13,11 @@ osiris-provider-opencode-symbolic.svg
     packages/console/app/src/asset/brand/opencode-logo-light-square.svg,
     MIT License, Copyright (c) 2025 opencode.
 
+osiris-maker-anthropic-symbolic.svg
+    From lobe-icons (https://github.com/lobehub/lobe-icons),
+    packages/static-svg/icons/claude.svg, MIT License,
+    Copyright (c) 2023 LobeHub.
+
 osiris-maker-nvidia-symbolic.svg
 osiris-maker-deepseek-symbolic.svg
 osiris-maker-zhipu-symbolic.svg

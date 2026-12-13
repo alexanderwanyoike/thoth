@@ -103,6 +103,30 @@ def test_a_connection_that_needs_signing_in_again_is_not_connected() -> None:
     assert not accounts(http).providers()[0].connected
 
 
+@pytest.mark.parametrize(
+    ("statuses", "needs_sign_in"),
+    [
+        ([], None),
+        ([None], None),
+        ([{"status": "needs_auth", "message": "Expired"}], "Expired"),
+        # One working account is enough.
+        ([{"status": "needs_auth", "message": "Expired"}, None], None),
+    ],
+)
+def test_a_provider_says_why_its_account_needs_signing_in_again(
+    statuses: list[dict[str, str] | None], needs_sign_in: str | None
+) -> None:
+    connections = [
+        {"type": "credential"} | ({"status": status} if status else {})
+        for status in statuses
+    ]
+    listed = {**OPENAI, "connections": connections}
+    http = FakeHttpClient(
+        replies={("GET", f"{URL}/api/integration"): {"data": [listed]}}
+    )
+    assert accounts(http).providers()[0].needs_sign_in == needs_sign_in
+
+
 def test_an_api_key_is_given_to_the_engine_for_that_provider() -> None:
     path = f"{URL}/api/integration/opencode-go/connect/key"
     http = FakeHttpClient(replies={("POST", path): None})

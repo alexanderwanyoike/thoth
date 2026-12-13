@@ -9,7 +9,7 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import in_menu_order, maker_of, narrowed
+from thoth.model_menu import in_menu_order, maker_of_model, narrowed
 from thoth.ui.badge import badge
 from thoth.ui.list_moves import move
 from thoth.ui.maker_icon import maker_icon
@@ -29,7 +29,7 @@ SUPER = (Gdk.KEY_Super_L, Gdk.KEY_Super_R)
 
 
 def _lead(info: ModelInfo) -> Gtk.Widget:
-    return badge(maker_icon(maker_of(info.family)), info.name, 16)
+    return badge(maker_icon(maker_of_model(info.ref, info.family)), info.name, 16)
 
 
 class ModelMenu(Gtk.Box):

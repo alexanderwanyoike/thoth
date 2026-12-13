@@ -4,11 +4,15 @@ What it lists and in what order is thoth/model_menu.py's."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from gi.repository import Gdk, Gtk
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
 from thoth.ui.model_menu import ModelMenu
+
+LOGOS = Path(__file__).parents[2] / "apps" / "harness" / "logos"
 
 
 def model(provider: str, name: str, family: str = "") -> ModelInfo:
@@ -89,6 +93,15 @@ def test_each_model_leads_with_its_makers_icon_or_a_monogram() -> None:
     assert nvidia.get_icon_name() == "osiris-maker-nvidia-symbolic"
     assert flint.get_label() == "F"
     assert flint.has_css_class("harness-monogram")
+
+
+def test_a_claude_agent_model_wears_the_claude_mark_thoth_ships() -> None:
+    """The Engine gives most of them no family, only their Provider."""
+    widget, _ = menu([model("claude-agent", "Opus")])
+    mark = widget.list.get_row_at_index(0).get_child().get_first_child()
+    assert isinstance(mark, Gtk.Image)
+    assert mark.get_icon_name() == "osiris-maker-anthropic-symbolic"
+    assert (LOGOS / f"{mark.get_icon_name()}.svg").is_file()
 
 
 def test_each_model_names_its_provider_in_a_quieter_style() -> None:
