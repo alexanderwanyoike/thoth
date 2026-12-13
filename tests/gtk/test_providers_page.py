@@ -298,6 +298,25 @@ def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> N
     assert accounts.checked == [("openai", "att")]
 
 
+def test_an_account_to_sign_in_to_again_shows_and_says_how() -> None:
+    """Claude Agent is signed in to in a terminal, so only the Engine's words
+    can help."""
+    how = "Claude Code is not logged in. Run `claude auth login` in a terminal."
+    accounts = FakeAccounts(
+        listed=[
+            Provider("groq", "Groq", (KEY,), False),
+            Provider("claude-agent", "Claude Agent", (), False, needs_sign_in=how),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    seen = shown(page)
+    assert "Groq" not in seen
+    assert {"Claude Agent", "Needs signing in", how} <= set(seen)
+    assert "Connected" not in seen
+    everything = texts(page)
+    assert everything.index("Claude Agent") < everything.index("Groq")
+
+
 def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:
     accounts = FakeAccounts(
         listed=[Provider("opencode-go", "OpenCode Go", (KEY,), True)]
