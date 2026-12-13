@@ -52,10 +52,19 @@ class AttachmentFiles:
             return None
         path = self._unsent / id_
         try:
-            status = path.lstat()
-        except FileNotFoundError:
+            # One descriptor, never through a link: what is checked is what
+            # is read.
+            descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        except OSError:
             return None
-        mime = media_type_of(self.head(path)) if stat.S_ISREG(status.st_mode) else None
+        try:
+            status = os.fstat(descriptor)
+            regular = stat.S_ISREG(status.st_mode)
+            mime = media_type_of(os.read(descriptor, _HEAD)) if regular else None
+        except OSError:
+            mime = None
+        finally:
+            os.close(descriptor)
         if mime is None:
             return None
         return Attachment(id_, mime, name, path, status.st_size)
