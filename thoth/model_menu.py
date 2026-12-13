@@ -156,10 +156,11 @@ def button_face(in_use: ModelRef | None, known: KnownModels) -> ButtonFace:
         return ButtonFace("Default model", None, marked=False)
     provider = dict(known.providers).get(in_use.provider, in_use.provider)
     tooltip = f"{provider}, {in_use.model}"
-    level = _level_name(in_use.variant) if in_use.variant else ""
     info = next((m for m in known.models if m.ref == in_use.at(None)), None)
     if info is None:
-        return ButtonFace(in_use.model, None, tooltip, level=level)
+        return ButtonFace(in_use.model, None, tooltip)
+    listed = in_use.within(info.variants).variant
+    level = _level_name(listed) if listed else ""
     shared = any(
         m.name == info.name and m.ref.provider != in_use.provider for m in known.models
     )
