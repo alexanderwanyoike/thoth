@@ -163,3 +163,9 @@ def test_create_is_off_until_a_folder_is_chosen() -> None:
 def test_the_home_folder_cannot_be_a_project() -> None:
     """The sidebar keeps home for Conversations outside a Project."""
     assert not NewProject(home=HOME).with_folder(HOME).can_create
+
+
+def test_create_is_off_without_a_name() -> None:
+    """Root has no folder name to fill in, and spaces are no name."""
+    assert not NewProject().with_folder(Path("/")).can_create
+    assert not NewProject("  ", POMODORO).can_create
