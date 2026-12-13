@@ -82,9 +82,9 @@ class AttachmentFiles:
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
     ) -> None:
-        if not _SESSION.fullmatch(session) or session == self._unsent.name:
+        folder = self._folder_of(session)
+        if folder is None:
             return
-        folder = self._store / session
         self._files.make_directory(folder)
         for each in attached:
             self._files.copy(each.path, folder / each.id)
@@ -96,6 +96,18 @@ class AttachmentFiles:
                 for each in attached
             ]
             self._files.write(folder / _RECORD, json.dumps(record, indent=2))
+
+    def forget(self, session: str) -> None:
+        folder = self._folder_of(session)
+        if folder is not None and self._files.exists(folder):
+            self._files.remove_tree(folder)
+
+    def _folder_of(self, session: str) -> Path | None:
+        """A Conversation's own folder, or None for a session id that could
+        name another."""
+        if not _SESSION.fullmatch(session) or session == self._unsent.name:
+            return None
+        return self._store / session
 
     def _record(self, folder: Path) -> dict[str, dict[str, object]]:
         path = folder / _RECORD
