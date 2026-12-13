@@ -40,7 +40,7 @@ def embed_widget(block: Embed, folder: Path) -> Gtk.Widget:
 
 
 def _picture(file: Path) -> Gdk.Paintable | str:
-    """The picture decoded no wider than it is shown, or what stops it."""
+    """The picture decoded no larger than it is shown, or what stops it."""
     found, width, height = GdkPixbuf.Pixbuf.get_file_info(str(file))
     if found is None:
         return "cannot be read"
