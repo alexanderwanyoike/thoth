@@ -20,10 +20,14 @@ from thoth.way_in.wire_value import decode_arguments
 type Dispatch = Callable[[str, Message], object]
 
 #: Calls a peer on the remote socket may not make, with the reason it hears.
+#: Why a remote peer may send no picture, keeping a file or naming one.
+_ATTACH_ON_THE_BOX = "Attach on the box"
 _BOX_ONLY = {
     "cards.answer_admin": "Approve on the box",
-    "attachments.keep": "Attach on the box",
+    "attachments.keep": _ATTACH_ON_THE_BOX,
 }
+#: The error a remote peer hears for a call only the box may make.
+_BOX_ONLY_CALL = -32006
 #: Calls that carry a question, which a remote peer may make only with no
 #: pictures: the owner chose that pictures come from the box alone.
 _ASKING = {"conversation.ask", "conversation.queue", "conversation.send_now"}
@@ -68,10 +72,8 @@ class RpcSession:
         return message if self._on_box else remote_notification(message, monotonic())
 
     def execute(self, request: Request) -> Message:
-        if not self._on_box and request.method in _BOX_ONLY:
-            return reply(request.id, RpcFailure(-32006, _BOX_ONLY[request.method]))
-        if not self._on_box and _attaches(request):
-            return reply(request.id, RpcFailure(-32006, "Attach on the box"))
+        if not self._on_box and (refused := _refused_remotely(request)):
+            return reply(request.id, RpcFailure(_BOX_ONLY_CALL, refused))
         try:
             result = self._dispatch(request.method, request.params)
             if not self._on_box and not isinstance(result, RpcFailure):
@@ -82,6 +84,13 @@ class RpcSession:
             traceback.print_exc()
             result = RpcFailure(-32603, "Internal error")
         return reply(request.id, result)
+
+
+def _refused_remotely(request: Request) -> str | None:
+    """Why a remote peer may not make this call, or None if it may."""
+    if request.method in _BOX_ONLY:
+        return _BOX_ONLY[request.method]
+    return _ATTACH_ON_THE_BOX if _attaches(request) else None
 
 
 def _attaches(request: Request) -> bool:
