@@ -427,3 +427,19 @@ def test_a_sent_copy_is_not_found_from_another_conversation(
     store.sent("ses_1", "msg_1", (kept,))
 
     assert store.find(kept.id, "shot.png", session) is None
+
+
+def test_a_copy_sent_again_stays_where_it_is_and_is_recorded_again(
+    tmp_path: Path,
+) -> None:
+    """Trying again sends a copy already kept with its Conversation."""
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_1", (kept,))
+    found = store.find(kept.id, "shot.png", "ses_1")
+    assert found is not None
+
+    again = store.sent("ses_1", "msg_2", (found,))
+
+    assert again == (found,)
+    assert found.path.read_bytes() == PNG + b"pixels"
+    assert recorded(tmp_path, "ses_1", "msg_2") == [entry(found)]
