@@ -188,3 +188,9 @@ def test_xhigh_is_offered_as_extra_high() -> None:
     sol = ModelInfo(LEVELLED.ref, "GPT-6.2 Sol", variants=("high", "xhigh"))
     levels = effort_levels(sol.ref, KnownModels((sol,)))
     assert [level.name for level in levels] == ["Default", "High", "Extra high"]
+
+
+def test_the_button_names_xhigh_as_the_menu_does() -> None:
+    sol = ModelInfo(LEVELLED.ref, "GPT-6.2 Sol", variants=("high", "xhigh"))
+    face = button_face(sol.ref.at("xhigh"), KnownModels((sol,)))
+    assert face.label == "GPT-6.2 Sol, extra high"
