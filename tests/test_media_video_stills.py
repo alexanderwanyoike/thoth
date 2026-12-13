@@ -105,3 +105,26 @@ def test_a_machine_with_no_ffmpeg_gives_no_stills(tmp_path: Path) -> None:
 
     with pytest.raises(NoStills):
         FfmpegStills(run).stills(VIDEO, tmp_path)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_video_with_no_length_in_its_header_still_gives_stills(
+    tmp_path: Path,
+) -> None:
+    """Review of #198: a WebM written as a stream, as a browser records one,
+    has no length in its header, and it was refused."""
+    video = tmp_path / "recorded.webm"
+    with video.open("wb") as out:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+             "testsrc2=size=320x240:rate=10:duration=7", "-f", "webm", "pipe:1"],
+            check=True, stdout=out,
+        )  # fmt: skip
+    into = tmp_path / "stills"
+    into.mkdir()
+
+    length, stills = FfmpegStills(SubprocessRunner()).stills(video, into)
+
+    assert length == pytest.approx(7.0, abs=0.3)
+    assert len(stills) == 3
+    assert all(still.path.stat().st_size > 0 for still in stills)
