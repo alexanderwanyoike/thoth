@@ -177,3 +177,8 @@ class AttachmentStore(Protocol):
     def keep(self, source: Path, mime: str, name: str) -> Attachment:
         """Copy the file into Thoth's own data, as a new attachment."""
         ...
+
+    def kept_copy(self, id_: str, name: str) -> Attachment | None:
+        """The copy kept under ``id_``, or None for an id this store did not
+        give."""
+        ...
