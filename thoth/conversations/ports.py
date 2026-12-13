@@ -181,9 +181,9 @@ class MainLoopCall(Protocol):
 
 
 class KeptCopies(Protocol):
-    def kept_copy(self, sent: Attachment) -> Attachment:
-        """Thoth's own copy of an attachment a question names; NoKeptCopy
-        says why there is none."""
+    def kept_copy(self, sent: Attachment, session: str | None) -> Attachment:
+        """Thoth's own copy of an attachment a question names, unsent or sent
+        before in ``session``; NoKeptCopy says why there is none."""
         ...
 
     def sent(
@@ -204,9 +204,9 @@ class AttachmentStore(Protocol):
         """Copy the file into Thoth's own data, as a new attachment."""
         ...
 
-    def find(self, id_: str, name: str) -> Attachment | None:
-        """The copy kept under ``id_``, or None for an id this store did not
-        give."""
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
+        """The copy kept under ``id_``, unsent or sent in ``session``, or None
+        for an id this store did not give."""
         ...
 
     def sent(

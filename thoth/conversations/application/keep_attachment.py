@@ -19,10 +19,10 @@ class KeepAttachment:
             raise ValueError(NOT_ATTACHABLE)
         return self._store.keep(source, media_type, name)
 
-    def kept_copy(self, sent: Attachment) -> Attachment:
+    def kept_copy(self, sent: Attachment, session: str | None) -> Attachment:
         """The store's own copy of an attachment a question names, found by
         its id alone."""
-        kept = self._store.find(sent.id, sent.name)
+        kept = self._store.find(sent.id, sent.name, session)
         if kept is None:
             raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
         return kept

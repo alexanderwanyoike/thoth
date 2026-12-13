@@ -59,10 +59,18 @@ class AttachmentFiles:
         self._files.copy(source, path)
         return Attachment(id_, mime, name, path, path.stat().st_size)
 
-    def find(self, id_: str, name: str) -> Attachment | None:
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
         if not _ID.fullmatch(id_):
             return None
-        path = self._unsent / id_
+        folder = self._folder_of(session) if session is not None else None
+        for place in (self._unsent, folder):
+            if place is not None and (found := self._kept_in(place, id_, name)):
+                return found
+        return None
+
+    @staticmethod
+    def _kept_in(folder: Path, id_: str, name: str) -> Attachment | None:
+        path = folder / id_
         try:
             # One descriptor, never through a link: what is checked is what
             # is read.
@@ -90,17 +98,19 @@ class AttachmentFiles:
         ):
             return attached
         once = tuple({each.id: each for each in attached}.values())
+        # A question tried again names copies already kept here.
+        unsent = tuple(each for each in once if each.path != folder / each.id)
         self._files.make_directory(folder / _RECORDS)
         # Every copy kept and recorded before any unsent one goes: a failure
         # leaves the question able to be sent again.
-        for each in once:
+        for each in unsent:
             self._files.copy(each.path, folder / each.id)
         record = [
             {"id": each.id, "mime": each.mime, "name": each.name, "size": each.size}
             for each in once
         ]
         self._files.write(folder / _RECORDS / f"{message}.json", json.dumps(record))
-        for each in once:
+        for each in unsent:
             self._files.remove(each.path)
         return tuple(replace(each, path=folder / each.id) for each in once)
 

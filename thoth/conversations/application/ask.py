@@ -25,7 +25,7 @@ class Ask:
 
     def ask(self, conversation: Conversation, turn: Turn, question: Question) -> None:
         try:
-            kept = kept_question(question, self._copies)
+            kept = kept_question(question, self._copies, conversation.session)
             session, message = self._harness.ask(
                 conversation.session,
                 kept,
