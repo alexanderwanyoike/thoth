@@ -535,3 +535,14 @@ def test_a_tools_picture_is_not_written_through_a_link(tmp_path: Path) -> None:
 
     assert store.keep_shown("ses_1", "call_1", 0, picture) is None
     assert outside.read_text() == "mine"
+
+
+def test_a_tools_picture_whose_bytes_are_no_picture_is_not_kept(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: the kind was what the Engine claimed, so a script
+    labelled a PNG was kept, and drawn as a picture no longer kept."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    script = ToolPicture("image/png", "shot.png", b"#!/bin/sh\necho hi\n")
+
+    assert store.keep_shown("ses_1", "call_1", 0, script) is None
