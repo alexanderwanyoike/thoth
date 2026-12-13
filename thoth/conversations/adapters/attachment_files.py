@@ -100,6 +100,22 @@ class AttachmentFiles:
         for each in once:
             self._files.remove(each.path)
 
+    def sent_in(self, session: str) -> dict[str, tuple[Attachment, ...]]:
+        folder = self._folder_of(session)
+        if folder is None or not self._files.exists(folder / _RECORDS):
+            return {}
+        return {
+            path.stem: _recorded(folder, self._entries(path))
+            for path in self._files.list_directory(folder / _RECORDS)
+            if path.suffix == ".json"
+        }
+
+    def _entries(self, record: Path) -> object:
+        try:
+            return json.loads(self._files.read(record))
+        except OSError, ValueError:
+            return None
+
     def forget(self, session: str) -> None:
         folder = self._folder_of(session)
         if folder is not None and self._files.exists(folder):
@@ -135,4 +151,29 @@ def _named_alone(name: str) -> bool:
         and b"/" not in encoded
         and b"\x00" not in encoded
         and name not in {".", ".."}
+    )
+
+
+def _recorded(folder: Path, entries: object) -> tuple[Attachment, ...]:
+    """The attachments a record lists, leaving out any entry that is not one
+    this store wrote."""
+    if not isinstance(entries, list):
+        return ()
+    return tuple(
+        Attachment(
+            each["id"], each["mime"], each["name"], folder / each["id"], each["size"]
+        )
+        for each in entries
+        if _written_here(each)
+    )
+
+
+def _written_here(entry: object) -> bool:
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("id"), str)
+        and bool(_ID.fullmatch(entry["id"]))
+        and isinstance(entry.get("mime"), str)
+        and isinstance(entry.get("name"), str)
+        and isinstance(entry.get("size"), int)
     )
