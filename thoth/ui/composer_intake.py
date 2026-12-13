@@ -27,7 +27,8 @@ def _media(file: Gio.File) -> bool:
 
 def _offers(formats: Gdk.ContentFormats, wanted: GObject.GType | type) -> bool:
     """Whether the clipboard can give ``wanted``: another program offers mime
-    types, this one its own types, a texture's subclass say."""
+    types, and this program offers its own types, for example a subclass of a
+    texture."""
     readable = formats.union_deserialize_gtypes().get_gtypes() or []
     return any(each.is_a(wanted) for each in readable)
 
@@ -59,7 +60,7 @@ class ComposerIntake:
         elif _offers(formats, Gdk.Texture) and not _offers(
             formats, GObject.TYPE_STRING
         ):
-            # A picture that also comes as text, a spreadsheet's cells say,
+            # A picture that also comes as text, for example spreadsheet cells,
             # pastes as its text.
             entry.stop_emission_by_name("paste-clipboard")
             clipboard.read_texture_async(None, self._texture_read)
