@@ -20,7 +20,7 @@ from thoth.markdown import (
     Rule,
     Table,
 )
-from thoth.ui.answer_embed import embed_widget
+from thoth.ui.answer_embed import Fetch, embed_widget, no_fetch
 from thoth.ui.code_view import CodeView
 
 _LINK_TAGS = re.compile(r'<a href="[^"]*">|</a>')
@@ -83,7 +83,10 @@ def _rule() -> Gtk.Widget:
 
 
 def block_widget(
-    block: object, scheme: GtkSource.StyleScheme | None, folder: Path
+    block: object,
+    scheme: GtkSource.StyleScheme | None,
+    folder: Path,
+    fetch: Fetch = no_fetch,
 ) -> Gtk.Widget:
     """A kind of block this window does not know yet is shown as its text."""
     widget: Gtk.Widget
@@ -105,7 +108,7 @@ def block_widget(
         case Rule():
             widget = _rule()
         case Embed():
-            widget = embed_widget(block, folder)
+            widget = embed_widget(block, folder, fetch)
         case _:
             widget = _markup_label(
                 GLib.markup_escape_text(str(block)), "harness-paragraph"

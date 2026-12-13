@@ -2,11 +2,16 @@
 is, and which kind it is, is decided in thoth/markdown."""
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
-from thoth.markdown import Embed, embed_file
+from thoth.markdown import Embed, embed_file, on_the_web
+
+#: Has the service fetch an address, then calls back with the file it kept,
+#: or with why there is none.
+type Fetch = Callable[[str, Callable[[Path | str], None]], None]
 
 #: Tall enough to see a screenshot, short enough to keep the answer readable.
 _HEIGHT = 320
@@ -18,9 +23,36 @@ _LARGEST_SIDE = 1600
 _MOST_PIXELS = 80_000_000
 
 
-def embed_widget(block: Embed, folder: Path) -> Gtk.Widget:
+def no_fetch(_address: str, done: Callable[[Path | str], None]) -> None:
+    done("nothing here fetches it")
+
+
+def embed_widget(block: Embed, folder: Path, fetch: Fetch = no_fetch) -> Gtk.Widget:
+    if on_the_web(block.source):
+        return _fetched(block, fetch)
+    return _from_file(block, embed_file(block.source, folder))
+
+
+def _fetched(block: Embed, fetch: Fetch) -> Gtk.Widget:
     what = "Video" if block.kind == "video" else "Picture"
-    file = embed_file(block.source, folder)
+    place = Gtk.Box()
+    loading = _note(f"Loading {what.lower()}: {block.source}")
+    place.append(loading)
+
+    def done(kept: Path | str) -> None:
+        place.remove(loading)
+        place.append(
+            _note(f"{what} could not be downloaded: {block.source} ({kept})")
+            if isinstance(kept, str)
+            else _from_file(block, kept)
+        )
+
+    fetch(block.source, done)
+    return place
+
+
+def _from_file(block: Embed, file: Path | None) -> Gtk.Widget:
+    what = "Video" if block.kind == "video" else "Picture"
     if file is None or not file.is_file():
         return _note(f"{what} not found: {block.source}")
     if not os.access(file, os.R_OK):

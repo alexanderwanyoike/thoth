@@ -81,6 +81,11 @@ def shown(source: str) -> bool:
     return urlsplit(source).scheme in ("", "file", "https")
 
 
+def on_the_web(source: str) -> bool:
+    """Whether the service must fetch the picture or video first."""
+    return urlsplit(source).scheme == "https"
+
+
 def embed_file(source: str, folder: Path) -> Path | None:
     """The file a picture or a video names: a path, absolute or from the
     Conversation's folder, or a file URI; None for anything on another
