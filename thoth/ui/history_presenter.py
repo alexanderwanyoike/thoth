@@ -117,12 +117,29 @@ class NewProject:
 
     name: str = ""
     folder: Path | None = None
+    #: Kept for Conversations outside a Project, so never one itself.
+    home: Path | None = None
 
     @property
     def can_create(self) -> bool:
-        return self.folder is not None
+        return (
+            self.folder is not None
+            and self.folder != self.home
+            and bool(self.name.strip())
+        )
+
+    @property
+    def folder_note(self) -> str:
+        if self.folder is None:
+            return "None chosen"
+        if self.folder == self.home:
+            return (
+                f"{self.folder} holds the Conversations outside a Project. "
+                "Choose another folder."
+            )
+        return str(self.folder)
 
     def with_folder(self, folder: Path) -> NewProject:
         filled = self.folder.name if self.folder else ""
         typed = self.name not in ("", filled)
-        return NewProject(self.name if typed else folder.name, folder)
+        return NewProject(self.name if typed else folder.name, folder, self.home)

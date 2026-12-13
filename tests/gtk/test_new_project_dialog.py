@@ -12,7 +12,8 @@ from thoth.ui.new_project import ChooseFolder, folder_chooser, new_project_dialo
 
 from .conftest import find, settle, widgets
 
-POMODORO = Path("/home/tester/Code/pomodoro")
+HOME = Path("/home/tester")
+POMODORO = HOME / "Code" / "pomodoro"
 
 
 def never_chosen(_chosen: Callable[[Path], None]) -> None:
@@ -37,6 +38,14 @@ def name_entry(dialog: Adw.AlertDialog) -> Adw.EntryRow:
         w
         for w in widgets(drawn(dialog))
         if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
+    )
+
+
+def folder_row(dialog: Adw.AlertDialog) -> Adw.ActionRow:
+    return next(
+        w
+        for w in widgets(drawn(dialog))
+        if isinstance(w, Adw.ActionRow) and w.get_title() == "Folder"
     )
 
 
@@ -90,12 +99,30 @@ def test_the_folder_row_shows_the_chosen_folder() -> None:
 
     choose_folder(dialog)
 
-    folder = next(
-        w
-        for w in widgets(drawn(dialog))
-        if isinstance(w, Adw.ActionRow) and w.get_title() == "Folder"
+    assert folder_row(dialog).get_subtitle() == str(POMODORO)
+
+
+def test_choosing_home_keeps_create_off_and_says_why() -> None:
+    dialog = new_project_dialog(choosing(HOME), kept_nowhere, home=HOME)
+
+    choose_folder(dialog)
+
+    assert not dialog.get_response_enabled("create")
+    assert folder_row(dialog).get_subtitle() == (
+        "/home/tester holds the Conversations outside a Project. Choose another folder."
     )
-    assert folder.get_subtitle() == str(POMODORO)
+
+
+def test_create_follows_the_name_as_it_is_typed() -> None:
+    dialog = new_project_dialog(choosing(Path("/")), kept_nowhere)
+    choose_folder(dialog)
+    assert not dialog.get_response_enabled("create")
+
+    name_entry(dialog).set_text("Everything")
+    assert dialog.get_response_enabled("create")
+
+    name_entry(dialog).set_text("")
+    assert not dialog.get_response_enabled("create")
 
 
 def test_create_hands_on_the_name_and_folder_shown() -> None:
@@ -105,6 +132,19 @@ def test_create_hands_on_the_name_and_folder_shown() -> None:
     )
     choose_folder(dialog)
     name_entry(dialog).set_text("Timer")
+
+    dialog.emit("response", "create")
+
+    assert created == [("Timer", POMODORO)]
+
+
+def test_create_hands_on_the_name_without_its_outer_spaces() -> None:
+    created: list[tuple[str, Path]] = []
+    dialog = new_project_dialog(
+        choosing(POMODORO), lambda name, folder: created.append((name, folder))
+    )
+    choose_folder(dialog)
+    name_entry(dialog).set_text("  Timer ")
 
     dialog.emit("response", "create")
 

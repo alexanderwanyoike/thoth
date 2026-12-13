@@ -56,14 +56,31 @@ def test_creating_a_project_reaches_the_client_off_the_main_loop_then_reloads():
 def test_asking_for_a_project_shows_the_dialog_over_the_window(monkeypatch):
     window, presented, creates = object(), [], []
 
-    def dialog(_choose_folder, create):
+    def dialog(_choose_folder, create, home=None):
         creates.append(create)
         return SimpleNamespace(present=presented.append)
 
     monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
-    history = ConversationHistory(SimpleNamespace(window=lambda: window), None)
+    history = ConversationHistory(
+        SimpleNamespace(window=lambda: window, home=HOME), None
+    )
 
     history.ask_to_create_project()
 
     assert presented == [window]
     assert creates == [history.create_project]
+
+
+def test_the_new_project_dialog_knows_the_persons_home(monkeypatch):
+    homes = []
+
+    def dialog(_choose_folder, _create, home=None):
+        homes.append(home)
+        return SimpleNamespace(present=lambda _window: None)
+
+    monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
+    host = SimpleNamespace(window=object, home=HOME)
+
+    ConversationHistory(host, None).ask_to_create_project()
+
+    assert homes == [HOME]

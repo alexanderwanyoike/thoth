@@ -102,7 +102,9 @@ class ConversationHistory:
 
     def ask_to_create_project(self) -> None:
         window = self._host.window()
-        new_project_dialog(folder_chooser(window), self.create_project).present(window)
+        new_project_dialog(
+            folder_chooser(window), self.create_project, home=self._host.home
+        ).present(window)
 
     def create_project(self, name: str, folder: Path) -> None:
         self._host.background(
