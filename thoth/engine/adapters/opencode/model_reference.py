@@ -14,4 +14,4 @@ def reference(model: ModelRef) -> dict[str, str]:
 
 
 def model_ref(named: dict[str, Any]) -> ModelRef:
-    return ModelRef(named["providerID"], named["id"])
+    return ModelRef(named["providerID"], named["id"], named.get("variant"))
