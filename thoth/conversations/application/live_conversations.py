@@ -65,8 +65,9 @@ class LiveConversations:
         match change:
             case Opened(conversation, session):
                 self.keep(session, conversation)
-            case Sent(turn, message):
+            case Sent(turn, message, attachments):
                 turn.message = message
+                turn.attachments = attachments or turn.attachments
             case NotSent(turn, error):
                 turn.not_sent(error)
             case Queued(conversation, message, text):
