@@ -10,7 +10,6 @@ from pathlib import Path
 from osiris.apps import tools_command
 from osiris.platform import (
     FileSystem,
-    HttpError,
     Identity,
     ProcFs,
     SubprocessRunner,
@@ -189,11 +188,11 @@ def model_use(
 
 
 def keep_listed_levels(selection: ModelSelection, accounts: Accounts) -> None:
-    """A model list that cannot be read leaves the saved level as it is, so
-    the connection does not wait on it."""
+    """A model list that cannot be read or parsed is unknown: the saved level
+    stays, and the connection goes on to restore what was running."""
     try:
         models = accounts.models()
-    except HttpError, OSError:
+    except Exception:
         return
     selection.keep_listed(models)
 
