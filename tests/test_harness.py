@@ -536,7 +536,7 @@ def test_a_new_model_mid_conversation_switches_the_open_session() -> None:
 def test_a_model_the_engine_could_not_switch_to_does_not_start_new_sessions() -> None:
     """Review of PR 197: the default was set before the switch failed."""
     subject, engine, _ = harness(model=GPT)
-    subject.ask(None, "hello")
+    subject.ask(None, Question("hello"))
 
     def refused(_session: str, _model: ModelRef) -> None:
         raise OSError("refused")
@@ -544,7 +544,7 @@ def test_a_model_the_engine_could_not_switch_to_does_not_start_new_sessions() ->
     engine.switch_model = refused
     with pytest.raises(OSError, match="refused"):
         subject.use_model("ses_1", GPT.at("high"))
-    subject.ask(None, "again")
+    subject.ask(None, Question("again"))
 
     assert engine.started[-1] == GPT
 
