@@ -21,7 +21,7 @@ from thoth.accounts import (
 )
 from thoth.background import Background, Later
 from thoth.ui.badge import badge
-from thoth.ui.provider_parts import add_key, connected_chip
+from thoth.ui.provider_parts import add_key, connected_chip, needs_sign_in_chip
 from thoth.ui.setting_choices import SettingChoices
 from thoth.way_in import AccountsClient
 
@@ -38,10 +38,11 @@ def _badge(provider: Provider) -> Gtk.Widget:
 
 
 def _in_page_order(providers: list[Provider]) -> list[Provider]:
-    """The featured Providers, then the connected ones, then the rest."""
+    """The featured Providers, then those with an account, then the
+    rest."""
     rank = {name: index for index, name in enumerate(FEATURED)}
     return sorted(
-        providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.connected)
+        providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.has_account)
     )
 
 
@@ -137,7 +138,7 @@ class ProvidersPage(Gtk.Box):
         for provider in _in_page_order(providers):
             section = self._section(provider)
             self._list.append(section)
-            if provider.id not in FEATURED and not provider.connected:
+            if provider.id not in FEATURED and not provider.has_account:
                 self._others.append((provider.name.lower(), section))
         self._filter()
 
@@ -155,6 +156,11 @@ class ProvidersPage(Gtk.Box):
             if pages:
                 row.append(self._sign_in_again_button(provider.id, pages[0].method))
             return section
+        if provider.needs_sign_in is not None:
+            row.append(needs_sign_in_chip())
+            why = Gtk.Label(label=provider.needs_sign_in, xalign=0, wrap=True)
+            why.add_css_class("harness-meta")
+            section.append(why)
         for page in provider.sign_in_pages():
             section.append(self._sign_in_button(provider.id, page.label, page.method))
         if any(m.kind == "key" for m in provider.methods):
@@ -168,8 +174,8 @@ class ProvidersPage(Gtk.Box):
         return section
 
     def _filter(self, *_args: object) -> None:
-        """Providers neither featured nor connected stay out of the way until
-        a search names them."""
+        """Providers neither featured nor with an account stay out of the way
+        until a search names them."""
         query = self._search.get_text().strip().lower()
         for name, section in self._others:
             section.set_visible(bool(query) and query in name)

@@ -44,6 +44,10 @@ class Provider:
     #: have an account here and none of them works.
     needs_sign_in: str | None = None
 
+    @property
+    def has_account(self) -> bool:
+        return self.connected or self.needs_sign_in is not None
+
     def sign_in_pages(self) -> list[SignInPage]:
         return [
             SignInPage(m.label, m.id)
