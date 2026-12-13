@@ -353,6 +353,12 @@ class Drawer(Gtk.ApplicationWindow):
 
     def show_history(self, view: SidebarView) -> None:
         self.sidebar.show_history(view)
+        self._show_project()
+
+    def _show_project(self) -> None:
+        self.composer.project_menu.show_button(
+            project_button(self.app.history.projects, self.app.conversation)
+        )
 
     def clear(self) -> None:
         self.transcript.clear()
@@ -387,9 +393,7 @@ class Drawer(Gtk.ApplicationWindow):
             auto_mode=self.app.in_auto_mode,
             available=self.app.service_reached,
         )
-        self.composer.project_menu.show_button(
-            project_button(self.app.history.projects, conversation)
-        )
+        self._show_project()
         self.footer.set_text(self.app.footer_line())
         self.waiting.show_messages(conversation.waiting)
         self.transcript.follow()
