@@ -38,6 +38,14 @@ class ComposerAttachments:
         return tuple(kept for _name, kept in self._slots.values() if kept is not None)
 
     @property
+    def held(self) -> tuple[Attachment | str, ...]:
+        """Every file in the order it was added: its kept copy, or its name
+        while the service is still keeping it."""
+        return tuple(
+            name if kept is None else kept for name, kept in self._slots.values()
+        )
+
+    @property
     def waiting(self) -> tuple[str, ...]:
         """The names of the files the service is still keeping."""
         return tuple(name for name, kept in self._slots.values() if kept is None)

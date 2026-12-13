@@ -310,11 +310,7 @@ class Composer(Gtk.Box):
         self.intake.open_dialog(root if isinstance(root, Gtk.Window) else None)
 
     def _attachments_changed(self) -> None:
-        self.tiles.draw(
-            self.attachments.attached,
-            self.attachments.waiting,
-            self.attachments.problem,
-        )
+        self.tiles.draw(self.attachments.held, self.attachments.problem)
 
     def _composer_key(
         self,

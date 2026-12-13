@@ -28,20 +28,20 @@ class ComposerTiles(Gtk.Box):
         self.append(self._problem)
         self.set_visible(False)
 
-    def draw(
-        self,
-        attached: tuple[Attachment, ...],
-        waiting: tuple[str, ...],
-        problem: str | None,
-    ) -> None:
+    def draw(self, held: tuple[Attachment | str, ...], problem: str | None) -> None:
+        """``held`` in the order the files were added: a kept copy, or the name
+        of a file the service is still keeping."""
         while (child := self._row.get_first_child()) is not None:
             self._row.remove(child)
-        self._drawn = {each.id: self._tile(each) for each in attached}
-        for tile in self._drawn.values():
-            self._row.append(tile)
-        for name in waiting:
-            self._row.append(_waiting_tile(name))
-        shown = bool(attached) or bool(waiting)
+        drawn = {}
+        for each in held:
+            if isinstance(each, str):
+                self._row.append(_waiting_tile(each))
+            else:
+                drawn[each.id] = self._tile(each)
+                self._row.append(drawn[each.id])
+        self._drawn = drawn
+        shown = bool(held)
         self._scroller.set_visible(shown)
         self._problem.show_message(problem)
         self.set_visible(shown or bool(problem))
