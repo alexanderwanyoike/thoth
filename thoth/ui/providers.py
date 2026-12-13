@@ -150,19 +150,23 @@ class ProvidersPage(Gtk.Box):
         row.append(_badge(provider))
         row.append(Gtk.Label(label=provider.name, xalign=0, hexpand=True))
         section.append(row)
-        if provider.connected:
-            row.append(connected_chip())
+        if provider.has_account:
+            chip = connected_chip if provider.connected else needs_sign_in_chip
+            row.append(chip())
             pages = provider.sign_in_pages()
             if pages:
                 row.append(self._sign_in_again_button(provider.id, pages[0].method))
+        if provider.connected:
             return section
         if provider.needs_sign_in is not None:
-            row.append(needs_sign_in_chip())
             why = Gtk.Label(label=provider.needs_sign_in, xalign=0, wrap=True)
             why.add_css_class("harness-meta")
             section.append(why)
-        for page in provider.sign_in_pages():
-            section.append(self._sign_in_button(provider.id, page.label, page.method))
+        else:
+            for page in provider.sign_in_pages():
+                section.append(
+                    self._sign_in_button(provider.id, page.label, page.method)
+                )
         if any(m.kind == "key" for m in provider.methods):
             add_key(
                 section,
