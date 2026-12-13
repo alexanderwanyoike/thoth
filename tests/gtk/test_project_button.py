@@ -153,3 +153,14 @@ def test_new_project_is_set_apart_from_the_projects() -> None:
 
     assert last.get_label() == "New project…"
     assert isinstance(last.get_prev_sibling(), Gtk.Separator)
+
+
+def test_the_menus_rows_start_at_the_left_as_a_list_of_names_does() -> None:
+    window, _ = drawer()
+    window.app.history.projects = SavedProjects((TIMER,))
+    window.refresh()
+
+    rows = window.composer.project_menu.get_popover()
+    labels = [w for w in widgets(rows) if isinstance(w, Gtk.Label)]
+
+    assert labels and all(label.get_xalign() == 0 for label in labels)
