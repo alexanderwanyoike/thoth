@@ -71,6 +71,9 @@ class Conversation:
         self.turns: list[Turn] = []
         #: The model chosen for it or the last that answered, whichever came later.
         self.model: ModelRef | None = None
+        #: The answer running when a model was chosen: its later steps may
+        #: still name the model before it.
+        self._chosen_during: Turn | None = None
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
@@ -115,6 +118,7 @@ class Conversation:
     def chose(self, model: ModelRef) -> None:
         """``model`` answers next: the Engine switched the session to it."""
         self.model = model
+        self._chosen_during = self.turns[-1] if self.busy else None
 
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: it was sent,
@@ -360,7 +364,10 @@ class Conversation:
             case Text(_, delta):
                 self._streamed(turn, delta)
             case Answered(_, model, tokens, _):
-                turn.model = self.model = model
+                turn.model = model
+                if turn is not self._chosen_during or model == self.model:
+                    self.model = model
+                    self._chosen_during = None
                 turn.doing = THINKING
                 self.step_ended = True
                 self.tokens_spent += tokens.input + tokens.output + tokens.reasoning
