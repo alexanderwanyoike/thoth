@@ -235,3 +235,25 @@ def test_a_wide_frame_is_centred_in_its_square() -> None:
         tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
     ]
     assert seen == [(0, 0, 255)] * 3
+
+
+def test_a_new_frame_redraws_a_tile_only_gtk_holds() -> None:
+    """Review of #195, round 2: the cover's Python half died once only GTK
+    held it, so the tile never drew the video's first frame."""
+    import gc
+
+    from thoth.ui.attachment_tile import _video_face
+
+    stream = Prepared(10)
+    window = Gtk.Window(child=_video_face(stream))
+    gc.collect()
+    picture = next(w for w in widgets(window.get_child()) if isinstance(w, Gtk.Picture))
+    redrawn: list[bool] = []
+    picture.get_paintable().connect(
+        "invalidate-contents", lambda _p: redrawn.append(True)
+    )
+
+    stream.invalidate_contents()
+
+    assert redrawn == [True]
+    window.destroy()
