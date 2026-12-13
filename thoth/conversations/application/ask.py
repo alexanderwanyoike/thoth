@@ -27,7 +27,7 @@ class Ask:
         self, conversation: Conversation, turn: Turn, references: tuple[Reference, ...]
     ) -> None:
         try:
-            offered_only(self._picks, conversation, references)
+            offered_only(self._picks, self._harness, conversation, references)
             _, message = self._harness.ask(
                 conversation.session,
                 turn.question,

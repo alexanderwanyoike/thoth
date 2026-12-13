@@ -45,6 +45,11 @@ class Picks(Protocol):
 class Asks(Protocol):
     """The Harness, as asking uses it."""
 
+    def known_folder(self, session: str) -> Path | None:
+        """Where the Harness follows a Conversation, which moves into the
+        Program it makes."""
+        ...
+
     def ask(
         self,
         session: str | None,

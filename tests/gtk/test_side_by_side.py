@@ -379,6 +379,7 @@ def app() -> tuple[App, FakeEngine]:
         ),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
+        known_folder=lambda session: stand_in.harness.known_folder(session),
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)

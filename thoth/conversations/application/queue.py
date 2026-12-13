@@ -21,7 +21,7 @@ class Queue:
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
         if conversation.session is not None:
-            offered_only(self._picks, conversation, references)
+            offered_only(self._picks, self._harness, conversation, references)
             _, message = self._harness.ask(conversation.session, text, references)
             self._waiting(conversation, text, message)
 
@@ -29,7 +29,7 @@ class Queue:
         self, conversation: Conversation, text: str, references: tuple[Reference, ...]
     ) -> None:
         if conversation.session is not None:
-            offered_only(self._picks, conversation, references)
+            offered_only(self._picks, self._harness, conversation, references)
             message = self._harness.send_now(conversation.session, text, references)
             self._waiting(conversation, text, message)
 
