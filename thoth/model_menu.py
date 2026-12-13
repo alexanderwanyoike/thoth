@@ -123,7 +123,7 @@ def effort_panel(in_use: ModelRef | None, known: KnownModels) -> EffortPanel | N
     stops = effort_levels(in_use, known)
     if in_use is None or not stops:
         return None
-    chosen = next(index for index, stop in enumerate(stops) if stop.chosen)
+    chosen = next((index for index, stop in enumerate(stops) if stop.chosen), 0)
     return EffortPanel(button_face(in_use, known).name, stops, chosen)
 
 
