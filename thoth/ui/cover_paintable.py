@@ -1,3 +1,4 @@
+import weakref
 from typing import cast
 
 from gi.repository import Gdk, GObject, Graphene, Gtk
@@ -12,7 +13,9 @@ class CoverPaintable(GObject.Object, Gdk.Paintable):
         super().__init__()
         self._inner = inner
         self._side = side
-        inner.connect("invalidate-contents", lambda _p: self.invalidate_contents())
+        # Weakly: the inner paintable holds its handlers, and a handler that
+        # held this would be a cycle through the inner paintable.
+        inner.connect("invalidate-contents", _redraw, weakref.ref(self))
 
     def do_get_intrinsic_width(self) -> int:
         return self._side
@@ -37,3 +40,8 @@ class CoverPaintable(GObject.Object, Gdk.Paintable):
         self._inner.snapshot(snapshot, drawn_width, drawn_height)
         snapshot.restore()
         snapshot.pop()
+
+
+def _redraw(_inner: Gdk.Paintable, cover: weakref.ref[CoverPaintable]) -> None:
+    if (alive := cover()) is not None:
+        alive.invalidate_contents()

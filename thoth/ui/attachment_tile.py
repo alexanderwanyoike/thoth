@@ -103,12 +103,14 @@ def _video_face(stream: Gtk.MediaStream) -> Gtk.Widget:
     length.add_css_class("harness-attachment-length")
     face.add_overlay(length)
 
-    def prepared(*_args: object) -> None:
-        if stream.is_prepared():
-            length.set_text(length_of(stream.get_duration()))
+    # The stream comes in as the handler's argument: a closure over it would
+    # be a cycle that keeps the video open until Python's collector runs.
+    def prepared(prepared_stream: Gtk.MediaStream, _spec: object) -> None:
+        if prepared_stream.is_prepared():
+            length.set_text(length_of(prepared_stream.get_duration()))
 
     stream.connect("notify::prepared", prepared)
-    prepared()
+    prepared(stream, None)
     face.set_size_request(SIDE, SIDE)
     return face
 
