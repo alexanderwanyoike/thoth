@@ -186,3 +186,19 @@ def test_a_model_in_use_with_no_levels_shows_no_effort_section() -> None:
     widget, _ = levelled_menu(LEVELLED.ref)
     widget.show_models([LEVELLED, PICKLE], PICKLE.ref, PROVIDERS)
     assert not widget.levels.get_visible()
+
+
+def level_buttons(widget: ModelMenu) -> dict[str, Gtk.ToggleButton]:
+    from .conftest import widgets
+
+    return {
+        button.get_label(): button
+        for button in widgets(widget.levels)
+        if isinstance(button, Gtk.ToggleButton)
+    }
+
+
+def test_the_level_in_use_is_the_one_pressed_in() -> None:
+    widget, _ = levelled_menu(LEVELLED.ref.at("high"))
+    pressed = [name for name, b in level_buttons(widget).items() if b.get_active()]
+    assert pressed == ["High"]
