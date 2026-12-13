@@ -558,3 +558,29 @@ def test_a_tools_picture_larger_than_the_window_draws_is_not_kept(
     huge = ToolPicture("image/png", "huge.png", data)
 
     assert store.keep_shown("ses_1", "call_1", 0, huge) is None
+
+
+def test_a_pipe_at_a_tools_pictures_place_does_not_stop_the_engine(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: opening a pipe to write waits for a reader, and the
+    Engine's events wait behind it."""
+    import threading
+
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    shown = tmp_path / ATTACHMENTS / "sessions/ses_1/shown"
+    shown.mkdir(parents=True)
+    os.mkfifo(shown / "call_1-0")
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+    kept: list[object] = []
+    worker = threading.Thread(
+        target=lambda: kept.append(store.keep_shown("ses_1", "call_1", 0, picture)),
+        daemon=True,
+    )
+
+    worker.start()
+    worker.join(timeout=2)
+    if worker.is_alive():
+        with (shown / "call_1-0").open("rb"):
+            pass
+    assert kept == [None]
