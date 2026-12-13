@@ -11,6 +11,10 @@ type Background = Callable[
 ]
 
 
+#: Why pictures wait while Osiris works.
+BUSY = "Send pictures and videos once Osiris has answered"
+
+
 class ComposerAttachments:
     """The pictures and videos added to the composer, kept by the service as
     they are added, and a word for the last one that could not be."""
@@ -75,6 +79,17 @@ class ComposerAttachments:
             slot: held for slot, held in self._slots.items() if held[1] != attachment
         }
         self._changed()
+
+    def ready(self, *, busy: bool) -> bool:
+        """Whether a question may go now. A message that waits while Osiris
+        works carries its text alone, so pictures wait for it to answer."""
+        if self.waiting:
+            return False
+        if busy and self._slots:
+            self.problem = BUSY
+            self._changed()
+            return False
+        return True
 
     def take(self) -> tuple[Attachment, ...]:
         """What goes with the question; the composer takes them only when

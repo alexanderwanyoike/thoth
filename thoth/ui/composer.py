@@ -297,7 +297,7 @@ class Composer(Gtk.Box):
         text = buffer.get_text(
             buffer.get_start_iter(), buffer.get_end_iter(), False
         ).strip()
-        if self.attachments.waiting:
+        if not self.attachments.ready(busy=self._app.conversation.busy):
             return
         if text or self.attachments.attached:
             buffer.set_text("")
