@@ -39,6 +39,10 @@ def test_thoth_needs_the_osiris_that_carries_the_split() -> None:
         "python-mcp",
         "vte4",
         "webkitgtk-6.0",
+        # GTK's video plays through GStreamer; these decode WebM and MP4.
+        "gst-plugins-base",
+        "gst-plugins-good",
+        "gst-libav",
     ],
 )
 def test_what_only_thoth_runs_on_is_its_own_to_depend_on(needed: str) -> None:
