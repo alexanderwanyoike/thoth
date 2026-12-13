@@ -15,7 +15,9 @@ from gi.repository import Gtk, Pango
 
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.background import Background, Later
+from thoth.model_menu import PROVIDER_MAKERS
 from thoth.ui.badge import badge
+from thoth.ui.maker_icon import maker_icon
 from thoth.ui.provider_parts import add_key, connected_chip, needs_sign_in_chip
 from thoth.ui.providers_presenter import ProviderCard, provider_cards
 from thoth.ui.setting_choices import SettingChoices
@@ -23,15 +25,15 @@ from thoth.way_in import AccountsClient
 
 #: Logos Osiris ships (apps/harness/logos), as icon names.
 LOGOS = {
-    "openai": "osiris-provider-openai-symbolic",
-    "claude-agent": "osiris-maker-anthropic-symbolic",
+    "openai": maker_icon("openai"),
     "opencode": "osiris-provider-opencode-symbolic",
     "opencode-go": "osiris-provider-opencode-symbolic",
 }
 
 
 def _badge(provider: Provider) -> Gtk.Widget:
-    return badge(LOGOS.get(provider.id), provider.name, 20)
+    icon = LOGOS.get(provider.id) or maker_icon(PROVIDER_MAKERS.get(provider.id))
+    return badge(icon, provider.name, 20)
 
 
 _AS_THEY_ARE = SettingChoices()
