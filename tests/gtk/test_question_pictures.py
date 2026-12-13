@@ -316,3 +316,16 @@ def test_a_file_that_is_not_a_picture_does_not_open(tmp_path: Path) -> None:
     view.pictures.get_first_child().emit("clicked")
 
     assert view.pictures.viewer is None
+
+
+def test_a_viewer_destroyed_with_its_window_lets_its_picture_go(
+    tmp_path: Path,
+) -> None:
+    """Review round 2 of #193: destroy emits no close-request, so the box kept
+    the destroyed viewer and its picture."""
+    view = drawn(asked(picture(tmp_path, "shot.png")))
+    view.pictures.get_first_child().emit("clicked")
+
+    view.pictures.viewer.destroy()
+
+    assert view.pictures.viewer is None

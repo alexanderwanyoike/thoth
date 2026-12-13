@@ -85,12 +85,13 @@ class QuestionPictures(Gtk.Box):
         self.viewer = PictureViewer(
             whole, attachment.name, root if isinstance(root, Gtk.Window) else None
         )
-        self.viewer.connect("close-request", self._closed)
+        # A viewer is unmapped whether it is closed or destroyed with its
+        # window; the destroy signal waits for every reference to go.
+        self.viewer.connect("unmap", self._closed)
         self.viewer.present()
 
-    def _closed(self, _viewer: PictureViewer) -> bool:
+    def _closed(self, _viewer: PictureViewer) -> None:
         self.viewer = None
-        return False
 
 
 def _tile(attachment: Attachment) -> Gtk.Widget:
