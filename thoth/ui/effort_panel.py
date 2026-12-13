@@ -63,7 +63,7 @@ class EffortPanel(Gtk.Box):
         letting_go = Gtk.EventControllerLegacy(
             propagation_phase=Gtk.PropagationPhase.CAPTURE
         )
-        letting_go.connect("event", self._event)
+        letting_go.connect("event", self.on_pointer)
         self.slider.add_controller(letting_go)
         self.append(self.slider)
 
@@ -106,7 +106,9 @@ class EffortPanel(Gtk.Box):
         self._held = False
         self._rest_on(self.slider.get_value())
 
-    def _event(self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event) -> bool:
+    def on_pointer(
+        self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event
+    ) -> bool:
         match event.get_event_type():
             case Gdk.EventType.BUTTON_PRESS:
                 self.hold()
