@@ -24,3 +24,4 @@ class WorkspaceParts:
     contexts: Callable[[], Contexts]
     models: Callable[[], list[ModelInfo]]
     default_model: Callable[[], ModelRef | None]
+    project_files: Callable[[Path], list[Path]]

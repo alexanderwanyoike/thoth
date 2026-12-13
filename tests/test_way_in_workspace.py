@@ -70,15 +70,15 @@ def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> N
         Change("Change prior", None, "prior"),
     ]
     live.keep("ses_1", conversation)
-    catalog = SimpleNamespace(
-        programs=lambda: [newer, timer, prior], files=lambda name: [Path(name + ".txt")]
-    )
+    catalog = SimpleNamespace(programs=lambda: [newer, timer, prior])
+    folder = PROJECT
     client = WorkspaceReads(
         SimpleNamespace(
             home=HOME,
-            folder=lambda _: PROJECT,
+            folder=lambda _: folder,
             conversation=live.get,
             catalog=lambda: catalog,
+            project_files=lambda root: [Path(root.name + ".txt")],
             worked=lambda _: ["prior", "timer", "missing"],
         )
     )
@@ -87,6 +87,28 @@ def test_canvas_lists_the_project_then_worked_programs_without_duplicates() -> N
         (prior, [Path("prior.txt")]),
         (newer, [Path("newer.txt")]),
     ]
+
+    folder = HOME / "Documents" / "timer"
+    (project, files), *worked = client.canvas("ses_1", None)
+    assert project.source == folder
+    assert project.label == "timer"
+    assert files == [Path("timer.txt")]
+    assert [program for program, _ in worked] == [prior, timer, newer]
+    assert client.programs() == [newer, timer, prior]
+
+
+def test_canvas_reads_a_draft_in_code_without_a_program_and_skips_home() -> None:
+    client = WorkspaceReads(
+        SimpleNamespace(
+            home=HOME,
+            catalog=lambda: SimpleNamespace(programs=list),
+            project_files=lambda folder: [Path("README.md")],
+        )
+    )
+    assert client.canvas(None, None) == []
+    [(project, files)] = client.canvas(None, PROJECT)
+    assert project.source == PROJECT
+    assert files == [Path("README.md")]
 
 
 def test_workspace_programs_delegates_to_its_catalog() -> None:
