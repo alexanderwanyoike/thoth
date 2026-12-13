@@ -1,8 +1,9 @@
 from math import ceil
 
-from gi.repository import GdkPixbuf, GLib, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 from thoth.engine import Attachment
+from thoth.ui.kept_bytes import kept_bytes
 from thoth.ui.picture_viewer import PictureViewer
 from thoth.ui.pixbuf_texture import texture_of
 
@@ -10,21 +11,22 @@ from thoth.ui.pixbuf_texture import texture_of
 WIDTH, HEIGHT = 240, 160
 
 
-def _fitted(attachment: Attachment) -> GdkPixbuf.Pixbuf | None:
+def _fitted(data: bytes) -> GdkPixbuf.Pixbuf | None:
     """The picture scaled down to fit WIDTH by HEIGHT, never up."""
-    # A kept copy is a regular file; a link in its place is not followed.
-    if attachment.path.is_symlink():
-        return None
     try:
-        _format, width, height = GdkPixbuf.Pixbuf.get_file_info(str(attachment.path))
-        if width <= 0 or height <= 0:
-            return None
-        scale = min(WIDTH / width, HEIGHT / height, 1)
-        return GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(attachment.path), ceil(width * scale), ceil(height * scale), False
-        )
-    except GLib.Error, TypeError:
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(data)
+        loader.close()
+    except GLib.Error:
         return None
+    whole = loader.get_pixbuf()
+    if whole is None or whole.get_width() <= 0 or whole.get_height() <= 0:
+        return None
+    width, height = whole.get_width(), whole.get_height()
+    scale = min(WIDTH / width, HEIGHT / height, 1)
+    return whole.scale_simple(
+        ceil(width * scale), ceil(height * scale), GdkPixbuf.InterpType.BILINEAR
+    )
 
 
 class QuestionPictures(Gtk.Box):
@@ -48,7 +50,12 @@ class QuestionPictures(Gtk.Box):
         self.set_visible(bool(attachments))
 
     def _drawn(self, attachment: Attachment) -> Gtk.Widget:
-        fitted = _fitted(attachment) if attachment.mime.startswith("image/") else None
+        data = (
+            kept_bytes(attachment.path)
+            if attachment.mime.startswith("image/")
+            else None
+        )
+        fitted = _fitted(data) if data is not None else None
         if fitted is None:
             return _tile(attachment)
         opener = Gtk.Button(tooltip_text=attachment.name)
@@ -61,11 +68,16 @@ class QuestionPictures(Gtk.Box):
         return opener
 
     def _open(self, attachment: Attachment) -> None:
+        data = kept_bytes(attachment.path)
+        if data is None:
+            return
+        try:
+            whole = Gdk.Texture.new_from_bytes(GLib.Bytes.new(data))
+        except GLib.Error:
+            return
         root = self.get_root()
         self.viewer = PictureViewer(
-            attachment.path,
-            attachment.name,
-            root if isinstance(root, Gtk.Window) else None,
+            whole, attachment.name, root if isinstance(root, Gtk.Window) else None
         )
         self.viewer.present()
 

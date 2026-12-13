@@ -147,7 +147,8 @@ def test_drawing_the_same_pictures_again_changes_nothing(tmp_path: Path) -> None
 def test_other_keys_leave_the_picture_open(tmp_path: Path) -> None:
     from thoth.ui.picture_viewer import PictureViewer
 
-    viewer = PictureViewer(picture(tmp_path, "shot.png").path, "shot.png", None)
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+    viewer = PictureViewer(whole, "shot.png", None)
     viewer.present()
 
     assert not viewer.close_on_key(Gdk.KEY_a)

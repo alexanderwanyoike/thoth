@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from gi.repository import Gdk, Gio, Gtk
+from gi.repository import Gdk, Gtk
 
 #: How much of the screen a picture may fill.
 SHARE = 0.9
@@ -9,12 +7,12 @@ SHARE = 0.9
 class PictureViewer(Gtk.Window):
     """One picture at full size, fitted to the screen; Escape closes it."""
 
-    def __init__(self, path: Path, name: str, parent: Gtk.Window | None) -> None:
+    def __init__(
+        self, whole: Gdk.Texture, name: str, parent: Gtk.Window | None
+    ) -> None:
         super().__init__(title=name, transient_for=parent, modal=True)
         self.add_css_class("harness-picture-viewer")
-        picture = Gtk.Picture(
-            file=Gio.File.new_for_path(str(path)), content_fit=Gtk.ContentFit.CONTAIN
-        )
+        picture = Gtk.Picture(paintable=whole, content_fit=Gtk.ContentFit.CONTAIN)
         self.set_child(picture)
         width, height = _screen(parent)
         self.set_default_size(int(width * SHARE), int(height * SHARE))
