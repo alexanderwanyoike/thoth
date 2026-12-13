@@ -5,8 +5,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.gtk.conftest import texts
-from thoth.conversations import SavedProject, SavedProjects
+from gi.repository import Gtk
+
+from tests.gtk.conftest import find, texts
+from thoth.conversations import Conversation, SavedProject, SavedProjects
 
 from .test_drawer import drawer
 
@@ -32,3 +34,34 @@ def test_the_menu_lists_the_saved_projects_and_new_project() -> None:
 
     menu = window.composer.project_menu.get_popover()
     assert texts(menu) == ["No project", "Timer", "New project…"]
+
+
+def choose(window, name: str) -> None:
+    menu = window.composer.project_menu.get_popover()
+    find(menu, Gtk.Button, name).emit("clicked")
+
+
+def test_choosing_a_project_starts_the_conversation_there_keeping_the_text() -> None:
+    window, _ = drawer()
+    app = window.app
+    app.history.projects = SavedProjects((TIMER,))
+
+    def new_conversation(folder=None) -> bool:
+        """As the application's: a fresh Conversation, drawn afresh."""
+        app.conversation = Conversation(folder=folder)
+        window.clear()
+        window.refresh()
+        return True
+
+    app.new_conversation = new_conversation
+    window.refresh()
+    window.entry.get_buffer().set_text("Build a pomodoro timer")
+
+    choose(window, "Timer")
+
+    assert app.conversation.folder == TIMER.folder
+    assert window.composer.project_menu.get_child().get_text() == "Timer"
+    buffer = window.entry.get_buffer()
+    assert buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False) == (
+        "Build a pomodoro timer"
+    )
