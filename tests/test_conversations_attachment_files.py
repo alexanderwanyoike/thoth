@@ -154,3 +154,15 @@ def test_a_link_in_the_store_is_not_a_kept_file(tmp_path: Path) -> None:
         AttachmentFiles(RealFileSystem(), tmp_path / "home").kept_copy("a" * 32, "x")
         is None
     )
+
+
+def test_a_copy_that_cannot_be_read_is_no_kept_copy(tmp_path: Path) -> None:
+    """Gone or unreadable between the check and the read, it is the same:
+    there is nothing Thoth can send."""
+    source = tmp_path / "shot.png"
+    source.write_bytes(PNG + b"pixels")
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    kept = store.keep(source, "image/png", "shot.png")
+    kept.path.chmod(0)
+
+    assert store.kept_copy(kept.id, "shot.png") is None
