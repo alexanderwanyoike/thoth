@@ -20,6 +20,7 @@ from thoth.ui.composer import Composer
 from thoth.ui.conversation_panel import ConversationPanel
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
+from thoth.ui.project_menu import ProjectMenu
 from thoth.ui.project_presenter import project_button
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
@@ -69,9 +70,11 @@ class Drawer(Gtk.ApplicationWindow):
             on_refresh=self.refresh,
             on_providers=self.show_providers,
             on_models=lambda known: self.sidebar.show_models(known),
-            on_project=lambda folder: self.app.new_conversation(folder),
-            on_new_project=lambda: self.app.history.ask_to_create_project(
-                then=self.app.new_conversation
+            project_menu=ProjectMenu(
+                on_chosen=lambda folder: self.app.new_conversation(folder),
+                on_new=lambda: self.app.history.ask_to_create_project(
+                    then=self.app.new_conversation
+                ),
             ),
         )
         # The composer's parts the application reaches through the window.
