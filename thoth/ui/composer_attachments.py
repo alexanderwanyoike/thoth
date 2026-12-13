@@ -66,6 +66,11 @@ class ComposerAttachments:
         self._changed()
         self._background(keep, lambda kept: self._added(slot, kept))
 
+    def not_here(self, name: str) -> None:
+        """A file the person chose that is not on this computer."""
+        self.problem = f"{name}: Attach a file on this computer"
+        self._changed()
+
     def _added(self, slot: int, kept: Attachment | str) -> None:
         if isinstance(kept, str):
             self.problem = kept

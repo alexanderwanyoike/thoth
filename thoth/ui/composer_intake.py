@@ -99,7 +99,9 @@ class ComposerIntake:
     def chosen(self, files: Iterable[Gio.File]) -> None:
         for each in files:
             path = each.get_path()
-            if path is not None:
+            if path is None:
+                self._attachments.not_here(each.get_basename() or each.get_uri())
+            else:
                 self._attachments.add(Path(path), each.get_basename() or path)
 
     def open_dialog(self, parent: Gtk.Window | None) -> None:
