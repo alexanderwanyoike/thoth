@@ -97,3 +97,20 @@ def test_each_kind_an_answer_shows_is_kept(tmp_path: Path, body: bytes) -> None:
     assert (
         WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT).read_bytes() == body
     )
+
+
+class FullDisk(RealFileSystem):
+    """Writes half of what it is given, then fails, as a full disk does."""
+
+    def write_bytes(self, path: Path, data: bytes) -> None:
+        super().write_bytes(path, data[: len(data) // 2])
+        raise OSError(28, "No space left on device")
+
+
+def test_a_picture_cut_off_while_kept_is_downloaded_again(tmp_path: Path) -> None:
+    http = FakeHttpClient(downloads={SHOT: PNG})
+    with pytest.raises(OSError, match="No space"):
+        WebEmbeds(http, FullDisk(), tmp_path).fetched(SHOT)
+
+    kept = WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
+    assert kept.read_bytes() == PNG
