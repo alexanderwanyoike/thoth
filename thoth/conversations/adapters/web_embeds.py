@@ -27,6 +27,12 @@ class WebEmbeds:
             try:
                 body = self._http.download(address, limit=_LARGEST)
             except HttpError as error:
-                raise ValueError(str(error)) from error
+                raise ValueError(_reason(error)) from error
             self._files.write_bytes(kept, body)
         return kept
+
+
+def _reason(error: HttpError) -> str:
+    """A site's error page is no reason to show; status 0 is no status, and
+    the client's text then says what went wrong."""
+    return f"HTTP {error.status}" if error.status else error.body
