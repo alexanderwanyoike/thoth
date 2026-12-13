@@ -52,3 +52,21 @@ def test_the_model_button_shows_no_level_at_default() -> None:
     window = composer(SOL.ref)
 
     assert not window.composer.level_label.get_visible()
+
+
+def opened(window):
+    """What the model button opens: the effort panel or the model list."""
+    window.composer.model_menu.set_active(True)
+    return window.composer.model_menu.get_popover().get_child()
+
+
+def test_a_model_with_levels_opens_the_effort_panel() -> None:
+    window = composer(SOL.ref.at("high"))
+
+    assert opened(window) is window.composer.level_panel
+
+
+def test_a_model_with_no_levels_opens_the_model_list() -> None:
+    window = composer(PICKLE.ref)
+
+    assert opened(window) is window.composer.model_list
