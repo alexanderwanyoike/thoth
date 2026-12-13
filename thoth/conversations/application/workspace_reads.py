@@ -62,7 +62,9 @@ class WorkspaceReads:
     def programs(self) -> list[Program]:
         return self._parts.catalog().programs()
 
-    def files(self, name: str) -> list[Path]:
+    def files(self, name: str | Path) -> list[Path]:
+        if isinstance(name, Path):
+            return self._parts.project_files(name)
         return self._parts.catalog().files(name)
 
     def label_of(self, name: str) -> str:

@@ -7,9 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from thoth.history import project_program
 from thoth.picker import Entry, project_files
-from thoth.programs import NoSuchProgram
 from thoth.way_in import Client, WorkspaceClient
 
 if TYPE_CHECKING:
@@ -25,8 +23,6 @@ class OffersHost(Protocol):
 
     @property
     def directory(self) -> Path: ...
-
-    home: Path
 
     client: Client
 
@@ -52,16 +48,11 @@ class PickerOffers:
         load."""
         host = self._host
         directory = host.directory
-        here = project_program(directory, host.home)
-        programs = host.programs()
+        workspace = host.programs()
         skill_jobs, connector_jobs = host.client.skills, host.client.connectors
 
         def gather() -> dict[str, list[Entry]]:
-            try:
-                files = programs.files(here) if here else []
-            except NoSuchProgram:
-                # A folder in ~/Code the person made themselves.
-                files = []
+            files = workspace.files(directory)
             return {
                 "@": project_files(directory, files)
                 + connector_jobs.offered(directory),
