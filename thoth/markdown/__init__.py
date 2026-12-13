@@ -18,7 +18,7 @@ from thoth.markdown.blocks import (
     Rule,
     Table,
 )
-from thoth.markdown.embeds import embed_file, on_the_web
+from thoth.markdown.embeds import embed_file, on_the_web, site_of
 from thoth.markdown.inline import PAD, InlineStyle
 from thoth.markdown.reader import BlockReader
 
@@ -40,6 +40,7 @@ __all__ = [
     "next_step",
     "on_the_web",
     "parse",
+    "site_of",
     "unchanged_prefix",
 ]
 

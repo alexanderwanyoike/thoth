@@ -407,7 +407,7 @@ class Drawer(Gtk.ApplicationWindow):
             embeds=EmbedSource(
                 lambda: self.app.conversation.folder or self.app.home,
                 fetch_through(
-                    lambda address: self.app.client.embeds.fetched(address),
+                    lambda: self.app.client.embeds,
                     self.app.background,
                 ),
             ),

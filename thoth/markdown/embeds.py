@@ -97,3 +97,8 @@ def embed_file(source: str, folder: Path) -> Path | None:
     if parts.scheme:
         return None
     return folder / unquote(parts.path)
+
+
+def site_of(source: str) -> str:
+    """The host an address on the web is on, as the person allows it."""
+    return (urlsplit(source).hostname or "").lower()
