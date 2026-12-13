@@ -546,3 +546,15 @@ def test_a_tools_picture_whose_bytes_are_no_picture_is_not_kept(
     script = ToolPicture("image/png", "shot.png", b"#!/bin/sh\necho hi\n")
 
     assert store.keep_shown("ses_1", "call_1", 0, script) is None
+
+
+def test_a_tools_picture_larger_than_the_window_draws_is_not_kept(
+    tmp_path: Path,
+) -> None:
+    """Review of #200: nothing held a connector's picture to any size, and
+    the window draws none over 64 MiB."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path)
+    data = b"\x89PNG\r\n\x1a\n" + bytes(64 * 1024 * 1024 - 7)
+    huge = ToolPicture("image/png", "huge.png", data)
+
+    assert store.keep_shown("ses_1", "call_1", 0, huge) is None
