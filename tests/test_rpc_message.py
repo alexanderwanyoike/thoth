@@ -200,3 +200,17 @@ def test_a_remote_question_whose_arguments_cannot_be_read_is_left_to_its_route()
     ready_session(False, dispatched).receive(line_of(ask))
 
     assert dispatched == ["conversation.ask"]
+
+
+def test_a_remote_question_nested_too_deep_to_read_is_left_to_its_route() -> None:
+    """Its route answers Invalid params, as for any call it cannot read."""
+    dispatched: list[str] = []
+    nested: object = "x"
+    for _ in range(450):
+        nested = {"type": "tuple", "items": [nested]}
+    params = {"type": "arguments", "items": [nested]}
+    ask = {"jsonrpc": "2.0", "id": 2, "method": "conversation.ask", "params": params}
+
+    ready_session(False, dispatched).receive(line_of(ask))
+
+    assert dispatched == ["conversation.ask"]
