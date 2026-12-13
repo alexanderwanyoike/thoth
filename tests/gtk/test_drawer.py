@@ -850,7 +850,7 @@ def test_tool_pictures_wrap_when_the_canvas_is_widened(tmp_path: Path) -> None:
     turn.steps.append(Step("read", ("screenshots",), pictures=shots))
     turn.end(State.DONE)
     window.refresh()
-    split = window.canvas.get_parent()
+    split = window.canvas.get_ancestor(Gtk.Paned)
     split.set_position(1200)
     settle()
 
