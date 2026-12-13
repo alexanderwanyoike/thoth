@@ -85,7 +85,8 @@ def test_at_lists_the_selected_folder_even_outside_code(tmp_path) -> None:
     stand_in.conversation.folder = folder
     stand_in.client.workspace = WorkspaceReads(
         SimpleNamespace(
-            home=tmp_path, project_files=ProjectFiles(SubprocessRunner(), tmp_path).files
+            home=tmp_path,
+            project_files=ProjectFiles(SubprocessRunner(), tmp_path).files,
         )
     )
     stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
