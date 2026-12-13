@@ -72,6 +72,9 @@ class LevelPanel(Gtk.Box):
         self.model.set_text(panel.model)
         self.slider.set_range(0, len(panel.stops) - 1)
         self.slider.set_increments(1, 1)
+        self.slider.clear_marks()
+        for stop in range(len(panel.stops)):
+            self.slider.add_mark(stop, Gtk.PositionType.BOTTOM, None)
         self.slider.set_value(panel.chosen)
         self._stops = panel.stops
 
