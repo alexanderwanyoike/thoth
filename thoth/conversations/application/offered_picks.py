@@ -38,8 +38,9 @@ class OfferedPicks:
         offered = self._resources(folder) if "resource" in kinds else []
         program = project_program(folder, self._home)
         if "file" in kinds and program is not None:
-            # A folder in ~/Code the person made themselves offers no files.
-            with suppress(NoSuchProgram):
+            # A folder in ~/Code the person made themselves, or one that cannot
+            # be read, offers no files.
+            with suppress(NoSuchProgram, OSError):
                 offered += project_files(folder, self._inside(folder, program))
         return offered
 
