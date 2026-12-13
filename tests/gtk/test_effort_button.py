@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.gtk.conftest import now, texts
+from gi.repository import Gtk
+
+from tests.gtk.conftest import now, texts, widgets
 from thoth.accounts import ModelInfo, Provider
 from thoth.engine import ModelRef
 from thoth.settings import Models
@@ -51,6 +53,22 @@ def test_a_model_with_levels_offers_them_beside_the_model_button() -> None:
     assert button.get_visible()
     assert button.get_next_sibling() is window.composer.model_menu
     assert texts(button.get_popover()) == ["Default", "Low", "Medium", "High"]
+
+
+def test_the_level_in_use_is_marked_in_the_menu() -> None:
+    window = composer(SOL.ref.at("medium"))
+
+    rows = [
+        row
+        for row in widgets(window.composer.effort_menu.get_popover())
+        if isinstance(row, Gtk.Button)
+    ]
+    marked = [
+        texts(row)
+        for row in rows
+        if any(isinstance(w, Gtk.Image) and w.get_opacity() > 0 for w in widgets(row))
+    ]
+    assert marked == [["Medium"]]
 
 
 def test_a_model_with_no_levels_shows_no_level_control() -> None:
