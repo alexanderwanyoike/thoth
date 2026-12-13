@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from types import SimpleNamespace
 
+from tests.every_pick import EVERY_PICK
 from tests.test_harness import harness
 from thoth.conversations import (
     Ask,
@@ -42,8 +43,8 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking),
-                Queue(subject, asking),
+                Ask(subject, asking, EVERY_PICK),
+                Queue(subject, asking, EVERY_PICK),
                 TakeBack(subject),
                 Stop(subject),
             ),

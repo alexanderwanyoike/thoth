@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
+from tests.every_pick import EVERY_PICK
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
@@ -1421,7 +1422,7 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     engine.start = slow_start
     reports = SimpleNamespace(report=lambda _change: None)
-    ask = Ask(subject, reports)
+    ask = Ask(subject, reports, EVERY_PICK)
     first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
     threads = [
         threading.Thread(

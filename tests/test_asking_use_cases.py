@@ -1,8 +1,12 @@
 """Asking is five use cases in the conversations module, each a command with
 one method. Each reports what happened, for the window to show."""
 
+from pathlib import Path
+
+import pytest
 from osiris.platform import HttpError
 
+from tests.every_pick import EVERY_PICK
 from thoth.conversations import (
     Ask,
     Conversation,
@@ -14,7 +18,7 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import ReferenceRefused
+from thoth.picker import Entry, Reference
 
 
 class Harness:
@@ -69,22 +73,54 @@ def test_a_question_asked_is_sent_and_its_message_reported() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(harness, reports).ask(conversation, turn, ())
+    Ask(harness, reports, EVERY_PICK).ask(conversation, turn, ())
 
     assert harness.asked == ["make it calm"]
     assert reports.reported == [Opened(conversation, "ses_1"), Sent(turn, "msg_1")]
 
 
-def test_a_picked_file_outside_the_folder_is_reported_not_sent() -> None:
+SECRET = Reference(
+    Entry("file", "/home/tester/.ssh/id_ed25519", "id_ed25519", ""), 0, 11
+)
+
+
+class Picks:
+    """Refuses every pick, and keeps the folder it was asked about."""
+
+    def __init__(self) -> None:
+        self.folders: list[Path | None] = []
+
+    def unpicked(self, references, folder):
+        self.folders.append(folder)
+        return references[0] if references else None
+
+
+def test_a_pick_at_offers_nowhere_is_reported_not_sent() -> None:
     """The person sees why, and can ask again without it."""
-    conversation = Conversation()
+    conversation = Conversation(folder=Path("/home/tester/Code/timer"))
     turn = conversation.asked("@id_ed25519")
-    reports = Reports()
-    refused = ReferenceRefused("id_ed25519 is not in /home/tester")
+    reports, harness, picks = Reports(), Harness(), Picks()
 
-    Ask(Harness(fails=refused), reports).ask(conversation, turn, ())
+    Ask(harness, reports, picks).ask(conversation, turn, (SECRET,))
 
-    assert reports.reported == [NotSent(turn, "id_ed25519 is not in /home/tester")]
+    assert reports.reported == [
+        NotSent(turn, "Pick id_ed25519 again with @: it is not offered here.")
+    ]
+    assert harness.asked == []
+    assert picks.folders == [Path("/home/tester/Code/timer")]
+
+
+@pytest.mark.parametrize("call", ("queue", "send_now"))
+def test_a_queued_pick_at_offers_nowhere_is_refused(call: str) -> None:
+    conversation = Conversation(session="ses_1", folder=Path("/home/tester"))
+    harness = Harness()
+
+    with pytest.raises(ValueError, match=r"^Pick id_ed25519 again with @"):
+        getattr(Queue(harness, Reports(), Picks()), call)(
+            conversation, "and this?", (SECRET,)
+        )
+
+    assert harness.asked == []
 
 
 def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
@@ -92,7 +128,9 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     conversation = Conversation()
     turn = conversation.asked("make it calm")
 
-    Ask(Harness(fails=HttpError(500, "busy")), reports).ask(conversation, turn, ())
+    Ask(Harness(fails=HttpError(500, "busy")), reports, EVERY_PICK).ask(
+        conversation, turn, ()
+    )
 
     assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
 
@@ -101,7 +139,7 @@ def test_a_question_asked_while_an_answer_runs_is_queued() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).queue(conversation, "and darker", ())
+    Queue(harness, reports, EVERY_PICK).queue(conversation, "and darker", ())
 
     assert harness.asked == ["and darker"]
     assert reports.reported == [Queued(conversation, "msg_1", "and darker")]
@@ -111,7 +149,7 @@ def test_a_question_sent_now_cuts_in_and_is_shown_waiting() -> None:
     harness, reports = Harness(), Reports()
     conversation = Conversation(session="ses_1")
 
-    Queue(harness, reports).send_now(conversation, "count to ten", ())
+    Queue(harness, reports, EVERY_PICK).send_now(conversation, "count to ten", ())
 
     assert harness.cut_in == ["count to ten"]
     assert reports.reported == [Queued(conversation, "msg_now", "count to ten")]

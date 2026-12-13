@@ -12,6 +12,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.every_pick import EVERY_PICK
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -384,8 +385,8 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once),
-                queue=Queue(harness_now, at_once),
+                ask=Ask(harness_now, at_once, EVERY_PICK),
+                queue=Queue(harness_now, at_once, EVERY_PICK),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
             ),

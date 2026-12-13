@@ -13,6 +13,7 @@ from osiris.platform import FakeFileSystem, FakeIdentity, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.every_pick import EVERY_PICK
 from tests.test_harness import asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.connection import Connected
@@ -206,8 +207,8 @@ def given(**fakes: object) -> Given:
         or InProcessClient(
             InProcessParts(
                 AskingJobs(
-                    ask=Ask(harness, asking),
-                    queue=Queue(harness, asking),
+                    ask=Ask(harness, asking, EVERY_PICK),
+                    queue=Queue(harness, asking, EVERY_PICK),
                     take_back=TakeBack(harness),
                     stop=Stop(harness),
                 ),
