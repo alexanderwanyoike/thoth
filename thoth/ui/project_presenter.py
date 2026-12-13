@@ -22,8 +22,10 @@ class ProjectButton:
 
 def project_button(saved: SavedProjects, conversation: Conversation) -> ProjectButton:
     by_name = sorted(saved.projects, key=lambda project: project.name.casefold())
+    folder = conversation.folder
     face = next(
-        (p.name for p in by_name if p.folder == conversation.folder), NO_PROJECT
+        (p.name for p in by_name if p.folder == folder),
+        NO_PROJECT if folder is None else folder.name,
     )
     return ProjectButton(
         face,
