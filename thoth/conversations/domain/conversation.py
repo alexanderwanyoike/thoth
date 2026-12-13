@@ -111,8 +111,7 @@ class Conversation:
         return bool(self.turns) and self.turns[-1].waits_for_person
 
     def model_in_play(self, default: ModelRef | None) -> ModelRef | None:
-        """The model chosen for it or the last that answered, whichever came
-        later, else the default."""
+        """Its model, else ``default``."""
         return self.model or default
 
     def chose(self, model: ModelRef) -> None:
