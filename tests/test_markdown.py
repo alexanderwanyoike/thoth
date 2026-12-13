@@ -215,6 +215,27 @@ class TestMediaFile:
         assert media_file(source, self.FOLDER) == file
 
     @pytest.mark.parametrize(
+        ("markdown", "file"),
+        (
+            ("![a](<my shot.png>)", "/home/tester/Code/timer/my shot.png"),
+            ("![a](my%20shot.png)", "/home/tester/Code/timer/my shot.png"),
+            (
+                "![a](\u0444\u043e\u0442\u043e.png)",
+                "/home/tester/Code/timer/\u0444\u043e\u0442\u043e.png",
+            ),
+            ("![a](shot.png?raw=1#top)", "/home/tester/Code/timer/shot.png"),
+            ("![a](</home/tester/my shot.png>)", "/home/tester/my shot.png"),
+        ),
+    )
+    def test_a_path_is_the_file_it_names_as_written(
+        self, markdown: str, file: str
+    ) -> None:
+        """The parser percent-encodes every link; the file has the plain name."""
+        (block,) = parse(markdown, STYLE)
+        assert isinstance(block, Media)
+        assert media_file(block.source, self.FOLDER) == Path(file)
+
+    @pytest.mark.parametrize(
         "source",
         (
             "https://example.test/shot.png",
