@@ -82,7 +82,7 @@ class OpencodeEngine:
         if directory is not None:
             body["location"] = {"directory": str(directory)}
         if model is not None:
-            body["model"] = {"providerID": model.provider, "id": model.model}
+            body["model"] = _reference(model)
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
