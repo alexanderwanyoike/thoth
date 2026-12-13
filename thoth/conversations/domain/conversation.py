@@ -290,6 +290,8 @@ class Conversation:
                     else step
                     for step in turn.steps
                 ]
+                if not any(step.call == call for step in turn.steps):
+                    turn.shown += shown
             case ToolCalled():
                 self._called(turn, event)
             case Allowed(_, action, resources, call):
