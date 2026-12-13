@@ -31,6 +31,14 @@ _NO_CHOICES = GoBackChoices()
 _NO_EMBEDS = EmbedSource()
 
 
+def _edit(pencil: Gtk.Button) -> None:
+    # Found from the button: a handler that held the view would be a cycle
+    # through GTK, which Python's collector cannot see, and keep it for good.
+    view = pencil.get_ancestor(TurnView)
+    assert isinstance(view, TurnView)
+    view.edit()
+
+
 class TurnView(Gtk.Box):
     """One question and its answer, redrawn only where the answer changed."""
 
@@ -69,9 +77,7 @@ class TurnView(Gtk.Box):
         )
         self._pencil.add_css_class("flat")
         self._pencil.add_css_class("harness-quiet")
-        self._pencil.connect(
-            "clicked", lambda _b: self._choices.edit and self._choices.edit(self._turn)
-        )
+        self._pencil.connect("clicked", _edit)
         asked = Gtk.Box(spacing=4, halign=Gtk.Align.END)
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
@@ -96,6 +102,10 @@ class TurnView(Gtk.Box):
         self.append(self.extras)
         self._blocks: list[Block] = []
         self._widgets: list[Gtk.Widget] = []
+
+    def edit(self) -> None:
+        if self._choices.edit is not None:
+            self._choices.edit(self._turn)
 
     def update(
         self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
