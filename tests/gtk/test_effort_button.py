@@ -51,7 +51,8 @@ def test_a_model_with_levels_offers_them_beside_the_model_button() -> None:
 
     button = window.composer.effort_menu
     assert button.get_visible()
-    assert button.get_next_sibling() is window.composer.model_menu
+    # After it: Allow everything stays beside the model menu (#228).
+    assert window.composer.model_menu.get_next_sibling() is button
     assert texts(button.get_popover()) == ["Default", "Low", "Medium", "High"]
 
 
