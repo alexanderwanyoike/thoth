@@ -122,7 +122,11 @@ class NewProject:
 
     @property
     def can_create(self) -> bool:
-        return self.folder is not None and self.folder != self.home
+        return (
+            self.folder is not None
+            and self.folder != self.home
+            and bool(self.name.strip())
+        )
 
     @property
     def folder_note(self) -> str:
