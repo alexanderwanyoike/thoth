@@ -279,3 +279,40 @@ def test_the_viewer_closes_with_its_window(tmp_path: Path) -> None:
     viewer = PictureViewer(whole, "shot.png", Gtk.Window())
 
     assert viewer.get_destroy_with_parent()
+
+
+def test_escape_through_the_key_controller_closes_the_viewer(tmp_path: Path) -> None:
+    """Review of #193: the tests called close_on_key, not the controller."""
+    from thoth.ui.picture_viewer import PictureViewer
+
+    whole = Gdk.Texture.new_from_filename(str(picture(tmp_path, "shot.png").path))
+    viewer = PictureViewer(whole, "shot.png", None)
+    viewer.present()
+    keys = next(
+        each
+        for each in viewer.observe_controllers()
+        if isinstance(each, Gtk.EventControllerKey)
+    )
+
+    keys.emit("key-pressed", Gdk.KEY_Escape, 9, Gdk.ModifierType(0))
+
+    assert not viewer.get_visible()
+
+
+def test_a_picture_over_the_limit_is_not_read(tmp_path: Path, monkeypatch) -> None:
+    from thoth.ui import kept_bytes
+
+    monkeypatch.setattr(kept_bytes, "LIMIT", 10)
+    shot = picture(tmp_path, "shot.png")
+
+    assert kept_bytes.kept_bytes(shot.path) is None
+
+
+def test_a_file_that_is_not_a_picture_does_not_open(tmp_path: Path) -> None:
+    shot = picture(tmp_path, "shot.png")
+    view = drawn(asked(shot))
+    shot.path.write_text("not a picture any more")
+
+    view.pictures.get_first_child().emit("clicked")
+
+    assert view.pictures.viewer is None
