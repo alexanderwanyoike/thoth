@@ -5,6 +5,7 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -388,3 +389,21 @@ def test_a_record_that_cannot_be_trusted_gives_no_pictures(
 
     assert not sent.get("msg_1")
     assert [each.id for each in sent["msg_2"]] == [kept.id]
+
+
+def test_a_sent_copy_is_given_back_where_it_now_is(tmp_path: Path) -> None:
+    """The turn on screen must point at the copy kept, not the one moved away."""
+    store, kept = sent_copy(tmp_path)
+
+    moved = store.sent("ses_1", "msg_1", (kept, kept))
+
+    folder = tmp_path / "home" / SESSIONS / "ses_1"
+    assert moved == (replace(kept, path=folder / kept.id),)
+
+
+def test_a_copy_not_kept_with_its_conversation_is_given_back_as_it_was(
+    tmp_path: Path,
+) -> None:
+    store, kept = sent_copy(tmp_path)
+
+    assert store.sent("..", "msg_1", (kept,)) == (kept,)
