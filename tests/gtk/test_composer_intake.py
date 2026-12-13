@@ -195,3 +195,66 @@ def test_a_dismissed_dialog_or_an_unread_clipboard_adds_nothing() -> None:
 
     assert tiles(window) == []
     assert typed(window) == ""
+
+
+def test_copied_files_that_are_not_pictures_paste_over_the_selection(
+    tmp_path: Path,
+) -> None:
+    """Review of #191: they were put at the cursor, beside the selection."""
+    window, _ = drawer()
+    notes = tmp_path / "notes.txt"
+    notes.write_text("hi")
+    buffer = window.entry.get_buffer()
+    buffer.set_text("hello world")
+    buffer.select_range(buffer.get_iter_at_offset(6), buffer.get_end_iter())
+
+    copied(window, [Gio.File.new_for_path(str(notes))])
+    until(lambda: "world" not in typed(window))
+
+    assert typed(window).startswith("hello ")
+    assert "world" not in typed(window)
+    assert str(notes) in typed(window)
+
+
+def test_a_copied_web_address_of_a_picture_pastes_as_its_address() -> None:
+    """Review of #191: it pasted nothing; only files on this computer can be
+    attached."""
+    window, _ = drawer()
+    address = b"https://example.com/cat.png"
+    window.entry.get_clipboard().set_content(
+        Gdk.ContentProvider.new_union(
+            [
+                Gdk.ContentProvider.new_for_bytes(
+                    "text/uri-list", GLib.Bytes.new(address + b"\r\n")
+                ),
+                Gdk.ContentProvider.new_for_bytes(
+                    "text/plain;charset=utf-8", GLib.Bytes.new(address)
+                ),
+            ]
+        )
+    )
+
+    window.entry.emit("paste-clipboard")
+    until(lambda: typed(window))
+
+    assert typed(window) == "https://example.com/cat.png"
+    assert tiles(window) == []
+
+
+def test_a_picture_that_also_comes_as_text_pastes_as_its_text() -> None:
+    window, _ = drawer()
+    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4, 4)
+    window.entry.get_clipboard().set_content(
+        Gdk.ContentProvider.new_union(
+            [
+                Gdk.ContentProvider.new_for_value(Gdk.Texture.new_for_pixbuf(pixbuf)),
+                Gdk.ContentProvider.new_for_value("A1 B1"),
+            ]
+        )
+    )
+
+    window.entry.emit("paste-clipboard")
+    until(lambda: typed(window))
+
+    assert typed(window) == "A1 B1"
+    assert tiles(window) == []
