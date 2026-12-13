@@ -81,3 +81,39 @@ def test_received_sent_report_wins_over_a_lost_rpc_reply():
     assert turn.message == "msg_1"
     assert turn.state == State.WAITING
     assert turn.error == ""
+
+
+@pytest.mark.parametrize(
+    "attachments",
+    (
+        [1],
+        [{"id": "a1"}],
+        [{"id": "a1", "mime": "image/png", "name": "x", "path": None, "size": 4}],
+        "x",
+    ),
+    ids=("not a map", "missing keys", "no path", "not a list"),
+)
+def test_a_sent_report_with_pictures_it_cannot_read_still_settles_the_turn(
+    attachments,
+) -> None:
+    """The question went; a turn left sending would never be confirmed."""
+    tokens = []
+
+    def call(_method, params, *, timeout):
+        tokens.append(decode_arguments(params)[-1])
+
+    client = SocketAsking(SimpleNamespace(call=call), ConversationsView(lambda w: w()))
+    talk = Conversation()
+    turn = talk.asked("hello")
+    client.ask(talk, turn, Question(turn.question))
+
+    client.changed(
+        {
+            "token": tokens[0],
+            "event": "sent",
+            "message": "msg_1",
+            "attachments": attachments,
+        }
+    )
+
+    assert turn.message == "msg_1"
