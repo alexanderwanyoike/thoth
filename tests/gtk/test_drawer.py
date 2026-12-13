@@ -44,6 +44,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
+        self.home = Path("/home/tester")
         self.client = SimpleNamespace(accounts=FakeAccountArea())
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
