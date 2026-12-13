@@ -114,6 +114,18 @@ def test_choosing_home_keeps_create_off_and_says_why() -> None:
     )
 
 
+def test_create_follows_the_name_as_it_is_typed() -> None:
+    dialog = new_project_dialog(choosing(Path("/")), kept_nowhere)
+    choose_folder(dialog)
+    assert not dialog.get_response_enabled("create")
+
+    name_entry(dialog).set_text("Everything")
+    assert dialog.get_response_enabled("create")
+
+    name_entry(dialog).set_text("")
+    assert not dialog.get_response_enabled("create")
+
+
 def test_create_hands_on_the_name_and_folder_shown() -> None:
     created: list[tuple[str, Path]] = []
     dialog = new_project_dialog(
