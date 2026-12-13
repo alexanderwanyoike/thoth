@@ -157,27 +157,33 @@ def test_a_drag_left_held_does_not_hold_the_panel_shown_again() -> None:
     assert chosen == [SOL.ref.at("low")]
 
 
+def touch(panel, kind, finger: str = "first") -> None:
+    """A stand-in for a touch event of ``finger``'s sequence, handed to the
+    panel's event controller: GTK events cannot be made from Python."""
+    from types import SimpleNamespace
+
+    panel.on_pointer(
+        None,
+        SimpleNamespace(get_event_type=lambda: kind, get_event_sequence=lambda: finger),
+    )
+
+
 def test_a_touch_drag_chooses_once_when_the_finger_lifts() -> None:
     """Review of PR 197: a touch sends no button press, so a touch drag
     chose at each stop it crossed. GTK events cannot be made from Python,
     so the test hands the panel's event controller stand-ins for them."""
-    from types import SimpleNamespace
-
     from gi.repository import Gdk
 
     window = composer(SOL.ref)
     panel = opened(window)
     chosen = choices(window)
 
-    def touch(kind: Gdk.EventType) -> None:
-        panel.on_pointer(None, SimpleNamespace(get_event_type=lambda: kind))
-
-    touch(Gdk.EventType.TOUCH_BEGIN)
+    touch(panel, Gdk.EventType.TOUCH_BEGIN)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.0)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
     assert chosen == []
 
-    touch(Gdk.EventType.TOUCH_END)
+    touch(panel, Gdk.EventType.TOUCH_END)
     assert chosen == [SOL.ref.at("medium")]
 
 
