@@ -237,3 +237,25 @@ def test_the_button_names_only_a_level_the_model_lists(in_use: ModelRef) -> None
     """Review of PR 197: as the Engine adapter sends it, any other level is
     the default, which the button does not name."""
     assert button_face(in_use, KnownModels((PICKLE, LEVELLED))).level == ""
+
+
+def test_settling_on_another_stop_chooses_its_level() -> None:
+    panel = effort_view(LEVELLED.ref.at("high"), KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert panel.choice_at(1) == LEVELLED.ref.at("none")
+    assert panel.choice_at(0) == LEVELLED.ref
+
+
+def test_settling_on_the_stop_in_use_chooses_nothing() -> None:
+    """Review of PR 197: a level is chosen once, when it changes."""
+    panel = effort_view(LEVELLED.ref.at("high"), KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert panel.choice_at(3) is None
+
+
+def test_default_clears_a_level_the_model_no_longer_offers() -> None:
+    """Review of PR 197: the stale level sits at Default's stop, yet is still
+    the one kept, so Default there chooses the model with no level."""
+    panel = effort_view(LEVELLED.ref.at("max"), KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert panel.choice_at(0) == LEVELLED.ref
