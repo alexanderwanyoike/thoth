@@ -71,10 +71,10 @@ class KnownModels:
 
 @dataclass(frozen=True)
 class EffortChoice:
-    """A row of the effort level menu; a level of None is the model's own."""
+    """A row of the effort level menu, and the model at its level to choose."""
 
     name: str
-    variant: str | None
+    model: ModelRef
     chosen: bool = False
 
 
@@ -91,7 +91,7 @@ def effort_levels(
     return tuple(
         EffortChoice(
             level.capitalize() if level else "Default",
-            level,
+            in_use.at(level),
             chosen=level == in_use.variant,
         )
         for level in (None, *info.variants)

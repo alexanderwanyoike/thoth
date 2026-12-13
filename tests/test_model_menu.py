@@ -163,10 +163,10 @@ def test_a_model_with_effort_levels_offers_them_with_its_default_chosen() -> Non
     """opencode marks no level as the default: leaving it out is the default."""
     levels = effort_levels(LEVELLED.ref, KnownModels((PICKLE, LEVELLED)))
     assert levels == (
-        EffortChoice("Default", None, chosen=True),
-        EffortChoice("None", "none"),
-        EffortChoice("Low", "low"),
-        EffortChoice("High", "high"),
+        EffortChoice("Default", LEVELLED.ref, chosen=True),
+        EffortChoice("None", LEVELLED.ref.at("none")),
+        EffortChoice("Low", LEVELLED.ref.at("low")),
+        EffortChoice("High", LEVELLED.ref.at("high")),
     )
 
 
@@ -180,4 +180,4 @@ def test_a_model_with_no_effort_levels_offers_none() -> None:
 
 def test_the_level_in_use_is_the_one_chosen() -> None:
     levels = effort_levels(LEVELLED.ref.at("low"), KnownModels((LEVELLED,)))
-    assert [level.variant for level in levels if level.chosen] == ["low"]
+    assert [level.model.variant for level in levels if level.chosen] == ["low"]
