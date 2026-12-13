@@ -136,3 +136,12 @@ def test_the_level_and_model_block_opens_the_model_list() -> None:
     )
     names = [row.model.name for row in window.composer.model_list.list]
     assert names == ["GPT-6.2 Sol", "Big Pickle"]
+
+
+def test_the_slider_marks_each_stop() -> None:
+    from tests.gtk.conftest import widgets
+
+    panel = opened(composer(SOL.ref.at("high")))
+
+    marks = [w for w in widgets(panel.slider) if w.get_css_name() == "mark"]
+    assert len(marks) == 4
