@@ -143,3 +143,26 @@ def test_a_link_in_place_of_a_kept_video_says_no_longer_kept(tmp_path: Path) -> 
 
     assert [w for w in widgets(view) if isinstance(w, Gtk.Video)] == []
     assert "No longer kept" in texts(view)
+
+
+class Playing(Prepared):
+    """A stream that plays when told, as GStreamer's does."""
+
+    def do_play(self) -> bool:
+        return True
+
+
+def test_a_video_stops_when_the_drawer_is_put_away(tmp_path: Path) -> None:
+    """Review of #195: Gtk.Video does not pause when it is no longer shown,
+    so its sound went on with the drawer away."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.set_visible(False)
+
+    assert not stream.get_playing()
