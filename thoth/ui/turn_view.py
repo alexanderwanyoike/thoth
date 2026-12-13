@@ -151,6 +151,7 @@ class TurnView(Gtk.Box):
         self.made.draw(
             made_pictures(change.picture for change in turn.changes)
             + tuple(picture for step in turn.steps for picture in step.pictures)
+            + turn.shown
         )
         # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
