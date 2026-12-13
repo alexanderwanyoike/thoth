@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 from tests.gtk.conftest import now, widgets
 from thoth.accounts import ModelInfo, Provider
@@ -184,48 +184,57 @@ def test_a_drag_left_held_does_not_hold_the_panel_shown_again() -> None:
     assert chosen == [SOL.ref.at("low")]
 
 
-def touch(panel, kind, finger: str = "first") -> None:
-    """A stand-in for a touch event of ``finger``'s sequence, handed to the
-    panel's event controller: GTK events cannot be made from Python."""
-    from types import SimpleNamespace
-
-    panel.on_pointer(
-        None,
-        SimpleNamespace(get_event_type=lambda: kind, get_event_sequence=lambda: finger),
+def pointer(panel, kind, finger: str = "first") -> None:
+    """PyGObject can pass None as the signal argument during a real drag."""
+    event = SimpleNamespace(
+        get_event_type=lambda: kind, get_event_sequence=lambda: finger
     )
+    panel.on_pointer(SimpleNamespace(get_current_event=lambda: event), None)
+
+
+def test_dragging_with_a_mouse_previews_until_the_button_is_released() -> None:
+    window = composer(SOL.ref.at("high"))
+    panel = opened(window)
+    chosen = choices(window)
+
+    pointer(panel, Gdk.EventType.BUTTON_PRESS)
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.1)
+    assert panel.level.get_text() == "Low"
+    assert chosen == []
+
+    pointer(panel, Gdk.EventType.BUTTON_RELEASE)
+    assert chosen == [SOL.ref.at("low")]
+    window.destroy()
 
 
 def test_a_touch_drag_chooses_once_when_the_finger_lifts() -> None:
     """Review of PR 197: a touch sends no button press, so a touch drag
     chose at each stop it crossed. GTK events cannot be made from Python,
     so the test hands the panel's event controller stand-ins for them."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref)
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN)
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.0)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
     assert chosen == []
 
-    touch(panel, Gdk.EventType.TOUCH_END)
+    pointer(panel, Gdk.EventType.TOUCH_END)
     assert chosen == [SOL.ref.at("medium")]
 
 
 def test_a_cancelled_touch_chooses_nothing_and_the_knob_goes_back() -> None:
     """Review of PR 197: the system took the touch, so the person did not
     let go on a level."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN)
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 3.0)
-    touch(panel, Gdk.EventType.TOUCH_CANCEL)
+    pointer(panel, Gdk.EventType.TOUCH_CANCEL)
 
     assert chosen == []
     assert panel.slider.get_value() == 1
@@ -235,20 +244,18 @@ def test_a_cancelled_touch_chooses_nothing_and_the_knob_goes_back() -> None:
 def test_a_second_finger_does_not_end_the_first_fingers_drag() -> None:
     """Review of PR 197: only the touch that took hold of the knob lets go
     of it."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref)
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN, "first")
-    touch(panel, Gdk.EventType.TOUCH_BEGIN, "second")
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN, "first")
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN, "second")
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.0)
-    touch(panel, Gdk.EventType.TOUCH_END, "second")
+    pointer(panel, Gdk.EventType.TOUCH_END, "second")
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
     assert chosen == []
 
-    touch(panel, Gdk.EventType.TOUCH_END, "first")
+    pointer(panel, Gdk.EventType.TOUCH_END, "first")
     assert chosen == [SOL.ref.at("medium")]
 
 
