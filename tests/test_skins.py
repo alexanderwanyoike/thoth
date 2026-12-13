@@ -34,6 +34,8 @@ CLASSES = (
     "harness-composer",
     "harness-attachment-tile",
     "harness-attachment-remove",
+    "harness-question-picture",
+    "harness-question-file",
     "harness-provider",
     "harness-key-form",
     "harness-code-form",
