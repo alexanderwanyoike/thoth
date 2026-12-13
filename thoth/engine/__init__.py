@@ -84,6 +84,15 @@ class ToolRequested:
 
 
 @dataclass(frozen=True)
+class ToolPicture:
+    """A picture a tool gave back, such as one the model read."""
+
+    mime: str
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True)
 class ToolFinished:
     """A tool has run: what it gave back, or why it failed."""
 
@@ -93,6 +102,10 @@ class ToolFinished:
     error: str = ""
     #: A command's exit status, when the tool ran one.
     exit: int | None = None
+    #: As the Engine gave them; the service keeps them as files.
+    pictures: tuple[ToolPicture, ...] = ()
+    #: Those pictures, as the files the service kept.
+    shown: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -199,6 +212,9 @@ class Question:
     text: str
     references: tuple[Reference, ...] = ()
     attachments: tuple[Attachment, ...] = ()
+    #: Thoth's own lines for the model, after the person's words: what it
+    #: sent in place of an attachment, say.
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -263,6 +279,11 @@ class Engine(Protocol):
         Conversation ``session``, for the person; None when it takes them. A
         new Conversation, ``session`` None, opens on ``model`` in ``folder``;
         one that exists keeps its own model."""
+        ...
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether this Engine takes ``attachment`` only as stills: a video
+        for an Engine that gives the model no video."""
         ...
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

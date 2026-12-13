@@ -71,6 +71,8 @@ class FakeApp(Adw.Application):
         self.sent_now: list[str] = []
         self.offers: dict[str, list[object]] = {"@": [], "/": []}
         self.referenced: list[tuple[object, ...]] = []
+        #: The pictures and videos each question took, in order.
+        self.attached: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
         # The Settings tabs and the proposal cards read this fake directly.
@@ -119,12 +121,22 @@ class FakeApp(Adw.Application):
     def background(self, work, done) -> None:
         done(work())
 
+    def keep_attachment(self, source, name: str) -> object:
+        """The service keeps a copy; here the file stands for its copy."""
+        from thoth.engine import Attachment
+
+        if not name.endswith((".png", ".mp4")):
+            raise ValueError("Attach an image or a video")
+        mime = "image/png" if name.endswith(".png") else "video/mp4"
+        return Attachment(f"id-{name}", mime, name, source, 4)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
     def ask(self, question: Question) -> None:
         self.asked.append(question.text)
         self.referenced.append(question.references)
+        self.attached.append(question.attachments)
         self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
@@ -1293,3 +1305,23 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
+    """Review of #195, round 2: the drawer is slid away and minimised, never
+    hidden, so a player that paused only on unmap played on with sound."""
+    from tests.gtk.test_videos import Playing, video
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("what happens here?")
+    turn.attachments = (video(tmp_path),)
+    window.refresh()
+    window.present()
+    player = next(w for w in widgets(window) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.hidden()
+
+    assert not stream.get_playing()

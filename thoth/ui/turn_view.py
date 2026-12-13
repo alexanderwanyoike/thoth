@@ -17,7 +17,9 @@ from thoth.markdown import (
 )
 from thoth.ui.activity_record import ActivityRecord
 from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.made_pictures import MADE_LARGEST, made_pictures
 from thoth.ui.markdown_blocks import block_widget
+from thoth.ui.question_pictures import QuestionPictures
 from thoth.ui.task_list import task_list
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
@@ -48,6 +50,8 @@ class TurnView(Gtk.Box):
             halign=Gtk.Align.END,
         )
         question.add_css_class("harness-question")
+        # A question of pictures alone has no words to put in a bubble.
+        question.set_visible(bool(turn.question))
         self._turn = turn
         self._pencil = Gtk.Button(
             icon_name="document-edit-symbolic",
@@ -66,10 +70,17 @@ class TurnView(Gtk.Box):
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
         asked.append(question)
+        self.pictures = QuestionPictures()
+        self.pictures.draw(turn.attachments)
+        self.append(self.pictures)
         self.append(asked)
         self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.answer.add_css_class("harness-answer")
         self.append(self.answer)
+        #: Pictures the answer's tools made or gave back: a painted wallpaper,
+        #: or a PNG the model read.
+        self.made = QuestionPictures(MADE_LARGEST, Gtk.Align.START)
+        self.append(self.made)
         self.record = ActivityRecord()
         self.append(self.record)
         self.working = WorkingRow(clock)
@@ -136,8 +147,17 @@ class TurnView(Gtk.Box):
     def _extras(self, turn: Turn) -> None:
         self._clear_extras()
         self._turn = turn
+        self.pictures.draw(turn.attachments)
+        self.made.draw(
+            made_pictures(change.picture for change in turn.changes)
+            + tuple(picture for step in turn.steps for picture in step.pictures)
+            + turn.shown
+        )
+        # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
-            self._choices.edit is not None and self._choices.may_go_back(turn)
+            bool(turn.question)
+            and self._choices.edit is not None
+            and self._choices.may_go_back(turn)
         )
         self.record.show_steps(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):

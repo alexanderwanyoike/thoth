@@ -45,6 +45,7 @@ from thoth.conversations import (
     LoadHistory,
     Notices,
     OpenPast,
+    PastRecords,
     Projects,
     Queue,
     RecoverConversations,
@@ -66,6 +67,7 @@ from thoth.log import LOG_FILE, HarnessLog
 from thoth.loop_work import LoopWork
 from thoth.media import MediaSettings
 from thoth.media.adapters.fal_key_file import FileFalKey
+from thoth.media.adapters.ffmpeg_stills import FfmpegStills
 from thoth.media.adapters.limit_setting_file import FileLimitSetting
 from thoth.permissions import (
     AdminRequests,
@@ -254,7 +256,11 @@ def build_runtime(
     unread = Unread(UnreadFile(files, home))
     projects = Projects(ProjectsFile(files, home), made_now)
     history_details = HistoryDetails(
-        live, unread, log, lambda: the_harness.running, the_harness.known_folder
+        live,
+        unread,
+        PastRecords(log, AttachmentFiles(files, home)),
+        lambda: the_harness.running,
+        the_harness.known_folder,
     )
     recovery = RecoverConversations(
         the_harness.resume,
@@ -275,7 +281,7 @@ def build_runtime(
     permission_jobs = PermissionJobs(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
-    hearing = Hearing(the_harness, events.changes)
+    hearing = Hearing(the_harness, events.changes, AttachmentFiles(files, home))
     restore_waiting = RestoreWaiting(
         lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
     )
@@ -318,7 +324,7 @@ def build_runtime(
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking, attachments),
+                ask=Ask(the_harness, events.asking, attachments, FfmpegStills(runner)),
                 queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),

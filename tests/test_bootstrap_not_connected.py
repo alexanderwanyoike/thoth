@@ -100,3 +100,13 @@ def test_the_stand_in_engine_takes_each_command_and_does_nothing() -> None:
     engine.remove_saved_rule("rule_1")
 
     assert engine.conversations() == []
+
+
+def test_the_stand_in_cannot_say_how_it_takes_a_video() -> None:
+    from pathlib import Path
+
+    from thoth.engine import Attachment
+
+    video = Attachment("v1", "video/webm", "bug.webm", Path("/kept/v1"), 9)
+    with pytest.raises(EngineNotConnected):
+        NotConnected().engine.as_stills(video)

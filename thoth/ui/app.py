@@ -28,7 +28,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from thoth.conversations import AskingChange, Conversation, Opened
 from thoth.desktop import WINDOW_BUS
-from thoth.engine import ModelRef, Question
+from thoth.engine import Attachment, ModelRef, Question
 from thoth.loop_work import LoopWork
 from thoth.picker import Entry
 from thoth.programs import ProgramChange
@@ -278,6 +278,9 @@ class Application(Adw.Application):
 
     def choose_model(self, model: ModelRef) -> None:
         self.model_choices.choose(self.session, model)
+
+    def keep_attachment(self, source: Path, name: str) -> Attachment:
+        return self.client.attachments.keep(source, name)
 
     def programs(self) -> WorkspaceClient:
         return self.client.workspace

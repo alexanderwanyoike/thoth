@@ -84,3 +84,19 @@ def test_asking_reports_update_live_state_without_a_screen() -> None:
     live.opened(NotSent(turn, "refused"))
     assert turn.state is State.FAILED
     assert turn.error == "refused"
+
+
+def test_a_sent_question_points_at_where_its_pictures_are_kept() -> None:
+    from pathlib import Path
+
+    from thoth.conversations import Sent
+    from thoth.engine import Attachment
+
+    unsent = Attachment("a1", "image/png", "shot.png", Path("/unsent/a1"), 4)
+    kept = Attachment("a1", "image/png", "shot.png", Path("/sessions/ses_1/a1"), 4)
+    talk = Conversation()
+    turn = talk.asked("what is this?", (unsent,))
+
+    LiveConversations().opened(Sent(turn, "msg_1", (kept,)))
+
+    assert turn.attachments == (kept,)

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_STILLS, SAME_COPIES
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
@@ -130,6 +130,9 @@ class FakeEngine:
 
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append((session, message))
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        return attachment.kind == "video"
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         if on_ready is not None:
@@ -1423,7 +1426,7 @@ def test_asking_jobs_open_and_send_conversations_in_arrival_order() -> None:
 
     engine.start = slow_start
     reports = SimpleNamespace(report=lambda _change: None)
-    ask = Ask(subject, reports, SAME_COPIES)
+    ask = Ask(subject, reports, SAME_COPIES, NO_STILLS)
     first, second = Conversation(folder=HOME), Conversation(folder=POMODORO)
     threads = [
         threading.Thread(
@@ -1540,3 +1543,44 @@ def test_a_form_whose_answer_failed_on_its_way_can_be_reopened_by_restoration():
         subject.answer_form("ses_1", "que_1", {})
     assert subject.handle(form) is None
     assert subject.restore_waiting(form) == form
+
+
+def test_the_harness_asks_the_engine_whether_a_video_goes_as_stills() -> None:
+    """Written after the code: the Harness and the logged Engine only pass
+    the question on."""
+    subject, _engine, _files = harness()
+    video = Attachment("v1", "video/webm", "bug.webm", HOME / "v1", 9)
+    picture = Attachment("a1", "image/png", "shot.png", HOME / "a1", 9)
+
+    assert subject.as_stills(video)
+    assert not subject.as_stills(picture)
+
+
+def test_asking_how_a_video_goes_waits_for_the_engine_to_connect() -> None:
+    """Review of #198: the stand-in Engine refused, so a question with a
+    picture sent before the first connect failed instead of waiting."""
+
+    class StandIn(FakeEngine):
+        def as_stills(self, attachment: Attachment) -> bool:
+            raise RuntimeError("The Engine has not connected yet.")
+
+    subject = Harness(
+        StandIn(),
+        directory=HOME,
+        policy=asking_the_person(HarnessLog(FakeFileSystem(), HOME / LOG_FILE)),
+        connected=False,
+    )
+    engine = FakeEngine()
+    answers: list[bool] = []
+    video = Attachment("v1", "video/webm", "clip.webm", HOME / "clip.webm", 4)
+    asking = threading.Thread(
+        target=lambda: answers.append(subject.as_stills(video)), daemon=True
+    )
+    asking.start()
+    time.sleep(0.05)
+    assert answers == []
+
+    subject.reconnect(engine, restarted=True)
+    asking.join(timeout=5)
+
+    assert answers == [True]

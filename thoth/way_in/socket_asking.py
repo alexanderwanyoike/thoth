@@ -12,6 +12,7 @@ from thoth.conversations import (
     Turn,
 )
 from thoth.engine import Question
+from thoth.way_in.attachment import attachments_in
 from thoth.way_in.conversations_view import ConversationsView
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_client import RpcClient
@@ -110,9 +111,11 @@ class SocketAsking(SocketArea):
             case "sent" if turn is not None and isinstance(
                 message := report.get("message"), str
             ):
+                kept = attachments_in(report.get("attachments"))
                 for each in pending.turns():
                     each.message = message
-                return Sent(turn, message)
+                    each.attachments = kept or each.attachments
+                return Sent(turn, message, kept)
             case "not_sent" if turn is not None and isinstance(
                 error := report.get("error"), str
             ):

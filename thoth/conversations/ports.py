@@ -14,7 +14,7 @@ from thoth.conversations.domain import (
     Notice,
     SavedProjects,
 )
-from thoth.engine import Attachment, Event, Past, PastTurn, Question
+from thoth.engine import Attachment, Event, Past, PastTurn, Question, ToolPicture
 from thoth.log import Change as ProgramChange
 from thoth.proposals import Proposal
 
@@ -55,6 +55,10 @@ class Asks(Protocol):
     def withdraw(self, session: str, message: str) -> None: ...
 
     def stop(self, session: str | None) -> None: ...
+
+    def as_stills(self, attachment: Attachment) -> bool:
+        """Whether the Engine takes ``attachment`` only as stills."""
+        ...
 
 
 class PastConversations(Protocol):
@@ -170,20 +174,27 @@ class HistoryRecords(Protocol):
     def proposals_by_question(self, session: str) -> list[list[Proposal]]: ...
 
 
+class SentAttachments(Protocol):
+    def sent_in(self, session: str) -> dict[str, tuple[Attachment, ...]]:
+        """What each message of a Conversation was sent with."""
+        ...
+
+
 class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
 
 
 class KeptCopies(Protocol):
-    def kept_copy(self, sent: Attachment) -> Attachment:
-        """Thoth's own copy of an attachment a question names; NoKeptCopy
-        says why there is none."""
+    def kept_copy(self, sent: Attachment, session: str | None) -> Attachment:
+        """Thoth's own copy of an attachment a question names, unsent or sent
+        before in ``session``; NoKeptCopy says why there is none."""
         ...
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
-        """Keep a sent message's attachments with its Conversation."""
+    ) -> tuple[Attachment, ...]:
+        """Keep a sent message's attachments with its Conversation, and give
+        back where each now is."""
         ...
 
 
@@ -197,14 +208,23 @@ class AttachmentStore(Protocol):
         """Copy the file into Thoth's own data, as a new attachment."""
         ...
 
-    def find(self, id_: str, name: str) -> Attachment | None:
-        """The copy kept under ``id_``, or None for an id this store did not
-        give."""
+    def find(self, id_: str, name: str, session: str | None) -> Attachment | None:
+        """The copy kept under ``id_``, unsent or sent in ``session``, or None
+        for an id this store did not give."""
         ...
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
+    ) -> tuple[Attachment, ...]:
         """Move a sent message's copies to its Conversation, with a record of
-        which message had them."""
+        which message had them, and give back where each now is."""
+        ...
+
+
+class ShownPictures(Protocol):
+    def keep_shown(
+        self, session: str, call: str, place: int, picture: ToolPicture
+    ) -> Attachment | None:
+        """Keep a picture a tool gave back, in its Conversation's own folder;
+        None for a session or call that would name another folder."""
         ...

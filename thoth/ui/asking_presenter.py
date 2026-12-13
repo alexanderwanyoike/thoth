@@ -39,7 +39,7 @@ class AskingPresenter:
     def _ask_work(
         self, conversation: Conversation, question: Question
     ) -> Callable[[], None]:
-        turn = conversation.asked(question.text)
+        turn = conversation.asked(question.text, question.attachments)
         return partial(self._client.ask, conversation, turn, question)
 
     def _queued_work(

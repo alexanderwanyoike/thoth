@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from types import SimpleNamespace
 
-from tests.same_copies import SAME_COPIES
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import harness
 from thoth.conversations import (
     Ask,
@@ -43,7 +43,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking, SAME_COPIES),
+                Ask(subject, asking, SAME_COPIES, NO_STILLS),
                 Queue(subject, asking, SAME_COPIES),
                 TakeBack(subject),
                 Stop(subject),
@@ -75,7 +75,7 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     assert received[0] == Opened(conversation, "ses_1")
     assert isinstance(received[1], Sent)
     event = Text("ses_1", "hi")
-    Hearing(subject, changes).heard(event)
+    Hearing(subject, changes, NO_SHOWN).heard(event)
     assert heard == [event]
 
 
@@ -91,6 +91,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         LiveConversations,
         LoadHistory,
         OpenPast,
+        PastRecords,
         SavedProjects,
         Unread,
     )
@@ -105,7 +106,13 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
         proposals_by_question=lambda _: [],
     )
     home = Path("/home/tester")
-    details = HistoryDetails(live, unread, log, frozenset, lambda _: home)
+    details = HistoryDetails(
+        live,
+        unread,
+        PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
+        frozenset,
+        lambda _: home,
+    )
     client = InProcessClient(
         InProcessParts(
             SimpleNamespace(take_back=SimpleNamespace(take_back=lambda *_: None)),
