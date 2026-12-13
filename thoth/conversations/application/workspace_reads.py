@@ -27,7 +27,7 @@ class WorkspaceReads:
         ) or parts.default_model()
         context = parts.contexts().context_use(session) if session is not None else None
         window = (
-            next((info.context for info in parts.models() if info.ref == model), 0)
+            next((info.context for info in parts.models() if info.matches(model)), 0)
             if model and context
             else 0
         )

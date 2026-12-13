@@ -13,6 +13,7 @@ from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
     Answered,
+    Attachment,
     Delivered,
     Event,
     Failed,
@@ -69,7 +70,13 @@ class Conversation:
         self.session = session
         self.folder = folder
         self.turns: list[Turn] = []
+        #: The model the next answer uses: the last that answered, or one chosen
+        #: since, which the rest of an answer running when it was chosen does
+        #: not undo.
         self.model: ModelRef | None = None
+        #: The answer running when a model was chosen: its later steps may
+        #: still name the model before it.
+        self._chosen_during: Turn | None = None
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
@@ -107,8 +114,13 @@ class Conversation:
         return bool(self.turns) and self.turns[-1].waits_for_person
 
     def model_in_play(self, default: ModelRef | None) -> ModelRef | None:
-        """The last model that answered, else the one chosen."""
+        """Its model, else ``default``."""
         return self.model or default
+
+    def chose(self, model: ModelRef) -> None:
+        """``model`` answers next: the Engine switched the session to it."""
+        self.model = model
+        self._chosen_during = self.turns[-1] if self.busy else None
 
     def can_go_back(self, turn: Turn) -> bool:
         """Whether going back to before ``turn`` can be offered: it was sent,
@@ -120,8 +132,8 @@ class Conversation:
         answer after it unasked."""
         return self.can_go_back(turn) and turn is self.turns[-1]
 
-    def asked(self, question: str) -> Turn:
-        turn = Turn(question)
+    def asked(self, question: str, attachments: tuple[Attachment, ...] = ()) -> Turn:
+        turn = Turn(question, attachments=attachments)
         if self.turns:
             self.turns[-1].keep_child_cards(turn)
         self.turns.append(turn)
@@ -134,12 +146,14 @@ class Conversation:
         tokens_spent: int = 0,
         changes: list[list[Change]] | None = None,
         proposals: list[list[Proposal]] | None = None,
+        attachments: dict[str, tuple[Attachment, ...]] | None = None,
     ) -> Conversation:
         """A past Conversation as it ended, with what each answer changed.
 
         ``changes`` and ``proposals`` hold one list per question the log saw,
         matched to the latest answers: answers from before the log began have
-        none."""
+        none. ``attachments`` holds what each message was sent with."""
+        sent_with = attachments or {}
         talk = cls()
         talk.tokens_spent = tokens_spent
         for turn in past:
@@ -151,6 +165,7 @@ class Conversation:
                     turn.model,
                     message=turn.message,
                     finished=turn.finished,
+                    attachments=sent_with.get(turn.message, ()),
                 )
             )
             talk.model = turn.model or talk.model
@@ -184,9 +199,12 @@ class Conversation:
         text = self.unqueued(message)
         if not text:
             return
-        if self.busy:
-            self.turns[-1].end(State.DONE)
+        steered = self.turns[-1] if self.busy else None
+        if steered is not None:
+            steered.end(State.DONE)
         self.asked(text)
+        if steered is not None and steered is self._chosen_during:
+            self._chosen_during = self.turns[-1]
 
     def needs_password(self, request: AdminRequest) -> None:
         if self.turns:
@@ -280,13 +298,21 @@ class Conversation:
         match event:
             case Asking():
                 self._asking(turn, event)
-            case ToolFinished(_, call, output, error, exit_status):
+            case ToolFinished(_, call, output, error, exit_status, _, shown):
                 turn.steps = [
-                    replace(step, output=output, error=error, exit=exit_status)
+                    replace(
+                        step,
+                        output=output,
+                        error=error,
+                        exit=exit_status,
+                        pictures=shown,
+                    )
                     if step.call == call
                     else step
                     for step in turn.steps
                 ]
+                if not any(step.call == call for step in turn.steps):
+                    turn.shown += shown
             case ToolCalled():
                 self._called(turn, event)
             case Allowed(_, action, resources, call):
@@ -354,7 +380,10 @@ class Conversation:
             case Text(_, delta):
                 self._streamed(turn, delta)
             case Answered(_, model, tokens, _):
-                turn.model = self.model = model
+                turn.model = model
+                if turn is not self._chosen_during or model == self.model:
+                    self.model = model
+                    self._chosen_during = None
                 turn.doing = THINKING
                 self.step_ended = True
                 self.tokens_spent += tokens.input + tokens.output + tokens.reasoning

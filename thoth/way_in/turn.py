@@ -1,6 +1,11 @@
-from typing import Literal
+from typing import Literal, NotRequired
 
 from thoth.conversations import State, Turn
+from thoth.way_in.attachment import (
+    AttachmentForm,
+    attachments_in,
+    encode_attachment,
+)
 from thoth.way_in.model import ModelForm, decode_model, encode_model
 from thoth.way_in.proposal import ProposalForm, decode_proposal, encode_proposal
 from thoth.way_in.recorded_change import (
@@ -31,6 +36,9 @@ class TurnForm(TypedForm[Literal["turn"]]):
     message: str
     note: str
     finished: float | None
+    attachments: list[AttachmentForm]
+    #: Left out by a service from before connectors' pictures were shown.
+    shown: NotRequired[list[AttachmentForm]]
 
 
 def encode_turn(turn: Turn) -> TurnForm:
@@ -52,6 +60,8 @@ def encode_turn(turn: Turn) -> TurnForm:
         "message": turn.message,
         "note": turn.note,
         "finished": turn.finished,
+        "attachments": [encode_attachment(each) for each in turn.attachments],
+        "shown": [encode_attachment(each) for each in turn.shown],
     }
 
 
@@ -72,6 +82,8 @@ def decode_turn(form: TurnForm) -> Turn:
         message=form["message"],
         note=form["note"],
         finished=form["finished"],
+        attachments=attachments_in(form["attachments"]),
+        shown=attachments_in(form.get("shown", [])),
     )
     restore_turn_cards(turn, form["cards"])
     return turn

@@ -11,8 +11,9 @@ from thoth.conversations import (
     Sent,
     Turn,
 )
+from thoth.engine import Question
 from thoth.glib_loop import call_on_main_loop
-from thoth.picker import Reference
+from thoth.way_in.attachment import encode_attachment
 from thoth.way_in.client import Client
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_message import Message
@@ -35,35 +36,22 @@ class ServiceQuestions:
         self,
         session: str | None,
         folder: Path | None,
-        text: str,
-        references: tuple[Reference, ...],
+        question: Question,
         token: Origin,
     ) -> None:
         talk = self._conversation(session, folder)
-        turn = call_on_main_loop(lambda: self._prepare(talk, text, token))
+        turn = call_on_main_loop(lambda: self._prepare(talk, question, token))
         try:
-            self._client.ask(talk, turn, references)
+            self._client.ask(talk, turn, question)
         except Exception:
             call_on_main_loop(lambda: self._pending.pop(token, None))
             raise
 
-    def queue(
-        self,
-        session: str,
-        text: str,
-        references: tuple[Reference, ...],
-        token: Origin,
-    ) -> None:
-        self._send(self._client.queue, session, text, references, token)
+    def queue(self, session: str, question: Question, token: Origin) -> None:
+        self._send(self._client.queue, session, question, token)
 
-    def send_now(
-        self,
-        session: str,
-        text: str,
-        references: tuple[Reference, ...],
-        token: Origin,
-    ) -> None:
-        self._send(self._client.send_now, session, text, references, token)
+    def send_now(self, session: str, question: Question, token: Origin) -> None:
+        self._send(self._client.send_now, session, question, token)
 
     def _conversation(self, session: str | None, folder: Path | None) -> Conversation:
         if session is None:
@@ -73,12 +61,12 @@ class ServiceQuestions:
             talk = self._client.open_past(session)
         return talk
 
-    def _prepare(self, talk: Conversation, text: str, token: Origin) -> Turn:
+    def _prepare(self, talk: Conversation, question: Question, token: Origin) -> Turn:
         if token in self._pending:
             raise ValueError("Duplicate request token")
         if talk.busy:
             raise ValueError("Conversation is already working")
-        turn = talk.asked(text)
+        turn = talk.asked(question.text)
         self._remember(token, PendingQuestion(talk, turn))
         if talk.session is not None:
             self._refresh(talk.session)
@@ -91,10 +79,9 @@ class ServiceQuestions:
 
     def _send(
         self,
-        send: Callable[[Conversation, str, tuple[Reference, ...]], None],
+        send: Callable[[Conversation, Question], None],
         session: str,
-        text: str,
-        references: tuple[Reference, ...],
+        question: Question,
         token: Origin,
     ) -> None:
         lock = call_on_main_loop(lambda: self._queue_locks.setdefault(session, Lock()))
@@ -104,7 +91,7 @@ class ServiceQuestions:
                 lambda: self._remember(token, PendingQuestion(talk, None))
             )
             try:
-                send(talk, text, references)
+                send(talk, question)
                 # Wait for the report before another queue uses this Conversation.
                 call_on_main_loop(lambda: None)
             except Exception:
@@ -134,8 +121,12 @@ class ServiceQuestions:
         match change:
             case Opened(_, session):
                 report |= {"event": "opened", "session": session}
-            case Sent(_, message):
-                report |= {"event": "sent", "message": message}
+            case Sent(_, message, attachments):
+                report |= {
+                    "event": "sent",
+                    "message": message,
+                    "attachments": [encode_attachment(each) for each in attachments],
+                }
             case NotSent(_, error):
                 report |= {"event": "not_sent", "error": error}
             case Queued(_, message, text):
