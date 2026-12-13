@@ -10,7 +10,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, SavedProjects
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
@@ -61,6 +61,8 @@ class FakeApp(Adw.Application):
             theme = OBSIDIAN
 
         self.look = Look()
+        # As the real history holds before its first read.
+        self.history = SimpleNamespace(projects=SavedProjects())
         self.asked: list[str] = []
         self.new_conversations = 0
         self.opened: list[str] = []
