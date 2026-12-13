@@ -115,7 +115,7 @@ class ModelMenu(Gtk.Box):
         self.levels.append(heading)
         grid = Gtk.Grid(column_homogeneous=True, column_spacing=4, row_spacing=4)
         for index, level in enumerate(levels):
-            button = Gtk.ToggleButton(label=level.name)
+            button = Gtk.ToggleButton(label=level.name, active=level.chosen)
             button.add_css_class("flat")
             grid.attach(button, index % LEVELS_PER_LINE, index // LEVELS_PER_LINE, 1, 1)
         self.levels.append(grid)
