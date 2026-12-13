@@ -116,7 +116,7 @@ class Composer(Gtk.Box):
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
         self.model_menu = self._model_button()
-        self.effort_menu = EffortMenu()
+        self.effort_menu = EffortMenu(on_chosen=self._model_chosen)
         self.project_menu = project_menu
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
