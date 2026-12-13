@@ -129,3 +129,22 @@ def test_a_level_is_kept_for_a_model_the_list_does_not_name() -> None:
     selection.keep_listed([])
 
     assert used == []
+
+
+def test_a_model_the_engine_could_not_switch_to_is_not_kept() -> None:
+    """Review of PR 197: the default was saved before the switch, so a
+    failed switch left new Conversations and the button on it."""
+    files = FakeFileSystem()
+    home = Path("/home/tester")
+    before = Models(SOL.at("low"), PICKLE)
+
+    def refused(_session: str | None, _model: ModelRef) -> None:
+        raise OSError("refused")
+
+    selection = ModelSelection(files, home, before, refused)
+
+    with pytest.raises(OSError, match="refused"):
+        selection.choose_model("ses_1", SOL.at("high"))
+
+    assert selection.settings() == before
+    assert load_models(files, home) != Models(SOL.at("high"), PICKLE)
