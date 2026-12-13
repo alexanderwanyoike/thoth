@@ -188,3 +188,53 @@ def test_pictures_wait_in_the_composer_while_osiris_works(tmp_path: Path) -> Non
     assert window.app.sent_now == []
     assert tiles(window) == ["shot.png"]
     assert "Send pictures and videos once Osiris has answered" in texts(window.composer)
+
+
+def test_a_thin_picture_is_not_scaled_up_whole_for_its_tile(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #191: a 1 x 20000 picture was scaled to 64 x 1280000 before
+    the crop, which took seconds and hundreds of megabytes."""
+    from thoth.engine import Attachment
+    from thoth.ui.attachment_tile import SIDE, AttachmentTile
+
+    thin = tmp_path / "thin.png"
+    GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1, 3000).savev(
+        str(thin), "png", [], []
+    )
+    asked: list[tuple[int, int]] = []
+    load = GdkPixbuf.Pixbuf.new_from_file_at_scale
+
+    def spy(path, width, height, keep):
+        asked.append((width, height))
+        return load(path, width, height, keep)
+
+    monkeypatch.setattr(GdkPixbuf.Pixbuf, "new_from_file_at_scale", spy)
+
+    tile = AttachmentTile(Attachment("a1", "image/png", "thin.png", thin, 9))
+
+    assert all(width * height <= 3000 for width, height in asked)
+    assert tile.measure(Gtk.Orientation.VERTICAL, -1)[1] == SIDE
+
+
+def test_drawing_the_tiles_again_reads_no_picture_again(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Review of #191: every change decoded every picture again on the
+    window thread."""
+    from thoth.ui import attachment_tile
+
+    read: list[Path] = []
+    thumbnail = attachment_tile._thumbnail
+
+    def counted(path: Path):
+        read.append(path)
+        return thumbnail(path)
+
+    monkeypatch.setattr(attachment_tile, "_thumbnail", counted)
+    window, _ = drawer()
+
+    window.composer.attachments.add(png(tmp_path, "one.png"), "one.png")
+    window.composer.attachments.add(png(tmp_path, "two.png"), "two.png")
+
+    assert len(read) == 2
