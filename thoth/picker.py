@@ -3,6 +3,7 @@ Project's files. It opens on a sign at the start of the word being typed."""
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,6 +59,13 @@ def matching(entries: list[Entry], query: str) -> list[Entry]:
 def project_files(source: Path, files: list[Path]) -> list[Entry]:
     """``files``, relative to the Program at ``source``, as @ offers them."""
     return [Entry("file", str(source / path), str(path), "") for path in files]
+
+
+def in_folder(key: str, folder: Path) -> bool:
+    """Whether a picked file's path is in ``folder``, as @ offers only those.
+    By its words alone: a link in the folder is the person's own doing."""
+    path = Path(os.path.normpath(key))
+    return path.is_absolute() and path.is_relative_to(os.path.normpath(folder))
 
 
 @dataclass(frozen=True)
