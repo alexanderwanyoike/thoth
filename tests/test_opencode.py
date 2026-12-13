@@ -265,6 +265,26 @@ class TestSessions:
             ("POST", path, {"model": {"providerID": "openai", "id": "gpt-5.5"}})
         ]
 
+    def test_a_chosen_effort_level_is_named_on_the_session(self) -> None:
+        """opencode keeps the variant in the session's model reference, and
+        uses it from the next model call."""
+        path = f"{URL}/api/session/{SESSION}/model"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        engine(http).switch_model(SESSION, ModelRef("openai", "gpt-6.2-sol", "high"))
+        assert http.requests == [
+            (
+                "POST",
+                path,
+                {
+                    "model": {
+                        "providerID": "openai",
+                        "id": "gpt-6.2-sol",
+                        "variant": "high",
+                    }
+                },
+            )
+        ]
+
     def test_a_tool_server_is_attached_afresh_for_a_folder(self) -> None:
         """opencode 2.0 keeps tool servers per folder: one attached at home is
         not there for a session in a Project."""
