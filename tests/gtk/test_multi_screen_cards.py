@@ -6,6 +6,7 @@ import pytest
 
 from tests.gtk.test_engine_link import given
 from tests.gtk.test_socket_transport import pump_until
+from tests.same_copies import NO_SHOWN
 from tests.test_harness import harness
 from thoth.conversations import Hearing
 from thoth.engine import Action, FormAsked, FormField, ToolRequested
@@ -62,7 +63,7 @@ def test_first_screen_to_answer_a_card_wins(tmp_path, card):
             )
             for peer in peers:
                 call(peer.call, "screen.show", arguments("ses_1", True))
-            hearing = Hearing(subject, reports)
+            hearing = Hearing(subject, reports, NO_SHOWN)
             if card == "approval":
                 hearing.heard(ToolRequested("ses_1", "req", Action.COMMAND, ("ls",)))
             else:

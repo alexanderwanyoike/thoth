@@ -102,7 +102,10 @@ class ToolFinished:
     error: str = ""
     #: A command's exit status, when the tool ran one.
     exit: int | None = None
+    #: As the Engine gave them; the service keeps them as files.
     pictures: tuple[ToolPicture, ...] = ()
+    #: Those pictures, as the files the service kept.
+    shown: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)

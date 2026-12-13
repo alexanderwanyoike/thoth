@@ -281,7 +281,7 @@ def build_runtime(
     permission_jobs = PermissionJobs(
         AnswerApproval(the_harness, log), AnswerForm(the_harness), SavedRuleJobs(log)
     )
-    hearing = Hearing(the_harness, events.changes)
+    hearing = Hearing(the_harness, events.changes, AttachmentFiles(files, home))
     restore_waiting = RestoreWaiting(
         lambda: access.current.engine, lambda event: hearing.heard(event, restored=True)
     )
