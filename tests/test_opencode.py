@@ -254,6 +254,42 @@ class TestSessions:
             )
         ]
 
+    def test_a_note_goes_after_the_persons_words(self) -> None:
+        """Card 7: the line that says a video went as stills is Thoth's, not
+        the person's, so it follows their words."""
+        path = f"{URL}/api/session/{SESSION}/prompt"
+        http = FakeHttpClient(replies={("POST", path): {"data": {}}})
+        question = Question("what happens here?", notes=("bug.mp4 went as stills.",))
+
+        engine(http).send(SESSION, question)
+
+        assert http.requests[0][2]["text"] == (
+            "what happens here?\n\n[Osiris: bug.mp4 went as stills.]"
+        )
+
+    def test_a_past_question_shows_the_persons_words_without_notes(self) -> None:
+        http = FakeHttpClient(
+            replies={
+                (
+                    "GET",
+                    f"{URL}/api/session/{SESSION}/message?limit=200&order=asc",
+                ): {
+                    "data": [
+                        {
+                            "id": "m1",
+                            "type": "user",
+                            "text": (
+                                "what happens here?"
+                                "\n\n[Osiris: bug.mp4 went as stills.]"
+                            ),
+                        },
+                    ]
+                }
+            }
+        )
+
+        assert engine(http).history(SESSION)[0].question == "what happens here?"
+
     #: The Conversation's folder; its Project's config can add models.
     FOLDER = Path("/home/tester")
     MODELS = f"{URL}/api/model{in_folder(FOLDER)}"
