@@ -13,6 +13,7 @@ from thoth.conversations import (
 )
 from thoth.engine import Question
 from thoth.glib_loop import call_on_main_loop
+from thoth.way_in.attachment import encode_attachment
 from thoth.way_in.client import Client
 from thoth.way_in.pending_question import PendingQuestion
 from thoth.way_in.rpc_message import Message
@@ -120,8 +121,12 @@ class ServiceQuestions:
         match change:
             case Opened(_, session):
                 report |= {"event": "opened", "session": session}
-            case Sent(_, message):
-                report |= {"event": "sent", "message": message}
+            case Sent(_, message, attachments):
+                report |= {
+                    "event": "sent",
+                    "message": message,
+                    "attachments": [encode_attachment(each) for each in attachments],
+                }
             case NotSent(_, error):
                 report |= {"event": "not_sent", "error": error}
             case Queued(_, message, text):
