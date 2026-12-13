@@ -30,7 +30,7 @@ def _found(tokens: Sequence[Token]) -> Iterator[tuple[int, Embed]]:
     inside: list[bool] = []
     for at, token in enumerate(tokens):
         source = str(token.attrs.get("src") or token.attrs.get("href") or "")
-        local = on_this_computer(source)
+        local = shown(source)
         if token.type == "link_open":
             kind = _kind(source) if local else None
             inside.append(kind is not None)
@@ -75,9 +75,10 @@ def _link_text(tokens: Sequence[Token]) -> str:
     return "".join(text)
 
 
-def on_this_computer(source: str) -> bool:
-    """A path or a file URI, as opposed to an address on another machine."""
-    return urlsplit(source).scheme in ("", "file")
+def shown(source: str) -> bool:
+    """A path, a file URI or an https address: what an answer can show.
+    Plain http is not, as what comes over it can be changed on the way."""
+    return urlsplit(source).scheme in ("", "file", "https")
 
 
 def embed_file(source: str, folder: Path) -> Path | None:

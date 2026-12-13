@@ -10,7 +10,7 @@ from html import escape
 
 from markdown_it.token import Token
 
-from thoth.markdown.embeds import on_this_computer
+from thoth.markdown.embeds import shown
 
 LINK_SCHEMES = ("https://", "http://", "mailto:")
 # Thin spaces stand in for padding, which Pango spans do not have.
@@ -83,12 +83,12 @@ def _inline(tokens: Sequence[Token], style: InlineStyle) -> str:
 
 
 def _image(token: Token, *, in_web_link: bool) -> str:
-    """A picture on this computer is a block of its own, leaving its words
+    """A picture an answer can show is a block of its own, leaving its words
     only to a web link it is the text of; any other picture is its words,
-    linked when it is on the web."""
+    linked when it has an address."""
     source = str(token.attrs["src"])
     words = escape(token.content, quote=False)
-    if on_this_computer(source):
+    if shown(source):
         return words if in_web_link else ""
     if source.startswith(LINK_SCHEMES):
         return f'<a href="{escape(_quote(source))}">{words}</a>'
