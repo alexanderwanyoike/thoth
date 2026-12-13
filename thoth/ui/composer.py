@@ -149,7 +149,7 @@ class Composer(Gtk.Box):
         controls.append(self.send_now)
         controls.append(self.send)
         self.add_css_class("harness-composer")
-        self._take_attachments()
+        self._attachment_parts()
         self.append(self.tiles)
         self.append(typed)
         self.append(controls)
@@ -170,7 +170,7 @@ class Composer(Gtk.Box):
         attach.connect("clicked", self._attach_chosen)
         return attach
 
-    def _take_attachments(self) -> None:
+    def _attachment_parts(self) -> None:
         """The tiles above the text, and the paste, drop and dialog that
         fill them."""
         self.attachments = ComposerAttachments(
