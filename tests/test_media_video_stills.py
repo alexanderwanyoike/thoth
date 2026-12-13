@@ -85,3 +85,12 @@ def test_ffmpeg_makes_the_stills_of_a_real_video(tmp_path: Path) -> None:
     assert len(stills) == 2
     assert all(still.path.stat().st_size > 0 for still in stills)
     assert Still is type(stills[0])
+
+
+def test_a_still_ffmpeg_cannot_make_gives_no_stills(tmp_path: Path) -> None:
+    """Written after the code."""
+    run = runner("2.0")
+    run.results["ffmpeg"] = CommandError(["ffmpeg"], 1, "bad frame")
+
+    with pytest.raises(NoStills):
+        FfmpegStills(run).stills(VIDEO, tmp_path)
