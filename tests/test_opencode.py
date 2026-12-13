@@ -284,7 +284,7 @@ class TestSessions:
         http = FakeHttpClient(replies=self.models_reply("text", "image"))
         large = replace(PICTURE, size=20 * 1024 * 1024 + 1)
         assert engine(http).refusal((large,), None, GPT5, self.FOLDER) == (
-            "This picture is larger than 20 MB, the most opencode can send."
+            "This picture is larger than 20 MiB, the most opencode can send."
         )
 
     def test_with_the_engines_own_model_a_picture_goes(self) -> None:
