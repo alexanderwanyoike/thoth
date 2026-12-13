@@ -156,7 +156,7 @@ class AttachmentFiles:
         path = folder / _SHOWN / id_
         try:
             self._files.make_directory(path.parent)
-            self._files.write_bytes(path, picture.data)
+            _written(path, picture.data)
         except OSError:
             # The answer goes on without it; the Engine's stream must not stop.
             return None
@@ -223,3 +223,11 @@ def _written_here(entry: object) -> bool:
         and isinstance(entry.get("name"), str)
         and isinstance(entry.get("size"), int)
     )
+
+
+def _written(path: Path, data: bytes) -> None:
+    """Write ``data`` to ``path``, but never through a link there. A part
+    left by a failed write is named by nothing, and goes with its folder."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as file:
+        file.write(data)
