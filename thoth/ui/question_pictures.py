@@ -107,5 +107,6 @@ def _player(attachment: Attachment) -> Gtk.Widget:
         tooltip_text=attachment.name,
     )
     player.add_css_class("harness-question-video")
+    player.set_overflow(Gtk.Overflow.HIDDEN)
     player.set_size_request(WIDTH, HEIGHT)
     return player
