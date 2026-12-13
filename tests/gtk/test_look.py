@@ -335,3 +335,20 @@ def test_the_effort_slider_centres_its_stops_on_a_tall_track(
         assert track.get_height() >= 14, skin
         centre = track.get_y() + track.get_height() / 2
         assert all(abs(middle - centre) <= 1 for middle in middles), (skin, middles)
+
+
+def test_switching_from_effort_to_models_keeps_the_popup_width(tmp_path: Path) -> None:
+    from .test_effort_level import SOL, composer, opened
+
+    Look(tmp_path, lambda: None, look_parts())
+    window = composer(SOL.ref.at("medium"))
+    panel = opened(window)
+    panel.model.set_text("Claude Opus with extended thinking and long context (Preview)")
+    width = panel.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+    panel.other_model.emit("clicked")
+    menu = window.composer.model_list
+    assert width == menu.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+    assert width < 400
+    row = menu.list.get_row_at_index(0)
+    assert row.measure(Gtk.Orientation.VERTICAL, -1)[0] >= 40
+    window.destroy()
