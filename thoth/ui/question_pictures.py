@@ -51,6 +51,8 @@ class QuestionPictures(Gtk.Box):
         opener = Gtk.Button(tooltip_text=attachment.name)
         opener.add_css_class("flat")
         opener.add_css_class("harness-question-picture")
+        # The Skin rounds the picture; it must not draw past the corners.
+        opener.set_overflow(Gtk.Overflow.HIDDEN)
         opener.set_child(Gtk.Picture(paintable=texture_of(fitted), can_shrink=False))
         opener.connect("clicked", lambda _b: self._open(attachment))
         return opener
