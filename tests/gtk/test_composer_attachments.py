@@ -254,3 +254,46 @@ def test_an_unexpected_error_while_keeping_stops_waiting_and_says_why() -> None:
     assert subject.waiting == ()
     assert subject.problem == "shot.png: Internal error"
     assert subject.ready(busy=False)
+
+
+def test_held_lists_every_file_in_the_order_it_was_added() -> None:
+    """Review of #191: a file still being kept was drawn after later ones."""
+    later = Later()
+    subject = ComposerAttachments(kept(SHOT, CLIP), later, lambda: None)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.add(Path("/home/tester/clip.mp4"), "clip.mp4")
+
+    later.finish(1)
+
+    assert subject.held == ("shot.png", CLIP)
+
+
+def test_adding_a_file_held_already_clears_the_last_problem_on_screen() -> None:
+    subject, changes = holding(SHOT)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.not_here("cat.png")
+    before = len(changes)
+
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert subject.problem is None
+    assert len(changes) == before + 1
+
+
+def test_the_busy_word_goes_once_osiris_has_answered() -> None:
+    subject, _ = holding(SHOT)
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.ready(busy=True)
+
+    subject.osiris_is(busy=False)
+
+    assert subject.problem is None
+
+
+def test_another_problem_stays_when_osiris_answers() -> None:
+    subject, _ = holding()
+    subject.not_here("cat.png")
+
+    subject.osiris_is(busy=False)
+
+    assert subject.problem == "cat.png: Attach a file on this computer"

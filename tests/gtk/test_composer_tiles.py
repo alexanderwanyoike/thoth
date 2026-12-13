@@ -238,3 +238,44 @@ def test_drawing_the_tiles_again_reads_no_picture_again(
     window.composer.attachments.add(png(tmp_path, "two.png"), "two.png")
 
     assert len(read) == 2
+
+
+def test_a_file_still_being_kept_keeps_its_place_among_the_tiles(
+    tmp_path: Path,
+) -> None:
+    from .test_composer_attachments import Later
+
+    window, _ = drawer()
+    later = Later()
+    window.composer.attachments._background = later
+    window.composer.attachments.add(png(tmp_path, "one.png"), "one.png")
+    window.composer.attachments.add(png(tmp_path, "two.png"), "two.png")
+
+    later.finish(1)
+
+    row = window.composer.tiles.shown()[0].get_parent()
+    names = []
+    child = row.get_first_child()
+    while child is not None:
+        names.append(child.get_tooltip_text())
+        child = child.get_next_sibling()
+    assert names == ["one.png", "two.png"]
+
+
+def test_the_busy_word_goes_when_the_drawer_shows_osiris_has_answered(
+    tmp_path: Path,
+) -> None:
+    window, _ = drawer()
+    turn = window.app.conversation.asked("count to sixty")
+    window.refresh()
+    window.composer.attachments.add(png(tmp_path), "shot.png")
+    window.composer._cut_in(None)
+    assert "Send pictures and videos once Osiris has answered" in texts(window.composer)
+    from thoth.conversations import State
+
+    turn.move(State.DONE)
+    window.refresh()
+
+    assert "Send pictures and videos once Osiris has answered" not in texts(
+        window.composer
+    )
