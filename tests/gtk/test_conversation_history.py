@@ -67,3 +67,18 @@ def test_asking_for_a_project_shows_the_dialog_over_the_window(monkeypatch):
 
     assert presented == [window]
     assert creates == [history.create_project]
+
+
+def test_the_new_project_dialog_knows_the_persons_home(monkeypatch):
+    homes = []
+
+    def dialog(_choose_folder, _create, home=None):
+        homes.append(home)
+        return SimpleNamespace(present=lambda _window: None)
+
+    monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
+    host = SimpleNamespace(window=object, home=HOME)
+
+    ConversationHistory(host, None).ask_to_create_project()
+
+    assert homes == [HOME]
