@@ -110,10 +110,16 @@ class ConversationHistory:
     ) -> None:
         """The New project dialog; ``then`` is given the new Project's
         folder once it is saved."""
+        asked_from = self._host.conversation
+
+        def still_there(folder: Path) -> None:
+            if then is not None and self._host.conversation is asked_from:
+                then(folder)
+
         window = self._host.window()
         new_project_dialog(
             folder_chooser(window),
-            lambda name, folder: self.create_project(name, folder, then),
+            lambda name, folder: self.create_project(name, folder, still_there),
             home=self._host.home,
         ).present(window)
 
