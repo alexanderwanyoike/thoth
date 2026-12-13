@@ -36,6 +36,7 @@ from thoth.engine.adapters.opencode.messages import (
     past_turns,
     tokens_in_use,
 )
+from thoth.engine.adapters.opencode.model_reference import model_ref, reference
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import Service, in_folder
 from thoth.picker import Entry, Reference
@@ -82,7 +83,7 @@ class OpencodeEngine:
         if directory is not None:
             body["location"] = {"directory": str(directory)}
         if model is not None:
-            body["model"] = _reference(model)
+            body["model"] = reference(model)
         session: str = self._post("/api/session", body)["data"]["id"]
         return session
 
@@ -150,7 +151,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/interrupt?resume=true")
 
     def switch_model(self, session: str, model: ModelRef) -> None:
-        self._post(f"/api/session/{session}/model", {"model": _reference(model)})
+        self._post(f"/api/session/{session}/model", {"model": reference(model)})
 
     def attach_tools(self, name: str, command: list[str], directory: Path) -> None:
         path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
@@ -341,7 +342,7 @@ class OpencodeEngine:
                     Path(session["location"]["directory"]),
                     # Renaming and moving touch "updated"; "idle" is the last work.
                     session["time"].get("idle", session["time"]["updated"]) / 1000,
-                    model=ModelRef(model["providerID"], model["id"]) if model else None,
+                    model=model_ref(model) if model else None,
                 )
             )
         return sorted(found, key=lambda past: past.updated, reverse=True)
@@ -407,9 +408,3 @@ class OpencodeEngine:
                 event = event.for_conversation(root[0])
             if event is not None:
                 yield event
-
-
-def _reference(model: ModelRef) -> dict[str, str]:
-    """opencode's model reference, whose variant left out is the default."""
-    named = {"providerID": model.provider, "id": model.model}
-    return named if model.variant is None else {**named, "variant": model.variant}
