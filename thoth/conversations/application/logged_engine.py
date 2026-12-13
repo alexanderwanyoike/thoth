@@ -7,6 +7,7 @@ from osiris.platform import HttpError
 from thoth.conversations.ports import Logs
 from thoth.engine import (
     Answered,
+    Attachment,
     Engine,
     Event,
     Failed,
@@ -46,6 +47,15 @@ class LoggedEngine:
         self._ours.add(session)
         self._log.write("sent", session=session, text=question.text)
         return self._engine.send(session, question)
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        return self._engine.refusal(attachments, session, model, folder)
 
     def withdraw(self, session: str, message: str) -> None:
         self._engine.withdraw(session, message)

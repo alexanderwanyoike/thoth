@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from thoth.conversations import Attachment, KeepAttachment, media_type_of
+from thoth.conversations import KeepAttachment, media_type_of
+from thoth.engine import Attachment
 
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
@@ -72,6 +73,11 @@ class FakeStore:
         self.kept.append(source)
         return Attachment("a1", mime, name, Path("/kept/a1"), 4)
 
+    def find(self, id_: str, name: str) -> Attachment | None:
+        if id_ != "a1":
+            return None
+        return Attachment("a1", "image/png", name, Path("/kept/a1"), 4)
+
 
 def test_a_kept_image_comes_back_as_an_attachment() -> None:
     store = FakeStore({Path("/run/shot"): PNG})
@@ -100,3 +106,19 @@ def test_a_path_that_is_not_absolute_is_refused_before_it_is_read() -> None:
         KeepAttachment(store).keep(Path("shot.png"), "shot.png")
 
     assert store.kept == []
+
+
+def test_an_attachment_sent_with_a_question_is_the_stores_own_copy() -> None:
+    """What the socket says about the file is not trusted: only its id is."""
+    sent = Attachment("a1", "video/mp4", "shot.png", Path("/etc/shadow"), 1)
+
+    assert KeepAttachment(FakeStore({})).kept_copy(sent) == Attachment(
+        "a1", "image/png", "shot.png", Path("/kept/a1"), 4
+    )
+
+
+def test_an_attachment_the_store_did_not_keep_is_refused() -> None:
+    sent = Attachment("a2", "image/png", "shot.png", Path("/kept/a2"), 4)
+
+    with pytest.raises(ValueError, match=r"^Attach shot\.png again"):
+        KeepAttachment(FakeStore({})).kept_copy(sent)

@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from types import SimpleNamespace
 
+from tests.same_copies import SAME_COPIES
 from tests.test_harness import harness
 from thoth.conversations import (
     Ask,
@@ -42,8 +43,8 @@ def test_asking_through_the_way_in_reports_changes_through_it() -> None:
     client: Client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                Ask(subject, asking),
-                Queue(subject, asking),
+                Ask(subject, asking, SAME_COPIES),
+                Queue(subject, asking, SAME_COPIES),
                 TakeBack(subject),
                 Stop(subject),
             ),
@@ -118,7 +119,7 @@ def test_history_operations_finish_the_live_state_without_a_window() -> None:
                 ),
                 OpenPast(engine, unread),
                 Archive(engine, unread),
-                Delete(engine, unread),
+                Delete(engine, unread, SimpleNamespace(forget=lambda _: None)),
                 details,
                 SimpleNamespace(),
             ),

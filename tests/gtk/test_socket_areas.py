@@ -18,8 +18,8 @@ from tests.test_wire_values import (
 )
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.connectors import Connector, State
-from thoth.conversations import Attachment, Conversation, HistoryRead, PanelRead
-from thoth.engine import PastTurn
+from thoth.conversations import Conversation, HistoryRead, PanelRead
+from thoth.engine import Attachment, PastTurn
 from thoth.glib_loop import on_main_loop
 from thoth.programs import (
     BackOutcome,

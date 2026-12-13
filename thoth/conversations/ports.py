@@ -10,12 +10,11 @@ from typing import Protocol
 from thoth.context import ContextUse
 from thoth.conversations.domain import (
     AskingChange,
-    Attachment,
     Change,
     Notice,
     SavedProjects,
 )
-from thoth.engine import Event, Past, PastTurn, Question
+from thoth.engine import Attachment, Event, Past, PastTurn, Question
 from thoth.log import Change as ProgramChange
 from thoth.proposals import Proposal
 
@@ -72,6 +71,12 @@ class Archives(Protocol):
 
 class Deletes(Protocol):
     def delete(self, session: str) -> None: ...
+
+
+class ForgetsAttachments(Protocol):
+    def forget(self, session: str) -> None:
+        """Remove the pictures and videos sent in a deleted Conversation."""
+        ...
 
 
 class Resumes(Protocol):
@@ -169,6 +174,19 @@ class MainLoopCall(Protocol):
     def __call__[T](self, work: Callable[[], T]) -> T: ...
 
 
+class KeptCopies(Protocol):
+    def kept_copy(self, sent: Attachment) -> Attachment:
+        """Thoth's own copy of an attachment a question names; NoKeptCopy
+        says why there is none."""
+        ...
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        """Keep a sent message's attachments with its Conversation."""
+        ...
+
+
 class AttachmentStore(Protocol):
     def head(self, source: Path) -> bytes:
         """The first bytes of a file the person attached, enough to know its
@@ -177,4 +195,16 @@ class AttachmentStore(Protocol):
 
     def keep(self, source: Path, mime: str, name: str) -> Attachment:
         """Copy the file into Thoth's own data, as a new attachment."""
+        ...
+
+    def find(self, id_: str, name: str) -> Attachment | None:
+        """The copy kept under ``id_``, or None for an id this store did not
+        give."""
+        ...
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        """Move a sent message's copies to its Conversation, with a record of
+        which message had them."""
         ...

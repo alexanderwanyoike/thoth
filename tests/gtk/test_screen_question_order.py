@@ -61,14 +61,14 @@ def test_queue_acknowledgements_belong_to_the_originating_screen(tmp_path):
             first = worker.submit(
                 peers[0].call,
                 "conversation.queue",
-                arguments("ses_1", "first", (), "token"),
+                arguments("ses_1", "first", (), (), "token"),
             )
             try:
                 assert pump_until(entered.is_set)
                 second = worker.submit(
                     peers[1].call,
                     "conversation.queue",
-                    arguments("ses_1", "second", (), "token"),
+                    arguments("ses_1", "second", (), (), "token"),
                 )
                 assert pump_until(lambda: server._pending == 2 or second.done())
                 if second.done():

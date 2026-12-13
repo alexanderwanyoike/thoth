@@ -314,11 +314,12 @@ def build_runtime(
             lambda: account_client.settings().default,
         )
     )
+    attachments = kept_attachments(files, home, recover=recover)
     client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(the_harness, events.asking),
-                queue=Queue(the_harness, events.asking),
+                ask=Ask(the_harness, events.asking, attachments),
+                queue=Queue(the_harness, events.asking, attachments),
                 take_back=TakeBack(the_harness),
                 stop=Stop(the_harness),
             ),
@@ -332,7 +333,7 @@ def build_runtime(
                 ),
                 open=OpenPast(the_harness, notices),
                 archive=Archive(the_harness, notices),
-                delete=Delete(the_harness, notices),
+                delete=Delete(the_harness, notices, AttachmentFiles(files, home)),
                 details=history_details,
                 projects=projects,
                 on_main=call_on_main_loop,
@@ -374,7 +375,7 @@ def build_runtime(
                 live.all,
                 unread.sessions,
             ),
-            kept_attachments(files, home, recover=recover),
+            attachments,
         )
     )
 

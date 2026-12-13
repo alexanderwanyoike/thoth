@@ -1,3 +1,4 @@
+from thoth.engine import AttachmentRefused
 from thoth.way_in.route import Route
 from thoth.way_in.rpc_message import RpcFailure
 from thoth.way_in.wire_value import arguments
@@ -17,3 +18,16 @@ def test_an_expected_service_failure_is_not_an_invalid_parameter_error() -> None
 
     route = Route(refused, (str,))
     assert route.invoke(arguments("valid")) == RpcFailure(-32000, "Operation refused")
+
+
+def test_a_refused_attachment_reaches_the_screen_with_its_reason() -> None:
+    """Queued or sent now, a question the Engine refuses fails on the route;
+    the person must read why, not an internal error."""
+
+    def queued(_text):
+        raise AttachmentRefused("GPT-5 cannot see pictures.")
+
+    route = Route(queued, (str,))
+    assert route.invoke(arguments("and this?")) == RpcFailure(
+        -32000, "GPT-5 cannot see pictures."
+    )

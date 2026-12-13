@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Protocol
 
-from thoth.conversations import Attachment
+from thoth.engine import Attachment
 
 
 class AttachmentsClient(Protocol):

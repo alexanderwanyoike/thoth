@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from thoth.conversations.domain import NOT_ATTACHABLE, Attachment, media_type_of
+from thoth.conversations.domain import NOT_ATTACHABLE, NoKeptCopy, media_type_of
 from thoth.conversations.ports import AttachmentStore
+from thoth.engine import Attachment
 
 
 class KeepAttachment:
@@ -17,3 +18,16 @@ class KeepAttachment:
         if media_type is None:
             raise ValueError(NOT_ATTACHABLE)
         return self._store.keep(source, media_type, name)
+
+    def kept_copy(self, sent: Attachment) -> Attachment:
+        """The store's own copy of an attachment a question names, found by
+        its id alone."""
+        kept = self._store.find(sent.id, sent.name)
+        if kept is None:
+            raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
+        return kept
+
+    def sent(
+        self, session: str, message: str, attached: tuple[Attachment, ...]
+    ) -> None:
+        self._store.sent(session, message, attached)

@@ -12,6 +12,7 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.same_copies import SAME_COPIES
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -322,7 +323,9 @@ def app() -> tuple[App, FakeEngine]:
         ),
         open=OpenPast(harness_then, stand_in.notices),
         archive=Archive(harness_then, stand_in.notices),
-        delete=Delete(harness_then, stand_in.notices),
+        delete=Delete(
+            harness_then, stand_in.notices, SimpleNamespace(forget=lambda _: None)
+        ),
         details=HistoryDetails(
             live,
             stand_in.unread,
@@ -382,8 +385,8 @@ def app() -> tuple[App, FakeEngine]:
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once),
-                queue=Queue(harness_now, at_once),
+                ask=Ask(harness_now, at_once, SAME_COPIES),
+                queue=Queue(harness_now, at_once, SAME_COPIES),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
             ),

@@ -4,7 +4,6 @@ from thoth.conversations.domain.admin_closed import AdminClosed
 from thoth.conversations.domain.admin_opened import AdminOpened
 from thoth.conversations.domain.answer_recorded import AnswerRecorded
 from thoth.conversations.domain.answer_state import State
-from thoth.conversations.domain.attachment import Attachment
 from thoth.conversations.domain.change import Change
 from thoth.conversations.domain.conversation import Conversation
 from thoth.conversations.domain.conversation_refreshed import ConversationRefreshed
@@ -13,6 +12,7 @@ from thoth.conversations.domain.form_submitting import FormSubmitting
 from thoth.conversations.domain.history_read import HistoryRead
 from thoth.conversations.domain.media_type import NOT_ATTACHABLE, media_type_of
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
+from thoth.conversations.domain.no_kept_copy import NoKeptCopy
 from thoth.conversations.domain.not_sent import NotSent
 from thoth.conversations.domain.notice import Notice, notice_of
 from thoth.conversations.domain.opened import Opened
@@ -35,7 +35,6 @@ __all__ = [
     "AdminOpened",
     "AnswerRecorded",
     "AskingChange",
-    "Attachment",
     "Change",
     "Conversation",
     "ConversationRefreshed",
@@ -43,6 +42,7 @@ __all__ = [
     "FormSubmitting",
     "HistoryRead",
     "MoveNotAllowed",
+    "NoKeptCopy",
     "NotSent",
     "Notice",
     "Opened",

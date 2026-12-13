@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import cast
 
-from thoth.conversations import Attachment
+from thoth.engine import Attachment
 from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.socket_area import SocketArea
 
