@@ -180,6 +180,25 @@ def test_a_picture_beside_a_video_does_not_keep_it(tmp_path: Path) -> None:
     assert _lets_its_video_go(picture(tmp_path, "shot.png"), video(tmp_path))
 
 
+def test_a_picture_opened_whole_does_not_keep_the_video_beside_it(
+    tmp_path: Path,
+) -> None:
+    """Review of #213: the closed viewer stayed, and held what opened it."""
+
+    def look(view: TurnView) -> None:
+        opener = next(
+            w
+            for w in widgets(view.pictures)
+            if isinstance(w, Gtk.Button) and w.has_css_class("harness-question-picture")
+        )
+        opener.emit("clicked")
+        assert view.pictures.viewer is not None
+        view.pictures.viewer.close_on_key(Gdk.KEY_Escape)
+
+    shot = picture(tmp_path, "shot.png")
+    assert _lets_its_video_go(shot, video(tmp_path), before=look)
+
+
 def test_a_video_that_cannot_be_read_shows_no_length(
     tmp_path: Path, monkeypatch
 ) -> None:
