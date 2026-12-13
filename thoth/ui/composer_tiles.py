@@ -3,7 +3,7 @@ from collections.abc import Callable
 from gi.repository import Gtk
 
 from thoth.engine import Attachment
-from thoth.ui.attachment_tile import AttachmentTile
+from thoth.ui.attachment_tile import SIDE, AttachmentTile
 from thoth.ui.problem_label import ProblemLabel
 
 
@@ -25,21 +25,52 @@ class ComposerTiles(Gtk.Box):
         self.append(self._problem)
         self.set_visible(False)
 
-    def draw(self, attached: tuple[Attachment, ...], problem: str | None) -> None:
+    def draw(
+        self,
+        attached: tuple[Attachment, ...],
+        waiting: tuple[str, ...],
+        problem: str | None,
+    ) -> None:
         while (child := self._row.get_first_child()) is not None:
             self._row.remove(child)
         for attachment in attached:
             tile = AttachmentTile(attachment)
             tile.remove.connect("clicked", lambda _b, a=attachment: self._on_remove(a))
             self._row.append(tile)
-        self._scroller.set_visible(bool(attached))
+        for name in waiting:
+            self._row.append(_waiting_tile(name))
+        shown = bool(attached) or bool(waiting)
+        self._scroller.set_visible(shown)
         self._problem.show_message(problem)
-        self.set_visible(bool(attached) or bool(problem))
+        self.set_visible(shown or bool(problem))
+
+    def waiting(self) -> list[Gtk.Widget]:
+        return [
+            child
+            for child in _children(self._row)
+            if child.has_css_class("harness-attachment-waiting")
+        ]
 
     def shown(self) -> list[AttachmentTile]:
-        tiles = []
-        child = self._row.get_first_child()
-        while isinstance(child, AttachmentTile):
-            tiles.append(child)
-            child = child.get_next_sibling()
-        return tiles
+        return [
+            child for child in _children(self._row) if isinstance(child, AttachmentTile)
+        ]
+
+
+def _children(box: Gtk.Box) -> list[Gtk.Widget]:
+    children = []
+    child = box.get_first_child()
+    while child is not None:
+        children.append(child)
+        child = child.get_next_sibling()
+    return children
+
+
+def _waiting_tile(name: str) -> Gtk.Widget:
+    """A file the service is still keeping; Send waits for it."""
+    tile = Gtk.Box(tooltip_text=name, halign=Gtk.Align.CENTER)
+    tile.add_css_class("harness-attachment-tile")
+    tile.add_css_class("harness-attachment-waiting")
+    tile.set_size_request(SIDE, SIDE)
+    tile.append(Gtk.Spinner(spinning=True, hexpand=True, halign=Gtk.Align.CENTER))
+    return tile

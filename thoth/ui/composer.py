@@ -297,6 +297,8 @@ class Composer(Gtk.Box):
         text = buffer.get_text(
             buffer.get_start_iter(), buffer.get_end_iter(), False
         ).strip()
+        if self.attachments.waiting:
+            return
         if text or self.attachments.attached:
             buffer.set_text("")
             attached = self.attachments.take()
@@ -308,7 +310,11 @@ class Composer(Gtk.Box):
         self.intake.open_dialog(root if isinstance(root, Gtk.Window) else None)
 
     def _attachments_changed(self) -> None:
-        self.tiles.draw(self.attachments.attached, self.attachments.problem)
+        self.tiles.draw(
+            self.attachments.attached,
+            self.attachments.waiting,
+            self.attachments.problem,
+        )
 
     def _composer_key(
         self,

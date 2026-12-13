@@ -21,12 +21,20 @@ class ComposerAttachments:
         self._keep = keep
         self._background = background
         self._changed = changed
-        self._attached: list[Attachment] = []
+        #: Each file in the order it was added: its name, and its kept copy
+        #: once the service has it. Keeps end in any order.
+        self._slots: dict[int, tuple[str, Attachment | None]] = {}
+        self._next = 0
         self.problem: str | None = None
 
     @property
     def attached(self) -> tuple[Attachment, ...]:
-        return tuple(self._attached)
+        return tuple(kept for _name, kept in self._slots.values() if kept is not None)
+
+    @property
+    def waiting(self) -> tuple[str, ...]:
+        """The names of the files the service is still keeping."""
+        return tuple(name for name, kept in self._slots.values() if kept is None)
 
     def add(self, source: Path, name: str) -> None:
         self._add(source, name, written=False)
@@ -48,20 +56,31 @@ class ComposerAttachments:
                 if written:
                     source.unlink(missing_ok=True)
 
-        self._background(keep, self._added)
+        slot = self._next
+        self._next += 1
+        self._slots[slot] = (name, None)
+        self._changed()
+        self._background(keep, lambda kept: self._added(slot, kept))
 
-    def _added(self, kept: Attachment | str) -> None:
+    def _added(self, slot: int, kept: Attachment | str) -> None:
         if isinstance(kept, str):
             self.problem = kept
+            del self._slots[slot]
         else:
-            self._attached.append(kept)
+            self._slots[slot] = (kept.name, kept)
         self._changed()
 
     def remove(self, attachment: Attachment) -> None:
-        self._attached.remove(attachment)
+        self._slots = {
+            slot: held for slot, held in self._slots.items() if held[1] != attachment
+        }
         self._changed()
 
     def take(self) -> tuple[Attachment, ...]:
+        """What goes with the question; the composer takes them only when
+        none is waiting."""
         taken = self.attached
-        self._attached.clear()
+        self._slots = {
+            slot: held for slot, held in self._slots.items() if held[1] is None
+        }
         return taken
