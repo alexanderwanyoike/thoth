@@ -65,6 +65,8 @@ KEPT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
 #: an id the store never gave.
 CLAIMED = Attachment("a1", "image/png", "shot.png", Path("/etc/shadow"), 4)
 FORGED = Attachment("a2", "image/png", "shot.png", Path("/etc/shadow"), 4)
+#: Where the store keeps KEPT once it is sent.
+MOVED = Attachment("a1", "image/png", "shot.png", Path("/kept/ses_1/a1"), 4)
 
 
 class Copies:
@@ -74,8 +76,9 @@ class Copies:
 
     def sent(
         self, session: str, message: str, attached: tuple[Attachment, ...]
-    ) -> None:
+    ) -> tuple[Attachment, ...]:
         self.sent_with.append((session, message, attached))
+        return tuple(MOVED for _ in attached)
 
     def kept_copy(self, sent: Attachment) -> Attachment:
         if sent.id == KEPT.id:
@@ -302,3 +305,29 @@ def test_a_queued_question_whose_pictures_cannot_be_kept_is_still_queued(
     )
 
     assert reports.reported == [Queued(conversation, message, "and this?")]
+
+
+def test_a_sent_question_reports_where_its_pictures_are_kept() -> None:
+    """The turn on screen must point at the kept copy, not the moved one."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1", (MOVED,))
+
+
+def test_a_question_whose_pictures_cannot_be_kept_reports_them_as_sent() -> None:
+    """Unsent, the copies stay a day; that is where the turn can find them."""
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(Harness(), reports, CopiesThatCannotBeKept()).ask(
+        conversation, turn, Question("what is this?", (), (KEPT,))
+    )
+
+    assert reports.reported[-1] == Sent(turn, "msg_1", (KEPT,))
