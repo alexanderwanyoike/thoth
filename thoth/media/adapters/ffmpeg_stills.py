@@ -28,9 +28,10 @@ class FfmpegStills:
             Still(into / f"still-{n + 1:02}.jpg", length * (n + 0.5) / count)
             for n in range(count)
         )
-        for still in stills:
-            self._still(video, still)
-        return length, stills
+        made = tuple(still for still in stills if self._made(video, still))
+        if not made:
+            raise NoStills(f"ffmpeg made no stills of {video}")
+        return length, made
 
     def _length(self, video: Path) -> float:
         """The length in the header or, for a video recorded as a stream with
@@ -50,7 +51,9 @@ class FfmpegStills:
         except (CommandError, OSError, ValueError) as error:
             raise NoStills(str(error)) from error
 
-    def _still(self, video: Path, still: Still) -> None:
+    def _made(self, video: Path, still: Still) -> bool:
+        """Whether ffmpeg made ``still``: past the last frame there is none,
+        when the sound of a recording runs on past its picture."""
         try:
             self._runner.run(
                 "ffmpeg", "-v", "error", "-y", "-ss", f"{still.at:.3f}",
@@ -58,5 +61,6 @@ class FfmpegStills:
                 "-vf", f"scale=w='min({WIDEST},iw)':h=-2", str(still.path),
                 quiet=True,
             )  # fmt: skip
-        except (CommandError, OSError) as error:
-            raise NoStills(str(error)) from error
+        except CommandError, OSError:
+            return False
+        return still.path.is_file() and still.path.stat().st_size > 0
