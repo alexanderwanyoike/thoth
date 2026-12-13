@@ -84,6 +84,7 @@ def test_asking_for_a_project_shows_the_dialog_over_the_window(monkeypatch):
     host = SimpleNamespace(
         window=lambda: window,
         home=HOME,
+        conversation=None,
         background=lambda work, done: done(work()),
         load_history=lambda: None,
     )
@@ -107,7 +108,7 @@ def test_the_new_project_dialog_knows_the_persons_home(monkeypatch):
         return SimpleNamespace(present=lambda _window: None)
 
     monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
-    host = SimpleNamespace(window=object, home=HOME)
+    host = SimpleNamespace(window=object, home=HOME, conversation=None)
 
     ConversationHistory(host, None).ask_to_create_project()
 
