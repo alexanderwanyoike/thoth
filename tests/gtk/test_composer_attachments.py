@@ -238,3 +238,19 @@ def test_the_same_file_added_twice_is_held_once() -> None:
 
     assert subject.attached == (SHOT,)
     assert kept_from == [Path("/home/tester/shot.png")]
+
+
+def test_an_unexpected_error_while_keeping_stops_waiting_and_says_why() -> None:
+    """Review of #191: any other error never reached the presenter, so the
+    file waited for good and no question could go."""
+
+    def broken(_source: Path, _name: str) -> Attachment:
+        raise RuntimeError("Internal error")
+
+    subject = ComposerAttachments(broken, at_once, lambda: None)
+
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert subject.waiting == ()
+    assert subject.problem == "shot.png: Internal error"
+    assert subject.ready(busy=False)
