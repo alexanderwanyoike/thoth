@@ -520,3 +520,18 @@ def test_a_tools_picture_that_cannot_be_written_is_not_kept(tmp_path: Path) -> N
     picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
 
     assert store.keep_shown("ses_1", "call_1", 0, picture) is None
+
+
+def test_a_tools_picture_is_not_written_through_a_link(tmp_path: Path) -> None:
+    """Review of #200: every other read and write of this store refuses a
+    link, so a link planted in the folder must not send the bytes elsewhere."""
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    outside = tmp_path / "notes.txt"
+    outside.write_text("mine")
+    shown = tmp_path / "home" / ATTACHMENTS / "sessions/ses_1/shown"
+    shown.mkdir(parents=True)
+    (shown / "call_1-0").symlink_to(outside)
+    picture = ToolPicture("image/png", "shot.png", b"\x89PNG\r\n\x1a\n picture")
+
+    assert store.keep_shown("ses_1", "call_1", 0, picture) is None
+    assert outside.read_text() == "mine"
