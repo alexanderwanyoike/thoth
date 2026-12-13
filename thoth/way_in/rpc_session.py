@@ -21,6 +21,8 @@ type Dispatch = Callable[[str, Message], object]
 _BOX_ONLY = {
     "cards.answer_admin": "Approve on the box",
     "embeds.fetched": "Show pictures on the box",
+    "embeds.allowed": "Show pictures on the box",
+    "embeds.allow": "Show pictures on the box",
 }
 
 

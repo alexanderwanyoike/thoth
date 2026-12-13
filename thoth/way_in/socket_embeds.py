@@ -19,3 +19,9 @@ class SocketEmbeds(SocketArea):
             raise ValueError(str(error)) from error
         except TimeoutError as error:
             raise ValueError("The download took too long") from error
+
+    def allowed(self, site: str) -> bool:
+        return cast(bool, self._call("embeds.allowed", site))
+
+    def allow(self, site: str) -> None:
+        self._call("embeds.allow", site)
