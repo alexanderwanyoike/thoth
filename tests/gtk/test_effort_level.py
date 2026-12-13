@@ -142,6 +142,21 @@ def test_letting_go_on_the_stop_in_use_chooses_nothing() -> None:
     assert chosen == []
 
 
+def test_a_drag_left_held_does_not_hold_the_panel_shown_again() -> None:
+    """Review of PR 197: a drag that ends with no release, as when Escape
+    closes the panel, left keys choosing nothing once it opened again."""
+    window = composer(SOL.ref)
+    panel = opened(window)
+    chosen = choices(window)
+    panel.hold()
+    window.composer.model_menu.set_active(False)
+
+    opened(window)
+    panel.slider.emit("move-slider", Gtk.ScrollType.STEP_FORWARD)
+
+    assert chosen == [SOL.ref.at("low")]
+
+
 def test_a_key_moves_the_slider_a_stop_and_chooses_it() -> None:
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
