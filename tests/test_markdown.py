@@ -11,6 +11,7 @@ from thoth.markdown import (
     InlineStyle,
     ListBlock,
     ListItem,
+    Media,
     Paragraph,
     Quote,
     Rule,
@@ -133,6 +134,15 @@ class TestBlocks:
 
     def test_a_rule(self) -> None:
         assert parse("a\n\n---\n\nb", STYLE) == [Paragraph("a"), Rule(), Paragraph("b")]
+
+
+class TestMedia:
+    """Pictures and videos an answer shows, which the window draws in place."""
+
+    def test_an_image_is_a_picture_block(self) -> None:
+        assert only("![a shot](/home/tester/shot.png)") == Media(
+            "/home/tester/shot.png", "a shot", "image"
+        )
 
 
 class TestStreaming:
