@@ -102,6 +102,12 @@ class EffortPanel(Gtk.Box):
         """The pointer is down on the slider: the knob glides until let go."""
         self._held = True
 
+    def _put_back(self) -> None:
+        """The system took the touch: back to the stop in use, choosing none."""
+        self._held = False
+        if self._view is not None:
+            self.slider.set_value(self._view.chosen)
+
     def let_go(self) -> None:
         self._held = False
         self._rest_on(self.slider.get_value())
@@ -112,12 +118,10 @@ class EffortPanel(Gtk.Box):
         match event.get_event_type():
             case Gdk.EventType.BUTTON_PRESS | Gdk.EventType.TOUCH_BEGIN:
                 self.hold()
-            case (
-                Gdk.EventType.BUTTON_RELEASE
-                | Gdk.EventType.TOUCH_END
-                | Gdk.EventType.TOUCH_CANCEL
-            ):
+            case Gdk.EventType.BUTTON_RELEASE | Gdk.EventType.TOUCH_END:
                 self.let_go()
+            case Gdk.EventType.TOUCH_CANCEL:
+                self._put_back()
         return False
 
     def _changed(
