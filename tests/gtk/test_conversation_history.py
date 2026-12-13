@@ -107,3 +107,30 @@ def test_the_new_project_dialog_knows_the_persons_home(monkeypatch):
     ConversationHistory(host, None).ask_to_create_project()
 
     assert homes == [HOME]
+
+
+def test_a_project_asked_for_from_the_composer_is_handed_back_once_saved(
+    monkeypatch,
+):
+    creates, done = [], []
+
+    def dialog(_choose_folder, create, home=None):
+        creates.append(create)
+        return SimpleNamespace(present=lambda _window: None)
+
+    monkeypatch.setattr(conversation_history, "new_project_dialog", dialog)
+    host = SimpleNamespace(
+        window=object,
+        home=HOME,
+        background=lambda work, then: then(work()),
+        load_history=lambda: done.append("reloaded"),
+    )
+    client = SimpleNamespace(
+        create_project=lambda name, folder: done.append((name, folder))
+    )
+
+    ConversationHistory(host, client).ask_to_create_project(then=done.append)
+    (create,) = creates
+    create("Timer", TIMER)
+
+    assert done == [("Timer", str(TIMER)), TIMER, "reloaded"]
