@@ -60,3 +60,18 @@ def test_a_turn_with_no_made_pictures_shows_none() -> None:
     view = drawn(turn)
 
     assert not view.made.get_visible()
+
+
+def test_a_made_picture_is_drawn_as_a_picture_whatever_its_name_ends_with(
+    tmp_path: Path,
+) -> None:
+    """Review of #199: the window guessed the kind from the name, so a path
+    ending in .mp4 became a video player. The picture tools write PNG."""
+    forest = picture(tmp_path, "forest.png", 640, 480)
+    odd = tmp_path / "forest.mp4"
+    forest.path.rename(odd)
+
+    view = drawn(made(odd))
+
+    assert [w for w in widgets(view.made) if isinstance(w, Gtk.Video)] == []
+    assert len([w for w in widgets(view.made) if isinstance(w, Gtk.Picture)]) == 1
