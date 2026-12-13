@@ -147,7 +147,7 @@ class TurnView(Gtk.Box):
         self._clear_extras()
         self._turn = turn
         self.pictures.draw(turn.attachments)
-        self.made.draw(made_pictures(turn.changes))
+        self.made.draw(made_pictures(change.picture for change in turn.changes))
         # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
             bool(turn.question)

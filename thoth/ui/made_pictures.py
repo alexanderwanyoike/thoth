@@ -1,24 +1,23 @@
 import mimetypes
-from collections.abc import Sequence
+from collections.abc import Iterable
 from pathlib import Path
 
 from thoth.engine import Attachment
-from thoth.log import Change
 
 #: The largest a picture a tool made is drawn under its answer (card 8).
 MADE_LARGEST = (320, 240)
 
 
-def made_pictures(changes: Sequence[Change]) -> tuple[Attachment, ...]:
+def made_pictures(paths: Iterable[str | None]) -> tuple[Attachment, ...]:
     """The pictures an answer's changes name, to draw as a question's are."""
     return tuple(
         Attachment(
-            change.picture,
-            mimetypes.guess_type(change.picture)[0] or "image/png",
-            Path(change.picture).name,
-            Path(change.picture),
+            path,
+            mimetypes.guess_type(path)[0] or "image/png",
+            Path(path).name,
+            Path(path),
             0,
         )
-        for change in changes
-        if change.picture is not None
+        for path in paths
+        if path is not None
     )
