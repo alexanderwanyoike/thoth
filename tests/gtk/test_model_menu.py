@@ -10,6 +10,8 @@ from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
 from thoth.ui.model_menu import ModelMenu
 
+from .conftest import texts
+
 
 def model(provider: str, name: str, family: str = "") -> ModelInfo:
     return ModelInfo(ModelRef(provider, name.lower()), name, family=family)
@@ -156,3 +158,25 @@ def test_the_super_key_closes_the_menu_for_the_desktops_shortcuts() -> None:
         )
         assert not keys.emit("key-pressed", key, 0, Gdk.ModifierType(0))
         assert chosen == ["closed"]
+
+
+LEVELLED = ModelInfo(
+    ModelRef("openai", "gpt-6.2-sol"),
+    "GPT-6.2 Sol",
+    family="gpt-6.2",
+    variants=("low", "high", "xhigh"),
+)
+
+
+def levelled_menu(in_use: ModelRef) -> tuple[ModelMenu, list[object]]:
+    widget, chosen = menu()
+    widget.show_models([LEVELLED, PICKLE], in_use, PROVIDERS)
+    return widget, chosen
+
+
+def test_the_model_in_use_offers_its_effort_levels_below_the_models() -> None:
+    """Above the Providers, which stay last: Default, then the levels."""
+    widget, _ = levelled_menu(LEVELLED.ref)
+    assert widget.levels.get_visible()
+    assert widget.levels.get_next_sibling() is widget.providers
+    assert texts(widget.levels) == ["Effort", "Default", "Low", "High", "Extra high"]
