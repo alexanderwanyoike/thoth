@@ -28,6 +28,8 @@ class ComposerAttachments:
         #: Each file in the order it was added: its name, and its kept copy
         #: once the service has it. Keeps end in any order.
         self._slots: dict[int, tuple[str, Attachment | None]] = {}
+        #: Where each held file came from, so one is not added twice.
+        self._sources: dict[int, Path] = {}
         self._next = 0
         self.problem: str | None = None
 
@@ -50,6 +52,8 @@ class ComposerAttachments:
 
     def _add(self, source: Path, name: str, *, written: bool) -> None:
         self.problem = None
+        if source in self._sources.values():
+            return
 
         def keep() -> Attachment | str:
             try:
@@ -63,6 +67,7 @@ class ComposerAttachments:
         slot = self._next
         self._next += 1
         self._slots[slot] = (name, None)
+        self._sources[slot] = source
         self._changed()
         self._background(keep, lambda kept: self._added(slot, kept))
 
@@ -75,15 +80,14 @@ class ComposerAttachments:
         if isinstance(kept, str):
             self.problem = kept
             del self._slots[slot]
+            del self._sources[slot]
         else:
             self._slots[slot] = (kept.name, kept)
         self._changed()
 
     def remove(self, attachment: Attachment) -> None:
         self.problem = None
-        self._slots = {
-            slot: held for slot, held in self._slots.items() if held[1] != attachment
-        }
+        self._hold_only(lambda kept: kept != attachment)
         self._changed()
 
     def ready(self, *, busy: bool) -> bool:
@@ -102,7 +106,15 @@ class ComposerAttachments:
         none is waiting."""
         taken = self.attached
         self.problem = None
-        self._slots = {
-            slot: held for slot, held in self._slots.items() if held[1] is None
-        }
+        self._hold_only(lambda kept: kept is None)
         return taken
+
+    def _hold_only(self, wanted: Callable[[Attachment | None], bool]) -> None:
+        self._slots = {
+            slot: held for slot, held in self._slots.items() if wanted(held[1])
+        }
+        self._sources = {
+            slot: source
+            for slot, source in self._sources.items()
+            if slot in self._slots
+        }
