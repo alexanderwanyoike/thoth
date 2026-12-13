@@ -56,6 +56,9 @@ class Harness:
     def withdraw(self, session: str, message: str) -> None:
         self.withdrawn.append(message)
 
+    def as_stills(self, attachment: Attachment) -> bool:
+        return attachment.kind == "video"
+
     def stop(self, session: str | None) -> None:
         self.stopped += 1
 
@@ -366,3 +369,80 @@ def test_a_queued_questions_pictures_are_looked_for_in_its_conversation(
     )
 
     assert copies.looked_in == ["ses_1"]
+
+
+VIDEO = Attachment("v1", "video/webm", "bug.webm", Path("/kept/v1"), 9)
+
+
+class VideoCopies(Copies):
+    def kept_copy(
+        self, sent: Attachment, session: str | None = "not told"
+    ) -> Attachment:
+        return VIDEO if sent.id == VIDEO.id else super().kept_copy(sent, session)
+
+
+class Stills:
+    """Two stills of an 83 second video, written where it is told."""
+
+    def __init__(self, fails: bool = False) -> None:
+        self.fails = fails
+        self.made_from: list[Path] = []
+
+    def stills(self, video: Path, into: Path):
+        from thoth.media import NoStills, Still
+
+        if self.fails:
+            raise NoStills("unreadable")
+        self.made_from.append(video)
+        made = (
+            Still(into / "still-01.jpg", 20.75),
+            Still(into / "still-02.jpg", 62.25),
+        )
+        for still in made:
+            still.path.write_bytes(b"jpeg")
+        return 83.0, made
+
+
+def test_a_video_the_engine_takes_as_stills_goes_as_its_stills() -> None:
+    """Card 7: opencode gives the model no video. The model gets stills and a
+    line that says what they are; the person's turn keeps the video."""
+    harness, copies, stills = Harness(), VideoCopies(), Stills()
+    conversation = Conversation()
+    turn = conversation.asked("what happens here?")
+    sent: list[Question] = []
+    harness_ask = harness.ask
+
+    def ask(session, question, **kwargs):
+        sent.append(question)
+        return harness_ask(session, question, **kwargs)
+
+    harness.ask = ask  # type: ignore[method-assign]
+
+    Ask(harness, Reports(), copies, stills).ask(
+        conversation, turn, Question("what happens here?", (), (VIDEO,))
+    )
+
+    (question,) = sent
+    assert stills.made_from == [VIDEO.path]
+    assert [(a.mime, a.name) for a in question.attachments] == [
+        ("image/jpeg", "bug.webm at 0:20"),
+        ("image/jpeg", "bug.webm at 1:02"),
+    ]
+    assert question.notes == (
+        "bug.webm is a video 1:23 long. Osiris sent it as 2 stills, at 0:20 and 1:02.",
+    )
+    assert copies.sent_with == [("ses_1", "msg_1", (VIDEO,))]
+
+
+def test_a_video_with_no_stills_is_not_sent() -> None:
+    reports = Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what happens here?")
+
+    Ask(Harness(), reports, VideoCopies(), Stills(fails=True)).ask(
+        conversation, turn, Question("what happens here?", (), (VIDEO,))
+    )
+
+    assert reports.reported == [
+        NotSent(turn, "Osiris could not take stills from bug.webm.")
+    ]
