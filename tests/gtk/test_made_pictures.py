@@ -91,3 +91,15 @@ def test_a_made_picture_is_drawn_as_a_picture_whatever_its_name_ends_with(
 
     assert [w for w in widgets(view.made) if isinstance(w, Gtk.Video)] == []
     assert len([w for w in widgets(view.made) if isinstance(w, Gtk.Picture)]) == 1
+
+
+def test_a_connectors_picture_shows_under_the_answer(tmp_path: Path) -> None:
+    """Review of #200: a connector's picture comes back on a call with no
+    step, and is kept on the turn."""
+    shot = picture(tmp_path, "map.png", 800, 600)
+    turn = Turn("show me the map", "Here it is.", State.DONE)
+    turn.shown = (shot,)
+
+    view = drawn(turn)
+
+    assert len([w for w in widgets(view.made) if isinstance(w, Gtk.Picture)]) == 1
