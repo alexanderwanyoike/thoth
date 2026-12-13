@@ -153,3 +153,55 @@ def test_other_keys_leave_the_picture_open(tmp_path: Path) -> None:
     assert not viewer.close_on_key(Gdk.KEY_a)
     assert viewer.get_visible()
     viewer.close()
+
+
+def _within(seconds: int):
+    """Fail, not hang, when a read blocks. A timeout raised inside a GTK
+    handler is only printed, so the returned check says whether it fired."""
+    import signal
+
+    fired = []
+
+    def late(_signal, _frame):
+        fired.append(True)
+        raise TimeoutError("blocked")
+
+    signal.signal(signal.SIGALRM, late)
+    signal.alarm(seconds)
+
+    def done() -> bool:
+        signal.alarm(0)
+        return not fired
+
+    return done
+
+
+def test_a_pipe_at_a_kept_path_draws_a_tile_without_blocking(tmp_path: Path) -> None:
+    """Review of #193: a read of a pipe never returns, and the window hung each
+    time the Conversation was drawn."""
+    import os
+
+    pipe = tmp_path / "a1"
+    os.mkfifo(pipe)
+    done = _within(5)
+
+    view = drawn(asked(Attachment("a1", "image/png", "shot.png", pipe, 4)))
+
+    assert done()
+    assert pictures(view) == []
+    assert "No longer kept" in texts(view)
+
+
+def test_a_picture_that_became_a_pipe_does_not_open_or_block(tmp_path: Path) -> None:
+    import os
+
+    shot = picture(tmp_path, "shot.png")
+    view = drawn(asked(shot))
+    shot.path.unlink()
+    os.mkfifo(shot.path)
+    done = _within(5)
+
+    view.pictures.get_first_child().emit("clicked")
+
+    assert done()
+    assert view.pictures.viewer is None
