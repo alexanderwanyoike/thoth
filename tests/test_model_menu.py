@@ -259,3 +259,13 @@ def test_default_clears_a_level_the_model_no_longer_offers() -> None:
     panel = effort_view(LEVELLED.ref.at("max"), KnownModels((LEVELLED,)))
     assert panel is not None
     assert panel.choice_at(0) == LEVELLED.ref
+
+
+@pytest.mark.parametrize(
+    ("value", "stop"), [(1.8, 2), (1.2, 1), (-0.4, 0), (3.6, 3), (9.0, 3)]
+)
+def test_the_slider_rests_on_the_stop_nearest_it(value: float, stop: int) -> None:
+    """Past either end too, where a scroll can carry it."""
+    panel = effort_view(LEVELLED.ref, KnownModels((LEVELLED,)))
+    assert panel is not None
+    assert panel.nearest(value) == stop
