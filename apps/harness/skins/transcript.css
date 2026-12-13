@@ -82,6 +82,19 @@ window.harness-drawer, window.harness-drawer.background { background-color: tran
     border-top: 1px solid @harness_border;
 }
 .harness-composer textview, .harness-composer textview text { background: none; min-height: 36px; }
+/* The pictures a question was sent with, above its text. */
+.harness-question-picture {
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid @harness_border;
+}
+.harness-question-picture picture { border-radius: 4px; }
+.harness-question-file {
+    padding: 10px 12px;
+    border-radius: 4px;
+    background-color: @harness_sunken;
+    border: 1px solid @harness_border;
+}
 /* A picture or video waiting in the composer; its remove button shows on
    hover and on focus, so the tile stays a picture until it is needed. */
 .harness-attachment-tile {
