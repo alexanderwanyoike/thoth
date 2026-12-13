@@ -114,3 +114,18 @@ def test_a_saved_level_the_model_lists_is_kept() -> None:
 
     assert selection.settings() == Models(SOL.at("high"), None)
     assert used == []
+
+
+def test_a_level_is_kept_for_a_model_the_list_does_not_name() -> None:
+    """An empty or partial list, before a Provider is signed in again, says
+    nothing of the model's levels, and the saved choice is the person's."""
+    files = FakeFileSystem()
+    home = Path("/home/tester")
+    used: list[tuple[str | None, ModelRef]] = []
+    selection = ModelSelection(
+        files, home, Models(SOL.at("high"), None), lambda *chosen: used.append(chosen)
+    )
+
+    selection.keep_listed([])
+
+    assert used == []
