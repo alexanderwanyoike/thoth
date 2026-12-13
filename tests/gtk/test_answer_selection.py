@@ -18,7 +18,9 @@ def position(answer: Gtk.Box, label: Gtk.Label, prefix: str) -> tuple[float, flo
 
 
 @pytest.mark.parametrize("backwards", [True, False])
-def test_drag_across_blocks_copies_only_the_selected_text(backwards: bool) -> None:
+def test_drag_across_blocks_copies_only_the_selected_text(
+    backwards: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     turn = Turn(
         "What should I pack?",
         "## Café kit\n\nPack **water**.\n\n- Tea\n- Milk\n\n"
@@ -40,11 +42,16 @@ def test_drag_across_blocks_copies_only_the_selected_text(backwards: bool) -> No
         clipboard = answer.get_clipboard()
         clipboard.set("unchanged")
         for controller in answer.observe_controllers():
-            if isinstance(controller, Gtk.GestureDrag):
-                controller.emit("drag-begin", *start)
-                delta = end[0] - start[0], end[1] - start[1]
-                controller.emit("drag-update", *delta)
-                controller.emit("drag-end", *delta)
+            if isinstance(controller, Gtk.GestureClick):
+                controller.emit("pressed", 1, *start)
+        for controller in answer.observe_controllers():
+            if isinstance(controller, Gtk.EventControllerMotion):
+                monkeypatch.setattr(
+                    controller,
+                    "get_current_event_state",
+                    lambda: Gdk.ModifierType.BUTTON1_MASK,
+                )
+                controller.emit("motion", *end)
         for controller in answer.observe_controllers():
             if isinstance(controller, Gtk.EventControllerKey):
                 controller.emit(
