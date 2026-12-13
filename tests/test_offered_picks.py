@@ -88,3 +88,14 @@ def test_a_programs_file_that_is_a_link_out_of_its_folder_is_not_offered() -> No
     inside = picked("file", f"{TIMER}/dot/id_ed25519")
     assert picks().unpicked((key,), TIMER) == key
     assert picks().unpicked((inside,), TIMER) == inside
+
+
+def test_a_program_whose_files_cannot_be_listed_offers_none() -> None:
+    """A folder the catalog cannot read must stop the pick, not the turn."""
+
+    def unreadable(name: str) -> list[Path]:
+        raise PermissionError(name)
+
+    main = picked("file", f"{TIMER}/main.py")
+    subject = OfferedPicks(HOME, unreadable, lambda _folder: [], real)
+    assert subject.unpicked((main,), TIMER) == main
