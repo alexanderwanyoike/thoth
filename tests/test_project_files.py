@@ -13,13 +13,16 @@ def test_only_project_source_files_are_listed(tmp_path: Path, repository: bool) 
     folder.mkdir()
     if repository:
         runner.run("git", "init", "-q", str(folder))
-    (folder / ".gitignore").write_text("*.log\n!keep.log\n")
+    (folder / ".gitignore").write_text("*.log\n!keep.log\nsrc/build/\n")
     for name in [
         "keep.log",
         "skip.log",
         "src/main file.py",
         "src/node_modules/lib/index.js",
         "src/build/output",
+        "scripts/build",
+        "src/target/parser.py",
+        "tools/venv",
         "src/omit.txt",
         ".venv/bin/python",
     ]:
@@ -35,8 +38,11 @@ def test_only_project_source_files_are_listed(tmp_path: Path, repository: bool) 
     assert listing.files(folder) == [
         Path(".gitignore"),
         Path("keep.log"),
+        Path("scripts/build"),
         Path("src/.gitignore"),
         Path("src/main file.py"),
+        Path("src/target/parser.py"),
+        Path("tools/venv"),
     ]
     assert listing.files(tmp_path) == []
     assert listing.files(folder / "escape") == []
