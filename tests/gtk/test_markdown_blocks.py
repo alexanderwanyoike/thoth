@@ -193,9 +193,10 @@ def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
     assert texts(widget) == ["Picture too large to show: huge.png"]
 
 
-def test_a_picture_that_cannot_be_read_says_so(tmp_path) -> None:
+def test_a_picture_that_cannot_be_read_says_so(tmp_path, monkeypatch) -> None:
     (tmp_path / "shot.png").write_bytes(PNG_1X1)
-    (tmp_path / "shot.png").chmod(0)
+    # Mode 0 does not stop root, as CI's GTK job runs, so the check says no.
+    monkeypatch.setattr("thoth.ui.answer_embed.os.access", lambda *_args: False)
 
     widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
 
