@@ -11,6 +11,26 @@ EMBEDS = ".cache/osiris/harness/embeds"
 _LARGEST = 64 * 1024 * 1024
 
 
+#: How each kind an answer shows begins: (offset, bytes).
+_SIGNATURES = (
+    (0, b"\x89PNG\r\n\x1a\n"),
+    (0, b"\xff\xd8\xff"),
+    (0, b"GIF8"),
+    (8, b"WEBP"),
+    (0, b"BM"),
+    (4, b"ftyp"),
+    (0, b"\x1a\x45\xdf\xa3"),
+    (0, b"OggS"),
+)
+
+
+def _picture_or_video(body: bytes) -> bool:
+    if any(body.startswith(start, at) for at, start in _SIGNATURES):
+        return True
+    head = body[:1024].lstrip().lower()
+    return b"<svg" in head and not head.startswith((b"<!doctype html", b"<html"))
+
+
 class WebEmbeds:
     """The pictures and videos answers show from the web, each fetched once."""
 
@@ -28,6 +48,8 @@ class WebEmbeds:
                 body = self._http.download(address, limit=_LARGEST)
             except HttpError as error:
                 raise ValueError(_reason(error)) from error
+            if not _picture_or_video(body):
+                raise ValueError("This is not a picture or a video")
             self._files.write_bytes(kept, body)
         return kept
 
