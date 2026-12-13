@@ -4,6 +4,7 @@ from pathlib import Path
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 from thoth.engine import Attachment
+from thoth.ui.pixbuf_texture import texture_of
 
 #: A tile's side, in pixels (HLDD option A); the Skins round and frame it.
 SIDE = 64
@@ -18,12 +19,7 @@ def _thumbnail(path: Path) -> Gdk.Texture | None:
         return None
     if face is None:
         return None
-    memory = (
-        Gdk.MemoryFormat.R8G8B8A8 if face.get_has_alpha() else Gdk.MemoryFormat.R8G8B8
-    )
-    return Gdk.MemoryTexture.new(
-        SIDE, SIDE, memory, face.read_pixel_bytes(), face.get_rowstride()
-    )
+    return texture_of(face)
 
 
 def _square(path: Path) -> GdkPixbuf.Pixbuf | None:
