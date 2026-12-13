@@ -224,6 +224,16 @@ def test_a_step_carries_what_its_tool_call_gave_back() -> None:
     assert (step.output, step.exit, step.error) == ("NetworkManager\nUPower\n", 0, "")
 
 
+def test_a_step_carries_the_pictures_its_tool_gave_back() -> None:
+    """Card 9: the turn draws them under the answer."""
+    shown = Attachment("call_1-0", "image/png", "shot.png", Path("/kept/call_1-0"), 3)
+    talk = Conversation()
+    talk.asked("what is in shot.png?")
+    talk.apply(Allowed(S, "read", ("shot.png",), "call_1"))
+    talk.apply(ToolFinished(S, "call_1", "Image read successfully", shown=(shown,)))
+    assert talk.turns[-1].steps[0].pictures == (shown,)
+
+
 def test_a_step_whose_tool_failed_carries_why() -> None:
     talk = Conversation()
     talk.asked("read the notes")
