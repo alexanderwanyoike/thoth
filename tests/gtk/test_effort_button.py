@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tests.gtk.conftest import now
+from tests.gtk.conftest import now, texts
 from thoth.accounts import ModelInfo, Provider
 from thoth.engine import ModelRef
 from thoth.settings import Models
@@ -42,3 +42,21 @@ def test_the_model_button_names_the_level_in_use() -> None:
     window = composer(SOL.ref.at("high"))
 
     assert window.composer.model_label.get_text() == "GPT-6.2 Sol, high"
+
+
+def test_a_model_with_levels_offers_them_beside_the_model_button() -> None:
+    window = composer(SOL.ref)
+
+    button = window.composer.effort_menu
+    assert button.get_visible()
+    assert button.get_next_sibling() is window.composer.model_menu
+    assert texts(button.get_popover()) == ["Default", "Low", "Medium", "High"]
+
+
+def test_a_model_with_no_levels_shows_no_level_control() -> None:
+    window = composer(SOL.ref)
+
+    window.app.models = Models(PICKLE.ref, None)
+    window.refresh()
+
+    assert not window.composer.effort_menu.get_visible()
