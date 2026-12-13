@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import pytest
+from osiris.platform import FakeHttpClient, HttpError, RealFileSystem
+
+from thoth.conversations.adapters.web_embeds import WebEmbeds
+
+SHOT = "https://example.test/shot.png"
+PNG = b"\x89PNG\r\n\x1a\npixels"
+
+
+def test_a_picture_on_the_web_is_kept_where_the_window_can_draw_it(
+    tmp_path: Path,
+) -> None:
+    http = FakeHttpClient(downloads={SHOT: PNG})
+
+    kept = WebEmbeds(http, RealFileSystem(), tmp_path).fetched(SHOT)
+
+    assert kept.read_bytes() == PNG
+    assert kept.is_relative_to(tmp_path / ".cache/osiris/harness/embeds")
+
+
+def test_a_kept_picture_is_not_downloaded_again(tmp_path: Path) -> None:
+    """An answer is drawn again on every restyle and every reopening."""
+    http = FakeHttpClient(downloads={SHOT: PNG})
+    embeds = WebEmbeds(http, RealFileSystem(), tmp_path)
+    first = embeds.fetched(SHOT)
+    http.downloads.clear()
+
+    assert embeds.fetched(SHOT) == first
+
+
+@pytest.mark.parametrize(
+    "address",
+    ("http://example.test/shot.png", "file:///home/tester/.ssh/id_ed25519"),
+    ids=("http", "file"),
+)
+def test_only_an_https_address_is_fetched(tmp_path: Path, address: str) -> None:
+    """A Screen names the address, so the service must not fetch whatever it
+    is told."""
+    http = FakeHttpClient(downloads={address: PNG})
+    with pytest.raises(ValueError, match=r"^Only https addresses are shown"):
+        WebEmbeds(http, RealFileSystem(), tmp_path).fetched(address)
+
+
+def test_what_cannot_be_downloaded_says_why(tmp_path: Path) -> None:
+    with pytest.raises(HttpError):
+        WebEmbeds(FakeHttpClient(), RealFileSystem(), tmp_path).fetched(SHOT)
