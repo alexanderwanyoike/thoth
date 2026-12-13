@@ -269,3 +269,13 @@ def test_the_slider_rests_on_the_stop_nearest_it(value: float, stop: int) -> Non
     panel = effort_view(LEVELLED.ref, KnownModels((LEVELLED,)))
     assert panel is not None
     assert panel.nearest(value) == stop
+
+
+def test_once_a_stop_is_chosen_it_is_the_one_in_use() -> None:
+    """So letting go on it again chooses nothing."""
+    panel = effort_view(LEVELLED.ref, KnownModels((LEVELLED,)))
+    assert panel is not None
+    chosen = panel.kept_at(2)
+    assert (chosen.chosen, chosen.level) == (2, "Low")
+    assert chosen.choice_at(2) is None
+    assert chosen.choice_at(0) == LEVELLED.ref
