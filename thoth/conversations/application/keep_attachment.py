@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from thoth.conversations.domain import NOT_ATTACHABLE, media_type_of
+from thoth.conversations.domain import NOT_ATTACHABLE, NoKeptCopy, media_type_of
 from thoth.conversations.ports import AttachmentStore
 from thoth.engine import Attachment
 
@@ -24,5 +24,5 @@ class KeepAttachment:
         id is taken from the sender, so no other file can be sent."""
         kept = self._store.kept_copy(sent.id, sent.name)
         if kept is None:
-            raise ValueError(f"Attach {sent.name} again: Thoth has no copy of it")
+            raise NoKeptCopy(f"Attach {sent.name} again: Thoth has no copy of it")
         return kept
