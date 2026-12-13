@@ -57,7 +57,8 @@ def test_two_model_choices_keep_the_saved_and_harness_defaults_in_order() -> Non
     assert first_using.wait(timeout=3)
     b.start()
     assert second_started.wait(timeout=3)
-    assert load_models(files, home).default == first
+    # Not kept until the Engine has switched to it.
+    assert load_models(files, home).default is None
     release.set()
     a.join(timeout=3)
     b.join(timeout=3)
