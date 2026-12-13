@@ -4,6 +4,7 @@ from pathlib import Path
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 from thoth.engine import Attachment
+from thoth.ui.cover_paintable import CoverPaintable
 from thoth.ui.pixbuf_texture import texture_of
 
 #: A tile's side, in pixels (HLDD option A); the Skins round and frame it.
@@ -74,11 +75,49 @@ class AttachmentTile(Gtk.Overlay):
         )
         if picture is not None:
             return Gtk.Picture(paintable=picture, can_shrink=True)
-        icon = (
-            "video-x-generic-symbolic"
-            if attachment.mime.startswith("video/")
-            else "image-x-generic-symbolic"
-        )
-        face = Gtk.Image(icon_name=icon, pixel_size=32)
+        if attachment.mime.startswith("video/"):
+            return _video_face(_stream(attachment.path))
+        face = Gtk.Image(icon_name="image-x-generic-symbolic", pixel_size=32)
         face.set_size_request(SIDE, SIDE)
         return face
+
+
+def _stream(path: Path) -> Gtk.MediaStream:
+    """The video, read but not played; its first frame shows once read."""
+    return Gtk.MediaFile.new_for_filename(str(path))
+
+
+def _video_face(stream: Gtk.MediaStream) -> Gtk.Widget:
+    """The first frame, a play mark and the length (card 6)."""
+    face = Gtk.Overlay()
+    face.set_child(Gtk.Picture(paintable=CoverPaintable(stream, SIDE), can_shrink=True))
+    mark = Gtk.Image(
+        icon_name="media-playback-start-symbolic",
+        pixel_size=20,
+        halign=Gtk.Align.CENTER,
+        valign=Gtk.Align.CENTER,
+    )
+    mark.add_css_class("harness-attachment-play")
+    face.add_overlay(mark)
+    length = Gtk.Label(halign=Gtk.Align.START, valign=Gtk.Align.END)
+    length.add_css_class("harness-attachment-length")
+    face.add_overlay(length)
+
+    def prepared(*_args: object) -> None:
+        if stream.is_prepared():
+            length.set_text(length_of(stream.get_duration()))
+
+    stream.connect("notify::prepared", prepared)
+    prepared()
+    face.set_size_request(SIDE, SIDE)
+    return face
+
+
+def length_of(microseconds: int) -> str:
+    """A video's length as m:ss, or h:mm:ss from an hour."""
+    seconds = microseconds // 1_000_000
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02}:{seconds:02}"
+    return f"{minutes}:{seconds:02}"

@@ -1,6 +1,6 @@
 from math import ceil
 
-from gi.repository import GdkPixbuf, GLib, Gtk, Pango
+from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
 
 from thoth.engine import Attachment
 from thoth.ui.picture_viewer import PictureViewer
@@ -48,6 +48,8 @@ class QuestionPictures(Gtk.Box):
         self.set_visible(bool(attachments))
 
     def _drawn(self, attachment: Attachment) -> Gtk.Widget:
+        if attachment.mime.startswith("video/") and _kept(attachment):
+            return _player(attachment)
         fitted = _fitted(attachment) if attachment.mime.startswith("image/") else None
         if fitted is None:
             return _tile(attachment)
@@ -90,3 +92,20 @@ def _tile(attachment: Attachment) -> Gtk.Widget:
         gone.add_css_class("harness-meta")
         tile.append(gone)
     return tile
+
+
+def _kept(attachment: Attachment) -> bool:
+    """A kept copy is a regular file; a link in its place is not followed."""
+    return attachment.path.is_file() and not attachment.path.is_symlink()
+
+
+def _player(attachment: Attachment) -> Gtk.Widget:
+    """A video with its controls, still until the person plays it (card 6)."""
+    player = Gtk.Video(
+        file=Gio.File.new_for_path(str(attachment.path)),
+        autoplay=False,
+        tooltip_text=attachment.name,
+    )
+    player.add_css_class("harness-question-video")
+    player.set_size_request(WIDTH, HEIGHT)
+    return player
