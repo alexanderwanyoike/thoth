@@ -55,12 +55,14 @@ def test_a_short_video_gives_one_still_every_few_seconds(tmp_path: Path) -> None
 
 
 def test_each_still_is_one_frame_at_most_1280_wide(tmp_path: Path) -> None:
+    """ffmpeg reads keys from a terminal unless told not to, and Thoth started
+    from one would hand it the person's typing (review of #198)."""
     run = runner("2.0")
 
     FfmpegStills(run).stills(VIDEO, tmp_path)
 
     assert run.calls[-1].argv == (
-        "ffmpeg", "-v", "error", "-y", "-ss", "1.000", "-i", "/kept/v1",
+        "ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", "1.000", "-i", "/kept/v1",
         "-frames:v", "1", "-vf", "scale=w='min(1280,iw)':h=-2",
         str(tmp_path / "still-01.jpg"),
     )  # fmt: skip
