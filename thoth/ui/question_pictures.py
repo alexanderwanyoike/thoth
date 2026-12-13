@@ -140,3 +140,13 @@ def _pause(player: Gtk.Video) -> None:
     stream = player.get_media_stream()
     if stream is not None:
         stream.pause()
+
+
+def pause_videos(root: Gtk.Widget) -> None:
+    """Pause every video drawn under ``root``."""
+    if isinstance(root, Gtk.Video):
+        _pause(root)
+    child = root.get_first_child()
+    while child is not None:
+        pause_videos(child)
+        child = child.get_next_sibling()
