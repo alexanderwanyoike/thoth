@@ -50,7 +50,11 @@ class WebEmbeds:
                 raise ValueError(_reason(error)) from error
             if not _picture_or_video(body):
                 raise ValueError("This is not a picture or a video")
-            self._files.write_bytes(kept, body)
+            # Written beside its place and moved in, so a cut-off write is
+            # never taken for the picture.
+            part = kept.with_suffix(".part")
+            self._files.write_bytes(part, body)
+            part.replace(kept)
         return kept
 
 
