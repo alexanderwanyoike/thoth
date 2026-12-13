@@ -341,6 +341,28 @@ class TestSessions:
         http = FakeHttpClient(replies={("GET", self.MODELS): listed})
         assert engine(http).refusal((PICTURE,), None, GPT5, self.FOLDER) is None
 
+    @pytest.mark.parametrize(
+        "session",
+        (
+            HttpError(500, "busy"),
+            {"data": None},
+            {"data": {"model": {"providerID": "openai"}}},
+        ),
+        ids=("unreachable", "no data", "a model with no id"),
+    )
+    def test_a_picture_goes_when_opencode_cannot_say_a_conversations_model(
+        self, session: object
+    ) -> None:
+        """As with the model list: the provider answers, and the turn never
+        waits on an error the person cannot fix."""
+        http = FakeHttpClient(
+            replies={
+                ("GET", f"{URL}/api/session/{SESSION}"): session,
+                **self.models_reply("text"),
+            }
+        )
+        assert engine(http).refusal((PICTURE,), SESSION, GPT5, self.FOLDER) is None
+
     def test_sending_gives_back_where_the_message_waits_until_delivered(self) -> None:
         """As opencode 2.2.4 answers a prompt: with the inbox item it made."""
         path = f"{URL}/api/session/{SESSION}/prompt"
