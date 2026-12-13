@@ -1,6 +1,9 @@
 """Asking is five use cases in the conversations module, each a command with
 one method. Each reports what happened, for the window to show."""
 
+from pathlib import Path
+
+import pytest
 from osiris.platform import HttpError
 
 from thoth.conversations import (
@@ -14,7 +17,7 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import AttachmentRefused, Question
+from thoth.engine import Attachment, AttachmentRefused, Question
 
 
 class Harness:
@@ -22,6 +25,7 @@ class Harness:
         self.fails = fails
         self.asked: list[str] = []
         self.cut_in: list[str] = []
+        self.attachments: list[Attachment] = []
         self.withdrawn: list[str] = []
         self.stopped = 0
 
@@ -40,10 +44,12 @@ class Harness:
             if opened is not None:
                 opened(session)
         self.asked.append(question.text)
+        self.attachments.extend(question.attachments)
         return session, f"msg_{len(self.asked)}"
 
     def send_now(self, session: str, question: Question) -> str:
         self.cut_in.append(question.text)
+        self.attachments.extend(question.attachments)
         return "msg_now"
 
     def withdraw(self, session: str, message: str) -> None:
@@ -51,6 +57,20 @@ class Harness:
 
     def stop(self, session: str | None) -> None:
         self.stopped += 1
+
+
+KEPT = Attachment("a1", "image/png", "shot.png", Path("/kept/a1"), 4)
+#: What a sender on the socket could claim: a kept id with another path, or
+#: an id the store never gave.
+CLAIMED = Attachment("a1", "image/png", "shot.png", Path("/etc/shadow"), 4)
+FORGED = Attachment("a2", "image/png", "shot.png", Path("/etc/shadow"), 4)
+
+
+class Copies:
+    def kept_copy(self, sent: Attachment) -> Attachment:
+        if sent.id == KEPT.id:
+            return KEPT
+        raise ValueError(f"Attach {sent.name} again: Thoth has no copy of it")
 
 
 class Reports:
@@ -131,3 +151,43 @@ def test_stop_ends_the_answer() -> None:
     Stop(harness).stop("ses_1")
 
     assert harness.stopped == 1
+
+
+def test_a_question_sends_the_stores_copy_not_the_path_it_claims() -> None:
+    harness, reports = Harness(), Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (CLAIMED,))
+    )
+
+    assert harness.attachments == [KEPT]
+
+
+def test_a_question_with_an_attachment_thoth_did_not_keep_is_not_sent() -> None:
+    harness, reports = Harness(), Reports()
+    conversation = Conversation()
+    turn = conversation.asked("what is this?")
+
+    Ask(harness, reports, Copies()).ask(
+        conversation, turn, Question("what is this?", (), (FORGED,))
+    )
+
+    assert harness.asked == []
+    assert reports.reported == [
+        NotSent(turn, "Attach shot.png again: Thoth has no copy of it")
+    ]
+
+
+@pytest.mark.parametrize("send", ("queue", "send_now"))
+def test_a_waiting_question_sends_only_the_stores_copies(send: str) -> None:
+    harness = Harness()
+    queue = Queue(harness, Reports(), Copies())
+    conversation = Conversation(session="ses_1")
+
+    getattr(queue, send)(conversation, Question("and this", (), (CLAIMED,)))
+    with pytest.raises(ValueError, match=r"^Attach shot\.png again"):
+        getattr(queue, send)(conversation, Question("and that", (), (FORGED,)))
+
+    assert harness.attachments == [KEPT]

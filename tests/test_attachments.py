@@ -120,5 +120,5 @@ def test_an_attachment_sent_with_a_question_is_the_stores_own_copy() -> None:
 def test_an_attachment_the_store_did_not_keep_is_refused() -> None:
     sent = Attachment("a2", "image/png", "shot.png", Path("/kept/a2"), 4)
 
-    with pytest.raises(ValueError, match=r"^Attach shot.png again"):
+    with pytest.raises(ValueError, match=r"^Attach shot\.png again"):
         KeepAttachment(FakeStore({})).kept_copy(sent)
