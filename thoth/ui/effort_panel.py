@@ -10,7 +10,7 @@ from thoth.engine import ModelRef
 from thoth.model_menu import EffortChoice, EffortView
 
 
-class LevelPanel(Gtk.Box):
+class EffortPanel(Gtk.Box):
     def __init__(
         self,
         *,
@@ -36,14 +36,14 @@ class LevelPanel(Gtk.Box):
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         names.append(self.level)
         names.append(model_line)
-        self.switch = Gtk.Button(
+        self.other_model = Gtk.Button(
             child=names, hexpand=True, tooltip_text="Choose another model"
         )
-        self.switch.add_css_class("flat")
-        self.switch.connect("clicked", lambda _b: on_models())
+        self.other_model.add_css_class("flat")
+        self.other_model.connect("clicked", lambda _b: on_models())
         top = Gtk.Box(spacing=10)
         top.append(Gtk.Image(icon_name="power-profile-performance-symbolic"))
-        top.append(self.switch)
+        top.append(self.other_model)
         self.reset = Gtk.Button(
             icon_name="edit-undo-symbolic",
             tooltip_text="Back to Default",
@@ -66,19 +66,19 @@ class LevelPanel(Gtk.Box):
         self.slider.add_controller(letting_go)
         self.append(self.slider)
 
-    def show_panel(self, panel: EffortView) -> None:
+    def show_view(self, view: EffortView) -> None:
         self._stops = ()
-        self._at = panel.chosen
-        self.level.set_text(panel.level)
-        self.model.set_text(panel.model)
-        self.slider.set_range(0, len(panel.stops) - 1)
+        self._at = view.chosen
+        self.level.set_text(view.level)
+        self.model.set_text(view.model)
+        self.slider.set_range(0, len(view.stops) - 1)
         self.slider.set_increments(1, 1)
         self.slider.clear_marks()
-        for stop in range(len(panel.stops)):
+        for stop in range(len(view.stops)):
             self.slider.add_mark(stop, Gtk.PositionType.BOTTOM, None)
         self._dots = _dots_over_track(self.slider)
-        self.slider.set_value(panel.chosen)
-        self._stops = panel.stops
+        self.slider.set_value(view.chosen)
+        self._stops = view.stops
         self._light_dots()
 
     def _light_dots(self) -> None:

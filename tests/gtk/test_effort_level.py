@@ -65,7 +65,7 @@ def opened(window):
 def test_a_model_with_levels_opens_the_effort_panel() -> None:
     window = composer(SOL.ref.at("high"))
 
-    assert opened(window) is window.composer.level_panel
+    assert opened(window) is window.composer.effort_panel
 
 
 def test_a_model_with_no_levels_opens_the_model_list() -> None:
@@ -129,7 +129,7 @@ def test_the_level_and_model_block_opens_the_model_list() -> None:
     window = composer(SOL.ref.at("high"))
     panel = opened(window)
 
-    panel.switch.emit("clicked")
+    panel.other_model.emit("clicked")
 
     assert window.composer.model_menu.get_popover().get_child() is (
         window.composer.model_list

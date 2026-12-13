@@ -13,7 +13,7 @@ from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
-from thoth.ui.level_panel import LevelPanel
+from thoth.ui.effort_panel import EffortPanel
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.model_menu import ModelMenu
 from thoth.ui.project_menu import ProjectMenu
@@ -115,7 +115,7 @@ class Composer(Gtk.Box):
         self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
-        self.level_panel = LevelPanel(
+        self.effort_panel = EffortPanel(
             on_chosen=self._level_chosen, on_models=self._show_model_list
         )
         self.model_menu = self._model_button()
@@ -331,10 +331,10 @@ class Composer(Gtk.Box):
         """The effort panel for a model with levels, else the model list."""
         if not button.get_active():
             return
-        panel = effort_view(self._in_use, self._known)
-        if panel is not None:
-            self.level_panel.show_panel(panel)
-            self._open(self.level_panel)
+        view = effort_view(self._in_use, self._known)
+        if view is not None:
+            self.effort_panel.show_view(view)
+            self._open(self.effort_panel)
             return
         self._show_model_list()
 

@@ -307,7 +307,7 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
     itself, not a tick under it, and a track no thicker than a dot."""
     from thoth.engine import ModelRef
     from thoth.model_menu import EffortChoice, EffortView
-    from thoth.ui.level_panel import LevelPanel
+    from thoth.ui.effort_panel import EffortPanel
 
     sol = ModelRef("openai", "gpt-6.2-sol")
     stops = tuple(
@@ -318,8 +318,8 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
         (tmp_path / ".config/osiris/harness").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
         Look(tmp_path, lambda: None, look_parts())
-        panel = LevelPanel(on_chosen=lambda _m: None, on_models=lambda: None)
-        panel.show_panel(EffortView("GPT-6.2 Sol", stops, 1))
+        panel = EffortPanel(on_chosen=lambda _m: None, on_models=lambda: None)
+        panel.show_view(EffortView("GPT-6.2 Sol", stops, 1))
         window = Gtk.Window(child=panel)
         window.present()
         settle(lambda shown=panel: shown.get_width() > 0)
