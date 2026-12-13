@@ -113,8 +113,9 @@ class ConversationHistory:
         asked_from = self._host.conversation
 
         def still_there(folder: Path) -> None:
-            on_screen = self._host.conversation is asked_from
-            if then is not None and on_screen and asked_from.session is None:
+            if then is None or self._host.conversation is not asked_from:
+                return
+            if asked_from.session is None and not asked_from.turns:
                 then(folder)
 
         window = self._host.window()
