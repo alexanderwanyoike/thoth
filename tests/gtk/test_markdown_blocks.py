@@ -163,20 +163,29 @@ def test_a_picture_whose_file_is_missing_says_so(tmp_path) -> None:
     assert widget.has_css_class("harness-media-missing")
 
 
-def png_of_size(width: int, height: int) -> bytes:
-    """A PNG's signature and header only: enough for its size to be read."""
-    header = b"IHDR" + struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+def _chunk(kind: bytes, data: bytes) -> bytes:
+    crc = struct.pack(">I", zlib.crc32(kind + data))
+    return struct.pack(">I", len(data)) + kind + data + crc
+
+
+def black_and_white_png(width: int, height: int) -> bytes:
+    """A real PNG of one bit a pixel, all black: large in pixels, small on
+    disk."""
+    header = struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)
+    row = bytes(1 + (width + 7) // 8)
+    packer = zlib.compressobj()
+    data = b"".join(packer.compress(row) for _ in range(height)) + packer.flush()
     return (
         PNG_1X1[:8]
-        + struct.pack(">I", 13)
-        + header
-        + struct.pack(">I", zlib.crc32(header))
+        + _chunk(b"IHDR", header)
+        + _chunk(b"IDAT", data)
+        + _chunk(b"IEND", b"")
     )
 
 
 def test_a_picture_too_large_to_decode_says_so(tmp_path) -> None:
     """A small file can claim a huge picture, which would take all memory."""
-    (tmp_path / "huge.png").write_bytes(png_of_size(30000, 30000))
+    (tmp_path / "huge.png").write_bytes(black_and_white_png(20000, 20000))
 
     widget = block_widget(Media("huge.png", "a shot", "image"), None, tmp_path)
 
