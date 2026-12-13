@@ -77,7 +77,8 @@ class TurnView(Gtk.Box):
         self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.answer.add_css_class("harness-answer")
         self.append(self.answer)
-        #: Pictures the answer's tools made, such as a painted wallpaper.
+        #: Pictures the answer's tools made or gave back: a painted wallpaper,
+        #: or a PNG the model read.
         self.made = QuestionPictures(MADE_LARGEST, Gtk.Align.START)
         self.append(self.made)
         self.record = ActivityRecord()
@@ -147,7 +148,11 @@ class TurnView(Gtk.Box):
         self._clear_extras()
         self._turn = turn
         self.pictures.draw(turn.attachments)
-        self.made.draw(made_pictures(change.picture for change in turn.changes))
+        self.made.draw(
+            made_pictures(change.picture for change in turn.changes)
+            + tuple(picture for step in turn.steps for picture in step.pictures)
+            + turn.shown
+        )
         # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
             bool(turn.question)

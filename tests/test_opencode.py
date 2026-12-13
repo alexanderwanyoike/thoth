@@ -38,6 +38,7 @@ from thoth.engine import (
     Tokens,
     ToolCalled,
     ToolFinished,
+    ToolPicture,
     ToolRequested,
 )
 from thoth.engine.adapters.opencode import OpencodeEngine, Service, locate
@@ -801,6 +802,70 @@ class TestEvents:
         }
         assert self.events(ran) == [
             ToolFinished(SESSION, "call_e29c", "NetworkManager\nUPower\n", exit=0)
+        ]
+
+    def test_a_picture_a_tool_gave_back_comes_with_its_bytes(self) -> None:
+        """As opencode 2.2.4 reports its read tool on a picture: a data URI
+        with the path as its name. A PDF it read is not a picture to show."""
+        png = b"\x89PNG\r\n\x1a\n picture"
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {
+                        "type": "file",
+                        "uri": "data:image/png;base64,"
+                        + base64.b64encode(png).decode(),
+                        "mime": "image/png",
+                        "name": "/home/test/shot.png",
+                    },
+                    {
+                        "type": "file",
+                        "uri": "data:application/pdf;base64,JVBERi0=",
+                        "mime": "application/pdf",
+                        "name": "/home/test/notes.pdf",
+                    },
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(
+                SESSION,
+                "call_r34d",
+                "Image read successfully",
+                pictures=(ToolPicture("image/png", "shot.png", png),),
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        "uri",
+        (
+            "media:3b1f",
+            "data:image/png;base64,not base64!",
+            "data:image/jpeg;base64,iVBORw0KGgo=",
+        ),
+    )
+    def test_a_picture_not_given_inline_as_itself_is_left_out(self, uri: str) -> None:
+        """Written after the code: a blob reference, broken data, and data
+        that says another kind than the part does."""
+        read = {
+            "type": "session.tool.success",
+            "data": {
+                "sessionID": SESSION,
+                "id": "call_r34d",
+                "content": [
+                    {"type": "text", "text": "Image read successfully"},
+                    {"type": "file", "uri": uri, "mime": "image/png"},
+                ],
+                "executed": False,
+            },
+        }
+        assert self.events(read) == [
+            ToolFinished(SESSION, "call_r34d", "Image read successfully")
         ]
 
     def test_a_subagent_gives_back_its_answer_without_the_engines_wrapper(

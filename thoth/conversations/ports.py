@@ -14,7 +14,7 @@ from thoth.conversations.domain import (
     Notice,
     SavedProjects,
 )
-from thoth.engine import Attachment, Event, Past, PastTurn, Question
+from thoth.engine import Attachment, Event, Past, PastTurn, Question, ToolPicture
 from thoth.log import Change as ProgramChange
 from thoth.proposals import Proposal
 
@@ -218,4 +218,13 @@ class AttachmentStore(Protocol):
     ) -> tuple[Attachment, ...]:
         """Move a sent message's copies to its Conversation, with a record of
         which message had them, and give back where each now is."""
+        ...
+
+
+class ShownPictures(Protocol):
+    def keep_shown(
+        self, session: str, call: str, place: int, picture: ToolPicture
+    ) -> Attachment | None:
+        """Keep a picture a tool gave back, in its Conversation's own folder;
+        None for a session or call that would name another folder."""
         ...
