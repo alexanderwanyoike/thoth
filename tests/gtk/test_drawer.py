@@ -245,6 +245,23 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     assert "This answer cannot be undone." in texts(window)
 
 
+def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "shot.png").write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+            "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201a3"
+            "5ac3e30000000049454e44ae426082"
+        )
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
+    window.refresh()
+
+    (picture,) = [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert picture.get_file().get_path() == str(tmp_path / "shot.png")
+
+
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
     """Typed into the composer, the password would be sent to the model."""
     window, _ = drawer()
