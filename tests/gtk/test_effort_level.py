@@ -38,7 +38,17 @@ def composer(in_use: ModelRef):
     return window
 
 
-def test_the_model_button_names_the_level_in_use() -> None:
+def test_the_model_button_names_the_level_in_use_in_a_quieter_tone() -> None:
     window = composer(SOL.ref.at("high"))
 
-    assert window.composer.model_label.get_text() == "GPT-6.2 Sol, high"
+    assert window.composer.model_label.get_text() == "GPT-6.2 Sol"
+    level = window.composer.level_label
+    assert level.get_visible()
+    assert level.get_text() == "High"
+    assert level.has_css_class("dim-label")
+
+
+def test_the_model_button_shows_no_level_at_default() -> None:
+    window = composer(SOL.ref)
+
+    assert not window.composer.level_label.get_visible()

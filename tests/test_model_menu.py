@@ -136,8 +136,8 @@ def test_the_provider_shows_only_when_another_provider_offers_the_model() -> Non
 
 
 def test_the_model_button_names_the_effort_level_after_the_model() -> None:
-    """The card: "GPT-6.2 Sol, high". The name alone stays for the rows that
-    show the model without its level."""
+    """The owner's design: the name, then the level apart in a quieter tone,
+    by the name the effort panel gives it; nothing for Default."""
     sol = ModelInfo(
         ModelRef("openai", "gpt-6.2-sol"),
         "GPT-6.2 Sol",
@@ -145,10 +145,10 @@ def test_the_model_button_names_the_effort_level_after_the_model() -> None:
         variants=("low", "high"),
     )
     face = button_face(ModelRef("openai", "gpt-6.2-sol", "high"), KnownModels((sol,)))
-    assert face.label == "GPT-6.2 Sol, high"
     assert face.name == "GPT-6.2 Sol"
+    assert face.level == "High"
     assert face.maker == "openai"
-    assert button_face(sol.ref, KnownModels((sol,))).label == "GPT-6.2 Sol"
+    assert button_face(sol.ref, KnownModels((sol,))).level == ""
 
 
 LEVELLED = ModelInfo(
@@ -190,7 +190,7 @@ def test_xhigh_is_offered_as_extra_high() -> None:
     assert [level.name for level in levels] == ["Default", "High", "Extra high"]
 
 
-def test_the_button_names_xhigh_as_the_menu_does() -> None:
+def test_the_button_names_xhigh_as_the_effort_panel_does() -> None:
     sol = ModelInfo(LEVELLED.ref, "GPT-6.2 Sol", variants=("high", "xhigh"))
     face = button_face(sol.ref.at("xhigh"), KnownModels((sol,)))
-    assert face.label == "GPT-6.2 Sol, extra high"
+    assert face.level == "Extra high"
