@@ -26,7 +26,8 @@ def typed(window) -> str:
 def test_a_pasted_picture_shows_as_a_tile_and_pastes_no_text() -> None:
     window, _ = drawer()
     pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4, 4)
-    window.entry.get_clipboard().set_texture(Gdk.Texture.new_for_pixbuf(pixbuf))
+    texture = Gdk.Texture.new_for_pixbuf(pixbuf)
+    window.entry.get_clipboard().set_content(Gdk.ContentProvider.new_for_value(texture))
 
     window.entry.emit("paste-clipboard")
     until(lambda: tiles(window))
