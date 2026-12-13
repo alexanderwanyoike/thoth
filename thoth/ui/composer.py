@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import Attachment, ModelRef, Question
@@ -14,6 +14,7 @@ from thoth.picker import Entry
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_attachments import ComposerAttachments
+from thoth.ui.composer_intake import ComposerIntake
 from thoth.ui.composer_picker import Picker
 from thoth.ui.composer_tiles import ComposerTiles
 from thoth.ui.model_menu import ICONS, ModelMenu
@@ -139,17 +140,16 @@ class Composer(Gtk.Box):
         self.allow_line = Gtk.Box(spacing=6, tooltip_text=ALLOW_EVERYTHING)
         self.allow_line.append(self.allow_everything)
         self.allow_line.append(allowing)
+        self.attach = self._attach_button()
         controls = Gtk.Box(spacing=6)
+        controls.append(self.attach)
         controls.append(Gtk.Box(hexpand=True))
         controls.append(self.allow_line)
         controls.append(self.model_menu)
         controls.append(self.send_now)
         controls.append(self.send)
         self.add_css_class("harness-composer")
-        self.attachments = ComposerAttachments(
-            app.keep_attachment, app.background, self._attachments_changed
-        )
-        self.tiles = ComposerTiles(on_remove=self.attachments.remove)
+        self._take_attachments()
         self.append(self.tiles)
         self.append(typed)
         self.append(controls)
@@ -159,6 +159,30 @@ class Composer(Gtk.Box):
             anchor=self,
             on_open=lambda _sign: self._app.refresh_offers(),
         )
+
+    def _attach_button(self) -> Gtk.Button:
+        attach = Gtk.Button(
+            icon_name="mail-attachment-symbolic",
+            tooltip_text="Attach pictures or videos",
+            valign=Gtk.Align.CENTER,
+        )
+        attach.add_css_class("flat")
+        attach.connect("clicked", self._attach_chosen)
+        return attach
+
+    def _take_attachments(self) -> None:
+        """The tiles above the text, and the paste, drop and dialog that
+        fill them."""
+        self.attachments = ComposerAttachments(
+            self._app.keep_attachment, self._app.background, self._attachments_changed
+        )
+        self.tiles = ComposerTiles(on_remove=self.attachments.remove)
+        self.intake = ComposerIntake(
+            self.entry,
+            self.attachments,
+            Path(GLib.get_user_runtime_dir()) / "osiris" / "harness" / "pasted",
+        )
+        self.add_controller(self.intake.drop_target)
 
     def _model_button(self) -> Gtk.MenuButton:
         """The model in use, by its maker's mark and its name, opening the
@@ -278,6 +302,10 @@ class Composer(Gtk.Box):
             attached = self.attachments.take()
             self._attachments_changed()
             send(Question(text, self.picker.references(text), attached))
+
+    def _attach_chosen(self, _button: Gtk.Button) -> None:
+        root = self.get_root()
+        self.intake.open_dialog(root if isinstance(root, Gtk.Window) else None)
 
     def _attachments_changed(self) -> None:
         self.tiles.draw(self.attachments.attached, self.attachments.problem)
