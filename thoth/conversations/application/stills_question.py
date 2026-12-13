@@ -32,7 +32,8 @@ def with_stills(
         sent.extend(_as_picture(attachment, n, still) for n, still in enumerate(made))
         notes.append(
             f"{attachment.name} is a video {clock(length)} long. Osiris sent it "
-            f"as {len(made)} stills, at {_listed([clock(s.at) for s in made])}."
+            f"as {len(made)} still{'' if len(made) == 1 else 's'}, "
+            f"at {_listed([clock(s.at) for s in made])}."
         )
     return replace(question, attachments=tuple(sent), notes=tuple(notes))
 
