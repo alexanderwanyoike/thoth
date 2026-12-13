@@ -221,3 +221,13 @@ def test_a_picture_that_will_not_decode_says_so(tmp_path, content: bytes) -> Non
     widget = block_widget(Embed("shot.png", "a shot", "image"), None, tmp_path)
 
     assert texts(widget) == ["Picture cannot be read: shot.png"]
+
+
+def test_a_tall_narrow_picture_is_decoded_no_taller_than_shown(tmp_path) -> None:
+    """Only the width was capped, so a strip of a picture was decoded whole."""
+    (tmp_path / "strip.png").write_bytes(black_and_white_png(100, 20000))
+
+    widget = block_widget(Embed("strip.png", "a strip", "image"), None, tmp_path)
+
+    picture = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Picture))
+    assert picture.get_paintable().get_intrinsic_height() <= 1600
