@@ -221,3 +221,20 @@ def test_a_file_not_on_this_computer_says_why() -> None:
 
     assert subject.problem == "cat.png: Attach a file on this computer"
     assert changes == [1]
+
+
+def test_the_same_file_added_twice_is_held_once() -> None:
+    """Review of #191: it went to the model twice."""
+    kept_from: list[Path] = []
+
+    def keep(source: Path, _name: str) -> Attachment:
+        kept_from.append(source)
+        return SHOT
+
+    subject = ComposerAttachments(keep, at_once, lambda: None)
+
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+    subject.add(Path("/home/tester/shot.png"), "shot.png")
+
+    assert subject.attached == (SHOT,)
+    assert kept_from == [Path("/home/tester/shot.png")]
