@@ -3,6 +3,7 @@ from typing import cast
 
 import pytest
 
+from thoth.way_in.remote_error import RemoteError
 from thoth.way_in.rpc_client import CALL_TIMEOUT, RpcClient
 from thoth.way_in.socket_embeds import SocketEmbeds
 from thoth.way_in.wire_value import encode_value
@@ -33,3 +34,12 @@ def test_a_download_that_took_too_long_says_so() -> None:
     """A timed-out call has no message, which left the reason empty."""
     with pytest.raises(ValueError, match=r"^The download took too long$"):
         SocketEmbeds(cast(RpcClient, Rpc(TimeoutError()))).fetched(SHOT)
+
+
+@pytest.mark.parametrize("call", ("allowed", "allow"))
+def test_a_site_question_the_service_refused_says_why(call: str) -> None:
+    """A remote Screen is refused; the reason must reach the card, not stop
+    the window's background work."""
+    refused = Rpc(RemoteError(-32600, "Show pictures on the box"))
+    with pytest.raises(ValueError, match=r"^Show pictures on the box$"):
+        getattr(SocketEmbeds(cast(RpcClient, refused)), call)("example.test")
