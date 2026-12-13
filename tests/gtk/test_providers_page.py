@@ -202,6 +202,19 @@ def test_a_connected_provider_shows_whatever_the_search() -> None:
     assert "Claude Agent" in shown(page)
 
 
+def test_connected_providers_come_after_the_featured_and_before_the_rest() -> None:
+    accounts = FakeAccounts(
+        listed=[
+            Provider("302ai", "302.AI", (KEY,), False),
+            Provider("claude-agent", "Claude Agent", (), True),
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    names = [t for t in texts(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
+    assert names == ["OpenAI", "Claude Agent", "302.AI"]
+
+
 def test_the_key_field_opens_only_when_the_person_asks_to_add_a_key() -> None:
     accounts = FakeAccounts(
         listed=[Provider("opencode-go", "OpenCode Go", (KEY,), False)]
