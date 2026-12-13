@@ -55,6 +55,8 @@ class ProjectMenu(Gtk.MenuButton):
     def _row(self, label: str, act: Callable[[], object]) -> Gtk.Button:
         row = Gtk.Button(label=label)
         row.add_css_class("flat")
+        if isinstance(name := row.get_child(), Gtk.Label):
+            name.set_xalign(0)
 
         def clicked(_button: Gtk.Button) -> None:
             self.popdown()
