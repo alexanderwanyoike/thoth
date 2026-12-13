@@ -20,6 +20,7 @@ class ProjectMenu(Gtk.MenuButton):
     ) -> None:
         self._on_chosen = on_chosen
         self._on_new = on_new
+        self._shown: ProjectButton | None = None
         self._face = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self._face.add_css_class("harness-meta")
         self._menu = Gtk.Popover()
@@ -32,6 +33,9 @@ class ProjectMenu(Gtk.MenuButton):
         self.add_css_class("flat")
 
     def show_button(self, button: ProjectButton) -> None:
+        if button == self._shown:
+            return
+        self._shown = button
         self._face.set_text(button.face)
         self.set_visible(button.shown)
         choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
