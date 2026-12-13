@@ -3,9 +3,15 @@ from dataclasses import dataclass
 from osiris.platform import HttpError
 
 from thoth.conversations.application.offered_only import offered_only
-from thoth.conversations.domain import Conversation, NotSent, Opened, Sent, Turn
+from thoth.conversations.domain import (
+    Conversation,
+    NotSent,
+    Opened,
+    ReferenceRefused,
+    Sent,
+    Turn,
+)
 from thoth.conversations.ports import AskingReports, Asks, Picks
-from thoth.engine import ReferenceRefused
 from thoth.picker import Reference
 
 

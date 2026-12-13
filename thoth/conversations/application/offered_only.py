@@ -1,6 +1,5 @@
-from thoth.conversations.domain import Conversation
+from thoth.conversations.domain import Conversation, ReferenceRefused
 from thoth.conversations.ports import Picks
-from thoth.engine import ReferenceRefused
 from thoth.picker import Reference
 
 
