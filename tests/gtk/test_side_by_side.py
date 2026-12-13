@@ -432,6 +432,7 @@ def app() -> tuple[App, FakeEngine]:
                     lambda: stand_in.contexts,
                     lambda: stand_in.accounts.models(),
                     lambda: stand_in.models.default,
+                    lambda _: [],
                 )
             ),
             InProcessEngine(MainLoopReports(), lambda _: None),

@@ -34,6 +34,7 @@ def test_thoth_needs_the_osiris_that_carries_the_split() -> None:
     "needed",
     [
         "opencode",
+        "ripgrep",
         "python-markdown-it-py",
         "gtksourceview5",
         "python-mcp",

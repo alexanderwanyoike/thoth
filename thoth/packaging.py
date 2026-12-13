@@ -56,7 +56,7 @@ Exec = {SETUP}
 #: the code view, its tool server's MCP SDK, the canvas terminal and browser.
 RUNTIME = (
     "opencode", "python-markdown-it-py", "gtksourceview5", "python-mcp", "vte4",
-    "webkitgtk-6.0",
+    "webkitgtk-6.0", "ripgrep",
 )  # fmt: skip
 
 

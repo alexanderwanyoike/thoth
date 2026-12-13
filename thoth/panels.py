@@ -4,8 +4,10 @@ decides what is open."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 
 
 class Kind(Enum):
@@ -18,9 +20,10 @@ class Kind(Enum):
 @dataclass(frozen=True)
 class Tab:
     kind: Kind
-    #: What it shows, unique within its kind: a file's path, a question's message.
+    #: A file's relative path, a question's message or a generated tab ID.
     key: str
     title: str
+    folder: Path | None = None
 
 
 @dataclass
@@ -33,6 +36,15 @@ class Group:
 class Panels:
     def __init__(self) -> None:
         self.groups: list[Group] = []
+
+    def stale_files(self, files: Mapping[Path, list[Path]]) -> list[Tab]:
+        return [
+            tab
+            for group in self.groups
+            if group.kind is Kind.CODE
+            for tab in group.tabs
+            if tab.folder is None or Path(tab.key) not in files.get(tab.folder, [])
+        ]
 
     def open(self, tab: Tab) -> None:
         group = next((g for g in self.groups if g.kind is tab.kind), None)

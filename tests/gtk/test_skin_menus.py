@@ -11,6 +11,7 @@ from gi.repository import Gdk, Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 
 from .conftest import widgets
 
@@ -29,11 +30,16 @@ def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
     Gtk.StyleContext.add_provider_for_display(display, provider, 850)
     try:
         widget = Sidebar(
-            on_open=print,
-            on_new=print,
-            on_fold=print,
-            on_archive=print,
-            on_delete=print,
+            SidebarActions(
+                open_past=print,
+                new=print,
+                new_project=print,
+                new_in=print,
+                remove_project=print,
+                archive=print,
+                delete=print,
+                fold=print,
+            )
         )
         widget.show_history(SidebarView((), (ConversationRow("a", "Title"),)))
         row = next(r for r in widget.list if r.action == "a")
@@ -99,7 +105,16 @@ def hiding(sheet: Path) -> list[str]:
 
 def menu_buttons() -> list[Gtk.Button]:
     widget = Sidebar(
-        on_fold=print, on_open=print, on_new=print, on_archive=print, on_delete=print
+        SidebarActions(
+            open_past=print,
+            new=print,
+            new_project=print,
+            new_in=print,
+            remove_project=print,
+            archive=print,
+            delete=print,
+            fold=print,
+        )
     )
     widget.show_history(
         SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))

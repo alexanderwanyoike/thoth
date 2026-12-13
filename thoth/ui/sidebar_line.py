@@ -1,4 +1,5 @@
-"""A row of the sidebar: New conversation, a Project or a Conversation."""
+"""A row of the sidebar: New conversation, New project, a Project or a
+Conversation."""
 
 from gi.repository import Gtk, Pango
 
@@ -6,8 +7,8 @@ from thoth.status import Status
 
 
 class SidebarLine(Gtk.ListBoxRow):
-    """``action`` is a session to open, "new", or None for a Project's line;
-    what else the line shows is appended to ``box``."""
+    """``action`` is a session to open, "new", "new-project", or None for a
+    Project's line; what else the line shows is appended to ``box``."""
 
     def __init__(self, text: str, *, icon: str | None, action: str | None) -> None:
         self.box = Gtk.Box()
@@ -23,7 +24,7 @@ class SidebarLine(Gtk.ListBoxRow):
         self.box.append(self.title)
         super().__init__(
             child=self.box,
-            selectable=action not in (None, "new"),
+            selectable=action not in (None, "new", "new-project"),
         )
         self.action = action
 
