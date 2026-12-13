@@ -8,12 +8,11 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
-from thoth.model_menu import ButtonFace, KnownModels, button_face, effort_levels
+from thoth.model_menu import ButtonFace, KnownModels, button_face
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
-from thoth.ui.effort_menu import EffortMenu
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.model_menu import ModelMenu
 from thoth.ui.project_menu import ProjectMenu
@@ -116,7 +115,6 @@ class Composer(Gtk.Box):
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
         self.model_menu = self._model_button()
-        self.effort_menu = EffortMenu(on_chosen=self._model_chosen)
         self.project_menu = project_menu
         self.send = Gtk.Button(
             icon_name="go-up-symbolic", tooltip_text="Ask", valign=Gtk.Align.CENTER
@@ -159,7 +157,6 @@ class Composer(Gtk.Box):
         for control in (
             self.allow_line,
             self.model_menu,
-            self.effort_menu,
             self.project_menu,
             self.send_now,
             self.send,
@@ -205,7 +202,6 @@ class Composer(Gtk.Box):
             self.send,
             self.send_now,
             self.model_menu,
-            self.effort_menu,
             self.allow_everything,
         ):
             control.set_sensitive(available)
@@ -247,7 +243,6 @@ class Composer(Gtk.Box):
         self._draw_model()
 
     def _draw_model(self) -> None:
-        self.effort_menu.show_levels(effort_levels(self._in_use, self._known))
         face = button_face(self._in_use, self._known)
         if face == self._face:
             return
