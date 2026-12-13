@@ -497,3 +497,14 @@ def test_a_tools_picture_is_kept_in_its_conversations_folder(tmp_path: Path) -> 
     )
     store.forget("ses_1")
     assert not kept.path.exists()
+
+
+@pytest.mark.parametrize(("session", "call"), (("..", "call_1"), ("ses_1", "../x")))
+def test_a_tools_picture_named_into_another_folder_is_not_kept(
+    tmp_path: Path, session: str, call: str
+) -> None:
+    store = AttachmentFiles(RealFileSystem(), tmp_path / "home")
+    picture = ToolPicture("image/png", "shot.png", b"png")
+
+    assert store.keep_shown(session, call, 0, picture) is None
+    assert not (tmp_path / "x").exists()
