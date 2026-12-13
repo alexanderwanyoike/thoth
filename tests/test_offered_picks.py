@@ -19,11 +19,24 @@ def picked(kind: str, key: str) -> Reference:
 def files(name: str) -> list[Path]:
     if name != "timer":
         raise NoSuchProgram(name)
-    return [Path("main.py"), Path("docs/a#b.md")]
+    return [Path("main.py"), Path("docs/a#b.md"), Path("key"), Path("dot/id_ed25519")]
+
+
+#: Where each path really is; a link in the Program points elsewhere.
+LINKS = {TIMER / "key": HOME / ".ssh" / "id_ed25519", TIMER / "dot": HOME / ".ssh"}
+
+
+def real(path: Path) -> Path:
+    for link, target in LINKS.items():
+        if path == link or path.is_relative_to(link):
+            return target / path.relative_to(link)
+    return path
 
 
 def picks() -> OfferedPicks:
-    return OfferedPicks(HOME, files, lambda folder: [WIKI] if folder == TIMER else [])
+    return OfferedPicks(
+        HOME, files, lambda folder: [WIKI] if folder == TIMER else [], real
+    )
 
 
 def test_a_programs_file_picked_in_its_folder_goes() -> None:
@@ -67,3 +80,11 @@ def test_a_resource_goes_only_when_offered_in_the_folder() -> None:
 def test_skills_and_servers_are_not_read_from_disk_and_go() -> None:
     review = picked("skill", "review")
     assert picks().unpicked((review,), HOME) is None
+
+
+def test_a_programs_file_that_is_a_link_out_of_its_folder_is_not_offered() -> None:
+    """A cloned Program can hold a link to ~/.ssh; opencode follows it."""
+    key = picked("file", f"{TIMER}/key")
+    inside = picked("file", f"{TIMER}/dot/id_ed25519")
+    assert picks().unpicked((key,), TIMER) == key
+    assert picks().unpicked((inside,), TIMER) == inside
