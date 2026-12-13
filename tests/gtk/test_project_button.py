@@ -80,3 +80,13 @@ def test_new_project_asks_for_one_and_starts_the_conversation_in_it() -> None:
     created(TIMER.folder)
 
     assert started == [TIMER.folder]
+
+
+def test_the_project_button_is_gone_after_the_first_message() -> None:
+    window, _ = drawer()
+    window.refresh()
+
+    window.app.conversation.asked("Build a pomodoro timer")
+    window.refresh()
+
+    assert not window.composer.project_menu.get_visible()
