@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from thoth.conversations import (
     Conversation,
     HistoryRead,
+    SavedProjects,
 )
 from thoth.status import Status
 from thoth.ui.deleting import deleting_dialog
@@ -68,6 +69,10 @@ class ConversationHistory:
                 self._host.update_panel()
 
         self._host.background(self._client.load_history, show)
+
+    @property
+    def projects(self) -> SavedProjects:
+        return self._read.projects
 
     def _show(self) -> None:
         self._host.window().show_history(
