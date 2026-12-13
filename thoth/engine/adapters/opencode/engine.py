@@ -107,8 +107,7 @@ class OpencodeEngine:
                     f"This picture is larger than {_LARGEST_FILE // 2**20} MiB, "
                     "the most opencode can send."
                 )
-        used = model if session is None else self._model_of(session)
-        listed = self._listed(used, folder) if used is not None else None
+        listed = self._model_info(session, model, folder)
         if listed is None or "image" in listed["capabilities"]["input"]:
             return None
         return (
@@ -116,33 +115,35 @@ class OpencodeEngine:
             "or send the question without the picture."
         )
 
-    def _model_of(self, session: str) -> ModelRef | None:
-        """The model a Conversation keeps; None when it is opencode's own or
-        opencode cannot say, as for the model list."""
+    def _model_info(
+        self, session: str | None, model: ModelRef | None, folder: Path
+    ) -> dict[str, Any] | None:
+        """How opencode describes the model a question goes to: the
+        Conversation's own, or ``model`` for a new one, or opencode's default
+        for the folder when there is neither. None when it cannot say: the
+        provider then answers for its model, where a guess here would refuse
+        pictures a model can see."""
         try:
-            chosen = self._get(f"/api/session/{session}")["data"].get("model")
-            if chosen is None:
-                return None
-            return ModelRef(chosen["providerID"], chosen["id"])
-        except HttpError, KeyError, TypeError, AttributeError:
-            return None
-
-    def _listed(self, model: ModelRef, folder: Path) -> dict[str, Any] | None:
-        """How opencode lists ``model`` in ``folder``. None when it cannot
-        say: the provider then answers for its model, where a guess here
-        would refuse pictures a model can see."""
-        try:
-            models = self._get(f"/api/model{in_folder(folder)}")["data"]
-            found: dict[str, Any] = next(
-                entry
-                for entry in models
-                if (entry["providerID"], entry["id"]) == (model.provider, model.model)
-                and isinstance(entry["capabilities"]["input"], list)
-                and isinstance(entry["name"], str)
+            if session is not None:
+                chosen = self._get(f"/api/session/{session}")["data"].get("model")
+                model = chosen and ModelRef(chosen["providerID"], chosen["id"])
+            found: dict[str, Any] = (
+                self._get(f"/api/model/default{in_folder(folder)}")["data"]
+                if model is None
+                else next(
+                    entry
+                    for entry in self._get(f"/api/model{in_folder(folder)}")["data"]
+                    if (entry["providerID"], entry["id"])
+                    == (model.provider, model.model)
+                )
             )
-        except HttpError, KeyError, TypeError, StopIteration:
-            return None
-        return found
+            if isinstance(found["capabilities"]["input"], list) and isinstance(
+                found["name"], str
+            ):
+                return found
+        except HttpError, KeyError, TypeError, AttributeError, StopIteration:
+            pass
+        return None
 
     def send(self, session: str, question: Question) -> str:
         """opencode puts the message in the session's inbox, delivered at the
