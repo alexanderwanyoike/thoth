@@ -10,6 +10,7 @@ from thoth.activity import THINKING, Step
 from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.engine import (
+    Attachment,
     FormAsked,
     ModelRef,
 )
@@ -55,6 +56,8 @@ class Turn:
     #: When the answer ended or, past and unanswered, when it was asked, in
     #: seconds since the epoch; None while it runs.
     finished: float | None = None
+    #: The pictures and videos the question was sent with.
+    attachments: tuple[Attachment, ...] = ()
 
     @property
     def commits(self) -> list[tuple[str, str]]:
