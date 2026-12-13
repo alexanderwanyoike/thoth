@@ -233,6 +233,6 @@ def _written_here(entry: object) -> bool:
 def _written(path: Path, data: bytes) -> None:
     """Write ``data`` to ``path``, but never through a link there. A part
     left by a failed write is named by nothing, and goes with its folder."""
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags, 0o600), "wb") as file:
         file.write(data)
