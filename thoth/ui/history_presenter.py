@@ -1,10 +1,10 @@
 """What the sidebar shows of the history, decided without GTK."""
 
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path
 
-from thoth.conversations import SavedProjects
+from thoth.conversations import HistoryRead
 from thoth.engine import ModelRef, Past
 from thoth.history import group
 from thoth.model_menu import KnownModels, button_face, maker_of
@@ -45,11 +45,9 @@ class SidebarView:
     loose_status: Status | None = None
 
 
-# Why: saved Projects and folds met in a merge; the next commit joins them.
-def sidebar_view(  # noqa: PLR0913
-    pasts: Sequence[Past],
+def sidebar_view(
+    read: HistoryRead,
     home: Path,
-    saved: SavedProjects,
     *,
     current: str | None,
     statuses: Mapping[str, Status],
@@ -74,7 +72,7 @@ def sidebar_view(  # noqa: PLR0913
             return None
         return most_urgent(statuses.get(item.session) for item in items)
 
-    projects, loose = group(list(pasts), home, saved)
+    projects, loose = group(read.pasts, home, read.projects)
     return SidebarView(
         tuple(
             ProjectRow(

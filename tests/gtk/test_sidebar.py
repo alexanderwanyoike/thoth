@@ -50,9 +50,12 @@ def sidebar(
     )
     widget.show_history(
         sidebar_view(
-            [TIMER, THEME] if pasts is None else pasts,
+            HistoryRead(
+                [TIMER, THEME] if pasts is None else pasts,
+                frozenset(),
+                saved or SavedProjects(),
+            ),
             HOME,
-            saved or SavedProjects(),
             current=current,
             statuses=statuses or {},
         )
@@ -80,7 +83,10 @@ def test_catalogue_restores_the_maker_under_a_waiting_badge() -> None:
     model = ModelRef("relay", "openai/gpt-6.2-sol")
     past = Past("g", "Known", HOME, 3, model)
     view = sidebar_view(
-        [past], HOME, SavedProjects(), current="g", statuses={"g": Status.WAITING}
+        HistoryRead([past], frozenset(), SavedProjects()),
+        HOME,
+        current="g",
+        statuses={"g": Status.WAITING},
     )
     widget.show_history(view)
     row = widget.list.get_selected_row()
@@ -103,7 +109,10 @@ def test_maker_marks_leave_titles_aligned_even_without_a_known_maker() -> None:
     unknown = Past("u", "Unknown", HOME, 2, ModelRef("relay", "other"))
     widget.show_history(
         sidebar_view(
-            [known, unknown, THEME], HOME, SavedProjects(), current=None, statuses={}
+            HistoryRead([known, unknown, THEME], frozenset(), SavedProjects()),
+            HOME,
+            current=None,
+            statuses={},
         )
     )
     for past, icon, tooltip in (
@@ -298,9 +307,8 @@ def test_folded_headings_show_a_plain_status_after_the_name_until_reopened() -> 
     statuses = {TIMER.session: Status.WAITING, THEME.session: Status.DONE}
     widget.show_history(
         sidebar_view(
-            [TIMER, THEME],
+            HistoryRead([TIMER, THEME], frozenset(), SavedProjects()),
             HOME,
-            SavedProjects(),
             current=None,
             statuses=statuses,
             folded={TIMER.directory, HOME},
@@ -314,7 +322,10 @@ def test_folded_headings_show_a_plain_status_after_the_name_until_reopened() -> 
         assert row.get_tooltip_text() == state.value
     widget.show_history(
         sidebar_view(
-            [TIMER, THEME], HOME, SavedProjects(), current=None, statuses=statuses
+            HistoryRead([TIMER, THEME], frozenset(), SavedProjects()),
+            HOME,
+            current=None,
+            statuses=statuses,
         )
     )
     assert status(row_with(widget, "pomodoro")) is None
@@ -327,7 +338,10 @@ def test_status_badges_keep_the_model_visible_and_name_both() -> None:
     for state in Status:
         widget.show_history(
             sidebar_view(
-                [past], HOME, SavedProjects(), current=None, statuses={"g": state}
+                HistoryRead([past], frozenset(), SavedProjects()),
+                HOME,
+                current=None,
+                statuses={"g": state},
             )
         )
         row = row_with(widget, past.title)
