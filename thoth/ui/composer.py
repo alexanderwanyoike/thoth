@@ -8,11 +8,12 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.conversations import Conversation
 from thoth.engine import ModelRef
-from thoth.model_menu import ButtonFace, KnownModels, button_face
+from thoth.model_menu import ButtonFace, KnownModels, button_face, effort_panel
 from thoth.picker import Entry, Reference
 from thoth.settings import Models
 from thoth.ui.badge import badge
 from thoth.ui.composer_picker import Picker
+from thoth.ui.level_panel import LevelPanel
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.model_menu import ModelMenu
 from thoth.ui.project_menu import ProjectMenu
@@ -114,6 +115,7 @@ class Composer(Gtk.Box):
         self._face: ButtonFace | None = None
         # Set while a read is out, so a refresh per event asks once.
         self._gathering = False
+        self.level_panel = LevelPanel()
         self.model_menu = self._model_button()
         self.project_menu = project_menu
         self.send = Gtk.Button(
@@ -324,8 +326,13 @@ class Composer(Gtk.Box):
         self._on_refresh()
 
     def _models_shown(self, button: Gtk.MenuButton, _spec: object) -> None:
+        """The effort panel for a model with levels, else the model list."""
         if not button.get_active():
             return
+        if effort_panel(self._in_use, self._known) is not None:
+            self._open(self.level_panel)
+            return
+        self._open(self.model_list)
         self.model_list.search.set_text("")
         self.model_list.search.grab_focus()
         in_use = self._app.conversation.model_in_play(self._app.models.default)
@@ -338,6 +345,11 @@ class Composer(Gtk.Box):
             )
 
         self._app.background(lambda: _known_models(accounts), found)
+
+    def _open(self, child: Gtk.Widget) -> None:
+        popover = self.model_menu.get_popover()
+        if popover is not None:
+            popover.set_child(child)
 
     def _model_chosen(self, chosen: ModelRef) -> None:
         self.model_menu.popdown()
