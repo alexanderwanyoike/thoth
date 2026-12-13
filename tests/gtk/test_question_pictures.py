@@ -1,0 +1,109 @@
+"""The pictures a question was sent with, drawn above it (card 5 of
+"Images and videos in Conversations")."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from gi.repository import Gdk, GdkPixbuf, Gtk
+
+from thoth.conversations import State, Turn
+from thoth.engine import Attachment
+
+from .conftest import texts, widgets
+from .test_turn_view import drawn
+
+
+def picture(folder: Path, name: str, width: int = 800, height: int = 600) -> Attachment:
+    path = folder / name
+    GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, width, height).savev(
+        str(path), "png", [], []
+    )
+    return Attachment(f"id-{name}", "image/png", name, path, path.stat().st_size)
+
+
+def asked(*attachments: Attachment, question: str = "what is this?") -> Turn:
+    turn = Turn(question, "", State.DONE)
+    turn.attachments = attachments
+    return turn
+
+
+def pictures(view) -> list[Gtk.Picture]:
+    return [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_question_with_a_picture_draws_it_above_its_text(tmp_path: Path) -> None:
+    view = drawn(asked(picture(tmp_path, "shot.png")))
+
+    shown = pictures(view)
+    assert len(shown) == 1
+    order = list(widgets(view))
+    question = next(
+        w for w in order if isinstance(w, Gtk.Label) and w.get_text() == "what is this?"
+    )
+    assert order.index(shown[0]) < order.index(question)
+
+
+def test_a_picture_in_a_question_is_at_most_240_by_160(tmp_path: Path) -> None:
+    view = drawn(asked(picture(tmp_path, "wide.png", 3000, 1000)))
+
+    shown = pictures(view)[0]
+    width = shown.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+    height = shown.measure(Gtk.Orientation.VERTICAL, -1)[1]
+    assert width <= 240
+    assert height <= 160
+    assert (width, height) == (240, 80)
+
+
+def test_a_picture_no_longer_kept_draws_a_tile_that_says_so(tmp_path: Path) -> None:
+    gone = Attachment("a1", "image/png", "shot.png", tmp_path / "gone", 4)
+
+    view = drawn(asked(gone))
+
+    assert pictures(view) == []
+    assert "shot.png" in texts(view)
+    assert "No longer kept" in texts(view)
+
+
+def test_a_question_of_pictures_alone_draws_no_empty_bubble(tmp_path: Path) -> None:
+    view = drawn(asked(picture(tmp_path, "shot.png"), question=""))
+
+    bubbles = [
+        w
+        for w in widgets(view)
+        if w.has_css_class("harness-question") and w.get_visible()
+    ]
+    assert bubbles == []
+
+
+def test_pictures_that_arrive_after_the_question_are_drawn(tmp_path: Path) -> None:
+    from .test_turn_view import STYLE
+
+    turn = asked()
+    view = drawn(turn)
+    turn.attachments = (picture(tmp_path, "shot.png"),)
+
+    view.update(turn, STYLE, None)
+
+    assert len(pictures(view)) == 1
+
+
+def test_a_click_on_a_picture_opens_it_whole_and_escape_closes_it(
+    tmp_path: Path,
+) -> None:
+    view = drawn(asked(picture(tmp_path, "shot.png")))
+    window = Gtk.Window(child=view)
+    window.present()
+    opener = next(
+        w
+        for w in widgets(view)
+        if isinstance(w, Gtk.Button) and w.has_css_class("harness-question-picture")
+    )
+
+    opener.emit("clicked")
+
+    viewer = view.pictures.viewer
+    assert viewer is not None and viewer.get_visible()
+    assert viewer.get_title() == "shot.png"
+    viewer.close_on_key(Gdk.KEY_Escape)
+    assert not viewer.get_visible()
