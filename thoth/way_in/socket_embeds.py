@@ -31,3 +31,5 @@ class SocketEmbeds(SocketArea):
             return self._call(method, site)
         except RemoteError as error:
             raise ValueError(str(error)) from error
+        except TimeoutError as error:
+            raise ValueError("The service did not answer in time") from error
