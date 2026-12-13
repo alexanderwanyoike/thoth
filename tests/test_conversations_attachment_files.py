@@ -255,3 +255,29 @@ def test_a_session_that_could_name_another_folder_keeps_nothing(
     assert sorted(p.name for p in (tmp_path / "home" / ATTACHMENTS).iterdir()) == [
         "unsent"
     ]
+
+
+def test_forgetting_a_conversation_removes_its_pictures(tmp_path: Path) -> None:
+    store, kept = sent_copy(tmp_path)
+    other = store.keep(tmp_path / "shot.png", "image/png", "other.png")
+    store.sent("ses_1", "msg_1", (kept,))
+    store.sent("ses_2", "msg_1", (other,))
+
+    store.forget("ses_1")
+
+    assert not (tmp_path / "home" / ATTACHMENTS / "ses_1").exists()
+    assert (tmp_path / "home" / ATTACHMENTS / "ses_2" / other.id).exists()
+
+
+@pytest.mark.parametrize("session", ("", "..", "unsent", "ses_never_sent"))
+def test_forgetting_what_is_not_a_conversations_folder_removes_nothing(
+    tmp_path: Path, session: str
+) -> None:
+    store, kept = sent_copy(tmp_path)
+    store.sent("ses_1", "msg_1", (kept,))
+    unsent = store.keep(tmp_path / "shot.png", "image/png", "unsent.png")
+
+    store.forget(session)
+
+    assert (tmp_path / "home" / ATTACHMENTS / "ses_1" / kept.id).exists()
+    assert unsent.path.exists()
