@@ -12,6 +12,7 @@ from thoth.markdown.blocks import (
     Heading,
     ListBlock,
     ListItem,
+    Media,
     Paragraph,
     Quote,
     Rule,
@@ -39,6 +40,8 @@ class BlockReader:
         self._header: tuple[str, ...] = ()
         self._rows: list[tuple[str, ...]] = []
         self._in_head = False
+        #: Pictures and videos inside a list or a quote, shown after it.
+        self._held: list[Media] = []
 
     def read(self) -> list[Block]:
         for index, token in enumerate(self._tokens):
@@ -74,6 +77,7 @@ class BlockReader:
         if self._quoting == 0:
             self._blocks.append(Quote("\n".join(self._quote_parts)))
             self._quote_parts = []
+            self._release_held()
 
     def _list_opened(self) -> None:
         token = self._token
@@ -85,6 +89,7 @@ class BlockReader:
         if not self._lists:
             self._blocks.append(ListBlock(tuple(self._items)))
             self._items = []
+            self._release_held()
 
     def _list_item(self) -> None:
         depth = len(self._lists) - 1
@@ -115,16 +120,24 @@ class BlockReader:
         paragraph of its own outside lists."""
         if self._tokens[self._index - 1].type != "paragraph_open":
             return
-        text = markup(self._token, self._style)
+        text = markup(self._token, self._style).rstrip()
+        media = media_of(self._token.children or [])
         items = self._items
         if self._lists and items and not items[-1].markup:
             items[-1] = ListItem(items[-1].depth, items[-1].marker, text)
         elif self._quoting:
             self._quote_parts.append(text)
         elif not self._lists:
-            if text.rstrip():
-                self._blocks.append(Paragraph(text.rstrip()))
-            self._blocks.extend(media_of(self._token.children or []))
+            if text:
+                self._blocks.append(Paragraph(text))
+            self._blocks.extend(media)
+            return
+        self._held.extend(media)
+
+    def _release_held(self) -> None:
+        if not self._lists and not self._quoting:
+            self._blocks.extend(self._held)
+            self._held = []
 
 
 _STEPS: dict[str, Callable[[BlockReader], None]] = {
