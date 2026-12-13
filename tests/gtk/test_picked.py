@@ -96,6 +96,11 @@ def test_at_lists_the_selected_folder_even_outside_code(tmp_path) -> None:
     ]
     assert stand_in.problem is None
 
+    stand_in.background = lambda *_: None
+    stand_in.conversation.folder = tmp_path / "other" / "notes"
+    stand_in.refresh_offers()
+    assert stand_in.offered("@") == []
+
 
 def test_fresh_offers_reach_a_picker_already_open() -> None:
     from types import SimpleNamespace
