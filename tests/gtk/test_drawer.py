@@ -1510,14 +1510,14 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
 def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
     """Review of #195, round 2: the drawer is slid away and minimised, never
     hidden, so a player that paused only on unmap played on with sound."""
-    from tests.gtk.test_videos import Playing, video
+    from tests.gtk.test_videos import Playing, play, video
 
     window, _ = drawer()
     turn = window.app.conversation.asked("what happens here?")
     turn.attachments = (video(tmp_path),)
     window.refresh()
     window.present()
-    player = next(w for w in widgets(window) if isinstance(w, Gtk.Video))
+    player = play(window)
     stream = Playing(83)
     player.set_media_stream(stream)
     stream.play()

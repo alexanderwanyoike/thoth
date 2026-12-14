@@ -25,6 +25,7 @@ from thoth.ui.code_view import COPIED_MS, CodeView
 from thoth.ui.markdown_blocks import block_widget
 
 from .conftest import PNG_1X1, settle, texts, widgets
+from .test_videos import play, players
 
 HOME = Path("/home/tester")
 
@@ -152,9 +153,8 @@ def test_a_video_in_an_answer_can_be_played(tmp_path) -> None:
 
     widget = block_widget(Embed("demo.webm", "the demo", "video"), None, tmp_path)
 
-    video = next(w for w in [widget, *widgets(widget)] if isinstance(w, Gtk.Video))
-    assert video.get_file().get_path() == str(tmp_path / "demo.webm")
-    assert not video.get_autoplay()
+    assert players(widget) == []
+    assert play(widget).get_file().get_path() == str(tmp_path / "demo.webm")
 
 
 def test_a_picture_whose_file_is_missing_says_so(tmp_path) -> None:

@@ -48,15 +48,34 @@ def test_a_video_tile_shows_its_length_and_a_play_mark(
     assert any(isinstance(w, Gtk.Picture) for w in widgets(tile))
 
 
-def test_a_video_in_the_conversation_is_a_player_that_waits_for_a_click(
+def players(root: Gtk.Widget) -> list[Gtk.Video]:
+    return [w for w in widgets(root) if isinstance(w, Gtk.Video)]
+
+
+def play(root: Gtk.Widget, which: int = 0) -> Gtk.Video:
+    """Press play on a video of those waiting under ``root``; its player."""
+    buttons = [
+        w
+        for w in widgets(root)
+        if isinstance(w, Gtk.Button) and (w.get_tooltip_text() or "").startswith("Play")
+    ]
+    had = players(root)
+    buttons[which].emit("clicked")
+    return next(w for w in players(root) if w not in had)
+
+
+def test_a_video_in_the_conversation_opens_no_player_until_it_is_played(
     tmp_path: Path,
 ) -> None:
+    """A player holds about 23 open files and 22 threads. With one for every
+    video drawn, a Conversation of 55 took the window to its limit of 1024."""
     view = drawn(asked(video(tmp_path)))
+    assert players(view) == []
 
-    players = [w for w in widgets(view) if isinstance(w, Gtk.Video)]
-    assert len(players) == 1
-    assert not players[0].get_autoplay()
-    assert players[0].get_file().get_path() == str(tmp_path / "recording.webm")
+    player = play(view)
+
+    assert player.get_autoplay()
+    assert player.get_file().get_path() == str(tmp_path / "recording.webm")
 
 
 def test_a_video_no_longer_kept_draws_a_tile_that_says_so(tmp_path: Path) -> None:
@@ -74,8 +93,7 @@ def test_a_video_in_the_conversation_is_never_wider_than_360(tmp_path: Path) -> 
 
     view = drawn(asked(video(tmp_path)))
 
-    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
-    clamp = player.get_parent()
+    clamp = play(view).get_ancestor(Adw.Clamp)
     assert isinstance(clamp, Adw.Clamp)
     assert clamp.get_maximum_size() == 360
 
@@ -121,7 +139,7 @@ def test_a_video_stops_when_it_is_no_longer_shown(tmp_path: Path) -> None:
     view = drawn(asked(video(tmp_path)))
     window = Gtk.Window(child=view)
     window.present()
-    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
+    player = play(view)
     stream = Playing(83)
     player.set_media_stream(stream)
     stream.play()
@@ -161,7 +179,7 @@ def _lets_its_video_go(
     window.refresh()
     before(window.transcript.views[0])
     gone: list[bool] = []
-    player = next(w for w in widgets(window.transcript) if isinstance(w, Gtk.Video))
+    player = play(window.transcript)
     player.weak_ref(lambda: gone.append(True))
     del player
     window.clear()
