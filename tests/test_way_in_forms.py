@@ -6,11 +6,10 @@ import pytest
 from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import ActionFields, Attachment, ModelRef, Past
+from thoth.engine import ActionFields, Attachment, ModelRef, Past, Progress, Task
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
-from thoth.tasks import Progress, Task
 from thoth.way_in import (
     decode_conversation,
     decode_history,

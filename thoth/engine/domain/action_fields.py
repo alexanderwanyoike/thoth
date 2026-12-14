@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from thoth.engine.domain.tasks import Task
+from thoth.engine.domain.task import Task
 
 
 @dataclass(frozen=True)

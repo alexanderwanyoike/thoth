@@ -11,6 +11,7 @@ from thoth.conversations.domain.turn import Turn
 from thoth.conversations.domain.waiting import Waiting
 from thoth.detail import patched_file
 from thoth.engine import (
+    Action,
     ActionFields,
     Answered,
     Attachment,
@@ -38,7 +39,6 @@ from thoth.permissions import (
 )
 from thoth.proposals import Proposal
 from thoth.status import Status
-from thoth.tasks import TASK_TOOL
 from thoth.titles import title_of
 
 
@@ -289,7 +289,7 @@ class Conversation:
     def _called(self, turn: Turn, event: ToolCalled) -> None:
         """A tool call: the task list, or a step the Engine ran without asking."""
         call, name = event.call, event.name
-        if name == TASK_TOOL:
+        if name == Action.TASKS:
             turn.tasks = list(event.fields.tasks)
             return
         self.calls[call] = event

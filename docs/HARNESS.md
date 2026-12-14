@@ -161,7 +161,7 @@ and the agent loop are rented from an **Engine**, opencode first.
 - **It shows its plan.** For work in several steps the model keeps a task list
   with opencode's `todowrite` tool, and the answer shows it as it changes:
   each task marked to do, under way, done or dropped
-  (`thoth/tasks.py`), kept once the answer ends. Each call carries the
+  (`thoth/engine/domain/progress.py`), kept once the answer ends. Each call carries the
   whole list (`{"todos": [{"content", "status"}]}`, statuses `pending`,
   `in_progress`, `completed`, `cancelled`), so the latest is what is shown; a
   `todowrite` call is not listed as a step. The tool is behind opencode's

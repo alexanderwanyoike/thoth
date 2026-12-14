@@ -12,7 +12,7 @@ from gi.repository import GLib, Gtk
 from thoth.activity import Step
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import Action, ActionFields, FormAsked, FormField
+from thoth.engine import Action, ActionFields, FormAsked, FormField, Progress, Task
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
@@ -290,8 +290,6 @@ def test_a_command_waiting_for_the_password_shows_its_card_under_the_answer() ->
 
 
 def test_the_engines_task_list_shows_each_step_and_how_far_it_has_got() -> None:
-    from thoth.tasks import Progress, Task
-
     tasks = [
         Task("Create c.txt", Progress.DONE),
         Task("Edit a.txt", Progress.UNDER_WAY),
@@ -311,8 +309,6 @@ def test_the_engines_task_list_shows_each_step_and_how_far_it_has_got() -> None:
 
 
 def test_the_task_list_stays_once_the_answer_ends() -> None:
-    from thoth.tasks import Progress, Task
-
     turn = Turn(
         "make two files",
         "Done.",
