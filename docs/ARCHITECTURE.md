@@ -163,7 +163,9 @@ to look again.
   names. AnswerWork records commands and the ended answer, including Program
   changes, proposals and its Project, then reports AnswerRecorded.
   ConversationNotices decides unread and notices from ScreenPresence; DesktopNotices uses the existing Gio notification backend in the service.
-  In the Screen, EngineReactions handles drawing and the web page. A
+  In the Screen, EngineReactions handles drawing and the web page. It draws
+  streamed words together, waiting at least 50 ms and four times as long as the
+  last such draw took, and every other change at once. A
   Conversation left off screen stays in the conversations module.
 - A GLib adapter passes each report to the owner loop. Engine I/O and Hearing run on the Engine stream worker; the loop applies the reported changes. EngineServiceEvents reports connection state through the same GLib adapter.
 - The Way in carries reports as JSON-RPC 2.0 notifications, with one JSON
