@@ -49,6 +49,7 @@ DATA = {
         "Progress",
         "Question",
         "Task",
+        "Text",
         "ToolCalled",
     },
     "log": set(),

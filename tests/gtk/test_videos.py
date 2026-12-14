@@ -48,15 +48,57 @@ def test_a_video_tile_shows_its_length_and_a_play_mark(
     assert any(isinstance(w, Gtk.Picture) for w in widgets(tile))
 
 
-def test_a_video_in_the_conversation_is_a_player_that_waits_for_a_click(
+def players(root: Gtk.Widget) -> list[Gtk.Video]:
+    return [w for w in widgets(root) if isinstance(w, Gtk.Video)]
+
+
+def play(root: Gtk.Widget, which: int = 0) -> Gtk.Video:
+    """Press play on a video of those waiting under ``root``; its player. The
+    name after Play tells its button from the one in GTK's own controls."""
+    buttons = [
+        w
+        for w in widgets(root)
+        if isinstance(w, Gtk.Button)
+        and w.get_visible()
+        and (w.get_tooltip_text() or "").startswith("Play ")
+    ]
+    had = players(root)
+    buttons[which].emit("clicked")
+    return next(w for w in players(root) if w not in had)
+
+
+def test_a_video_in_the_conversation_opens_no_player_until_it_is_played(
     tmp_path: Path,
 ) -> None:
+    """A player holds about 23 open files and 22 threads. With one for every
+    video drawn, a Conversation of 55 took the window to its limit of 1024."""
     view = drawn(asked(video(tmp_path)))
+    Gtk.Window(child=view).present()
+    assert players(view) == []
 
-    players = [w for w in widgets(view) if isinstance(w, Gtk.Video)]
-    assert len(players) == 1
-    assert not players[0].get_autoplay()
-    assert players[0].get_file().get_path() == str(tmp_path / "recording.webm")
+    player = play(view)
+
+    assert player.get_media_stream().get_playing()
+    assert player.get_file().get_path() == str(tmp_path / "recording.webm")
+
+
+def test_playing_a_video_closes_the_one_played_before(tmp_path: Path) -> None:
+    """Else playing one after another opens as many players as drawing them
+    all did."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("look")
+    turn.attachments = (video(tmp_path, "asked.webm"),)
+    video(tmp_path, "shown.webm")
+    turn.answer = f"![shown]({tmp_path / 'shown.webm'})"
+    window.refresh()
+    first = play(window.transcript)
+
+    second = play(window.transcript)
+
+    assert second.get_file().get_path() != first.get_file().get_path()
+    assert players(window.transcript) == [second]
 
 
 def test_a_video_no_longer_kept_draws_a_tile_that_says_so(tmp_path: Path) -> None:
@@ -74,8 +116,7 @@ def test_a_video_in_the_conversation_is_never_wider_than_360(tmp_path: Path) -> 
 
     view = drawn(asked(video(tmp_path)))
 
-    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
-    clamp = player.get_parent()
+    clamp = play(view).get_ancestor(Adw.Clamp)
     assert isinstance(clamp, Adw.Clamp)
     assert clamp.get_maximum_size() == 360
 
@@ -121,12 +162,51 @@ def test_a_video_stops_when_it_is_no_longer_shown(tmp_path: Path) -> None:
     view = drawn(asked(video(tmp_path)))
     window = Gtk.Window(child=view)
     window.present()
-    player = next(w for w in widgets(view) if isinstance(w, Gtk.Video))
+    player = play(view)
     stream = Playing(83)
     player.set_media_stream(stream)
     stream.play()
 
     window.set_visible(False)
+
+    assert settle(lambda: not stream.get_playing())
+
+
+def drawn_again(tmp_path: Path) -> tuple[Gtk.MediaStream, Callable[[], None]]:
+    """A video being played, and what draws it again as a word does that comes
+    after it in a list: the turn takes its widget off and puts it back."""
+    view = drawn(asked(video(tmp_path)))
+    box = Gtk.Box()
+    box.append(view)
+    window = Gtk.Window(child=box)
+    window.present()
+    player = play(view)
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    def again() -> None:
+        box.remove(view)
+        box.append(view)
+        settle(lambda: False, 0.1)
+
+    return stream, again
+
+
+def test_a_video_plays_on_while_the_answer_around_it_grows(tmp_path: Path) -> None:
+    stream, again = drawn_again(tmp_path)
+
+    again()
+
+    assert stream.get_playing()
+
+
+def test_a_paused_video_stays_paused_when_drawn_again(tmp_path: Path) -> None:
+    """Review of #225: Gtk.Video with autoplay plays each time it is mapped."""
+    stream, again = drawn_again(tmp_path)
+    stream.pause()
+
+    again()
 
     assert not stream.get_playing()
 
@@ -161,7 +241,7 @@ def _lets_its_video_go(
     window.refresh()
     before(window.transcript.views[0])
     gone: list[bool] = []
-    player = next(w for w in widgets(window.transcript) if isinstance(w, Gtk.Video))
+    player = play(window.transcript)
     player.weak_ref(lambda: gone.append(True))
     del player
     window.clear()
@@ -297,3 +377,44 @@ def test_a_video_tile_is_a_64_pixel_centred_crop_of_its_frame(
     assert [
         tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
     ] == [(0, 0, 255)] * 3
+
+
+def test_the_keys_stay_with_a_video_played_from_the_keyboard(tmp_path: Path) -> None:
+    """Review of #225: the play button went with the focus on it."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    next(
+        w
+        for w in widgets(view)
+        if isinstance(w, Gtk.Button) and w.get_tooltip_text() == "Play recording.webm"
+    ).grab_focus()
+
+    player = play(view)
+
+    assert window.get_focus() is player
+
+
+def test_space_pauses_the_video_and_plays_it_again(tmp_path: Path) -> None:
+    """Review of #225: the player's controls show only for the pointer, so a
+    video played from the keyboard could not be paused from it."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    player = play(view)
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+    keys = next(
+        c for c in player.observe_controllers() if isinstance(c, Gtk.EventControllerKey)
+    )
+
+    def press(key: int) -> bool:
+        return keys.emit("key-pressed", key, 0, Gdk.ModifierType(0))
+
+    assert press(Gdk.KEY_space)
+    assert not stream.get_playing()
+    assert press(Gdk.KEY_Return)
+    assert stream.get_playing()
+    assert not press(Gdk.KEY_Escape)
+    window.destroy()
