@@ -7,6 +7,7 @@ from thoth.ui.kept_bytes import kept_bytes
 from thoth.ui.picture_viewer import PictureViewer
 from thoth.ui.pixbuf_texture import texture_of
 from thoth.ui.video_face import VideoFace
+from thoth.ui.videos import Videos
 
 #: The largest a question's picture is drawn (card 5).
 WIDTH, HEIGHT = 240, 160
@@ -41,6 +42,7 @@ class QuestionPictures(Adw.WrapBox):
 
     def __init__(
         self,
+        videos: Videos,
         largest: tuple[int, int] = (WIDTH, HEIGHT),
         halign: Gtk.Align = Gtk.Align.END,
     ) -> None:
@@ -51,6 +53,7 @@ class QuestionPictures(Adw.WrapBox):
             halign=halign,
             visible=False,
         )
+        self._videos = videos
         self._largest = largest
         self.add_css_class("harness-question-pictures")
         self._shown: tuple[Attachment, ...] = ()
@@ -69,7 +72,7 @@ class QuestionPictures(Adw.WrapBox):
 
     def _drawn(self, attachment: Attachment) -> Gtk.Widget:
         if attachment.mime.startswith("video/") and _kept(attachment):
-            return _player(attachment)
+            return _player(attachment, self._videos)
         data = (
             kept_bytes(attachment.path)
             if attachment.mime.startswith("image/")
@@ -138,9 +141,9 @@ def _kept(attachment: Attachment) -> bool:
     return attachment.path.is_file() and not attachment.path.is_symlink()
 
 
-def _player(attachment: Attachment) -> Gtk.Widget:
+def _player(attachment: Attachment, videos: Videos) -> Gtk.Widget:
     """A video, still until the person plays it (card 6)."""
-    face = VideoFace(attachment.path, attachment.name)
+    face = VideoFace(attachment.path, attachment.name, videos)
     face.add_css_class("harness-question-video")
     face.set_overflow(Gtk.Overflow.HIDDEN)
     face.set_size_request(WIDTH, HEIGHT)

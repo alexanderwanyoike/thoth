@@ -5,6 +5,8 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, Gtk
 
+from thoth.ui.videos import Videos
+
 
 def _pressed(button: Gtk.Button) -> None:
     # Found from the button: a handler that held the face would be a cycle
@@ -18,9 +20,10 @@ class VideoFace(Adw.Bin):
     """A play button, and a player only once it is pressed: each player holds
     about 23 open files, and GLib aborts the window when it can open no more."""
 
-    def __init__(self, path: Path, name: str) -> None:
+    def __init__(self, path: Path, name: str, videos: Videos) -> None:
         super().__init__()
         self._path = path
+        self._videos = videos
         self._player: Gtk.Video | None = None
         self._button = Gtk.Button(
             icon_name="media-playback-start-symbolic",
@@ -38,24 +41,21 @@ class VideoFace(Adw.Bin):
         self.connect("unmap", VideoFace.pause)
 
     def play(self) -> None:
+        self._videos.plays(self)
         self._player = Gtk.Video(
             file=Gio.File.new_for_path(str(self._path)), autoplay=True
         )
         self._button.set_visible(False)
         self._layers.add_overlay(self._player)
 
+    def rest(self) -> None:
+        """Close the player, back to the play button."""
+        if self._player is not None:
+            self._layers.remove_overlay(self._player)
+            self._player = None
+        self._button.set_visible(True)
+
     def pause(self) -> None:
         stream = self._player.get_media_stream() if self._player is not None else None
         if stream is not None:
             stream.pause()
-
-
-def pause_videos(root: Gtk.Widget) -> None:
-    """Pause every video drawn under ``root``."""
-    if isinstance(root, VideoFace):
-        root.pause()
-        return
-    child = root.get_first_child()
-    while child is not None:
-        pause_videos(child)
-        child = child.get_next_sibling()
