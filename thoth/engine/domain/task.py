@@ -3,14 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 
-
-class Progress(Enum):
-    TO_DO = "to do"
-    UNDER_WAY = "under way"
-    DONE = "done"
-    DROPPED = "dropped"
+from thoth.engine.domain.progress import Progress
 
 
 @dataclass(frozen=True)
