@@ -17,8 +17,8 @@ from gi.repository import Gdk, Gio, Gtk, GtkSource
 
 from thoth.markdown import InlineStyle
 from thoth.style import (
-    EFFORT_CSS,
     HELD_CSS,
+    MODEL_PICKER_CSS,
     SCHEME_FILE,
     SCHEME_ID,
     SKIN_FILE,
@@ -117,7 +117,7 @@ class Look:
         self._provider.load_from_string(
             colours_css(theme)
             + HELD_CSS
-            + EFFORT_CSS
+            + MODEL_PICKER_CSS
             + code_font_css(theme)
             + self._skin()
         )

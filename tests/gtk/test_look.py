@@ -300,11 +300,9 @@ def test_no_look_flashes_a_glow_at_the_end_of_a_scroll(tmp_path: Path) -> None:
         assert all("background-image: none" in body for _, body in rules), look
 
 
-def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
+def test_the_effort_slider_centres_its_stops_on_a_tall_track(
     tmp_path: Path,
 ) -> None:
-    """The owner's design, in every Skin: a dot per level on the track
-    itself, not a tick under it, and a track no thicker than a dot."""
     from thoth.engine import ModelRef
     from thoth.model_menu import EffortChoice, EffortView
     from thoth.ui.effort_panel import EffortPanel
@@ -319,7 +317,7 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
         (tmp_path / ".config/osiris/harness/skin").write_text(skin)
         Look(tmp_path, lambda: None, look_parts())
         panel = EffortPanel(on_chosen=lambda _m: None, on_models=lambda: None)
-        panel.show_view(EffortView("GPT-6.2 Sol", stops, 1, sol.at("low")))
+        panel.show_view(EffortView("GPT-6.2 Sol", stops, 1, sol.at("low"), "openai"))
         window = Gtk.Window(child=panel)
         window.present()
         settle(lambda shown=panel: shown.get_width() > 0)
@@ -334,6 +332,32 @@ def test_the_effort_sliders_stops_are_round_dots_on_its_slim_track(
         window.destroy()
         assert len(dots) == 3, skin
         assert all(wide == high >= 3 for wide, high in sizes), (skin, sizes)
-        top, bottom = track.get_y(), track.get_y() + track.get_height()
-        assert all(top <= middle <= bottom for middle in middles), (skin, middles)
-        assert track.get_height() <= 6, skin
+        assert track.get_height() >= 14, skin
+        centre = track.get_y() + track.get_height() / 2
+        assert all(abs(middle - centre) <= 1 for middle in middles), (skin, middles)
+
+
+def test_switching_from_effort_to_models_keeps_the_popup_width(tmp_path: Path) -> None:
+    from .test_effort_level import SOL, composer, opened
+
+    Look(tmp_path, lambda: None, look_parts())
+    window = composer(SOL.ref.at("medium"))
+    panel = opened(window)
+    panel.model.set_text(
+        "Claude Opus with extended thinking and long context (Preview)"
+    )
+    width = panel.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+    panel.other_model.emit("clicked")
+    menu = window.composer.model_list
+    assert width == menu.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+    assert width < 400
+    window.destroy()
+
+
+def test_model_rows_offer_a_tall_target(tmp_path: Path) -> None:
+    from .test_model_menu import menu
+
+    Look(tmp_path, lambda: None, look_parts())
+    picker, _ = menu()
+    for row in picker.list:
+        assert row.measure(Gtk.Orientation.VERTICAL, -1)[0] >= 40
