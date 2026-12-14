@@ -2,7 +2,7 @@
 
 from gi.repository import Gtk, Pango
 
-from thoth.tasks import Progress, Task
+from thoth.engine import Progress, Task
 
 #: Each task's progress as a style class, which each Skin draws as a mark.
 TASK_CLASSES = {

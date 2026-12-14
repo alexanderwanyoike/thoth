@@ -23,7 +23,9 @@ from thoth.engine import (
     FormField,
     ModelRef,
     PastTurn,
+    Progress,
     Stopped,
+    Task,
     Text,
     Tokens,
     ToolCalled,
@@ -32,7 +34,6 @@ from thoth.engine import (
 )
 from thoth.log import Change
 from thoth.permissions import AdminRequest, Allowed, Asking, Refused
-from thoth.tasks import Progress, Task
 
 S = "ses_1"
 GPT = ModelRef("openai", "gpt-5.5")
