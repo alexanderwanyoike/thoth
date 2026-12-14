@@ -11,6 +11,7 @@ from gi.repository import Gdk, Gtk
 
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 from thoth.ui.sidebar import Sidebar
+from thoth.ui.sidebar_actions import SidebarActions
 
 from .conftest import widgets
 
@@ -19,6 +20,74 @@ SKINS = sorted(
 )
 MARK = Gdk.RGBA()
 MARK.parse("rgb(1,2,3)")
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_conversations_indent_from_the_leading_edge_in_rtl(skin: Path) -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_path(str(skin))
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        widget = Sidebar(
+            SidebarActions(
+                open_past=print,
+                new=print,
+                new_project=print,
+                new_in=print,
+                remove_project=print,
+                archive=print,
+                delete=print,
+                fold=print,
+            )
+        )
+        widget.show_history(SidebarView((), (ConversationRow("a", "Title"),)))
+        row = next(r for r in widget.list if r.action == "a")
+        row.box.set_direction(Gtk.TextDirection.RTL)
+        row.allocate(260, 36, -1, None)
+        left = row.box.translate_coordinates(row, 0, 0)[0]
+        right = row.get_width() - left - row.box.get_width()
+        assert right - left == 12
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_badge_overhangs_the_trailing_edge_in_rtl(skin: Path) -> None:
+    from thoth.status import Status
+    from thoth.ui.sidebar_mark import conversation_mark
+
+    provider = Gtk.CssProvider()
+    provider.load_from_path(str(skin))
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        mark = conversation_mark("openai", Status.DONE)
+        badge = mark.get_last_child()
+        badge.set_direction(Gtk.TextDirection.RTL)
+        mark.set_direction(Gtk.TextDirection.RTL)
+        mark.allocate(16, 16, -1, None)
+        assert badge.translate_coordinates(mark, 0, 0)[0] < 0
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+
+
+def test_bubbles_selected_title_uses_the_theme_foreground() -> None:
+    from .test_sidebar import THEME, sidebar
+
+    provider = Gtk.CssProvider()
+    provider.load_from_string(
+        "@define-color harness_fg rgb(1,2,3);\n"
+        "row:selected label { color: rgb(0,0,0); }\n"
+        + (SKINS[0].parent / "bubbles.css").read_text()
+    )
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 850)
+    try:
+        widget, _ = sidebar(current=THEME.session)
+        assert widget.list.get_selected_row().title.get_color().equal(MARK)
+    finally:
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
 
 
 def hiding(sheet: Path) -> list[str]:
@@ -36,7 +105,16 @@ def hiding(sheet: Path) -> list[str]:
 
 def menu_buttons() -> list[Gtk.Button]:
     widget = Sidebar(
-        on_open=print, on_new=print, on_new_in=print, on_archive=print, on_delete=print
+        SidebarActions(
+            open_past=print,
+            new=print,
+            new_project=print,
+            new_in=print,
+            remove_project=print,
+            archive=print,
+            delete=print,
+            fold=print,
+        )
     )
     widget.show_history(
         SidebarView((), (ConversationRow("ses_a", "Make me a calm theme"),))

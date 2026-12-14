@@ -11,18 +11,24 @@ from gi.repository import Gtk, GtkSource, Pango
 from thoth.conversations import State, Turn
 from thoth.markdown import (
     Block,
+    Embed,
     InlineStyle,
     parse,
     unchanged_prefix,
 )
 from thoth.ui.activity_record import ActivityRecord
+from thoth.ui.answer_selection import AnswerSelection
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
+from thoth.ui.made_pictures import MADE_LARGEST, made_pictures
 from thoth.ui.markdown_blocks import block_widget
+from thoth.ui.question_pictures import QuestionPictures
 from thoth.ui.task_list import task_list
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.working_row import WorkingRow
 
 _NO_CHOICES = GoBackChoices()
+_NO_EMBEDS = EmbedSource()
 
 
 class TurnView(Gtk.Box):
@@ -34,11 +40,13 @@ class TurnView(Gtk.Box):
         cards: TurnCards,
         choices: GoBackChoices = _NO_CHOICES,
         clock: Callable[[], float] = time.monotonic,
+        embeds: EmbedSource = _NO_EMBEDS,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("harness-turn")
         self._card_makers = cards
         self._choices = choices
+        self._embeds = embeds
         question = Gtk.Label(
             label=turn.question,
             xalign=0,
@@ -48,6 +56,8 @@ class TurnView(Gtk.Box):
             halign=Gtk.Align.END,
         )
         question.add_css_class("harness-question")
+        # A question of pictures alone has no words to put in a bubble.
+        question.set_visible(bool(turn.question))
         self._turn = turn
         self._pencil = Gtk.Button(
             icon_name="document-edit-symbolic",
@@ -66,10 +76,18 @@ class TurnView(Gtk.Box):
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
         asked.append(question)
+        self.pictures = QuestionPictures()
+        self.pictures.draw(turn.attachments)
+        self.append(self.pictures)
         self.append(asked)
-        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.answer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.answer.add_css_class("harness-answer")
+        self._selection = AnswerSelection(self.answer)
         self.append(self.answer)
+        #: Pictures the answer's tools made or gave back: a painted wallpaper,
+        #: or a PNG the model read.
+        self.made = QuestionPictures(MADE_LARGEST, Gtk.Align.START)
+        self.append(self.made)
         self.record = ActivityRecord()
         self.append(self.record)
         self.working = WorkingRow(clock)
@@ -84,14 +102,28 @@ class TurnView(Gtk.Box):
     ) -> None:
         blocks = parse(turn.answer, style)
         keep = unchanged_prefix(self._blocks, blocks)
+        # A picture or a video after a block still being written is taken
+        # down with it; its widget is kept, so it is not decoded again. A
+        # restyle forgets the blocks to draw all anew, so the two can differ.
+        shown = {
+            block: widget
+            for block, widget in zip(
+                self._blocks[keep:], self._widgets[keep:], strict=False
+            )
+            if isinstance(block, Embed)
+        }
         for widget in self._widgets[keep:]:
             self.answer.remove(widget)
         self._widgets = self._widgets[:keep]
         for block in blocks[keep:]:
-            widget = block_widget(block, scheme)
+            kept = shown.pop(block, None) if isinstance(block, Embed) else None
+            widget = kept or block_widget(
+                block, scheme, self._embeds.folder(), self._embeds.fetch
+            )
             self.answer.append(widget)
             self._widgets.append(widget)
         self._blocks = blocks
+        self._selection.refresh(self.answer)
         self._extras(turn)
 
     def restyle(
@@ -136,8 +168,17 @@ class TurnView(Gtk.Box):
     def _extras(self, turn: Turn) -> None:
         self._clear_extras()
         self._turn = turn
+        self.pictures.draw(turn.attachments)
+        self.made.draw(
+            made_pictures(change.picture for change in turn.changes)
+            + tuple(picture for step in turn.steps for picture in step.pictures)
+            + turn.shown
+        )
+        # Editing gives back only the words; with none, the question is lost.
         self._pencil.set_visible(
-            self._choices.edit is not None and self._choices.may_go_back(turn)
+            bool(turn.question)
+            and self._choices.edit is not None
+            and self._choices.may_go_back(turn)
         )
         self.record.show_steps(turn.steps)
         if turn.state in (State.WAITING, State.ANSWERING):

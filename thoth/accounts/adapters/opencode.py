@@ -82,6 +82,7 @@ class OpencodeAccounts:
                 entry["name"],
                 (entry.get("limit") or {}).get("context", 0),
                 entry.get("family", ""),
+                tuple(variant["id"] for variant in entry.get("variants", [])),
             )
             for entry in reply["data"]
         ]
@@ -109,14 +110,18 @@ def _provider(entry: dict[str, Any]) -> Provider:
         for method in entry["methods"]
         if _offered(method)
     )
+    problems = [_problem(connection) for connection in entry["connections"]]
+    connected = None in problems
     return Provider(
         id=entry["id"],
         name=entry["name"],
         methods=methods,
-        connected=any(_works(connection) for connection in entry["connections"]),
+        connected=connected,
+        needs_sign_in=problems[0] if problems and not connected else None,
     )
 
 
-def _works(connection: dict[str, Any]) -> bool:
-    status: str | None = connection.get("status", {}).get("status")
-    return status != "needs_auth"
+def _problem(connection: dict[str, Any]) -> str | None:
+    """Why a connection needs signing in again, or None while it works."""
+    status: dict[str, str] = connection.get("status") or {}
+    return status.get("message", "") if status.get("status") == "needs_auth" else None

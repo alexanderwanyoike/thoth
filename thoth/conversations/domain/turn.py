@@ -10,6 +10,7 @@ from thoth.activity import THINKING, Step
 from thoth.conversations.domain.answer_state import MOVES, State
 from thoth.conversations.domain.move_not_allowed import MoveNotAllowed
 from thoth.engine import (
+    Attachment,
     FormAsked,
     ModelRef,
 )
@@ -55,6 +56,10 @@ class Turn:
     #: When the answer ended or, past and unanswered, when it was asked, in
     #: seconds since the epoch; None while it runs.
     finished: float | None = None
+    #: The pictures and videos the question was sent with.
+    attachments: tuple[Attachment, ...] = ()
+    #: The pictures a call with no step gave back, such as a connector's.
+    shown: tuple[Attachment, ...] = ()
 
     @property
     def commits(self) -> list[tuple[str, str]]:
@@ -99,10 +104,21 @@ class Turn:
             self.finished = time.time()
         self.error = error
 
+    def keep_child_cards(self, target: Turn) -> None:
+        """Background children can still be waiting after the parent replies."""
+        cards = self.queued
+        if self.asking is not None and self.held is not None:
+            cards = [(self.asking, self.held), *cards]
+        self.asking = self.held = None
+        self.queued = []
+        pending = [(card, step) for card, step in cards if card.child]
+        if pending:
+            target.asking, target.held = pending[0]
+            target.queued = pending[1:]
+
     def end(self, state: State, clock: Callable[[], float] = time.time) -> None:
-        """An answer that ends leaves no card waiting: the Engine has moved on."""
         self.move(state)
         self.finished = clock()
-        self.asking = self.held = self.form = None
-        self.queued = []
+        self.keep_child_cards(self)
+        self.form = None
         self.submitting_form = None

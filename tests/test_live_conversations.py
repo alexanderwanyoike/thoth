@@ -84,3 +84,35 @@ def test_asking_reports_update_live_state_without_a_screen() -> None:
     live.opened(NotSent(turn, "refused"))
     assert turn.state is State.FAILED
     assert turn.error == "refused"
+
+
+def test_a_sent_question_points_at_where_its_pictures_are_kept() -> None:
+    from pathlib import Path
+
+    from thoth.conversations import Sent
+    from thoth.engine import Attachment
+
+    unsent = Attachment("a1", "image/png", "shot.png", Path("/unsent/a1"), 4)
+    kept = Attachment("a1", "image/png", "shot.png", Path("/sessions/ses_1/a1"), 4)
+    talk = Conversation()
+    turn = talk.asked("what is this?", (unsent,))
+
+    LiveConversations().opened(Sent(turn, "msg_1", (kept,)))
+
+    assert turn.attachments == (kept,)
+
+
+def test_a_model_chosen_for_a_session_is_in_play_on_its_live_conversation() -> None:
+    """Review of PR 197: the snapshots a Screen takes come from here, and
+    named the model that last answered over the one just chosen."""
+    from thoth.engine import ModelRef
+
+    live = LiveConversations()
+    talk = Conversation()
+    live.keep("ses_1", talk)
+    model = ModelRef("openai", "gpt-6.2-sol", "low")
+
+    live.chose("ses_1", model)
+    live.chose("ses_gone", model)
+
+    assert talk.model_in_play(None) == model

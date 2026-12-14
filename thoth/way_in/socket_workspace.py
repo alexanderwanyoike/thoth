@@ -36,7 +36,7 @@ class SocketWorkspace(SocketArea):
     def programs(self) -> list[Program]:
         return self._read_or("workspace.programs", [])
 
-    def files(self, name: str) -> list[Path]:
+    def files(self, name: str | Path) -> list[Path]:
         return cast(list[Path], self._call("workspace.files", name))
 
     def label_of(self, name: str) -> str:

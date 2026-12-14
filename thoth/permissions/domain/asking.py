@@ -13,3 +13,4 @@ class Asking:
     call: str = ""
     #: Patterns that would allow it again without asking, as the Engine suggests.
     patterns: tuple[str, ...] = ()
+    child: bool = False

@@ -32,6 +32,13 @@ CLASSES = (
     "harness-chip",
     "harness-meta",
     "harness-composer",
+    "harness-attachment-tile",
+    "harness-attachment-remove",
+    "harness-question-picture",
+    "harness-question-file",
+    "harness-question-video",
+    "harness-attachment-play",
+    "harness-attachment-length",
     "harness-provider",
     "harness-key-form",
     "harness-code-form",
@@ -42,6 +49,8 @@ CLASSES = (
     "harness-canvas",
     "harness-path",
     "harness-sidebar",
+    "harness-sidebar-heading",
+    "harness-sidebar-conversation",
     "harness-unread",
     "harness-status",
     "harness-working",
@@ -94,6 +103,25 @@ def test_a_skin_styles_every_part_of_the_drawer(name: str) -> None:
     text = stylesheet(name)
     missing = [c for c in CLASSES if f".{c}" not in text]
     assert missing == []
+
+
+@pytest.mark.parametrize("name", SKINS)
+def test_sidebar_status_uses_themes_colours_without_a_pill(name: str) -> None:
+    text = stylesheet(name)
+    for status, colour in (
+        ("waiting", "warning"),
+        ("working", "muted"),
+        ("done", "accent"),
+    ):
+        assert f".harness-status.{status} {{ color: @harness_{colour}; }}" in text
+
+
+@pytest.mark.parametrize("name", SKINS)
+def test_sidebar_badges_have_a_ring_the_colour_of_the_sidebar(name: str) -> None:
+    colour = {"studio": "bg", "bubbles": "glass", "transcript": "raised"}[name]
+    rule = re.search(r"\.harness-status\.badge\s*\{([^}]*)\}", stylesheet(name))
+    assert rule is not None
+    assert f"box-shadow: 0 0 0 1px @harness_{colour}" in rule.group(1)
 
 
 @pytest.mark.parametrize("name", SKINS)

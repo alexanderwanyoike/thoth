@@ -16,11 +16,12 @@ from thoth.engine import Action, ActionFields, FormAsked, FormField
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
+from thoth.ui.embed_source import EmbedSource
 from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 
-from .conftest import find, shown, texts, widgets
+from .conftest import PNG_1X1, find, shown, texts, widgets
 
 STYLE = InlineStyle(code_foreground="#ffffff", code_background="#000000")
 MADE = Change("Made Harbour", {"action": "delete_theme", "name": "harbour"})
@@ -43,6 +44,15 @@ def drawn(
 
 def finished(*changes: Change) -> Turn:
     return Turn("make it calm", "Done.", State.DONE, changes=list(changes))
+
+
+def test_short_paragraphs_leave_a_small_visible_gap() -> None:
+    def height(answer: str) -> int:
+        view = drawn(Turn("What next?", answer, State.DONE))
+        return view.answer.measure(Gtk.Orientation.VERTICAL, 320)[1]
+
+    gap = height("One.\n\nTwo.") - height("One.") - height("Two.")
+    assert 0 < gap <= 8
 
 
 def test_a_turn_that_changed_something_says_what_with_no_undo() -> None:
@@ -475,3 +485,52 @@ def test_an_opened_step_with_a_long_unbroken_line_never_widens_the_answer() -> N
     assert narrowest(
         replace(command, input={"command": unbroken}, resources=(unbroken,))
     ) == narrowest(command)
+
+
+def test_an_answers_picture_is_found_in_the_conversations_folder(tmp_path) -> None:
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    turn = Turn("show me", "Here:\n\n![the shot](shot.png)", State.DONE)
+
+    view = TurnView(
+        turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(lambda: tmp_path)
+    )
+    view.update(turn, STYLE, None)
+
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(view) if t.startswith("Picture not found")]
+
+
+def test_a_picture_is_not_drawn_again_while_the_answer_around_it_grows(
+    tmp_path,
+) -> None:
+    """Decoding a picture or preparing a video again on every word the model
+    writes would stall the window."""
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    turn = Turn("show me", "- one ![the shot](shot.png)", State.ANSWERING)
+    view = TurnView(
+        turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(lambda: tmp_path)
+    )
+    view.update(turn, STYLE, None)
+    (before,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+
+    turn.answer += "\n- two"
+    view.update(turn, STYLE, None)
+
+    (after,) = [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+    assert after is before
+
+
+def test_an_answers_web_picture_is_asked_of_the_service(tmp_path) -> None:
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    turn = Turn("show me", "![the shot](https://example.test/s.png)", State.DONE)
+    asked: list[str] = []
+
+    def fetch(address, done) -> None:
+        asked.append(address)
+        done(tmp_path / "kept")
+
+    view = TurnView(turn, TurnCards(program=Gtk.Label), embeds=EmbedSource(fetch=fetch))
+    view.update(turn, STYLE, None)
+
+    assert asked == ["https://example.test/s.png"]
+    assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]

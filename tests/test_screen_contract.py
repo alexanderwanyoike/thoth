@@ -9,7 +9,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "thoth"
 
 DATA = {
-    "accounts": {"FEATURED", "ModelInfo", "Provider", "SignIn", "SignInState"},
+    "accounts": {
+        "FEATURED",
+        "ModelInfo",
+        "Provider",
+        "SignIn",
+        "SignInPage",
+        "SignInState",
+    },
     "conversations": {
         "AdminClosed",
         "AdminOpened",
@@ -23,6 +30,7 @@ DATA = {
         "NotSent",
         "Opened",
         "Queued",
+        "SavedProjects",
         "Sent",
         "State",
         "Turn",
@@ -30,6 +38,7 @@ DATA = {
     },
     "engine": {
         "Action",
+        "Attachment",
         "Choice",
         "FileChange",
         "FormAnswer",
@@ -37,6 +46,7 @@ DATA = {
         "FormField",
         "ModelRef",
         "Past",
+        "Question",
         "ToolCalled",
     },
     "log": set(),

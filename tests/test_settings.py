@@ -50,3 +50,11 @@ def test_saved_settings_load_back_from_the_home() -> None:
     save_models(files, home, models)
     assert files.exists(home / MODELS_FILE)
     assert load_models(files, home) == models
+
+
+def test_a_models_effort_level_follows_it_after_a_comma() -> None:
+    """As the model button names it: the default keeps its level across a
+    restart."""
+    text = "default = openai/gpt-6.2-sol, high\n"
+    assert read_models(text).default == ModelRef("openai", "gpt-6.2-sol", "high")
+    assert write_models(read_models(text)) == text

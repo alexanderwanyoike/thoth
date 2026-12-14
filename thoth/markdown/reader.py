@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 from markdown_it.token import Token
@@ -9,6 +10,7 @@ from markdown_it.token import Token
 from thoth.markdown.blocks import (
     Block,
     Code,
+    Embed,
     Heading,
     ListBlock,
     ListItem,
@@ -17,8 +19,12 @@ from thoth.markdown.blocks import (
     Rule,
     Table,
 )
-from thoth.markdown.inline import InlineStyle, markup
+from thoth.markdown.embeds import embeds_of, pieces
+from thoth.markdown.inline import InlineStyle, markup, run_markup
 from thoth.markdown.open_list import OpenList
+
+#: A Pango markup tag; the text between tags is escaped, so holds no '<'.
+_TAG = re.compile(r"<[^>]*>")
 
 
 class BlockReader:
@@ -38,6 +44,9 @@ class BlockReader:
         self._header: tuple[str, ...] = ()
         self._rows: list[tuple[str, ...]] = []
         self._in_head = False
+        #: Pictures and videos inside a list, a quote, a heading or a table,
+        #: shown after the outermost.
+        self._held: list[Embed] = []
 
     def read(self) -> list[Block]:
         for index, token in enumerate(self._tokens):
@@ -56,7 +65,10 @@ class BlockReader:
         return markup(self._tokens[self._index + 1], self._style)
 
     def _heading(self) -> None:
-        self._blocks.append(Heading(int(self._token.tag[1]), self._next_markup()))
+        text = self._next_markup().rstrip()
+        self._blocks.append(Heading(int(self._token.tag[1]), text))
+        self._held.extend(embeds_of(self._next_children()))
+        self._release_held()
 
     def _code(self) -> None:
         language = self._token.info.strip().split(" ")[0] or None
@@ -73,6 +85,7 @@ class BlockReader:
         if self._quoting == 0:
             self._blocks.append(Quote("\n".join(self._quote_parts)))
             self._quote_parts = []
+            self._release_held()
 
     def _list_opened(self) -> None:
         token = self._token
@@ -84,6 +97,7 @@ class BlockReader:
         if not self._lists:
             self._blocks.append(ListBlock(tuple(self._items)))
             self._items = []
+            self._release_held()
 
     def _list_item(self) -> None:
         depth = len(self._lists) - 1
@@ -103,25 +117,44 @@ class BlockReader:
         self._row = []
 
     def _cell(self) -> None:
-        self._row.append(self._next_markup())
+        self._row.append(self._next_markup().strip())
+        self._held.extend(embeds_of(self._next_children()))
 
     def _table_closed(self) -> None:
         self._blocks.append(Table(self._header, tuple(self._rows)))
         self._header, self._rows = (), []
+        self._release_held()
 
     def _paragraph(self) -> None:
         """A paragraph's text: a list item's first, a quote's next line, or a
         paragraph of its own outside lists."""
         if self._tokens[self._index - 1].type != "paragraph_open":
             return
-        text = markup(self._token, self._style)
+        if not self._lists and not self._quoting:
+            self._paragraph_pieces()
+            return
+        text = markup(self._token, self._style).rstrip()
         items = self._items
         if self._lists and items and not items[-1].markup:
             items[-1] = ListItem(items[-1].depth, items[-1].marker, text)
         elif self._quoting:
             self._quote_parts.append(text)
-        elif not self._lists:
-            self._blocks.append(Paragraph(text))
+        self._held.extend(embeds_of(self._token.children or []))
+
+    def _paragraph_pieces(self) -> None:
+        for piece in pieces(self._token.children or []):
+            if isinstance(piece, Embed):
+                self._blocks.append(piece)
+            elif _TAG.sub("", text := run_markup(piece, self._style)).strip():
+                self._blocks.append(Paragraph(text.strip()))
+
+    def _next_children(self) -> Sequence[Token]:
+        return self._tokens[self._index + 1].children or []
+
+    def _release_held(self) -> None:
+        if not self._lists and not self._quoting:
+            self._blocks.extend(self._held)
+            self._held = []
 
 
 _STEPS: dict[str, Callable[[BlockReader], None]] = {

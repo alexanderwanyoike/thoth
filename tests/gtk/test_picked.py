@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 
 from tests.test_harness import asking_the_person
+from thoth.engine import Question
 from thoth.picker import Entry, Reference
 
 from .test_side_by_side import app, asked
@@ -22,7 +23,7 @@ def sent_off() -> None:
 
 def test_what_was_picked_goes_with_a_question() -> None:
     stand_in, engine = app()
-    stand_in.ask("/review the timer", (REVIEW,))
+    stand_in.ask(Question("/review the timer", (REVIEW,)))
     sent_off()
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
@@ -30,14 +31,14 @@ def test_what_was_picked_goes_with_a_question() -> None:
 def test_what_was_picked_goes_with_a_message_sent_while_osiris_works() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
-    stand_in.ask("/review the timer", (REVIEW,))
+    stand_in.ask(Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
 
 def test_what_was_picked_goes_with_a_message_sent_now() -> None:
     stand_in, engine = app()
     asked(stand_in, "make it calm")
-    stand_in.send_now("/review the timer", (REVIEW,))
+    stand_in.send_now(Question("/review the timer", (REVIEW,)))
     assert engine.referenced == [("ses_1", (REVIEW,))]
 
 
@@ -68,29 +69,38 @@ def test_the_picker_offers_the_projects_files_and_the_skills_there() -> None:
     assert asked_in == [project]
 
 
-def test_a_folder_that_is_no_program_offers_no_files_and_no_problem() -> None:
+def test_at_lists_the_selected_folder_even_outside_code(tmp_path) -> None:
     from types import SimpleNamespace
 
-    from tests.test_harness import GPT, HOME
-    from thoth.harness import Harness
-    from thoth.programs import NoSuchProgram
+    from osiris.platform import SubprocessRunner
 
-    def no_program(name: str) -> list[object]:
-        raise NoSuchProgram(name)
+    from thoth.conversations import WorkspaceReads
+    from thoth.conversations.adapters.project_files import ProjectFiles
 
-    stand_in, engine = app()
-    stand_in.harness = Harness(
-        engine,
-        directory=HOME / "Code" / "notes",
-        policy=asking_the_person(stand_in.log),
+    stand_in, _ = app()
+    folder = tmp_path / "notes"
+    folder.mkdir()
+    (folder / "journal.txt").touch()
+    (folder / "node_modules").mkdir()
+    (folder / "node_modules/library.js").touch()
+    stand_in.conversation.folder = folder
+    stand_in.client.workspace = WorkspaceReads(
+        SimpleNamespace(
+            home=tmp_path,
+            project_files=ProjectFiles(SubprocessRunner(), tmp_path).files,
+        )
     )
-    stand_in.harness.use_model(stand_in.session, GPT)
-    stand_in.conversation.folder = HOME / "Code" / "notes"
-    stand_in.programs = lambda: SimpleNamespace(files=no_program)
     stand_in.client.skills = SimpleNamespace(offered=lambda _: [])
     stand_in.refresh_offers()
-    assert stand_in.offered("@") == []
+    assert stand_in.offered("@") == [
+        Entry("file", str(folder / "journal.txt"), "journal.txt", "")
+    ]
     assert stand_in.problem is None
+
+    stand_in.background = lambda *_: None
+    stand_in.conversation.folder = tmp_path / "other" / "notes"
+    stand_in.refresh_offers()
+    assert stand_in.offered("@") == []
 
 
 def test_fresh_offers_reach_a_picker_already_open() -> None:

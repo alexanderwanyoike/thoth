@@ -33,6 +33,8 @@ def core_routes(
         ),
         "history.archive": Route(history.archive, (str,)),
         "history.delete": Route(history.delete, (str,)),
+        "history.create_project": Route(history.create_project, (str, str)),
+        "history.remove_project": Route(history.remove_project, (str,)),
         "cards.answer_approval": Route(cards.approval, (str, str, Answer, str)),
         "cards.answer_form": Route(
             cards.form, (str, str, dict[str, str | tuple[str, ...]])

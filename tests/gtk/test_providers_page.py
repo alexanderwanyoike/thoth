@@ -188,6 +188,33 @@ def test_other_providers_appear_only_when_searched_for() -> None:
     assert "302.AI" not in shown(page)
 
 
+def test_a_connected_provider_shows_whatever_the_search() -> None:
+    accounts = FakeAccounts(
+        listed=[
+            Provider("claude-agent", "Claude Agent", (), True),
+            Provider("groq", "Groq", (KEY,), False),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    assert "Claude Agent" in shown(page)
+    assert "Groq" not in shown(page)
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("gro")
+    assert "Claude Agent" in shown(page)
+
+
+def test_connected_providers_come_after_the_featured_and_before_the_rest() -> None:
+    accounts = FakeAccounts(
+        listed=[
+            Provider("302ai", "302.AI", (KEY,), False),
+            Provider("claude-agent", "Claude Agent", (), True),
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    names = [t for t in texts(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
+    assert names == ["OpenAI", "Claude Agent", "302.AI"]
+
+
 def test_the_key_field_opens_only_when_the_person_asks_to_add_a_key() -> None:
     accounts = FakeAccounts(
         listed=[Provider("opencode-go", "OpenCode Go", (KEY,), False)]
@@ -215,6 +242,13 @@ def test_a_provider_osiris_has_a_logo_for_shows_it_and_others_get_a_monogram() -
         if isinstance(w, Gtk.Label) and w.has_css_class("harness-monogram")
     ]
     assert monograms == ["G"]
+
+
+def test_claude_agent_wears_the_claude_mark() -> None:
+    accounts = FakeAccounts(listed=[Provider("claude-agent", "Claude Agent", (), True)])
+    page = ProvidersPage(accounts, background=now)
+    icons = [w.get_icon_name() for w in widgets(page) if isinstance(w, Gtk.Image)]
+    assert "osiris-maker-anthropic-symbolic" in icons
 
 
 def test_a_connected_provider_wears_a_connected_chip_with_a_check() -> None:
@@ -269,6 +303,36 @@ def test_a_connected_provider_offers_to_sign_in_again_by_its_sign_in_page() -> N
     assert accounts.started == [("openai", "chatgpt-token-sharing")]
     assert opened == ["https://auth.example.org/x"]
     assert accounts.checked == [("openai", "att")]
+
+
+def test_an_account_to_sign_in_to_again_shows_and_says_how() -> None:
+    """Claude Agent is signed in to in a terminal, so only the Engine's words
+    can help."""
+    how = "Claude Code is not logged in. Run `claude auth login` in a terminal."
+    accounts = FakeAccounts(
+        listed=[
+            Provider("groq", "Groq", (KEY,), False),
+            Provider("claude-agent", "Claude Agent", (), False, needs_sign_in=how),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    seen = shown(page)
+    assert "Groq" not in seen
+    assert {"Claude Agent", "Needs signing in", how} <= set(seen)
+    assert "Connected" not in seen
+    everything = texts(page)
+    assert everything.index("Claude Agent") < everything.index("Groq")
+
+
+def test_an_expired_account_offers_to_sign_in_again_or_add_a_key() -> None:
+    expired = Provider("openai", "OpenAI", (CHATGPT, KEY), False, "Expired")
+    accounts = FakeAccounts(listed=[expired])
+    page = ProvidersPage(accounts, background=now)
+    labels = [b.get_label() for b in widgets(page) if isinstance(b, Gtk.Button)]
+    assert "Sign in with ChatGPT" not in labels
+    assert "Add key" in labels
+    find(page, Gtk.Button, "Sign in again").emit("clicked")
+    assert accounts.started == [("openai", "chatgpt-token-sharing")]
 
 
 def test_a_provider_connected_by_key_offers_no_sign_in_again() -> None:

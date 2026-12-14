@@ -5,17 +5,19 @@ from thoth.bootstrap.not_connected.error import EngineNotConnected
 from thoth.connectors import State
 from thoth.context import ContextUse
 from thoth.engine import (
+    Attachment,
     Event,
     FormAnswer,
     FormAsked,
     ModelRef,
     Past,
     PastTurn,
+    Question,
     Reply,
     Revert,
     ToolRequested,
 )
-from thoth.picker import Entry, Reference
+from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
 
@@ -30,9 +32,19 @@ class NotConnectedEngine:
     ) -> str:
         raise EngineNotConnected
 
-    def send(
-        self, session: str, text: str, references: tuple[Reference, ...] = ()
-    ) -> str:
+    def send(self, session: str, question: Question) -> str:
+        raise EngineNotConnected
+
+    def refusal(
+        self,
+        attachments: tuple[Attachment, ...],
+        session: str | None,
+        model: ModelRef | None,
+        folder: Path,
+    ) -> str | None:
+        raise EngineNotConnected
+
+    def as_stills(self, attachment: Attachment) -> bool:
         raise EngineNotConnected
 
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:

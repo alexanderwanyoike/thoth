@@ -9,9 +9,10 @@ from gi.repository import Gdk, Gtk, Pango
 
 from thoth.accounts import ModelInfo
 from thoth.engine import ModelRef
-from thoth.model_menu import in_menu_order, maker_of, narrowed
+from thoth.model_menu import in_menu_order, maker_of_model, narrowed
 from thoth.ui.badge import badge
 from thoth.ui.list_moves import move
+from thoth.ui.maker_icon import maker_icon
 from thoth.ui.model_row import ModelRow
 
 #: Rows shown before the list scrolls.
@@ -25,19 +26,10 @@ CHOOSES = (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
 #: The open menu grabs the keyboard. Letting go on Super, before the key it
 #: leads, hands every desktop shortcut back without knowing which they are.
 SUPER = (Gdk.KEY_Super_L, Gdk.KEY_Super_R)
-#: The makers' icons Osiris ships (apps/harness/logos, NOTICE there). Xiaomi's
-#: only mark in lobe-icons is a wordmark, unreadable at this size, so MiMo
-#: gets a monogram.
-ICONS = {
-    "openai": "osiris-provider-openai-symbolic",
-    "nvidia": "osiris-maker-nvidia-symbolic",
-    "deepseek": "osiris-maker-deepseek-symbolic",
-    "zhipu": "osiris-maker-zhipu-symbolic",
-}
 
 
 def _lead(info: ModelInfo) -> Gtk.Widget:
-    return badge(ICONS.get(maker_of(info.family) or ""), info.name, 16)
+    return badge(maker_icon(maker_of_model(info.ref, info.family)), info.name, 16)
 
 
 class ModelMenu(Gtk.Box):
