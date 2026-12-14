@@ -44,7 +44,7 @@ from thoth.engine.adapters.opencode.messages import (
 from thoth.engine.adapters.opencode.model_reference import model_ref, reference
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
 from thoth.engine.adapters.opencode.service import in_folder
-from thoth.engine.adapters.opencode.service_client import ServiceClient
+from thoth.engine.adapters.opencode.service_transport import ServiceTransport
 from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
@@ -67,7 +67,7 @@ _LARGEST_FILE = 20 * 1024 * 1024
 
 
 class OpencodeEngine:
-    def __init__(self, client: ServiceClient) -> None:
+    def __init__(self, client: ServiceTransport) -> None:
         self._client = client
         self._recovery: RecoveryBoundary | None = None
 

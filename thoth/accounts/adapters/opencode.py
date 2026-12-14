@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any
 
 from thoth.accounts import Method, ModelInfo, Provider, SignIn, SignInState
+from thoth.accounts.adapters.service_requests import ServiceRequests
 from thoth.engine import ModelRef
-
-
-class ServiceRequests(Protocol):
-    """Calls to opencode's service, which fail with Engine errors."""
-
-    def request(self, method: str, path: str, body: object | None = None) -> Any: ...
 
 
 class OpencodeAccounts:
