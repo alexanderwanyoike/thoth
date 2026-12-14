@@ -393,3 +393,28 @@ def test_the_keys_stay_with_a_video_played_from_the_keyboard(tmp_path: Path) -> 
     player = play(view)
 
     assert window.get_focus() is player
+
+
+def test_space_pauses_the_video_and_plays_it_again(tmp_path: Path) -> None:
+    """Review of #225: the player's controls show only for the pointer, so a
+    video played from the keyboard could not be paused from it."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    player = play(view)
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+    keys = next(
+        c for c in player.observe_controllers() if isinstance(c, Gtk.EventControllerKey)
+    )
+
+    def press(key: int) -> bool:
+        return keys.emit("key-pressed", key, 0, Gdk.ModifierType(0))
+
+    assert press(Gdk.KEY_space)
+    assert not stream.get_playing()
+    assert press(Gdk.KEY_Return)
+    assert stream.get_playing()
+    assert not press(Gdk.KEY_Escape)
+    window.destroy()
