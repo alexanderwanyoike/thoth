@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
 from thoth.ui.pixbuf_texture import texture_of
 from thoth.ui.still_reader import StillReader
@@ -15,25 +16,51 @@ from thoth.ui.videos import Videos
 from .conftest import settle, widgets
 
 
-class Stream(Gtk.MediaStream):
-    """A video GStreamer has read the first frame of; CI has no decoders."""
+class Stream(Gtk.MediaStream, Gdk.Paintable):
+    """A video GStreamer has read the first frame of; CI has no decoders.
+
+    It names Gdk.Paintable again for its methods to be its own: without, they
+    replace those of every other fake stream in the process."""
+
+    def __init__(self, width: int, height: int) -> None:
+        super().__init__()
+        self._width, self._height = width, height
 
     def do_get_current_image(self) -> Gdk.Paintable:
+        # As decoded: wide, whichever way the video says to turn it.
         frame = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1280, 640)
         return texture_of(frame)
+
+    def do_get_intrinsic_width(self) -> int:
+        return self._width
+
+    def do_get_intrinsic_height(self) -> int:
+        return self._height
+
+    def do_snapshot(self, snapshot: Gdk.Snapshot, width: float, height: float) -> None:
+        black = Gdk.RGBA()
+        black.parse("black")
+        cast(Gtk.Snapshot, snapshot).append_color(
+            black, Graphene.Rect().init(0, 0, width, height)
+        )
 
 
 class Opened:
     """Opens streams, and counts those open now and the most ever at once."""
 
-    def __init__(self, ready: Callable[[Path], bool] = lambda _path: True) -> None:
+    def __init__(
+        self,
+        ready: Callable[[Path], bool] = lambda _path: True,
+        size: tuple[int, int] = (1280, 640),
+    ) -> None:
+        self._size = size
         self.names: list[str] = []
         self.open = 0
         self.most = 0
         self._ready = ready
 
     def __call__(self, path: Path) -> Gtk.MediaStream:
-        stream = Stream()
+        stream = Stream(*self._size)
         self.names.append(path.name)
         self.open += 1
         self.most = max(self.most, self.open)
@@ -121,3 +148,14 @@ def test_a_video_no_longer_shown_is_not_read(tmp_path: Path) -> None:
 
     settle(lambda: opened.open == 0)
     assert len(opened.names) <= 1
+
+
+def test_a_video_held_upright_has_an_upright_still(tmp_path: Path) -> None:
+    """Review of #225: the frame itself does not know how it is turned."""
+    opened = Opened(size=(640, 1280))
+    window, box = shown(tmp_path, Videos(StillReader(opened)), "a")
+
+    assert settle(lambda: len(stills(box)) == 1)
+    (still,) = stills(box)
+    assert (still.get_width(), still.get_height()) == (160, 320)
+    window.destroy()
