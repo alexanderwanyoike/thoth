@@ -3,9 +3,7 @@ answer reaches the Engine (the question tool hung without one)."""
 
 from __future__ import annotations
 
-from osiris.platform import HttpError
-
-from thoth.engine import Choice, FormAsked, FormField
+from thoth.engine import Choice, EngineError, FormAsked, FormField
 from thoth.status import Status
 
 from .test_form_card import choice, send
@@ -56,7 +54,7 @@ def test_an_answer_the_engine_refuses_brings_the_same_card_back() -> None:
     heard(stand_in, MOOD)
     turn = stand_in.conversation.turns[-1]
     card = stand_in.permission_cards.form_card(turn)
-    engine.form_refused = HttpError(500, "busy")
+    engine.form_refused = EngineError("HTTP 500: busy")
     choice(card, "Deep dusk").set_active(True)
     send(card)
     assert turn.form == MOOD
@@ -78,7 +76,7 @@ def test_a_form_waiting_for_the_worker_cannot_be_submitted_twice() -> None:
     assert len(queued) == 1
     assert not card.get_sensitive()
 
-    engine.form_refused = HttpError(500, "busy")
+    engine.form_refused = EngineError("HTTP 500: busy")
     work, done = queued.pop()
     done(work())
     assert card.get_sensitive()

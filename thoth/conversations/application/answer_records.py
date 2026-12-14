@@ -1,12 +1,11 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from osiris.platform import HttpError
-
 from thoth.conversations.application.credit_shell_commits import credit_shell_commits
 from thoth.conversations.domain import Conversation, Turn
 from thoth.conversations.domain.question_record import QuestionRecord
 from thoth.conversations.ports import AnswerFolders, AnswerLog, ProgramHistory
+from thoth.engine import EngineError
 from thoth.history import CODE_DIR, project_program
 from thoth.log import Change
 
@@ -43,7 +42,7 @@ class AnswerRecords:
     ) -> list[Change]:
         try:
             folder = self._folders.folder_of(session)
-        except HttpError:
+        except EngineError:
             folder = None
         project = project_program(folder, self._home) if folder is not None else None
         return credit_shell_commits(

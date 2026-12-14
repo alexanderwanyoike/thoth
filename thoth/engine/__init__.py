@@ -22,6 +22,9 @@ from thoth.engine.domain import (
     ActionFields as ActionFields,
     Attachment as Attachment,
     AttachmentRefused as AttachmentRefused,
+    EngineBusy as EngineBusy,
+    EngineError as EngineError,
+    EngineNotFound as EngineNotFound,
     Progress as Progress,
     Task as Task,
 )

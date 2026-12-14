@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
-
-from osiris.platform import HttpClient, HttpError
 
 from thoth.connectors import State
 from thoth.context import CHARACTERS, KINDS, ContextUse
 from thoth.engine import (
     Attachment,
+    EngineBusy,
+    EngineError,
+    EngineNotFound,
     Event,
     FormAnswer,
     FormAsked,
@@ -41,7 +43,8 @@ from thoth.engine.adapters.opencode.messages import (
 )
 from thoth.engine.adapters.opencode.model_reference import model_ref, reference
 from thoth.engine.adapters.opencode.recovery_boundary import RecoveryBoundary
-from thoth.engine.adapters.opencode.service import Service, in_folder
+from thoth.engine.adapters.opencode.service import in_folder
+from thoth.engine.adapters.opencode.service_transport import ServiceTransport
 from thoth.picker import Entry
 from thoth.saved_rules import SavedRule
 from thoth.skill_rules import SkillInfo
@@ -64,21 +67,15 @@ _LARGEST_FILE = 20 * 1024 * 1024
 
 
 class OpencodeEngine:
-    def __init__(self, http: HttpClient, service: Service) -> None:
-        self._http = http
-        self._service = service
+    def __init__(self, client: ServiceTransport) -> None:
+        self._client = client
         self._recovery: RecoveryBoundary | None = None
 
-    def _request(self, method: str, path: str, body: object | None = None) -> Any:
-        return self._http.request(
-            method, self._service.url + path, body=body, headers=self._service.headers()
-        )
-
     def _get(self, path: str) -> Any:
-        return self._request("GET", path)
+        return self._client.request("GET", path)
 
     def _post(self, path: str, body: object | None = None) -> Any:
-        return self._request("POST", path, body)
+        return self._client.request("POST", path, body)
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -147,7 +144,7 @@ class OpencodeEngine:
                 found["name"], str
             ):
                 return found
-        except HttpError, KeyError, TypeError, AttributeError, StopIteration:
+        except EngineError, KeyError, TypeError, AttributeError, StopIteration:
             pass
         return None
 
@@ -162,24 +159,22 @@ class OpencodeEngine:
         return str((item or {}).get("data", {}).get("id", ""))
 
     def withdraw(self, session: str, message: str) -> None:
-        self._request("DELETE", f"/api/session/{session}/inbox/{message}")
+        self._client.request("DELETE", f"/api/session/{session}/inbox/{message}")
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
-        try:
+        # Rejecting one of a step's requests withdraws the others, so a reply
+        # can arrive after its request is gone.
+        with suppress(EngineNotFound):
             self._post(
                 f"/api/session/{session}/permission/{request}/reply",
                 {"decision": answer.value, "message": message},
             )
-        except HttpError as error:
-            # Rejecting one of a step's requests withdraws the others, so a reply
-            # can arrive after its request is gone.
-            if error.status != 404:
-                raise
 
     def answer_form(
         self, session: str, form: str, answers: Mapping[str, FormAnswer]
     ) -> None:
-        try:
+        # A stop cancels the form, settling it, before the reply lands.
+        with suppress(EngineNotFound, EngineBusy):
             self._post(
                 f"/api/session/{session}/form/{form}/reply",
                 {
@@ -189,10 +184,6 @@ class OpencodeEngine:
                     }
                 },
             )
-        except HttpError as error:
-            # A stop cancels the form, settling it, before the reply lands.
-            if error.status not in (404, 409):
-                raise
 
     def revert(self, session: str, message: str) -> Revert:
         staged = self._post(
@@ -207,7 +198,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/revert/commit")
 
     def cancel_revert(self, session: str) -> None:
-        self._request("DELETE", f"/api/session/{session}/revert")
+        self._client.request("DELETE", f"/api/session/{session}/revert")
 
     def stop(self, session: str) -> None:
         self._post(f"/api/session/{session}/interrupt")
@@ -222,12 +213,11 @@ class OpencodeEngine:
         path = f"/api/experimental/mcp/{name}{in_folder(directory)}"
         # opencode keeps a running server whose registration is unchanged, which
         # would keep serving the code from before an update.
-        try:
-            self._request("DELETE", path)
-        except HttpError as error:
-            if error.status != 404:
-                raise
-        self._request("PUT", path, {"config": {"type": "local", "command": command}})
+        with suppress(EngineNotFound):
+            self._client.request("DELETE", path)
+        self._client.request(
+            "PUT", path, {"config": {"type": "local", "command": command}}
+        )
 
     def context_use(self, session: str) -> ContextUse:
         reply: Any = self._get(f"/api/session/{session}/context")
@@ -297,7 +287,7 @@ class OpencodeEngine:
         ]
 
     def remove_saved_rule(self, rule: str) -> None:
-        self._request("DELETE", f"/api/permission/saved/{rule}")
+        self._client.request("DELETE", f"/api/permission/saved/{rule}")
 
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
@@ -311,8 +301,8 @@ class OpencodeEngine:
     def _permissions(self, session: str, owner: str) -> list[ToolRequested]:
         try:
             requests = self._get(f"/api/session/{owner}/permission")["data"]
-        except HttpError as error:
-            if error.status != 404 or owner == session:
+        except EngineNotFound:
+            if owner == session:
                 raise
             return []
         return [
@@ -328,15 +318,15 @@ class OpencodeEngine:
         ]
 
     def rename(self, session: str, title: str) -> None:
-        self._request("PATCH", f"/api/session/{session}", {"title": title})
+        self._client.request("PATCH", f"/api/session/{session}", {"title": title})
 
     def archive(self, session: str) -> None:
-        self._request(
+        self._client.request(
             "PATCH", f"/api/session/{session}", {"metadata": {**MINE, "archived": True}}
         )
 
     def delete(self, session: str) -> None:
-        self._request("DELETE", f"/api/session/{session}")
+        self._client.request("DELETE", f"/api/session/{session}")
 
     def where(self, session: str) -> Path:
         return Path(
@@ -375,9 +365,8 @@ class OpencodeEngine:
                 if not record.get("parentID"):
                     return session, record
                 session = record["parentID"]
-        except HttpError as error:
-            if error.status != 404:
-                raise
+        except EngineNotFound:
+            return None
         return None
 
     def _owned(self, session: str, record: dict[str, Any]) -> bool:
@@ -419,7 +408,7 @@ class OpencodeEngine:
         if not turns:
             return None
         title = title_of(turns[0].question)
-        self._request(
+        self._client.request(
             "PATCH", f"/api/session/{session}", {"title": title, "metadata": MINE}
         )
         return title
@@ -449,10 +438,7 @@ class OpencodeEngine:
     def events(self, on_ready: Callable[[], None] | None = None) -> Iterator[Event]:
         reader = EventReader()
         boundary = RecoveryBoundary()
-        lines = self._http.lines(
-            self._service.url + "/api/event", headers=self._service.headers()
-        )
-        for line in lines:
+        for line in self._client.lines("/api/event"):
             if not line.startswith("data:"):
                 continue
             if on_ready is not None:
