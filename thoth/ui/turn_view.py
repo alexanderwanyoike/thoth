@@ -101,6 +101,8 @@ class TurnView(Gtk.Box):
         self.extras = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.append(self.extras)
         self._blocks: list[Block] = []
+        #: The answer its blocks were read from, and the style they were in.
+        self._read: tuple[str, InlineStyle] | None = None
         self._widgets: list[Gtk.Widget] = []
 
     def edit(self) -> None:
@@ -110,7 +112,15 @@ class TurnView(Gtk.Box):
     def update(
         self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
     ) -> None:
-        blocks = parse(turn.answer, style)
+        if self._read != (turn.answer, style):
+            self._answer(turn.answer, style, scheme)
+            self._read = (turn.answer, style)
+        self._extras(turn)
+
+    def _answer(
+        self, answer: str, style: InlineStyle, scheme: GtkSource.StyleScheme | None
+    ) -> None:
+        blocks = parse(answer, style)
         keep = unchanged_prefix(self._blocks, blocks)
         # A picture or a video after a block still being written is taken
         # down with it; its widget is kept, so it is not decoded again. A
@@ -134,13 +144,13 @@ class TurnView(Gtk.Box):
             self._widgets.append(widget)
         self._blocks = blocks
         self._selection.refresh(self.answer)
-        self._extras(turn)
 
     def restyle(
         self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
     ) -> None:
         """Redraw everything, for a Theme switch: inline colours are in markup."""
         self._blocks = []
+        self._read = None
         self.update(turn, style, scheme)
 
     def _changes(self, turn: Turn) -> Gtk.Widget:
