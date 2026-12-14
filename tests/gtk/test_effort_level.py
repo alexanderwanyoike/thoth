@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
-from tests.gtk.conftest import now
+from tests.gtk.conftest import now, widgets
 from thoth.accounts import ModelInfo, Provider
 from thoth.engine import ModelRef
 from thoth.settings import Models
@@ -66,6 +66,39 @@ def test_a_model_with_levels_opens_the_effort_panel() -> None:
     window = composer(SOL.ref.at("high"))
 
     assert opened(window) is window.composer.effort_panel
+
+
+def test_the_effort_popup_shows_the_current_models_mark_on_each_open() -> None:
+    window = composer(SOL.ref.at("high"))
+    claude = ModelInfo(ModelRef("claude-agent", "opus"), "Opus", variants=("high",))
+    unknown = ModelInfo(PICKLE.ref, PICKLE.name, variants=("low",))
+    window.app.accounts.models = lambda: [SOL, claude, unknown]
+
+    def switch(model: ModelInfo) -> None:
+        window.composer.effort_panel.other_model.emit("clicked")
+        menu = window.composer.model_list
+        menu.search.set_text(model.name)
+        menu.key(None, Gdk.KEY_Return, 0, 0)
+        assert not window.composer.model_menu.get_active()
+
+    def marks() -> list[str | None]:
+        panel = opened(window)
+        return [
+            icon.get_icon_name()
+            for icon in widgets(panel.other_model)
+            if isinstance(icon, Gtk.Image) and icon.has_css_class("harness-logo")
+        ]
+
+    assert marks() == ["osiris-provider-openai-symbolic"]
+    switch(claude)
+    assert marks() == ["osiris-maker-anthropic-symbolic"]
+    switch(unknown)
+    assert not marks()
+    assert any(
+        isinstance(w, Gtk.Label) and w.get_text() == "B"
+        for w in widgets(window.composer.effort_panel.other_model)
+    )
+    window.destroy()
 
 
 def test_a_model_with_no_levels_opens_the_model_list() -> None:
@@ -157,48 +190,57 @@ def test_a_drag_left_held_does_not_hold_the_panel_shown_again() -> None:
     assert chosen == [SOL.ref.at("low")]
 
 
-def touch(panel, kind, finger: str = "first") -> None:
-    """A stand-in for a touch event of ``finger``'s sequence, handed to the
-    panel's event controller: GTK events cannot be made from Python."""
-    from types import SimpleNamespace
-
-    panel.on_pointer(
-        None,
-        SimpleNamespace(get_event_type=lambda: kind, get_event_sequence=lambda: finger),
+def pointer(panel, kind, finger: str = "first") -> None:
+    """PyGObject can pass None as the signal argument during a real drag."""
+    event = SimpleNamespace(
+        get_event_type=lambda: kind, get_event_sequence=lambda: finger
     )
+    panel.on_pointer(SimpleNamespace(get_current_event=lambda: event), None)
+
+
+def test_dragging_with_a_mouse_previews_until_the_button_is_released() -> None:
+    window = composer(SOL.ref.at("high"))
+    panel = opened(window)
+    chosen = choices(window)
+
+    pointer(panel, Gdk.EventType.BUTTON_PRESS)
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
+    panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.1)
+    assert panel.level.get_text() == "Low"
+    assert chosen == []
+
+    pointer(panel, Gdk.EventType.BUTTON_RELEASE)
+    assert chosen == [SOL.ref.at("low")]
+    window.destroy()
 
 
 def test_a_touch_drag_chooses_once_when_the_finger_lifts() -> None:
     """Review of PR 197: a touch sends no button press, so a touch drag
     chose at each stop it crossed. GTK events cannot be made from Python,
     so the test hands the panel's event controller stand-ins for them."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref)
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN)
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.0)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
     assert chosen == []
 
-    touch(panel, Gdk.EventType.TOUCH_END)
+    pointer(panel, Gdk.EventType.TOUCH_END)
     assert chosen == [SOL.ref.at("medium")]
 
 
 def test_a_cancelled_touch_chooses_nothing_and_the_knob_goes_back() -> None:
     """Review of PR 197: the system took the touch, so the person did not
     let go on a level."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref.at("low"))
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN)
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN)
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 3.0)
-    touch(panel, Gdk.EventType.TOUCH_CANCEL)
+    pointer(panel, Gdk.EventType.TOUCH_CANCEL)
 
     assert chosen == []
     assert panel.slider.get_value() == 1
@@ -208,20 +250,18 @@ def test_a_cancelled_touch_chooses_nothing_and_the_knob_goes_back() -> None:
 def test_a_second_finger_does_not_end_the_first_fingers_drag() -> None:
     """Review of PR 197: only the touch that took hold of the knob lets go
     of it."""
-    from gi.repository import Gdk
-
     window = composer(SOL.ref)
     panel = opened(window)
     chosen = choices(window)
 
-    touch(panel, Gdk.EventType.TOUCH_BEGIN, "first")
-    touch(panel, Gdk.EventType.TOUCH_BEGIN, "second")
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN, "first")
+    pointer(panel, Gdk.EventType.TOUCH_BEGIN, "second")
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 1.0)
-    touch(panel, Gdk.EventType.TOUCH_END, "second")
+    pointer(panel, Gdk.EventType.TOUCH_END, "second")
     panel.slider.emit("change-value", Gtk.ScrollType.JUMP, 2.0)
     assert chosen == []
 
-    touch(panel, Gdk.EventType.TOUCH_END, "first")
+    pointer(panel, Gdk.EventType.TOUCH_END, "first")
     assert chosen == [SOL.ref.at("medium")]
 
 
@@ -284,8 +324,6 @@ def test_the_level_and_model_block_opens_the_model_list() -> None:
 
 
 def test_the_slider_marks_each_stop() -> None:
-    from tests.gtk.conftest import widgets
-
     panel = opened(composer(SOL.ref.at("high")))
 
     marks = [w for w in widgets(panel.slider) if w.get_css_name() == "mark"]
@@ -295,8 +333,6 @@ def test_the_slider_marks_each_stop() -> None:
 def test_the_dots_on_the_filled_track_show_over_it_and_the_knob_hides_its_own() -> None:
     """GTK draws marks under the track, where the accent fill hid them; the
     dot under the knob would show through it."""
-    from tests.gtk.conftest import widgets
-
     panel = opened(composer(SOL.ref.at("medium")))
 
     (marks,) = [w for w in widgets(panel.slider) if w.get_css_name() == "marks"]

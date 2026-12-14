@@ -12,7 +12,7 @@ from gi.repository import GLib, Gtk
 from thoth.activity import Step
 from thoth.conversations import State, Turn
 from thoth.detail import FOLD
-from thoth.engine import Action, FormAsked, FormField
+from thoth.engine import Action, ActionFields, FormAsked, FormField, Progress, Task
 from thoth.log import Change
 from thoth.markdown import InlineStyle
 from thoth.permissions import AdminRequest, Asking
@@ -107,6 +107,21 @@ def test_the_time_counts_up_each_second_while_osiris_works() -> None:
     assert happens(lambda: "3s" in shown(view))
 
 
+def test_closing_a_conversation_still_answering_stops_its_counting() -> None:
+    """Review of #213: the timer kept the row, and ticked on unseen."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    window.app.conversation.asked("make it calm")
+    window.refresh()
+    working = window.transcript.views[0].working
+    assert working.ticking
+
+    window.clear()
+
+    assert not working.ticking
+
+
 def test_once_the_answer_ends_the_working_row_goes_and_stops_counting() -> None:
     turn = Turn("make a timer")
     view = drawn(turn)
@@ -138,7 +153,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
         Step(
             Action.COMMAND,
             ("ls /etc",),
-            input={"command": "ls /etc | head -2"},
+            fields=ActionFields(command="ls /etc | head -2"),
             output="NetworkManager\nUPower\n",
         )
     ]
@@ -153,7 +168,7 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
 
 def test_a_step_shows_its_output_once_it_arrives() -> None:
     turn = Turn("list /etc", "", State.ANSWERING)
-    running = Step(Action.COMMAND, ("ls /etc",), input={"command": "ls /etc"})
+    running = Step(Action.COMMAND, ("ls /etc",), fields=ActionFields(command="ls /etc"))
     turn.steps = [running]
     view = drawn(turn)
     turn.steps = [replace(running, output="NetworkManager\n")]
@@ -168,7 +183,7 @@ def test_an_edit_step_marks_the_lines_it_removed_and_added() -> None:
         Step(
             "edit",
             ("main.py",),
-            input={"path": "main.py", "oldString": "a = 1", "newString": "a = 2"},
+            fields=ActionFields(path="main.py", old_text="a = 1", new_text="a = 2"),
         )
     ]
     step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
@@ -275,8 +290,6 @@ def test_a_command_waiting_for_the_password_shows_its_card_under_the_answer() ->
 
 
 def test_the_engines_task_list_shows_each_step_and_how_far_it_has_got() -> None:
-    from thoth.tasks import Progress, Task
-
     tasks = [
         Task("Create c.txt", Progress.DONE),
         Task("Edit a.txt", Progress.UNDER_WAY),
@@ -296,8 +309,6 @@ def test_the_engines_task_list_shows_each_step_and_how_far_it_has_got() -> None:
 
 
 def test_the_task_list_stays_once_the_answer_ends() -> None:
-    from thoth.tasks import Progress, Task
-
     turn = Turn(
         "make two files",
         "Done.",

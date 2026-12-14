@@ -1,9 +1,9 @@
 """Showing what a question changed and going back to before it are use cases
 in the programs module, with a fake Program history and a fake Engine."""
 
-from osiris.platform import CommandError, HttpError
+from osiris.platform import CommandError
 
-from thoth.engine import FileChange, PastTurn, Revert
+from thoth.engine import EngineError, FileChange, PastTurn, Revert
 from thoth.programs import (
     BackOutcome,
     ChangesRead,
@@ -55,12 +55,12 @@ def test_a_program_that_is_gone_cannot_be_shown() -> None:
 
 
 class Harness:
-    def __init__(self, revert: Revert | HttpError | None) -> None:
+    def __init__(self, revert: Revert | EngineError | None) -> None:
         self._revert = revert
         self.resumed: list[str] = []
 
     def go_back(self, session: str, message: str) -> Revert | None:
-        if isinstance(self._revert, HttpError):
+        if isinstance(self._revert, EngineError):
             raise self._revert
         return self._revert
 
@@ -133,6 +133,8 @@ def test_an_answer_still_running_cannot_be_gone_back_from() -> None:
 
 
 def test_an_engine_error_is_told() -> None:
-    went = GoBack(Harness(HttpError(500, "no")), Log()).go_back("ses_1", "msg_1", 1)
+    went = GoBack(Harness(EngineError("HTTP 500: no")), Log()).go_back(
+        "ses_1", "msg_1", 1
+    )
 
-    assert went == WentBack(BackOutcome.FAILED, error=str(HttpError(500, "no")))
+    assert went == WentBack(BackOutcome.FAILED, error=str(EngineError("HTTP 500: no")))

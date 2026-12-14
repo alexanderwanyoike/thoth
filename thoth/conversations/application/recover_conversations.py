@@ -1,9 +1,8 @@
 from collections.abc import Callable, Iterable
-
-from osiris.platform import HttpError
+from contextlib import suppress
 
 from thoth.conversations.domain import Conversation
-from thoth.engine import Event, Failed, Finished, PastTurn, Stopped
+from thoth.engine import EngineNotFound, Event, Failed, Finished, PastTurn, Stopped
 from thoth.loop_call import LoopCall
 
 
@@ -23,11 +22,8 @@ class RecoverConversations:
 
     def restore_sessions(self, sessions: Iterable[str]) -> None:
         for session in sessions:
-            try:
+            with suppress(EngineNotFound):
                 self._restore(session)
-            except HttpError as error:
-                if error.status != 404:
-                    raise
 
     def _restore(self, session: str) -> None:
         if self._on_main(lambda: self._live(session)) is None:

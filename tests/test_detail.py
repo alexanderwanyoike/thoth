@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from thoth.activity import Step
 from thoth.detail import FOLD, Kind, Line, detail, folded
-from thoth.engine import Action
+from thoth.engine import Action, ActionFields
 
 
 def test_a_command_shows_its_command_line_and_output() -> None:
     step = Step(
         Action.COMMAND,
         ("ls /etc",),
-        input={"command": "ls /etc | head -2"},
+        fields=ActionFields(command="ls /etc | head -2"),
         output="NetworkManager\nUPower\n",
         exit=0,
     )
@@ -23,7 +23,9 @@ def test_a_command_shows_its_command_line_and_output() -> None:
 
 
 def test_a_command_that_failed_says_how_it_exited() -> None:
-    step = Step(Action.COMMAND, ("false",), input={"command": "false"}, exit=1)
+    step = Step(
+        Action.COMMAND, ("false",), fields=ActionFields(command="false"), exit=1
+    )
     assert detail(step).note == "Exited with status 1"
 
 
@@ -31,11 +33,11 @@ def test_a_file_edit_shows_the_change_as_a_diff() -> None:
     step = Step(
         "edit",
         ("Code/pomodoro/main.py",),
-        input={
-            "path": "/home/tester/Code/pomodoro/main.py",
-            "oldString": "minutes = 25\nprint(minutes)",
-            "newString": "minutes = 50\nprint(minutes)",
-        },
+        fields=ActionFields(
+            path="/home/tester/Code/pomodoro/main.py",
+            old_text="minutes = 25\nprint(minutes)",
+            new_text="minutes = 50\nprint(minutes)",
+        ),
     )
     shown = detail(step)
     assert shown.kind is Kind.CHANGE
@@ -51,7 +53,7 @@ def test_a_read_shows_what_was_looked_at_and_what_was_found() -> None:
     step = Step(
         "read",
         ("/etc/hostname",),
-        input={"path": "/etc/hostname"},
+        fields=ActionFields(path="/etc/hostname"),
         output="1: osiris",
     )
     shown = detail(step)
@@ -60,7 +62,9 @@ def test_a_read_shows_what_was_looked_at_and_what_was_found() -> None:
 
 
 def test_a_search_shows_its_pattern() -> None:
-    step = Step(Action.SEARCH, ("TODO",), input={"pattern": "TODO", "path": "src"})
+    step = Step(
+        Action.SEARCH, ("TODO",), fields=ActionFields(pattern="TODO", path="src")
+    )
     assert detail(step).asked == "TODO in src"
 
 
@@ -68,7 +72,7 @@ def test_a_web_search_shows_its_query_and_what_came_back() -> None:
     step = Step(
         Action.SEARCH_WEB,
         ("gtk4 popover",),
-        input={"query": "gtk4 popover"},
+        fields=ActionFields(query="gtk4 popover"),
         output="GtkPopover - docs.gtk.org",
     )
     shown = detail(step)
@@ -76,7 +80,9 @@ def test_a_web_search_shows_its_query_and_what_came_back() -> None:
 
 
 def test_a_page_fetch_shows_its_address() -> None:
-    step = Step(Action.FETCH, ("docs.gtk.org",), input={"url": "https://docs.gtk.org"})
+    step = Step(
+        Action.FETCH, ("docs.gtk.org",), fields=ActionFields(url="https://docs.gtk.org")
+    )
     assert detail(step).asked == "https://docs.gtk.org"
 
 
@@ -130,8 +136,8 @@ def test_a_patch_shows_its_file_and_the_lines_it_removed_and_added() -> None:
     step = Step(
         "edit",
         (),
-        input={
-            "patchText": "\n".join(
+        fields=ActionFields(
+            patch="\n".join(
                 (
                     "*** Begin Patch",
                     "*** Update File: /home/tester/Code/coin-flip/coin_flip.py",
@@ -142,7 +148,7 @@ def test_a_patch_shows_its_file_and_the_lines_it_removed_and_added() -> None:
                     "*** End Patch",
                 )
             )
-        },
+        ),
     )
     shown = detail(step)
     assert shown.kind is Kind.CHANGE

@@ -8,13 +8,13 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from osiris.platform import HttpError
-
 from thoth.engine import (
     Action,
     Attachment,
     AttachmentRefused,
     Engine,
+    EngineBusy,
+    EngineError,
     Event,
     Failed,
     Finished,
@@ -280,10 +280,8 @@ class Harness:
             return None
         try:
             revert = self._engine.revert(session, message)
-        except HttpError as error:
-            if error.status == 409:
-                return None
-            raise
+        except EngineBusy:
+            return None
         if not revert.restorable:
             self._engine.cancel_revert(session)
             return revert
@@ -333,7 +331,7 @@ class Harness:
             self._engine.reply(
                 asked.reply_session or asked.session, asked.request, answer, message
             )
-        except HttpError:
+        except EngineError:
             with self._request_lock:
                 self._failed_replies.setdefault(asked.session, set()).add(asked.request)
 
@@ -369,7 +367,7 @@ class Harness:
         Why the Engine would not take it, or None when it did."""
         try:
             self._engine.answer_form(session, form, answers)
-        except HttpError as error:
+        except EngineError as error:
             return str(error)
         except Exception:
             # Lost on its way: only the Engine knows whether it took it.
@@ -381,7 +379,7 @@ class Harness:
     def _called(self, event: ToolCalled) -> None:
         """A command is noted even if the Engine's rules ran it without
         asking, so its sudo finds its session."""
-        if isinstance(command := event.input.get("command"), str):
+        if command := event.fields.command:
             self._noted_sudo(event.session, event.call, (command,))
 
     def _requested(self, requested: ToolRequested) -> Decision | None:

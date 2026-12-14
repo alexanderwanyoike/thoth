@@ -6,10 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Attachment,
     Choice,
@@ -21,7 +23,9 @@ from thoth.engine import (
     FormField,
     ModelRef,
     PastTurn,
+    Progress,
     Stopped,
+    Task,
     Text,
     Tokens,
     ToolCalled,
@@ -30,7 +34,6 @@ from thoth.engine import (
 )
 from thoth.log import Change
 from thoth.permissions import AdminRequest, Allowed, Asking, Refused
-from thoth.tasks import Progress, Task
 
 S = "ses_1"
 GPT = ModelRef("openai", "gpt-5.5")
@@ -105,7 +108,7 @@ def test_tokens_spent_add_up_across_the_conversation() -> None:
 def test_a_refused_action_is_shown_on_its_turn() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls /etc"}, executed=False))
     talk.apply(Refused(S, Action.COMMAND, ("ls /etc",)))
     assert talk.turns[-1].steps == [Step(Action.COMMAND, ("ls /etc",), allowed=False)]
 
@@ -133,15 +136,41 @@ def test_a_tool_the_engine_ran_without_asking_is_a_step(
     (ADR 0020); it is shown as the action it is."""
     talk = Conversation()
     talk.asked("go on")
-    talk.apply(ToolCalled(S, "c1", given, False, name))
-    assert talk.turns[-1].steps == [Step(action, resources, True, "c1", given)]
+    called = opencode_call(S, "c1", given, False, name)
+    talk.apply(called)
+    assert talk.turns[-1].steps == [
+        Step(action, resources, True, "c1", given, fields=called.fields)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("fields", "resources"),
+    [
+        (ActionFields(path="/etc/hostname"), ("/etc/hostname",)),
+        (ActionFields(command="uname -r"), ("uname -r",)),
+        (ActionFields(path="src", pattern="TODO"), ("src",)),
+        (ActionFields(agent="reviewer"), ("reviewer",)),
+        (
+            ActionFields(patch="*** Begin Patch\n*** Update File: /c/main.py\n+x"),
+            ("/c/main.py",),
+        ),
+        (ActionFields(), ()),
+    ],
+)
+def test_a_step_the_engine_ran_names_its_subject_from_the_osiris_fields(
+    fields: ActionFields, resources: tuple[str, ...]
+) -> None:
+    talk = Conversation()
+    talk.asked("go on")
+    talk.apply(ToolCalled(S, "c1", {}, False, "read", fields))
+    assert talk.turns[-1].steps[0].resources == resources
 
 
 def test_a_tool_that_then_asks_is_held_and_shown_once_answered() -> None:
     """The call is reported before the Engine asks about it."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].steps == []
     assert talk.turns[-1].held is not None
@@ -153,7 +182,7 @@ def test_while_a_card_waits_the_answer_says_it_waits_for_the_person() -> None:
     """Not that it runs the action: nothing runs until the person answers."""
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
     assert talk.turns[-1].doing == "Waiting for you"
 
@@ -161,7 +190,7 @@ def test_while_a_card_waits_the_answer_says_it_waits_for_the_person() -> None:
 def test_what_auto_mode_allows_is_shown_once() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
+    talk.apply(opencode_call(S, "c1", {"command": "ls /etc"}, False, Action.COMMAND))
     talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
     assert [step.call for step in talk.turns[-1].steps] == ["c1"]
 
@@ -172,7 +201,7 @@ def test_the_catalogues_code_is_not_read_for_steps() -> None:
     talk = Conversation()
     talk.asked("make it calm")
     code = "await tools.osiris.create_theme(i); await tools.osiris.apply_theme(t)"
-    talk.apply(ToolCalled(S, "c1", {"code": code}, False, "execute"))
+    talk.apply(opencode_call(S, "c1", {"code": code}, False, "execute"))
     assert talk.turns[-1].steps == []
 
 
@@ -196,9 +225,9 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
     talk = Conversation()
     talk.asked("make two files")
     first = todos(("Create c.txt", "in_progress"), ("Edit a.txt", "pending"))
-    talk.apply(ToolCalled(S, "c1", first, False, Action.TASKS))
+    talk.apply(opencode_call(S, "c1", first, False, Action.TASKS))
     later = todos(("Create c.txt", "completed"), ("Edit a.txt", "in_progress"))
-    talk.apply(ToolCalled(S, "c2", later, False, Action.TASKS))
+    talk.apply(opencode_call(S, "c2", later, False, Action.TASKS))
     turn = talk.turns[-1]
     assert turn.tasks == [
         Task("Create c.txt", Progress.DONE),
@@ -207,10 +236,37 @@ def test_the_engines_task_list_is_kept_on_its_turn_as_it_changes() -> None:
     assert turn.steps == []
 
 
+def test_the_task_list_comes_from_the_osiris_fields() -> None:
+    talk = Conversation()
+    talk.asked("make two files")
+    tasks = (Task("Create c.txt", Progress.UNDER_WAY),)
+    talk.apply(ToolCalled(S, "c1", {}, False, Action.TASKS, ActionFields(tasks=tasks)))
+    assert talk.turns[-1].tasks == list(tasks)
+
+
+def test_a_step_carries_the_osiris_fields_of_its_tool_call() -> None:
+    fields = ActionFields(command="ls /etc")
+    talk = Conversation()
+    talk.asked("list /etc")
+    talk.apply(ToolCalled(S, "c1", {}, False, fields=fields))
+    talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "c1"))
+    assert talk.turns[-1].held is not None
+    assert talk.turns[-1].held.fields == fields
+    talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "c1"))
+    talk.apply(ToolCalled(S, "c2", {}, False, Action.READ, ActionFields(path="/a")))
+    talk.apply(ToolCalled(S, "c3", {}, False, fields=ActionFields(command="rm x")))
+    talk.apply(Refused(S, Action.COMMAND, ("rm x",), "c3"))
+    assert [step.fields for step in talk.turns[-1].steps] == [
+        fields,
+        ActionFields(path="/a"),
+        ActionFields(command="rm x"),
+    ]
+
+
 def test_a_step_carries_the_input_of_its_tool_call() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls /etc"}, executed=False))
     talk.apply(Allowed(S, Action.COMMAND, ("ls /etc",), "call_1"))
     assert talk.turns[-1].steps[0].input == {"command": "ls /etc"}
 
@@ -289,11 +345,36 @@ def test_two_actions_asked_at_once_each_get_their_card_in_turn() -> None:
 def test_an_action_held_for_the_person_shows_as_the_step_it_would_be() -> None:
     talk = Conversation()
     talk.asked("list /etc")
-    talk.apply(ToolCalled(S, "call_1", {"command": "ls -la /etc"}, executed=False))
+    talk.apply(opencode_call(S, "call_1", {"command": "ls -la /etc"}, executed=False))
     talk.apply(Asking(S, "per_1", Action.COMMAND, ("ls /etc",), "call_1"))
     held = talk.turns[-1].held
     assert held is not None
     assert (held.action, held.input) == (Action.COMMAND, {"command": "ls -la /etc"})
+
+
+@pytest.mark.parametrize("first_card", ["held", "queued", "approved"])
+def test_a_second_permission_shows_the_full_command(first_card: str) -> None:
+    talk = Conversation()
+    turn = talk.asked("Check the notes")
+    if first_card == "queued":
+        talk.apply(Asking(S, "other", Action.READ, ("a.txt",), "c2"))
+    command = "ls -la /tmp/notes"
+    talk.apply(opencode_call(S, "c1", {"command": command}, False, Action.COMMAND))
+    talk.apply(Asking(S, "folder", Action.OUTSIDE_FOLDER, ("/tmp/notes",), "c1"))
+    approved = Allowed(S, Action.OUTSIDE_FOLDER, ("/tmp/notes",), "c1")
+    if first_card == "approved":
+        talk.apply(approved)
+    shell = Asking(S, "shell", Action.COMMAND, ("ls", "/tmp/notes"), "c1")
+    talk.apply(shell)
+    if first_card == "queued":
+        talk.apply(Allowed(S, Action.READ, ("a.txt",), "c2"))
+    if first_card != "approved":
+        talk.apply(approved)
+
+    assert turn.asking == shell
+    assert turn.held is not None
+    assert turn.held.input == {"command": command}
+    assert turn.held.fields.command == command
 
 
 def test_a_held_actions_card_goes_when_the_answer_ends() -> None:

@@ -13,6 +13,7 @@ from thoth.conversations import (
     FormSubmitting,
 )
 from thoth.engine import (
+    ActionFields,
     Answered,
     Attachment,
     Choice,
@@ -22,7 +23,9 @@ from thoth.engine import (
     FormAsked,
     FormField,
     ModelRef,
+    Progress,
     Stopped,
+    Task,
     Text,
     Tokens,
     ToolCalled,
@@ -38,6 +41,14 @@ from thoth.way_in import decode_change, encode_change
     [
         Text("ses_1", "hello"),
         ToolCalled("ses_1", "call", {"paths": ["a", "b"]}, True, "read"),
+        ToolCalled(
+            "ses_1",
+            "call",
+            {},
+            False,
+            "todowrite",
+            ActionFields(url="https://a", tasks=(Task("b", Progress.DONE),)),
+        ),
         ToolRequested("ses_1", "request", "read", ("a", "b"), "call", ("*",)),
         ToolFinished("ses_1", "call", "output", "error", 1),
         ToolFinished(
@@ -75,6 +86,15 @@ def test_change_round_trip(change: Change) -> None:
     assert form["sequence"] == 15
     assert isinstance(form["event"]["type"], str)
     assert decode_change(json.loads(json.dumps(form))) == (change, 15)
+
+
+def test_a_live_tool_call_sends_shared_text_once_under_any_input_name() -> None:
+    body = "A long line of text" * 100
+    fields = ActionFields(old_text="original", new_text=body)
+    call = ToolCalled("ses_1", "call", {"body": body}, False, "edit", fields)
+    line = json.dumps(encode_change(call, 1))
+    assert line.count(body) == 1
+    assert decode_change(json.loads(line)) == (call, 1)
 
 
 def test_the_change_has_an_explicit_wire_shape() -> None:

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from thoth.tasks import Progress, Task
+from thoth.engine import Progress, Task
 from thoth.way_in.typed_form import TypedForm
 
 

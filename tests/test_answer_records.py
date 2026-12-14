@@ -2,6 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from thoth.conversations import AnswerRecords, Conversation
+from thoth.engine import EngineError, EngineNotFound
 
 
 def test_the_commands_a_question_ran_are_recorded_without_a_screen() -> None:
@@ -35,6 +36,24 @@ def test_credits_commits_in_the_conversations_project() -> None:
     assert [change.summary for change in log.changes_by_question("ses_1")[-1]] == [
         "Timer: Add reset"
     ]
+
+
+def test_a_conversation_the_engine_cannot_place_credits_no_project() -> None:
+    from osiris.platform import FakeFileSystem
+
+    from thoth.log import HarnessLog
+
+    home = Path("/home/tester")
+    log = HarnessLog(FakeFileSystem(), home / "log.jsonl")
+    log.write("sent", session="ses_1", text="edit timer")
+
+    def gone(_session: str) -> Path:
+        raise EngineNotFound("HTTP 404: no such session")
+
+    folders = SimpleNamespace(folder_of=gone)
+    records = AnswerRecords(log, lambda: None, folders, home)
+
+    assert records.credit("ses_1") == []
 
 
 def test_records_changes_proposals_and_selects_the_first_program_project() -> None:
@@ -104,8 +123,6 @@ def test_ending_an_answer_records_it_and_reports_to_screens() -> None:
 
 
 def test_records_are_reported_even_if_the_project_move_fails() -> None:
-    from osiris.platform import HttpError
-
     from thoth.conversations import AnswerRecorded, AnswerWork, LiveConversations
     from thoth.engine import Finished
 
@@ -116,12 +133,12 @@ def test_records_are_reported_even_if_the_project_move_fails() -> None:
     reports = []
 
     def fail(*_args):
-        raise HttpError(404, "folder gone")
+        raise EngineNotFound("HTTP 404: folder gone")
 
     def run(job, done):
         try:
             result = job()
-        except HttpError:
+        except EngineError:
             return
         done(result)
 

@@ -23,7 +23,7 @@ from .test_skin_menus import MARK, SKINS, hiding
 STYLE = InlineStyle(code_foreground="#ffffff", code_background="#000000")
 
 
-def icons() -> dict[str, Gtk.Button]:
+def answered() -> TurnView:
     turn = Turn("tidy main.py", "Tidied.", State.DONE, message="msg_3")
     turn.steps.append(Step("edit", ("main.py",)))
     turn.changes.append(
@@ -44,6 +44,10 @@ def icons() -> dict[str, Gtk.Button]:
         ),
     )
     view.update(turn, STYLE, None)
+    return view
+
+
+def icons(view: TurnView) -> dict[str, Gtk.Button]:
     return {
         w.get_icon_name(): w
         for w in widgets(view)
@@ -52,7 +56,9 @@ def icons() -> dict[str, Gtk.Button]:
 
 
 def hidden_by(sheet: Path) -> set[str]:
-    found = icons()
+    # Held here: a Skin's rules reach a button only while its turn is there.
+    view = answered()
+    found = icons(view)
     probe = Gtk.CssProvider()
     probe.load_from_string(
         "".join(f"{s} {{ color: rgb(1,2,3); }}\n" for s in hiding(sheet))

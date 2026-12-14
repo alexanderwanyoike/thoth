@@ -13,6 +13,7 @@ from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
 from tests.every_pick import EVERY_PICK
+from tests.opencode_call import opencode_call
 from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
@@ -46,7 +47,16 @@ from thoth.conversations import (
 )
 from thoth.conversations.adapters.desktop_notices import DesktopNotices
 from thoth.conversations.adapters.unread_file import UnreadFile
-from thoth.engine import Action, Event, Finished, PastTurn, Question, Text
+from thoth.engine import (
+    Action,
+    EngineError,
+    EngineNotFound,
+    Event,
+    Finished,
+    PastTurn,
+    Question,
+    Text,
+)
 from thoth.glib_loop import MainLoopReports
 from thoth.harness import Harness
 from thoth.log import LOG_FILE, HarnessLog
@@ -643,14 +653,12 @@ def test_a_question_sent_now_names_its_message_so_it_can_be_gone_back_to() -> No
 
 
 def test_an_engine_error_while_going_back_is_told_on_the_question() -> None:
-    from osiris.platform import HttpError
-
     stand_in, engine = app()
     engine.past = [PastTurn("make x.txt", "Made it.", GPT, "msg_1")]
     stand_in.open_past("ses_9")
 
     def broken(*_args: object) -> None:
-        raise HttpError(500, "snapshot store unavailable")
+        raise EngineError("HTTP 500: snapshot store unavailable")
 
     engine.revert = broken
     stand_in.question_changes.go_back(stand_in.conversation.turns[0])
@@ -845,13 +853,25 @@ def test_changes_all_replaced_say_so_on_their_question() -> None:
 
 def test_a_page_thoth_reads_opens_in_the_browser_group() -> None:
     """So the person can follow its sources (#197)."""
-    from thoth.engine import ToolCalled
 
     stand_in, _ = app()
     asked(stand_in, "what is a GtkLabel?")
     page = "https://docs.gtk.org/gtk4/class.Label.html"
-    heard(stand_in, ToolCalled("ses_1", "call_1", {"url": page}, False, Action.FETCH))
-    heard(stand_in, ToolCalled("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
+    heard(
+        stand_in, opencode_call("ses_1", "call_1", {"url": page}, False, Action.FETCH)
+    )
+    heard(stand_in, opencode_call("ses_1", "call_2", {"path": "/etc/x"}, False, "read"))
+    assert stand_in.drawer.pages == [page]
+
+
+def test_the_page_to_open_comes_from_the_osiris_fields() -> None:
+    from thoth.engine import ActionFields, ToolCalled
+
+    stand_in, _ = app()
+    asked(stand_in, "what is a GtkLabel?")
+    page = "https://docs.gtk.org/gtk4/class.Label.html"
+    fields = ActionFields(url=page)
+    heard(stand_in, ToolCalled("ses_1", "call_1", {}, False, Action.FETCH, fields))
     assert stand_in.drawer.pages == [page]
 
 
@@ -1050,15 +1070,13 @@ def test_allow_everything_restarts_the_tool_server_only_once_answers_end() -> No
 def test_the_folder_still_shows_while_a_deleted_conversation_leaves_the_window() -> (
     None
 ):
-    from osiris.platform import HttpError
-
     stand_in, engine = app()
     stand_in.conversation.folder = POMODORO
     asked(stand_in, "add a pause button")
     stand_in.harness.delete("ses_1")
 
     def deleted(_session: str) -> Path:
-        raise HttpError(404, "deleted")
+        raise EngineNotFound("HTTP 404: deleted")
 
     engine.where = deleted
     assert stand_in.directory == POMODORO

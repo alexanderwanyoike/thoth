@@ -12,16 +12,20 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from osiris.platform import FakeFileSystem, HttpError
+from osiris.platform import FakeFileSystem
 
 from tests.every_pick import EVERY_PICK
+from tests.opencode_call import opencode_call
 from tests.same_copies import NO_STILLS, SAME_COPIES
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Attachment,
     AttachmentRefused,
+    EngineBusy,
+    EngineError,
     Event,
     Failed,
     FileChange,
@@ -75,7 +79,7 @@ class FakeEngine:
         default_factory=list
     )
     #: Why the Engine refuses a form's answer, if it does.
-    form_refused: HttpError | None = None
+    form_refused: EngineError | None = None
     stopped: list[str] = field(default_factory=list)
     cut: list[str] = field(default_factory=list)
     reverted: list[tuple[str, str]] = field(default_factory=list)
@@ -445,7 +449,9 @@ def test_a_form_answer_the_engine_refuses_is_logged_and_says_why() -> None:
     """The form still waits at the Engine; the card must not be lost."""
     subject, engine, files = harness()
     subject.ask(None, Question("make it look like lavender at dusk"))
-    engine.form_refused = HttpError(400, "Expected string array for form field: q1")
+    engine.form_refused = EngineError(
+        "HTTP 400: Expected string array for form field: q1"
+    )
     why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
     assert why == "HTTP 400: Expected string array for form field: q1"
     entry = entries(files)[-1]
@@ -856,13 +862,11 @@ def test_a_resumed_conversation_runs_in_its_own_folder() -> None:
 def test_a_reply_the_engine_cannot_take_is_logged_and_the_conversation_goes_on() -> (
     None
 ):
-    from osiris.platform import HttpError
-
     subject, engine, files = harness(allowed=[True])
     subject.ask(None, Question("hello"))
 
     def broken(*_args: object, **_kwargs: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = broken
     decision = subject.handle(
@@ -953,7 +957,20 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
     subject.handle(
-        ToolCalled("ses_1", "call_1", {"command": "sudo pacman -S cowsay"}, False)
+        opencode_call("ses_1", "call_1", {"command": "sudo pacman -S cowsay"}, False)
+    )
+    assert subject.running_sudo() == "ses_1"
+
+
+def test_the_sudo_check_reads_the_command_from_the_osiris_fields() -> None:
+    """Another Engine names its input keys its own way; the adapter fills the
+    fields, so the check reads only them."""
+    subject, _, _ = harness()
+    subject.ask(None, Question("install cowsay"))
+    subject.handle(
+        ToolCalled(
+            "ses_1", "call_1", {}, False, fields=ActionFields(command="sudo true")
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -963,8 +980,8 @@ def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
     one step, so the second was noted after the sudo."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
-    subject.handle(ToolCalled("ses_1", "call_2", {"command": 'echo "$?"'}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_2", {"command": 'echo "$?"'}, False))
     assert subject.running_sudo() == "ses_1"
 
 
@@ -983,7 +1000,7 @@ def test_a_sudo_allowed_with_no_call_is_left_to_its_tool_call() -> None:
     until the answer ends; its tool call is noted with its id anyway."""
     subject, _, _ = in_auto_mode()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo true",)))
     subject.handle(ToolFinished("ses_1", "call_1", ""))
     assert subject.running_sudo() is None
@@ -993,7 +1010,7 @@ def test_a_command_with_sudo_only_inside_a_word_is_no_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, Question("who may use sudo"))
     subject.handle(
-        ToolCalled("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
+        opencode_call("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
     )
     assert subject.running_sudo() is None
 
@@ -1003,7 +1020,7 @@ def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     script with no sudo in its command, must not show its card here."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(ToolFinished("ses_1", "call_1", ""))
     assert subject.running_sudo() is None
 
@@ -1012,7 +1029,7 @@ def test_a_sudo_from_an_answer_that_ended_is_not_the_next_answers() -> None:
     """Stopped mid-call, the Engine may never say the call finished."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(Stopped("ses_1"))
     subject.ask("ses_1", Question("say hello"))
     assert subject.running_sudo() is None
@@ -1106,13 +1123,11 @@ def test_a_conversation_still_answering_does_not_go_back() -> None:
 def test_a_session_the_engine_says_is_busy_does_not_go_back() -> None:
     """One the Harness did not start may still be answering (opencode 2.2.4
     answers 409 then); it is told as still answering, not as a failure."""
-    from osiris.platform import HttpError
-
     subject, engine, _ = harness()
     subject.resume("ses_9")
 
     def busy(*_args: object) -> Revert:
-        raise HttpError(409, "Session is busy")
+        raise EngineBusy("HTTP 409: Session is busy")
 
     engine.revert = busy
     assert subject.go_back("ses_9", "msg_1") is None
@@ -1344,7 +1359,7 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     subject.answer_form("ses_1", "frm_1", {"q0": "Deep dusk"})
     for event in (
         Answered("ses_1", GPT, TOKENS, cost=0.0),
-        ToolCalled("ses_1", "call_1", {"query": "x"}, executed=True),
+        opencode_call("ses_1", "call_1", {"query": "x"}, executed=True),
         Failed("ses_1", "no account connected"),
         Stopped("ses_1"),
     ):
@@ -1366,10 +1381,10 @@ def test_the_harness_leaves_refused_replies_and_form_answers_to_the_logged_engin
     subject.ask(None, Question("what is in /etc"))
 
     def busy(*_args: object) -> None:
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = busy
-    engine.form_refused = HttpError(400, "Expected string array")
+    engine.form_refused = EngineError("HTTP 400: Expected string array")
     subject.allow_once(ToolRequested("ses_1", "per_1", Action.READ, ("/etc",)))
     why = subject.answer_form("ses_1", "frm_1", {"q1": "Clock"})
 
@@ -1534,7 +1549,7 @@ def test_failed_approval_can_be_reopened_by_authoritative_restoration_only():
     original = engine.reply
 
     def failed(*_):
-        raise HttpError(500, "busy")
+        raise EngineError("HTTP 500: busy")
 
     engine.reply = failed
     subject.answer("ses_1", "request", Answer.ONCE)

@@ -3,15 +3,17 @@ in Conversations")."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
 from gi.repository import Gdk, Gtk
 
 from thoth.engine import Attachment
+from thoth.ui.turn_view import TurnView
 
 from .conftest import settle, texts, widgets
-from .test_question_pictures import asked
+from .test_question_pictures import asked, picture
 from .test_turn_view import drawn
 
 
@@ -146,6 +148,55 @@ def test_a_removed_video_tile_lets_its_video_go_at_once() -> None:
         assert gone == [True]
     finally:
         gc.enable()
+
+
+def _lets_its_video_go(
+    *attachments: Attachment, before: Callable[[TurnView], None] = lambda _view: None
+) -> bool:
+    """Whether a video goes once the Conversation it was asked in closes."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    window.app.conversation.asked("look", attachments=attachments)
+    window.refresh()
+    before(window.transcript.views[0])
+    gone: list[bool] = []
+    player = next(w for w in widgets(window.transcript) if isinstance(w, Gtk.Video))
+    player.weak_ref(lambda: gone.append(True))
+    del player
+    window.clear()
+    return settle(lambda: gone == [True])
+
+
+def test_a_closed_conversation_lets_its_videos_go(tmp_path: Path) -> None:
+    """Each video holds about 17 open files. Turns that were never let go
+    took the window past its 1024 after a few Conversations, and GLib aborts
+    when it can open no more."""
+    assert _lets_its_video_go(video(tmp_path))
+
+
+def test_a_picture_beside_a_video_does_not_keep_it(tmp_path: Path) -> None:
+    """Review of #213: the picture's button held what holds them both."""
+    assert _lets_its_video_go(picture(tmp_path, "shot.png"), video(tmp_path))
+
+
+def test_a_picture_opened_whole_does_not_keep_the_video_beside_it(
+    tmp_path: Path,
+) -> None:
+    """Review of #213: the closed viewer stayed, and held what opened it."""
+
+    def look(view: TurnView) -> None:
+        opener = next(
+            w
+            for w in widgets(view.pictures)
+            if isinstance(w, Gtk.Button) and w.has_css_class("harness-question-picture")
+        )
+        opener.emit("clicked")
+        assert view.pictures.viewer is not None
+        view.pictures.viewer.close_on_key(Gdk.KEY_Escape)
+
+    shot = picture(tmp_path, "shot.png")
+    assert _lets_its_video_go(shot, video(tmp_path), before=look)
 
 
 def test_a_video_that_cannot_be_read_shows_no_length(

@@ -4,7 +4,6 @@ one method. Each reports what happened, for the window to show."""
 from pathlib import Path
 
 import pytest
-from osiris.platform import HttpError
 
 from tests.every_pick import EVERY_PICK
 from thoth.conversations import (
@@ -19,7 +18,7 @@ from thoth.conversations import (
     Stop,
     TakeBack,
 )
-from thoth.engine import Attachment, AttachmentRefused, Question
+from thoth.engine import Attachment, AttachmentRefused, EngineError, Question
 from thoth.picker import Entry, Reference
 
 
@@ -198,10 +197,14 @@ def test_a_question_the_engine_refuses_is_reported_not_sent() -> None:
     turn = conversation.asked("make it calm")
 
     Ask(
-        Harness(fails=HttpError(500, "busy")), reports, Copies(), Stills(), EVERY_PICK
+        Harness(fails=EngineError("HTTP 500: busy")),
+        reports,
+        Copies(),
+        Stills(),
+        EVERY_PICK,
     ).ask(conversation, turn, Question("make it calm"))
 
-    assert reports.reported == [NotSent(turn, str(HttpError(500, "busy")))]
+    assert reports.reported == [NotSent(turn, str(EngineError("HTTP 500: busy")))]
 
 
 def test_a_question_with_a_refused_attachment_shows_why_on_its_turn() -> None:
@@ -345,7 +348,11 @@ def test_a_question_not_sent_keeps_nothing() -> None:
     turn = conversation.asked("what is this?")
 
     Ask(
-        Harness(fails=HttpError(500, "down")), Reports(), copies, Stills(), EVERY_PICK
+        Harness(fails=EngineError("HTTP 500: down")),
+        Reports(),
+        copies,
+        Stills(),
+        EVERY_PICK,
     ).ask(conversation, turn, Question("what is this?", (), (KEPT,)))
 
     assert copies.sent_with == []

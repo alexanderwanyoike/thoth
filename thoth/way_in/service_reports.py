@@ -2,8 +2,6 @@ import sys
 from collections.abc import Callable
 from typing import cast
 
-from osiris.platform import HttpError
-
 from thoth.background import off_main_loop
 from thoth.conversations import (
     AdminClosed,
@@ -13,7 +11,7 @@ from thoth.conversations import (
     Conversation,
     FormResolved,
 )
-from thoth.engine import Failed, Finished, FormAsked, Stopped, Text
+from thoth.engine import EngineNotFound, Failed, Finished, FormAsked, Stopped, Text
 from thoth.glib_loop import on_main_loop
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
@@ -84,7 +82,7 @@ class ServiceReports:
         only the running ones are live after a restart."""
 
         def failed(error: Exception) -> None:
-            if isinstance(error, HttpError) and error.status == 404:
+            if isinstance(error, EngineNotFound):
                 on_main_loop(lambda: self._removed(session, scope))
             else:
                 print(f"Thoth: could not load {session}: {error}", file=sys.stderr)

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from thoth.connectors import OWN_SERVERS
-from thoth.engine import Action, Attachment
+from thoth.engine import Action, ActionFields, Attachment
 
 
 def _path(resource: str) -> str:
@@ -114,6 +114,8 @@ class Step:
     refused_by: str = ""
     #: The pictures the tool gave back, as the files the service kept.
     pictures: tuple[Attachment, ...] = ()
+    #: What it works on, as the Engine's adapter filled it.
+    fields: ActionFields = field(default_factory=ActionFields)
 
     @property
     def doing(self) -> str:

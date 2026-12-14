@@ -3,13 +3,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.opencode_call import opencode_call
 from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
-from thoth.engine import Attachment, ModelRef, Past
+from thoth.engine import ActionFields, Attachment, ModelRef, Past, Progress, Task
 from thoth.log import Change
 from thoth.proposals import Proposal
 from thoth.status import Status
-from thoth.tasks import Progress, Task
 from thoth.way_in import (
     decode_conversation,
     decode_history,
@@ -33,6 +33,13 @@ def test_step_survives_a_json_round_trip() -> None:
         error="not found",
         exit=1,
         refused_by="rule",
+        fields=ActionFields(
+            command="ls",
+            path="/a",
+            old_text="x",
+            new_text="y",
+            tasks=(Task("Edit a.txt", Progress.UNDER_WAY),),
+        ),
     )
 
     form = encode_step(step)
@@ -40,6 +47,14 @@ def test_step_survives_a_json_round_trip() -> None:
     assert decode_step(json.loads(json.dumps(form))) == step
     minimal = Step("read", ())
     assert decode_step(json.loads(json.dumps(encode_step(minimal)))) == minimal
+
+
+@pytest.mark.parametrize("given", [{}, {"body": 12}])
+def test_a_step_cannot_reference_a_missing_or_non_text_input(given) -> None:
+    form = encode_step(Step("edit", (), input=given))
+    form["fields"]["new_text"] = {"input": "body"}
+    with pytest.raises(ValueError, match="missing or non-text input"):
+        decode_step(form)
 
 
 @pytest.mark.parametrize("state", [State.ANSWERING, State.DONE, State.FAILED])
@@ -160,15 +175,107 @@ def test_a_paragraph_break_still_comes_after_a_decoded_conversation() -> None:
 
 
 def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
-    from thoth.engine import ToolCalled
     from thoth.permissions import Refused
 
     talk = Conversation(session="ses_1")
     talk.asked("question")
-    talk.apply(ToolCalled("ses_1", "call_1", {"command": "rm -rf build"}, False))
+    talk.apply(opencode_call("ses_1", "call_1", {"command": "rm -rf build"}, False))
     service, screen = _replayed(talk, Refused("ses_1", "command", ("rm",), "call_1"))
     assert screen.turns[-1].steps[-1].input == {"command": "rm -rf build"}
     assert screen.turns[-1].steps == service.turns[-1].steps
+
+
+@pytest.mark.parametrize("finish_first", [False, True])
+def test_a_fast_tool_keeps_its_edit_on_visible_and_queued_approvals(
+    finish_first: bool,
+) -> None:
+    from thoth.engine import Action, ToolFinished
+    from thoth.permissions import Allowed, Asking, Refused
+
+    talk = Conversation(session="ses_1")
+    talk.asked("Update the notes")
+    for path in ("a.txt", "b.txt"):
+        given = {"filePath": path, "content": f"New contents of {path}"}
+        talk.apply(opencode_call("ses_1", path, given, False, Action.EDIT))
+        talk.apply(Asking("ses_1", f"ask-{path}", Action.EDIT, (path,), path))
+        if finish_first:
+            talk.apply(ToolFinished("ses_1", path, ""))
+
+    screen, _ = decode_conversation(
+        json.loads(json.dumps(encode_conversation(talk, 1)))
+    )
+    for path, decision in (("a.txt", Allowed), ("b.txt", Refused)):
+        screen.apply(decision("ses_1", Action.EDIT, (path,), path))
+        if not finish_first:
+            screen.apply(ToolFinished("ses_1", path, ""))
+        step = screen.turns[-1].steps[-1]
+        assert step.input == {"filePath": path, "content": f"New contents of {path}"}
+        assert step.fields.new_text == f"New contents of {path}"
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_stopping_leaves_one_copy_of_each_pending_child_edit(finished: bool) -> None:
+    from thoth.engine import Action, Stopped, ToolFinished
+    from thoth.permissions import Allowed, Asking, Refused
+
+    talk = Conversation(session="ses_1")
+    talk.asked("Update the notes")
+    for call in ("parent", "first", "second"):
+        given = {"filePath": call, "content": f"Updated notes by {call}"}
+        talk.apply(opencode_call("ses_1", call, given, False, Action.EDIT))
+        talk.apply(
+            Asking("ses_1", call, Action.EDIT, (call,), call, child=call != "parent")
+        )
+        if finished:
+            talk.apply(ToolFinished("ses_1", call, ""))
+    talk.apply(Stopped("ses_1"))
+    talk.asked("Continue")
+
+    snapshot = json.dumps(encode_conversation(talk, 1))
+    assert "Updated notes by parent" not in snapshot
+    assert snapshot.count("Updated notes by first") == 1
+    assert snapshot.count("Updated notes by second") == 1
+    screen, _ = decode_conversation(json.loads(snapshot))
+    screen.apply(Refused("ses_1", Action.EDIT, ("second.txt",), "second", "Rule"))
+    screen.apply(Allowed("ses_1", Action.EDIT, ("first.txt",), "first"))
+    turn = screen.turns[-1]
+    assert not turn.waits_for_person
+    refused, allowed = turn.steps
+    assert refused.fields.new_text == "Updated notes by second"
+    assert refused.resources == ("second.txt",)
+    assert not refused.allowed
+    assert refused.refused_by == "Rule"
+    assert allowed.fields.new_text == "Updated notes by first"
+    assert allowed.resources == ("first.txt",)
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_a_screen_can_reopen_a_long_conversation_of_file_writes(approved: bool) -> None:
+    from thoth.engine import Action, Finished, ToolFinished
+    from thoth.permissions import Allowed, Asking
+    from thoth.way_in.rpc_client import MAX_REPLY
+    from thoth.way_in.rpc_message import line_of, notification
+
+    talk = Conversation(session="ses_1")
+    for turn in range(40):
+        talk.asked("Update three files")
+        for file in range(3):
+            call = f"{turn}-{file}"
+            path = f"{file}.txt"
+            given = {"filePath": path, "content": "x" * (36 * 1024)}
+            talk.apply(opencode_call("ses_1", call, given, False, Action.EDIT))
+            if approved:
+                talk.apply(Asking("ses_1", call, Action.EDIT, (path,), call))
+                talk.apply(Allowed("ses_1", Action.EDIT, (path,), call))
+            talk.apply(ToolFinished("ses_1", call, "Written"))
+        talk.apply(Finished("ses_1"))
+
+    params = {"type": "conversation_snapshot", "snapshot": encode_conversation(talk, 1)}
+    line = line_of(notification("Snapshot", params))
+    size = len(line)
+    assert size <= MAX_REPLY
+    restored, _ = decode_conversation(json.loads(line)["params"]["snapshot"])
+    assert restored.turns == talk.turns
 
 
 def test_a_picture_form_of_the_wrong_types_is_left_out_of_its_turn() -> None:
