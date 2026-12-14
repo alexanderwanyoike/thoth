@@ -78,7 +78,7 @@ class Opened:
                 )
             return False
 
-        GLib.idle_add(read)
+        GLib.timeout_add(30, read)
         return stream
 
     def _closed(self) -> None:
@@ -175,4 +175,21 @@ def test_a_video_put_back_many_times_is_read_once(tmp_path: Path) -> None:
 
     assert len(stills(box)) == 1
     assert sorted(opened.names) == ["bad", "good"]
+    window.destroy()
+
+
+def test_a_video_closed_while_it_was_read_is_read_when_shown_again(
+    tmp_path: Path,
+) -> None:
+    opened = Opened()
+    videos = Videos(StillReader(opened))
+    window, box = shown(tmp_path, videos, "a")
+    assert settle(lambda: opened.open == 1 and not stills(box))
+    face = box.get_first_child()
+    box.remove(face)
+    assert settle(lambda: opened.open == 0)
+
+    box.append(face)
+
+    assert settle(lambda: len(stills(box)) == 1)
     window.destroy()
