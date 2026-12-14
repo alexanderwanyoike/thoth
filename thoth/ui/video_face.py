@@ -64,8 +64,12 @@ class VideoFace(Adw.Bin):
     def play(self) -> None:
         self._videos.plays(self)
         self._player = Gtk.Video(file=Gio.File.new_for_path(str(self.path)))
-        self._button.set_visible(False)
         self._layers.add_overlay(self._player)
+        # The button goes with the focus on it, and the player's controls
+        # cannot take it until the pointer shows them.
+        self._player.set_focusable(True)
+        self._player.grab_focus()
+        self._button.set_visible(False)
         # Not autoplay, which plays a paused video each time it is mapped.
         stream = self._player.get_media_stream()
         if stream is not None:
