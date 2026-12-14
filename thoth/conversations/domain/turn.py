@@ -13,11 +13,11 @@ from thoth.engine import (
     Attachment,
     FormAsked,
     ModelRef,
+    Task,
 )
 from thoth.log import Change
 from thoth.permissions import AdminRequest, Asking
 from thoth.proposals import Proposal
-from thoth.tasks import Task
 
 
 @dataclass

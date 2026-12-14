@@ -3,6 +3,11 @@ from typing import Literal
 
 from thoth.conversations import Conversation, Waiting
 from thoth.way_in.model import ModelForm, decode_model, encode_model
+from thoth.way_in.tool_called_form import (
+    ToolCalledForm,
+    decode_tool_called,
+    encode_tool_called,
+)
 from thoth.way_in.turn import TurnForm, decode_turn, encode_turn
 from thoth.way_in.typed_form import TypedForm
 from thoth.way_in.waiting import WaitingForm
@@ -17,7 +22,7 @@ class ConversationForm(TypedForm[Literal["conversation"]]):
     tokens_spent: int
     waiting: list[WaitingForm]
     step_ended: bool
-    inputs: dict[str, dict[str, object]]
+    calls: dict[str, ToolCalledForm]
 
 
 def encode_conversation(conversation: Conversation, sequence: int) -> ConversationForm:
@@ -36,7 +41,10 @@ def encode_conversation(conversation: Conversation, sequence: int) -> Conversati
             for item in conversation.waiting
         ],
         "step_ended": conversation.step_ended,
-        "inputs": {call: dict(given) for call, given in conversation.inputs.items()},
+        "calls": {
+            call: encode_tool_called(called)
+            for call, called in conversation.calls.items()
+        },
     }
 
 
@@ -54,5 +62,7 @@ def decode_conversation(form: ConversationForm) -> tuple[Conversation, int]:
         Waiting(item["message"], item["text"]) for item in form["waiting"]
     ]
     conversation.step_ended = form["step_ended"]
-    conversation.inputs = dict(form["inputs"])
+    conversation.calls = {
+        call: decode_tool_called(called) for call, called in form["calls"].items()
+    }
     return conversation, form["sequence"]

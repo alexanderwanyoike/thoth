@@ -6,7 +6,7 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 from thoth.activity import Step
-from thoth.engine import Action
+from thoth.engine import Action, ActionFields
 from thoth.permissions import Answer
 from thoth.ui.approval_card import ApprovalCard
 from thoth.ui.approval_presenter import approval_view
@@ -14,7 +14,10 @@ from thoth.ui.approval_presenter import approval_view
 from .conftest import texts, widgets
 
 HELD = Step(
-    Action.COMMAND, ("ls /etc",), call="call_1", input={"command": "ls -la /etc"}
+    Action.COMMAND,
+    ("ls /etc",),
+    call="call_1",
+    fields=ActionFields(command="ls -la /etc"),
 )
 
 

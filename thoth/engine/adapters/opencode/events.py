@@ -28,6 +28,7 @@ from thoth.engine import (
     ToolPicture,
     ToolRequested,
 )
+from thoth.engine.adapters.opencode.fields import fields_of
 from thoth.engine.adapters.opencode.model_reference import model_ref
 
 #: How a subagent's reply comes back: its child session's answer in a tag.
@@ -85,8 +86,9 @@ def _tool(
 ) -> ToolCalled | ToolRequested | ToolFinished:
     """A tool call, the permission it asks for, or how it ended."""
     if kind == "session.tool.called":
+        given = data.get("input", {})
         return ToolCalled(
-            session, data["id"], data.get("input", {}), data["executed"], name
+            session, data["id"], given, data["executed"], name, fields_of(given)
         )
     if kind == "permission.asked":
         return tool_requested(session, data)

@@ -15,10 +15,12 @@ import pytest
 from osiris.platform import FakeFileSystem, HttpError
 
 from tests.every_pick import EVERY_PICK
+from tests.opencode_call import opencode_call
 from tests.same_copies import NO_STILLS, SAME_COPIES
 from thoth.conversations import LoggedEngine
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Attachment,
     AttachmentRefused,
@@ -953,7 +955,20 @@ def test_a_sudo_command_the_engines_rules_allowed_still_finds_its_session() -> N
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
     subject.handle(
-        ToolCalled("ses_1", "call_1", {"command": "sudo pacman -S cowsay"}, False)
+        opencode_call("ses_1", "call_1", {"command": "sudo pacman -S cowsay"}, False)
+    )
+    assert subject.running_sudo() == "ses_1"
+
+
+def test_the_sudo_check_reads_the_command_from_the_osiris_fields() -> None:
+    """Another Engine names its input keys its own way; the adapter fills the
+    fields, so the check reads only them."""
+    subject, _, _ = harness()
+    subject.ask(None, Question("install cowsay"))
+    subject.handle(
+        ToolCalled(
+            "ses_1", "call_1", {}, False, fields=ActionFields(command="sudo true")
+        )
     )
     assert subject.running_sudo() == "ses_1"
 
@@ -963,8 +978,8 @@ def test_a_sudo_called_beside_another_command_still_finds_its_session() -> None:
     one step, so the second was noted after the sudo."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
-    subject.handle(ToolCalled("ses_1", "call_2", {"command": 'echo "$?"'}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_2", {"command": 'echo "$?"'}, False))
     assert subject.running_sudo() == "ses_1"
 
 
@@ -983,7 +998,7 @@ def test_a_sudo_allowed_with_no_call_is_left_to_its_tool_call() -> None:
     until the answer ends; its tool call is noted with its id anyway."""
     subject, _, _ = in_auto_mode()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(ToolRequested("ses_1", "per_1", Action.COMMAND, ("sudo true",)))
     subject.handle(ToolFinished("ses_1", "call_1", ""))
     assert subject.running_sudo() is None
@@ -993,7 +1008,7 @@ def test_a_command_with_sudo_only_inside_a_word_is_no_admin_request() -> None:
     subject, _, _ = harness()
     subject.ask(None, Question("who may use sudo"))
     subject.handle(
-        ToolCalled("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
+        opencode_call("ses_1", "call_1", {"command": "cat /etc/sudoers"}, False)
     )
     assert subject.running_sudo() is None
 
@@ -1003,7 +1018,7 @@ def test_a_sudo_that_has_finished_is_no_sessions_admin_request() -> None:
     script with no sudo in its command, must not show its card here."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(ToolFinished("ses_1", "call_1", ""))
     assert subject.running_sudo() is None
 
@@ -1012,7 +1027,7 @@ def test_a_sudo_from_an_answer_that_ended_is_not_the_next_answers() -> None:
     """Stopped mid-call, the Engine may never say the call finished."""
     subject, _, _ = harness()
     subject.ask(None, Question("install cowsay"))
-    subject.handle(ToolCalled("ses_1", "call_1", {"command": "sudo true"}, False))
+    subject.handle(opencode_call("ses_1", "call_1", {"command": "sudo true"}, False))
     subject.handle(Stopped("ses_1"))
     subject.ask("ses_1", Question("say hello"))
     assert subject.running_sudo() is None
@@ -1344,7 +1359,7 @@ def test_the_harness_leaves_what_crosses_the_engine_port_to_the_logged_engine() 
     subject.answer_form("ses_1", "frm_1", {"q0": "Deep dusk"})
     for event in (
         Answered("ses_1", GPT, TOKENS, cost=0.0),
-        ToolCalled("ses_1", "call_1", {"query": "x"}, executed=True),
+        opencode_call("ses_1", "call_1", {"query": "x"}, executed=True),
         Failed("ses_1", "no account connected"),
         Stopped("ses_1"),
     ):

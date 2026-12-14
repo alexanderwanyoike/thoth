@@ -18,6 +18,7 @@ from osiris.platform import (
 
 from thoth.engine import (
     Action,
+    ActionFields,
     Answered,
     Attachment,
     Choice,
@@ -705,7 +706,13 @@ class TestEvents:
         self,
     ) -> None:
         assert self.events(*TOOL) == [
-            ToolCalled(SESSION, "bc9122d7", {"command": "ls /etc"}, executed=False),
+            ToolCalled(
+                SESSION,
+                "bc9122d7",
+                {"command": "ls /etc"},
+                executed=False,
+                fields=ActionFields(command="ls /etc"),
+            ),
             ToolRequested(
                 SESSION,
                 "per_14b99bc5a001drhmJZhNc5wHRG",
@@ -732,7 +739,14 @@ class TestEvents:
             },
         }
         assert self.events(started, called) == [
-            ToolCalled(SESSION, "c1", {"path": "/etc/hostname"}, False, "read")
+            ToolCalled(
+                SESSION,
+                "c1",
+                {"path": "/etc/hostname"},
+                False,
+                "read",
+                ActionFields(path="/etc/hostname"),
+            )
         ]
 
     @pytest.mark.parametrize(
