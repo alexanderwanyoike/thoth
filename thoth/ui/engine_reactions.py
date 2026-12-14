@@ -14,13 +14,18 @@ from thoth.conversations import (
 from thoth.engine import (
     Action,
     FormAsked,
+    Text,
     ToolCalled,
 )
 from thoth.permissions import Asking
+from thoth.ui.redraw_pace import RedrawPace, RedrawTimes
 
 if TYPE_CHECKING:
     # Only for the type checker: the application imports the window.
     from thoth.ui.drawer import Drawer
+
+
+_GLIB_TIMES = RedrawTimes()
 
 
 class ReactionHost(Protocol):
@@ -39,8 +44,9 @@ class ReactionHost(Protocol):
 
 
 class EngineReactions:
-    def __init__(self, host: ReactionHost) -> None:
+    def __init__(self, host: ReactionHost, times: RedrawTimes = _GLIB_TIMES) -> None:
         self._host = host
+        self._words = RedrawPace(lambda: host.window().refresh(), times)
 
     def subscribers(self) -> tuple[Callable[[Change], None], ...]:
         """The jobs that react to a change, in the order they hear it."""
@@ -59,6 +65,10 @@ class EngineReactions:
             self._host.load_history()
             return
         conversation = self._host.conversation_of(change.session)
+        if isinstance(change, Text):
+            if conversation is not None:
+                self._words.soon()
+            return
         if isinstance(change, AnswerRecorded):
             if conversation is self._host.conversation:
                 self._host.update_canvas()

@@ -545,3 +545,25 @@ def test_an_answers_web_picture_is_asked_of_the_service(tmp_path) -> None:
 
     assert asked == ["https://example.test/s.png"]
     assert [w for w in widgets(view) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_step_does_not_read_the_answer_again(monkeypatch) -> None:
+    """A long answer takes tens of milliseconds to read, and an agent's
+    answer has thousands of steps that add no words to it."""
+    from thoth.ui import turn_view
+
+    read: list[str] = []
+    parse = turn_view.parse
+    monkeypatch.setattr(
+        turn_view, "parse", lambda text, style: read.append(text) or parse(text, style)
+    )
+    turn = Turn("go", "Looking.", State.ANSWERING)
+    view = drawn(turn)
+
+    turn.steps.append(Step("read", ("a.py",)))
+    view.update(turn, STYLE, None)
+    turn.answer += " Found it."
+    view.update(turn, STYLE, None)
+
+    assert read == ["Looking.", "Looking. Found it."]
+    assert "Looking. Found it." in texts(view)
