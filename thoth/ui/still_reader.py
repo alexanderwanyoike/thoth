@@ -85,23 +85,28 @@ class StillReader:
     def _look(self, *_args: object) -> None:
         if self._reading is None:
             return
-        stream = self._reading.stream
+        video, stream = self._reading.video, self._reading.stream
         if stream.get_error() is not None:
-            self._close(None)
+            self._keep(video, None)
+            self._close()
         elif stream.is_prepared() and isinstance(
             # Prepared comes before the first frame, which is a texture.
             stream.get_current_image(),
             Gdk.Texture,
         ):
-            self._close(_still(stream, self._reading.video.get_native()))
+            # One taken off the window meanwhile is read when it is back.
+            if (native := video.get_native()) is not None:
+                self._keep(video, _still(stream, native))
+            self._close()
 
     def _give_up(self) -> bool:
         if self._reading is not None:
             self._reading.timer = 0
-            self._close(None)
+            self._keep(self._reading.video, None)
+            self._close()
         return False
 
-    def _close(self, still: Gdk.Texture | None) -> None:
+    def _close(self) -> None:
         reading, self._reading = self._reading, None
         if reading is None:
             return
@@ -109,7 +114,6 @@ class StillReader:
             reading.stream.disconnect(handler)
         if reading.timer:
             GLib.source_remove(reading.timer)
-        self._keep(reading.video, still)
         # Later, as GTK still holds the stream while it reports its frame.
         GLib.idle_add(self._next)
 
@@ -132,10 +136,10 @@ def _version(path: Path) -> _Version | None:
     return path, found.st_mtime_ns, found.st_size
 
 
-def _still(stream: Gtk.MediaStream, native: Gtk.Native | None) -> Gdk.Texture | None:
+def _still(stream: Gtk.MediaStream, native: Gtk.Native) -> Gdk.Texture | None:
     """The frame as it is shown, turned as the video says, copied to memory so
     that it keeps no buffer of the video's open."""
-    renderer = native.get_renderer() if native is not None else None
+    renderer = native.get_renderer()
     width, height = stream.get_intrinsic_width(), stream.get_intrinsic_height()
     if renderer is None or width <= 0 or height <= 0:
         return None
