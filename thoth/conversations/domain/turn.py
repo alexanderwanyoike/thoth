@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from thoth.activity import THINKING, Step
@@ -94,6 +94,12 @@ class Turn:
         return any(
             card is not None for card in (self.asking, self.held, self.form, self.admin)
         )
+
+    def pending_approvals(self) -> Iterator[Asking]:
+        if self.asking is not None:
+            yield self.asking
+        for asking, _ in self.queued:
+            yield asking
 
     def not_sent(self, error: str) -> None:
         """The Engine refused the question, maybe after it took it and

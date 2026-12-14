@@ -92,7 +92,7 @@ class Conversation:
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
-        #: Pending calls, kept until a decision consumes them or the tool finishes.
+        #: A tool can finish before the Harness reports the person's decision.
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
@@ -311,7 +311,8 @@ class Conversation:
             case Asking():
                 self._asking(turn, event)
             case ToolFinished(_, call, output, error, exit_status, _, shown):
-                self.calls.pop(call, None)
+                if not any(card.call == call for card in turn.pending_approvals()):
+                    self.calls.pop(call, None)
                 turn.steps = [
                     replace(
                         step,
@@ -350,8 +351,7 @@ class Conversation:
         turn.doing = Status.WAITING.value
         called = self.calls.get(event.call)
         held = _step_of(event.action, event.resources, True, event.call, called)
-        waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
-        if any(w is not None and w.request == event.request for w in waiting):
+        if any(card.request == event.request for card in turn.pending_approvals()):
             return
         if turn.asking is None:
             turn.asking, turn.held = event, held
