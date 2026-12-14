@@ -75,6 +75,17 @@ def _step_of(
     return Step(action, resources, allowed, call, called.input, fields=called.fields)
 
 
+def _previous_approval(turn: Turn, call: str) -> Step | None:
+    if turn.held is not None and turn.held.call == call:
+        return turn.held
+    for _, step in turn.queued:
+        if step.call == call:
+            return step
+    return next(
+        (step for step in turn.steps if step.call == call and step.allowed), None
+    )
+
+
 class Conversation:
     def __init__(
         self, *, session: str | None = None, folder: Path | None = None
@@ -343,12 +354,15 @@ class Conversation:
     def _asking(self, turn: Turn, event: Asking) -> None:
         """A request for permission: shown now, or queued behind the one on
         screen, and never twice."""
-        turn.steps = [step for step in turn.steps if step.call != event.call]
         turn.doing = Status.WAITING.value
         if any(card.request == event.request for card in turn.pending_approvals()):
             return
-        called = self.calls.pop(event.call, None)
-        held = _step_of(event.action, event.resources, True, event.call, called)
+        call = event.call
+        called: ToolCalled | Step | None = self.calls.pop(call, None)
+        if call:
+            called = called or _previous_approval(turn, call)
+            turn.steps = [step for step in turn.steps if step.call != call]
+        held = _step_of(event.action, event.resources, True, call, called)
         if turn.asking is None:
             turn.asking, turn.held = event, held
         else:
