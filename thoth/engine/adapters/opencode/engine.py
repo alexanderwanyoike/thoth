@@ -71,14 +71,11 @@ class OpencodeEngine:
         self._client = client
         self._recovery: RecoveryBoundary | None = None
 
-    def _request(self, method: str, path: str, body: object | None = None) -> Any:
-        return self._client.request(method, path, body)
-
     def _get(self, path: str) -> Any:
-        return self._request("GET", path)
+        return self._client.request("GET", path)
 
     def _post(self, path: str, body: object | None = None) -> Any:
-        return self._request("POST", path, body)
+        return self._client.request("POST", path, body)
 
     def start(
         self, model: ModelRef | None = None, directory: Path | None = None
@@ -162,7 +159,7 @@ class OpencodeEngine:
         return str((item or {}).get("data", {}).get("id", ""))
 
     def withdraw(self, session: str, message: str) -> None:
-        self._request("DELETE", f"/api/session/{session}/inbox/{message}")
+        self._client.request("DELETE", f"/api/session/{session}/inbox/{message}")
 
     def reply(self, session: str, request: str, answer: Reply, message: str) -> None:
         # Rejecting one of a step's requests withdraws the others, so a reply
@@ -201,7 +198,7 @@ class OpencodeEngine:
         self._post(f"/api/session/{session}/revert/commit")
 
     def cancel_revert(self, session: str) -> None:
-        self._request("DELETE", f"/api/session/{session}/revert")
+        self._client.request("DELETE", f"/api/session/{session}/revert")
 
     def stop(self, session: str) -> None:
         self._post(f"/api/session/{session}/interrupt")
@@ -217,8 +214,10 @@ class OpencodeEngine:
         # opencode keeps a running server whose registration is unchanged, which
         # would keep serving the code from before an update.
         with suppress(EngineNotFound):
-            self._request("DELETE", path)
-        self._request("PUT", path, {"config": {"type": "local", "command": command}})
+            self._client.request("DELETE", path)
+        self._client.request(
+            "PUT", path, {"config": {"type": "local", "command": command}}
+        )
 
     def context_use(self, session: str) -> ContextUse:
         reply: Any = self._get(f"/api/session/{session}/context")
@@ -288,7 +287,7 @@ class OpencodeEngine:
         ]
 
     def remove_saved_rule(self, rule: str) -> None:
-        self._request("DELETE", f"/api/permission/saved/{rule}")
+        self._client.request("DELETE", f"/api/permission/saved/{rule}")
 
     def waiting(self, session: str) -> list[ToolRequested | FormAsked]:
         """What the session still waits on the person for, as it was asked."""
@@ -319,15 +318,15 @@ class OpencodeEngine:
         ]
 
     def rename(self, session: str, title: str) -> None:
-        self._request("PATCH", f"/api/session/{session}", {"title": title})
+        self._client.request("PATCH", f"/api/session/{session}", {"title": title})
 
     def archive(self, session: str) -> None:
-        self._request(
+        self._client.request(
             "PATCH", f"/api/session/{session}", {"metadata": {**MINE, "archived": True}}
         )
 
     def delete(self, session: str) -> None:
-        self._request("DELETE", f"/api/session/{session}")
+        self._client.request("DELETE", f"/api/session/{session}")
 
     def where(self, session: str) -> Path:
         return Path(
@@ -409,7 +408,7 @@ class OpencodeEngine:
         if not turns:
             return None
         title = title_of(turns[0].question)
-        self._request(
+        self._client.request(
             "PATCH", f"/api/session/{session}", {"title": title, "metadata": MINE}
         )
         return title
