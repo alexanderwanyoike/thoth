@@ -24,7 +24,6 @@ from thoth.ui.go_back_choices import GoBackChoices
 from thoth.ui.history_presenter import SidebarView
 from thoth.ui.project_menu import ProjectMenu
 from thoth.ui.project_presenter import project_button
-from thoth.ui.question_pictures import pause_videos
 from thoth.ui.resize_edge import ResizeEdge
 from thoth.ui.settings_page import settings_page
 from thoth.ui.sidebar import Sidebar
@@ -35,6 +34,7 @@ from thoth.ui.top_bar import TopBar
 from thoth.ui.transcript import Transcript
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
+from thoth.ui.video_face import pause_videos
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
 

@@ -10,6 +10,7 @@ from typing import Protocol
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 from thoth.markdown import Embed, embed_file, on_the_web, site_of
+from thoth.ui.video_face import VideoFace
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,8 @@ class WebPictures(Protocol):
 
 #: Tall enough to see a screenshot, short enough to keep the answer readable.
 _HEIGHT = 320
+#: The least a video takes before its first frame says how wide it is.
+_VIDEO_WIDTH = 240
 #: Larger than the drawer shows a picture either way, so a picture is never
 #: decoded larger than shown.
 _LARGEST_SIDE = 1600
@@ -130,9 +133,9 @@ def _from_file(block: Embed, file: Path | None) -> Gtk.Widget:
     if not os.access(file, os.R_OK):
         return _note(f"{what} cannot be read: {block.source}")
     if block.kind == "video":
-        video = Gtk.Video.new_for_filename(str(file))
-        video.set_autoplay(False)
-        return _shown(video)
+        face = _shown(VideoFace(file, block.alt or Path(block.source).name))
+        face.set_size_request(_VIDEO_WIDTH, _HEIGHT)
+        return face
     picture = _picture(file)
     if isinstance(picture, str):
         return _note(f"Picture {picture}: {block.source}")

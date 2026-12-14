@@ -1,11 +1,12 @@
 from math import ceil
 
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 from thoth.engine import Attachment
 from thoth.ui.kept_bytes import kept_bytes
 from thoth.ui.picture_viewer import PictureViewer
 from thoth.ui.pixbuf_texture import texture_of
+from thoth.ui.video_face import VideoFace
 
 #: The largest a question's picture is drawn (card 5).
 WIDTH, HEIGHT = 240, 160
@@ -138,37 +139,15 @@ def _kept(attachment: Attachment) -> bool:
 
 
 def _player(attachment: Attachment) -> Gtk.Widget:
-    """A video with its controls, still until the person plays it (card 6)."""
-    player = Gtk.Video(
-        file=Gio.File.new_for_path(str(attachment.path)),
-        autoplay=False,
-        tooltip_text=attachment.name,
-    )
-    # Gtk.Video plays on when it is no longer shown; its sound must not.
-    player.connect("unmap", _pause)
-    player.add_css_class("harness-question-video")
-    player.set_overflow(Gtk.Overflow.HIDDEN)
-    player.set_size_request(WIDTH, HEIGHT)
+    """A video, still until the person plays it (card 6)."""
+    face = VideoFace(attachment.path, attachment.name)
+    face.add_css_class("harness-question-video")
+    face.set_overflow(Gtk.Overflow.HIDDEN)
+    face.set_size_request(WIDTH, HEIGHT)
     # A recording asks for its own size, 1280 wide or more.
     return Adw.Clamp(
-        child=player,
+        child=face,
         maximum_size=VIDEO_WIDTH,
         tightening_threshold=VIDEO_WIDTH,
         halign=Gtk.Align.END,
     )
-
-
-def _pause(player: Gtk.Video) -> None:
-    stream = player.get_media_stream()
-    if stream is not None:
-        stream.pause()
-
-
-def pause_videos(root: Gtk.Widget) -> None:
-    """Pause every video drawn under ``root``."""
-    if isinstance(root, Gtk.Video):
-        _pause(root)
-    child = root.get_first_child()
-    while child is not None:
-        pause_videos(child)
-        child = child.get_next_sibling()
