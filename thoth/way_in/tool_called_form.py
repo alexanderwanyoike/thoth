@@ -26,7 +26,7 @@ def encode_tool_called(event: ToolCalled) -> ToolCalledForm:
         "input": event.input,
         "executed": event.executed,
         "name": event.name,
-        "fields": encode_action_fields(event.fields),
+        "fields": encode_action_fields(event.fields, event.input),
     }
 
 
@@ -37,5 +37,5 @@ def decode_tool_called(form: ToolCalledForm) -> ToolCalled:
         form["input"],
         form["executed"],
         form["name"],
-        decode_action_fields(form["fields"]),
+        decode_action_fields(form["fields"], form["input"]),
     )

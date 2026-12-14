@@ -37,7 +37,7 @@ def encode_step(step: Step) -> StepForm:
         "error": step.error,
         "exit": step.exit,
         "refused_by": step.refused_by,
-        "fields": encode_action_fields(step.fields),
+        "fields": encode_action_fields(step.fields, step.input or {}),
         "pictures": [encode_attachment(picture) for picture in step.pictures],
     }
 
@@ -53,6 +53,6 @@ def decode_step(form: StepForm) -> Step:
         error=form["error"],
         exit=form["exit"],
         refused_by=form["refused_by"],
-        fields=decode_action_fields(form["fields"]),
+        fields=decode_action_fields(form["fields"], form["input"] or {}),
         pictures=attachments_in(form.get("pictures", [])),
     )
