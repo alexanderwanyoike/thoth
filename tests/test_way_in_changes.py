@@ -88,6 +88,15 @@ def test_change_round_trip(change: Change) -> None:
     assert decode_change(json.loads(json.dumps(form))) == (change, 15)
 
 
+def test_a_live_tool_call_sends_shared_text_once_under_any_input_name() -> None:
+    body = "A long line of text" * 100
+    fields = ActionFields(old_text="original", new_text=body)
+    call = ToolCalled("ses_1", "call", {"body": body}, False, "edit", fields)
+    line = json.dumps(encode_change(call, 1))
+    assert line.count(body) == 1
+    assert decode_change(json.loads(line)) == (call, 1)
+
+
 def test_the_change_has_an_explicit_wire_shape() -> None:
     assert encode_change(
         ToolRequested("ses_1", "req", "read", ("notes.txt",), "call", ("*.txt",)),

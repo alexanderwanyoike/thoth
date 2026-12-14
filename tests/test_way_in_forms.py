@@ -49,6 +49,14 @@ def test_step_survives_a_json_round_trip() -> None:
     assert decode_step(json.loads(json.dumps(encode_step(minimal)))) == minimal
 
 
+@pytest.mark.parametrize("given", [{}, {"body": 12}])
+def test_a_step_cannot_reference_a_missing_or_non_text_input(given) -> None:
+    form = encode_step(Step("edit", (), input=given))
+    form["fields"]["new_text"] = {"input": "body"}
+    with pytest.raises(ValueError, match="missing or non-text input"):
+        decode_step(form)
+
+
 @pytest.mark.parametrize("state", [State.ANSWERING, State.DONE, State.FAILED])
 def test_turn_survives_a_json_round_trip(state: State) -> None:
     turn = Turn(
