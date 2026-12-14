@@ -16,9 +16,17 @@ _MOST = 1.0
 _FREE = 4
 
 
-def _once_idle(work: Callable[[], bool]) -> object:
-    # Below GTK's own work, so it runs once what was drawn is laid out.
-    return GLib.idle_add(work, priority=GLib.PRIORITY_LOW)
+def _once_settled(work: Callable[[], bool]) -> None:
+    """Do the work once what was drawn is laid out: below GTK's own work, or
+    after a while, as a window whose every frame is slow is never idle."""
+    waiting: list[int] = []
+
+    def done(other: int) -> bool:
+        GLib.source_remove(waiting[other])
+        return work()
+
+    waiting.append(GLib.idle_add(done, 1, priority=GLib.PRIORITY_LOW))
+    waiting.append(GLib.timeout_add(round(_MOST * 1000), done, 0))
 
 
 @dataclass(frozen=True)
@@ -26,7 +34,7 @@ class RedrawTimes:
     #: Does the work once, after that many milliseconds.
     later: Callable[[int, Callable[[], bool]], object] = GLib.timeout_add
     #: Does the work once the window has nothing left to do.
-    settled: Callable[[Callable[[], bool]], object] = _once_idle
+    settled: Callable[[Callable[[], bool]], object] = _once_settled
     clock: Callable[[], float] = time.monotonic
 
 
