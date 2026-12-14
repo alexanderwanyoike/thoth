@@ -177,6 +177,29 @@ def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
     assert screen.turns[-1].steps == service.turns[-1].steps
 
 
+def test_a_screen_can_reopen_a_long_conversation_of_file_writes() -> None:
+    from thoth.engine import Action, Finished, ToolFinished
+    from thoth.way_in.rpc_client import MAX_REPLY
+    from thoth.way_in.rpc_message import line_of, notification
+
+    talk = Conversation(session="ses_1")
+    for turn in range(40):
+        talk.asked("Update three files")
+        for file in range(3):
+            call = f"{turn}-{file}"
+            given = {"filePath": f"{file}.txt", "content": "x" * (18 * 1024)}
+            talk.apply(opencode_call("ses_1", call, given, False, Action.EDIT))
+            talk.apply(ToolFinished("ses_1", call, "Written"))
+        talk.apply(Finished("ses_1"))
+
+    params = {"type": "conversation_snapshot", "snapshot": encode_conversation(talk, 1)}
+    line = line_of(notification("Snapshot", params))
+    size = len(line)
+    assert size <= MAX_REPLY
+    restored, _ = decode_conversation(json.loads(line)["params"]["snapshot"])
+    assert restored.turns == talk.turns
+
+
 def test_a_picture_form_of_the_wrong_types_is_left_out_of_its_turn() -> None:
     """#188's Tech Debt: such a form was decoded, and the window would draw
     it."""
