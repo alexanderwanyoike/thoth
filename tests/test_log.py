@@ -346,3 +346,21 @@ def test_deleting_erases_what_the_conversation_shows_and_nothing_else() -> None:
     assert subject.changes_by_question("ses_1") == [[Change("Made Calm", None)]]
     subject.forget("ses_1")
     assert tools.entries() == []
+
+
+def test_a_reopened_conversation_gets_back_the_picture_a_change_made() -> None:
+    """Review of #199: written after the code. A restart reads the pictures
+    from the log, and a picture that is not a path's text is left out."""
+    subject = log()
+    made = {"action": "delete_theme", "name": "misty-forest"}
+    subject.write("sent", session="ses_1", text="paint me a forest")
+    subject.write(
+        "changed", summary="Made Misty Forest", undo=made, picture="/p/forest.png"
+    )
+    subject.write("changed", summary="Odd entry", undo=None, picture=7)
+    assert subject.changes_by_question("ses_1") == [
+        [
+            Change("Made Misty Forest", made, picture="/p/forest.png"),
+            Change("Odd entry", None),
+        ]
+    ]

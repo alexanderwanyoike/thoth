@@ -13,6 +13,12 @@ def connected_chip() -> Gtk.Widget:
     return chip
 
 
+def needs_sign_in_chip() -> Gtk.Widget:
+    chip = Gtk.Label(label="Needs signing in", valign=Gtk.Align.CENTER)
+    chip.set_css_classes(["harness-connector-state", "harness-warning"])
+    return chip
+
+
 def add_key(section: Gtk.Box, on_save: Callable[[str], None]) -> None:
     """An Add key button, which opens a field for the key."""
     entry = Gtk.PasswordEntry(

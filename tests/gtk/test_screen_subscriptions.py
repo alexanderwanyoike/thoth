@@ -1,13 +1,16 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 from tests.gtk.test_socket_areas import fake_service
 from tests.gtk.test_socket_transport import pump_until
 from thoth.conversations import LiveConversations, ScreenPresence
 from thoth.engine import Text
-from thoth.glib_loop import MainLoopReports
+from thoth.glib_loop import MainLoopReports, on_main_loop
+from thoth.ui.engine_reactions import EngineReactions
 from thoth.way_in.peer_lifecycle import PeerLifecycle
 from thoth.way_in.rpc_client import RpcClient
+from thoth.way_in.socket_client import SocketClient
 from thoth.way_in.socket_dispatch import SocketDispatch
 from thoth.way_in.socket_server import SocketServer
 from thoth.way_in.wire_value import arguments
@@ -191,3 +194,93 @@ def test_take_back_and_go_back_refresh_both_subscribers(tmp_path):
 
 def snapshots(inbox):
     return [data["snapshot"] for name, data in inbox if name == "Snapshot"]
+
+
+def test_every_screen_hears_the_history_changed_after_a_project_changes(tmp_path):
+    service, _ = fake_service()
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, _session, _visible: False,
+    )
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    inboxes = [[], []]
+    clients = [
+        RpcClient(path, lambda name, data, inbox=inbox: inbox.append((name, data)))
+        for inbox in inboxes
+    ]
+
+    def history_changed(inbox):
+        return [data for name, data in inbox if name == "HistoryChanged"]
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def rpc(work, *args):
+                future = worker.submit(work, *args)
+                assert pump_until(future.done)
+                return future.result()
+
+            for client in clients:
+                rpc(client.start)
+            rpc(clients[0].call, "history.create_project", arguments("Timer", "/t"))
+            assert pump_until(
+                lambda: all(len(history_changed(inbox)) == 1 for inbox in inboxes)
+            )
+            rpc(clients[1].call, "history.remove_project", arguments("/t"))
+            assert pump_until(
+                lambda: all(len(history_changed(inbox)) == 2 for inbox in inboxes)
+            )
+            assert history_changed(inboxes[1])[-1] == {
+                "type": "history_changed",
+                "session": None,
+            }
+    finally:
+        for client in clients:
+            client.close()
+        server.close()
+
+
+def test_every_window_reloads_its_history_after_a_project_changes(tmp_path):
+    service, _ = fake_service()
+    path = tmp_path / "box.sock"
+    dispatch = SocketDispatch(
+        service,
+        lambda method, params, scope: server.notify(method, params, scope=scope),
+        presence=lambda _screen, _session, _visible: False,
+    )
+    server = SocketServer(
+        path,
+        os.getuid(),
+        dispatch.call,
+        lifecycle=PeerLifecycle(dispatch.connected, dispatch.disconnected),
+    )
+    screens = [SocketClient(path, on_main_loop, home=tmp_path) for _ in range(2)]
+    reloads = [[], []]
+    for screen, reloaded in zip(screens, reloads, strict=True):
+        window = SimpleNamespace(
+            load_history=lambda reloaded=reloaded: reloaded.append(1)
+        )
+        screen.subscribe_changes(*EngineReactions(window).subscribers())
+    try:
+        with ThreadPoolExecutor(max_workers=1) as worker:
+
+            def call(work, *args):
+                future = worker.submit(work, *args)
+                assert pump_until(future.done)
+                return future.result()
+
+            for screen in screens:
+                call(screen.engine.start)
+            call(screens[0].create_project, "Timer", "/t")
+            assert pump_until(lambda: reloads == [[1], [1]])
+    finally:
+        for screen in screens:
+            screen.close()
+        server.close()

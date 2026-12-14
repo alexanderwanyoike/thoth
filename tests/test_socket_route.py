@@ -1,3 +1,4 @@
+from thoth.engine import AttachmentRefused
 from thoth.way_in.route import Route
 from thoth.way_in.rpc_message import RpcFailure
 from thoth.way_in.wire_value import arguments
@@ -28,4 +29,17 @@ def test_an_engine_error_is_told_to_the_window_with_its_own_text() -> None:
     route = Route(busy, (str,))
     assert route.invoke(arguments("ses_1")) == RpcFailure(
         -32000, "HTTP 409: Session is busy"
+    )
+
+
+def test_a_refused_attachment_reaches_the_screen_with_its_reason() -> None:
+    """Queued or sent now, a question the Engine refuses fails on the route;
+    the person must read why, not an internal error."""
+
+    def queued(_text):
+        raise AttachmentRefused("GPT-5 cannot see pictures.")
+
+    route = Route(queued, (str,))
+    assert route.invoke(arguments("and this?")) == RpcFailure(
+        -32000, "GPT-5 cannot see pictures."
     )

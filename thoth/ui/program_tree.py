@@ -12,21 +12,21 @@ from thoth.ui.file_icon import file_icon
 class ProgramTree(Gtk.ListBox):
     """Each Program under its label; a file opens with ``open_file``."""
 
-    def __init__(self, open_file: Callable[[str, Path], None]) -> None:
+    def __init__(self, open_file: Callable[[Path, Path], None]) -> None:
         super().__init__(selection_mode=Gtk.SelectionMode.SINGLE)
         self.add_css_class("navigation-sidebar")
         self._open_file = open_file
         #: A folder's rows, by the folder's row; and what a file's row opens.
         self._inside: dict[Gtk.ListBoxRow, list[Gtk.ListBoxRow]] = {}
-        self._opens: dict[Gtk.ListBoxRow, tuple[str, Path]] = {}
+        self._opens: dict[Gtk.ListBoxRow, tuple[Path, Path]] = {}
         self.connect("row-activated", self._activated)
 
-    def fill(self, programs: list[tuple[str, str, list[Path]]]) -> None:
-        """Each Program's name, label and files, in place of what was shown."""
+    def fill(self, programs: list[tuple[Path, str, list[Path]]]) -> None:
+        """Each folder, label and file list, in place of what was shown."""
         self.remove_all()
         self._inside.clear()
         self._opens.clear()
-        for name, label, files in programs:
+        for folder, label, files in programs:
             heading = Gtk.ListBoxRow(
                 activatable=False,
                 selectable=False,
@@ -34,10 +34,10 @@ class ProgramTree(Gtk.ListBox):
             )
             heading.add_css_class("harness-tree-heading")
             self.append(heading)
-            self._add_nodes(name, tree(files), depth=0)
+            self._add_nodes(folder, tree(files), depth=0)
 
     def _add_nodes(
-        self, name: str, nodes: tuple[Node, ...], depth: int
+        self, folder: Path, nodes: tuple[Node, ...], depth: int
     ) -> list[Gtk.ListBoxRow]:
         """Rows for ``nodes``, a folder's contents hidden until it opens."""
         rows: list[Gtk.ListBoxRow] = []
@@ -46,10 +46,10 @@ class ProgramTree(Gtk.ListBox):
             self.append(row)
             rows.append(row)
             if node.folder:
-                self._inside[row] = self._add_nodes(name, node.children, depth + 1)
+                self._inside[row] = self._add_nodes(folder, node.children, depth + 1)
                 row.add_css_class("harness-tree-folder")
             else:
-                self._opens[row] = (name, node.path)
+                self._opens[row] = (folder, node.path)
         return rows
 
     def _activated(self, _tree: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:

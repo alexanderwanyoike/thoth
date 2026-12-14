@@ -9,7 +9,7 @@ import pytest
 from thoth.bootstrap.not_connected import EngineNotConnected, NotConnected
 from thoth.bootstrap.not_connected.accounts import NotConnectedAccounts
 from thoth.bootstrap.not_connected.engine import NotConnectedEngine
-from thoth.engine import ModelRef, Reply
+from thoth.engine import ModelRef, Question, Reply
 
 HOME = Path("/home/tester")
 
@@ -49,7 +49,7 @@ def test_the_stand_in_is_no_service() -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        lambda engine: engine.send("ses_1", "hello"),
+        lambda engine: engine.send("ses_1", Question("hello")),
         lambda engine: engine.events(),
         lambda engine: engine.revert("ses_1", "msg_1"),
         lambda engine: engine.where("ses_1"),
@@ -100,3 +100,13 @@ def test_the_stand_in_engine_takes_each_command_and_does_nothing() -> None:
     engine.remove_saved_rule("rule_1")
 
     assert engine.conversations() == []
+
+
+def test_the_stand_in_cannot_say_how_it_takes_a_video() -> None:
+    from pathlib import Path
+
+    from thoth.engine import Attachment
+
+    video = Attachment("v1", "video/webm", "bug.webm", Path("/kept/v1"), 9)
+    with pytest.raises(EngineNotConnected):
+        NotConnected().engine.as_stills(video)

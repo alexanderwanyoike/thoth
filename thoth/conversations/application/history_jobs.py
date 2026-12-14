@@ -6,6 +6,7 @@ from thoth.conversations.application.delete import Delete
 from thoth.conversations.application.history_details import HistoryDetails
 from thoth.conversations.application.load_history import LoadHistory
 from thoth.conversations.application.open_past import OpenPast
+from thoth.conversations.application.projects import Projects
 from thoth.conversations.ports import MainLoopCall
 
 
@@ -22,4 +23,5 @@ class HistoryJobs:
     archive: Archive
     delete: Delete
     details: HistoryDetails
+    projects: Projects
     on_main: MainLoopCall = at_once

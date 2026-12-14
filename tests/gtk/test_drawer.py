@@ -3,17 +3,19 @@ back."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from gi.repository import Adw, GLib, Gtk
 
 from tests.test_style import OBSIDIAN
 from thoth.bootstrap.not_connected import NotConnected
-from thoth.conversations import Conversation
+from thoth.conversations import Conversation, SavedProjects
+from thoth.engine import Question
 from thoth.settings import Models
 from thoth.ui.history_presenter import ConversationRow, SidebarView
 
-from .conftest import a_program, texts, widgets
+from .conftest import PNG_1X1, a_program, texts, widgets
 
 
 class FakeAccountArea:
@@ -43,6 +45,7 @@ class FakeApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id="dev.osiris.HarnessTest")
         self.conversation = Conversation()
+        self.home = Path("/home/tester")
         self.client = SimpleNamespace(accounts=FakeAccountArea())
         self.connector_jobs = SimpleNamespace(
             read=lambda: [], save=lambda _c: True, remove=lambda _n: True
@@ -60,6 +63,8 @@ class FakeApp(Adw.Application):
             theme = OBSIDIAN
 
         self.look = Look()
+        # As the real history holds before its first read.
+        self.history = SimpleNamespace(projects=SavedProjects())
         self.asked: list[str] = []
         self.new_conversations = 0
         self.opened: list[str] = []
@@ -70,6 +75,8 @@ class FakeApp(Adw.Application):
         self.sent_now: list[str] = []
         self.offers: dict[str, list[object]] = {"@": [], "/": []}
         self.referenced: list[tuple[object, ...]] = []
+        #: The pictures and videos each question took, in order.
+        self.attached: list[tuple[object, ...]] = []
         self.offers_fetched = 0
         self.panel_updates = 0
         # The Settings tabs and the proposal cards read this fake directly.
@@ -115,13 +122,26 @@ class FakeApp(Adw.Application):
     def choose_model(self, model) -> None:
         self.client.accounts.choose_model(self.conversation.session, model)
 
+    def background(self, work, done) -> None:
+        done(work())
+
+    def keep_attachment(self, source, name: str) -> object:
+        """The service keeps a copy; here the file stands for its copy."""
+        from thoth.engine import Attachment
+
+        if not name.endswith((".png", ".mp4")):
+            raise ValueError("Attach an image or a video")
+        mime = "image/png" if name.endswith(".png") else "video/mp4"
+        return Attachment(f"id-{name}", mime, name, source, 4)
+
     def open_past(self, session: str) -> None:
         self.opened.append(session)
 
-    def ask(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.asked.append(text)
-        self.referenced.append(references)
-        self.conversation.asked(text)
+    def ask(self, question: Question) -> None:
+        self.asked.append(question.text)
+        self.referenced.append(question.references)
+        self.attached.append(question.attachments)
+        self.conversation.asked(question.text)
 
     def offered(self, sign: str) -> list[object]:
         return self.offers[sign]
@@ -160,9 +180,9 @@ class FakeApp(Adw.Application):
             show_all_changes=lambda: None,
         )
 
-    def send_now(self, text: str, references: tuple[object, ...] = ()) -> None:
-        self.sent_now.append(text)
-        self.referenced.append(references)
+    def send_now(self, question: Question) -> None:
+        self.sent_now.append(question.text)
+        self.referenced.append(question.references)
 
     @property
     def program_cards(self) -> object:
@@ -197,7 +217,7 @@ class FakeApp(Adw.Application):
         self.unqueued.append(message)
         return self.conversation.unqueued(message)
 
-    def new_conversation(self) -> None:
+    def new_conversation(self, folder: Path | None = None) -> None:
         self.new_conversations += 1
         self.conversation = Conversation()
 
@@ -239,6 +259,77 @@ def test_an_earlier_answer_can_be_redrawn_on_its_own() -> None:
     first.note = "This answer cannot be undone."
     window.redraw(first)
     assert "This answer cannot be undone." in texts(window)
+
+
+def test_an_answers_picture_is_found_in_its_conversations_folder(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "shot.png").write_bytes(PNG_1X1)
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![the shot](shot.png)"
+    window.refresh()
+
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+    assert not [t for t in texts(window) if t.startswith("Picture not found")]
+
+
+def test_an_answers_web_picture_is_fetched_by_the_service(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    asked: list[str] = []
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True,
+        fetched=lambda address: asked.append(address) or tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert asked == ["https://e.test/a.png"]
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+
+def test_a_web_picture_the_service_refused_says_why(tmp_path) -> None:
+    window, _ = drawer()
+
+    def refused(address):
+        raise ValueError("Show pictures on the box")
+
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: True, fetched=refused
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+
+    assert (
+        "Picture could not be downloaded: https://e.test/a.png "
+        "(Show pictures on the box)"
+    ) in texts(window)
+
+
+def test_a_web_picture_shows_once_its_site_is_allowed(tmp_path) -> None:
+    window, _ = drawer()
+    (tmp_path / "kept").write_bytes(PNG_1X1)
+    sites: set[str] = set()
+    window.app.client.embeds = SimpleNamespace(
+        allowed=lambda site: site in sites,
+        allow=sites.add,
+        fetched=lambda address: tmp_path / "kept",
+    )
+    window.app.conversation = Conversation(session="ses_1", folder=tmp_path)
+    window.app.conversation.asked("show me").answer = "![a](https://e.test/a.png)"
+    window.refresh()
+    assert not [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
+
+    show = next(
+        w
+        for w in widgets(window)
+        if isinstance(w, Gtk.Button) and w.get_label() == "Show"
+    )
+    show.emit("clicked")
+
+    assert sites == {"e.test"}
+    assert [w for w in widgets(window) if isinstance(w, Gtk.Picture)]
 
 
 def test_summoned_on_a_password_card_the_keys_go_to_the_card() -> None:
@@ -465,7 +556,7 @@ def test_the_model_in_play_is_a_menu_in_the_composer() -> None:
     window, _ = drawer()
     window.refresh()
     menus = [w for w in widgets(window) if isinstance(w, Gtk.MenuButton)]
-    assert any("default model" in texts(m) for m in menus)
+    assert any("Default model" in texts(m) for m in menus)
 
 
 def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
@@ -484,6 +575,18 @@ def test_the_sidebar_is_beside_the_conversation_and_has_a_toggle() -> None:
     assert window.split.get_show_sidebar()
 
 
+def sidebar_row(window, title: str):
+    from gi.repository import Gtk
+
+    from tests.gtk.conftest import texts, widgets
+
+    return next(
+        w
+        for w in widgets(window.sidebar.list)
+        if isinstance(w, Gtk.ListBoxRow) and title in texts(w)
+    )
+
+
 def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     from pathlib import Path
 
@@ -492,9 +595,86 @@ def test_choosing_a_past_conversation_in_the_sidebar_opens_it() -> None:
     window, _ = drawer()
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
-    row = window.sidebar.list.get_row_at_index(2)
-    window.sidebar.list.emit("row-activated", row)
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
+
+
+def test_new_project_in_the_sidebar_asks_the_application_for_one() -> None:
+    window, _ = drawer()
+    asked: list[str] = []
+    window.app.history = SimpleNamespace(
+        ask_to_create_project=lambda: asked.append("new project")
+    )
+
+    window.sidebar.list.emit("row-activated", sidebar_row(window, "New project"))
+
+    assert asked == ["new project"]
+
+
+class ProjectsKept:
+    """Keeps the person's Projects as the service does, over past
+    Conversations that never change."""
+
+    def __init__(self, pasts: list[object], saved: object) -> None:
+        self.pasts = pasts
+        self.saved = saved
+        self.removed: list[str] = []
+
+    def load_history(self) -> object:
+        from thoth.conversations import HistoryRead
+
+        return HistoryRead(self.pasts, frozenset(), self.saved)
+
+    def history_statuses(self) -> dict[str, object]:
+        return {}
+
+    def remove_project(self, folder: str) -> None:
+        from pathlib import Path
+
+        self.removed.append(folder)
+        self.saved = self.saved.removed(Path(folder))
+
+
+def test_remove_from_sidebar_hides_a_project_and_its_conversations() -> None:
+    from pathlib import Path
+
+    from gi.repository import Gtk
+
+    from thoth.conversations import SavedProject, SavedProjects
+    from thoth.engine import Past
+    from thoth.ui.conversation_history import ConversationHistory
+
+    from .conftest import now
+
+    home = Path("/home/tester")
+    timer = home / "Code" / "timer"
+    window, _ = drawer()
+    client = ProjectsKept(
+        [Past("ses_tick", "Make it tick", timer, 1.0)],
+        SavedProjects((SavedProject("Timer", timer, "2026-12-12T10:00:00+00:00"),)),
+    )
+    window.app.history = ConversationHistory(
+        SimpleNamespace(
+            window=lambda: window,
+            home=home,
+            session=None,
+            background=now,
+            load_history=lambda: window.app.history.load(),
+            folds=SimpleNamespace(folders=frozenset()),
+        ),
+        client,
+    )
+    window.app.history.load()
+
+    next(
+        w
+        for w in widgets(sidebar_row(window, "Timer"))
+        if isinstance(w, Gtk.Button) and w.get_label() == "Remove from sidebar"
+    ).emit("clicked")
+
+    assert client.removed == [str(timer)]
+    assert "Timer" not in texts(window.sidebar.list)
+    assert "Make it tick" not in texts(window.sidebar.list)
 
 
 def test_the_canvas_opens_when_there_is_something_to_show_and_folds_the_sidebar() -> (
@@ -568,7 +748,7 @@ def test_in_a_narrow_drawer_choosing_a_conversation_folds_the_list_away() -> Non
     past = Past("ses_theme", "Make me a calm theme", Path("/home/tester"), 1.0)
     window.show_history(SidebarView((), (ConversationRow(past.session, past.title),)))
     window.sidebar_toggle.set_active(True)
-    window.sidebar.list.emit("row-activated", window.sidebar.list.get_row_at_index(2))
+    window.sidebar.list.emit("row-activated", sidebar_row(window, past.title))
     assert window.app.opened == ["ses_theme"]
     assert not window.split.get_show_sidebar()
 
@@ -654,6 +834,36 @@ def test_a_canvas_squeezed_by_the_narrow_drawer_has_room_once_it_is_wide() -> No
     )
     assert window.canvas.get_mapped()
     assert window.canvas.get_width() >= least
+
+
+def test_tool_pictures_wrap_when_the_canvas_is_widened(tmp_path: Path) -> None:
+    from tests.gtk.test_composer_picker import settle
+    from tests.gtk.test_question_pictures import picture, pictures
+    from thoth.activity import Step
+    from thoth.conversations import State
+
+    window, _ = drawer()
+    resized(window, 1600)
+    window.show_canvas([(a_program(source=tmp_path), [])])
+    shots = tuple(picture(tmp_path, f"shot-{i}.png", 200, 240) for i in range(5))
+    turn = window.app.conversation.asked("show the screenshots")
+    turn.steps.append(Step("read", ("screenshots",), pictures=shots))
+    turn.end(State.DONE)
+    window.refresh()
+    split = window.canvas.get_ancestor(Gtk.Paned)
+    split.set_position(1200)
+    settle()
+
+    assert window.canvas.get_mapped()
+    split.set_position(600)
+    settle()
+
+    assert split.get_position() == 600
+    shown = [p for p in pictures(window.transcript.scroller) if p.get_mapped()]
+    assert len(shown) == len(shots)
+    first = shown[0].compute_bounds(window)[1]
+    last = shown[-1].compute_bounds(window)[1]
+    assert last.get_y() > first.get_y()
 
 
 def test_an_answers_changes_are_left_to_the_canvas_toolbar() -> None:
@@ -830,7 +1040,7 @@ def test_the_current_tick_follows_the_scroll() -> None:
     window.present()
     for n in range(4):
         turn = window.app.conversation.asked(f"question {n}")
-        turn.answer = "an answer that runs on\n\n" * 20
+        turn.answer = "an answer that runs on\n\n" * 32
     window.refresh()
     settle()
     view = window.transcript.scroller.get_vadjustment()
@@ -1025,6 +1235,190 @@ def test_opening_the_model_menu_lists_the_models_the_accounts_reach() -> None:
     assert focused is not None and (focused is search or focused.is_ancestor(search))
 
 
+def test_the_model_button_shows_the_models_name_and_its_makers_icon() -> None:
+    """As the model's row in the menu does, not "openai / gpt-6-sol"."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    composer = window.composer
+    assert composer.model_label.get_text() == "GPT-6 Sol"
+    icons = [
+        w.get_icon_name()
+        for w in widgets(composer.model_menu)
+        if isinstance(w, Gtk.Image)
+    ]
+    assert "osiris-provider-openai-symbolic" in icons
+    assert composer.model_menu.get_tooltip_text() == "OpenAI, gpt-6-sol"
+
+
+def test_the_model_button_names_the_provider_when_two_offer_the_model() -> None:
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    routed = ModelInfo(ModelRef("openrouter", "gpt-6-sol"), "GPT-6 Sol")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol, routed],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert "OpenAI" in texts(window.composer.model_menu)
+
+
+def test_the_model_button_reads_the_models_again_until_it_has_them() -> None:
+    """Review of PR 150: before the Engine connects the accounts list no
+    models, and the button kept the bare id from then on."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    lists = [[], [sol]]
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: lists.pop(0) if len(lists) > 1 else lists[0],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    assert window.composer.model_label.get_text() == "gpt-6-sol"
+    window.refresh()
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
+def test_the_model_button_reads_the_models_again_after_a_failed_read() -> None:
+    """Review of PR 150, round 2: background work that fails never calls
+    back, and the service can be reached while the Engine's read fails."""
+    from types import SimpleNamespace
+
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    reads = [OSError("timed out")]
+
+    def models() -> list[ModelInfo]:
+        if reads:
+            raise reads.pop()
+        return [sol]
+
+    def background(work, done) -> None:
+        try:
+            result = work()
+        except OSError:
+            return
+        done(result)
+
+    app = FakeApp()
+    app.background = background
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=models,
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.show_history(
+        SidebarView((), (ConversationRow("old", "Timer", model=sol.ref),))
+    )
+    past = next(r for r in window.sidebar.list if r.action == "old")
+    window.refresh()
+    assert past.get_tooltip_text() == "gpt-6-sol"
+    window.refresh()
+    assert past.get_tooltip_text() == "GPT-6 Sol"
+    assert window.composer.model_label.get_text() == "GPT-6 Sol"
+
+
+def test_a_refresh_with_the_same_model_leaves_the_button_as_it_is() -> None:
+    """Review of PR 150, round 2: each word streamed in refreshes the
+    drawer, and the maker's mark was made again every time."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: [sol],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+
+    def marks() -> list[Gtk.Widget]:
+        return [
+            w for w in widgets(window.composer.model_menu) if isinstance(w, Gtk.Image)
+        ]
+
+    before = marks()
+    window.refresh()
+    assert all(a is b for a, b in zip(marks(), before, strict=True))
+
+
+def test_the_model_button_shows_the_id_once_the_menu_lists_no_models() -> None:
+    """Review of PR 150, round 3: after the last Provider is signed out the
+    menu lists nothing, and the button kept the old name."""
+    from types import SimpleNamespace
+
+    from tests.gtk.conftest import now
+    from thoth.accounts import ModelInfo, Provider
+    from thoth.engine import ModelRef
+
+    sol = ModelInfo(ModelRef("openai", "gpt-6-sol"), "GPT-6 Sol", family="gpt-6")
+    listed = [[sol]]
+    app = FakeApp()
+    app.background = now
+    app.models = Models(sol.ref, None)
+    app.accounts = SimpleNamespace(
+        models=lambda: listed[0],
+        providers=lambda: [Provider("openai", "OpenAI", (), True)],
+    )
+    from thoth.ui.drawer import Drawer
+
+    window = Drawer(app)
+    window.refresh()
+    listed[0] = []
+    window.composer.model_menu.set_active(True)
+    assert window.composer.model_label.get_text() == "gpt-6-sol"
+
+
 def test_hiding_the_drawer_closes_the_model_menu() -> None:
     """Left open, the menu floated on the desktop on its own (#227)."""
     window, _ = drawer()
@@ -1111,3 +1505,44 @@ def test_the_model_menu_stays_inside_the_drawer_with_a_long_provider() -> None:
     assert popover.get_halign() == Gtk.Align.END
     width = window.composer.model_list.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert 0 < width <= composer.get_width()
+
+
+def test_putting_the_drawer_away_stops_a_playing_video(tmp_path) -> None:
+    """Review of #195, round 2: the drawer is slid away and minimised, never
+    hidden, so a player that paused only on unmap played on with sound."""
+    from tests.gtk.test_videos import Playing, video
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("what happens here?")
+    turn.attachments = (video(tmp_path),)
+    window.refresh()
+    window.present()
+    player = next(w for w in widgets(window) if isinstance(w, Gtk.Video))
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    window.hidden()
+
+    assert not stream.get_playing()
+
+
+def test_a_conversation_with_fewer_turns_than_shown_is_drawn_again() -> None:
+    """A question refused before the Conversation had a session never reached
+    the service, so the service's copy that follows has fewer turns; the
+    window kept the refused one and left the new answer on Thinking."""
+    from thoth.conversations import State, Turn
+
+    window, _ = drawer()
+    refused = Turn("Colours?", state=State.FAILED, error="cannot see pictures")
+    asked = Turn("Say hi in one word.")
+    window.app.conversation.turns = [refused, asked]
+    window.refresh()
+    window.app.conversation.turns = [Turn("Say hi in one word.", "Hi", State.DONE)]
+
+    window.refresh()
+
+    assert len(window.transcript.views) == 1
+    shown = texts(window.transcript)
+    assert "Colours?" not in shown
+    assert "Hi" in shown

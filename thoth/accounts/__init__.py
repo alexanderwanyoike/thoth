@@ -40,6 +40,13 @@ class Provider:
     name: str
     methods: tuple[Method, ...]
     connected: bool
+    #: Why the person must sign in again, as the Engine says it, when they
+    #: have an account here and none of them works.
+    needs_sign_in: str | None = None
+
+    @property
+    def has_account(self) -> bool:
+        return self.connected or self.needs_sign_in is not None
 
     def sign_in_pages(self) -> list[SignInPage]:
         return [
@@ -79,6 +86,12 @@ class ModelInfo:
     context: int = 0
     #: The line of models it belongs to, such as "gpt-6.1"; "" where unknown.
     family: str = ""
+    #: Its effort levels, as the Engine names them; none is its own default.
+    variants: tuple[str, ...] = ()
+
+    def matches(self, model: ModelRef) -> bool:
+        """``model`` is this one, at any of its levels."""
+        return self.ref == model.at(None)
 
 
 @runtime_checkable

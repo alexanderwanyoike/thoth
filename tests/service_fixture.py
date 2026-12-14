@@ -54,8 +54,8 @@ class FixtureEngine(FakeEngine):
         while True:
             yield self.pending.get()
 
-    def send(self, session, text, references=()):
-        message = super().send(session, text, references)
+    def send(self, session, question):
+        message = super().send(session, question)
         self.pending.put(Text(session, "The fake Engine answered."))
         self.pending.put(Finished(session))
         return message

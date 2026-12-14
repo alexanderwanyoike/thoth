@@ -12,7 +12,9 @@ from osiris.platform import FakeFileSystem, FakeRunner
 from osiris.platform.processes import FakeProcesses
 from osiris.programs.programs import Programs
 
+from tests.every_pick import EVERY_PICK
 from tests.opencode_call import opencode_call
+from tests.same_copies import NO_SHOWN, NO_STILLS, SAME_COPIES
 from tests.test_harness import GPT, HOME, POMODORO, FakeEngine, asking_the_person
 from thoth.accounts import ModelSelection
 from thoth.bootstrap.not_connected import NotConnected
@@ -32,8 +34,10 @@ from thoth.conversations import (
     LoadHistory,
     LoggedEngine,
     OpenPast,
+    PastRecords,
     Queue,
     RestoreWaiting,
+    SavedProjects,
     ScreenPresence,
     Stop,
     TakeBack,
@@ -50,6 +54,7 @@ from thoth.engine import (
     Event,
     Finished,
     PastTurn,
+    Question,
     Text,
 )
 from thoth.glib_loop import MainLoopReports
@@ -325,17 +330,22 @@ def app() -> tuple[App, FakeEngine]:
         ),
     )
     stand_in.history_jobs = HistoryJobs(
-        load=LoadHistory(harness_then, log, files.exists, HOME),
+        load=LoadHistory(
+            harness_then, log, files.exists, HOME, SimpleNamespace(read=SavedProjects)
+        ),
         open=OpenPast(harness_then, stand_in.notices),
         archive=Archive(harness_then, stand_in.notices),
-        delete=Delete(harness_then, stand_in.notices),
+        delete=Delete(
+            harness_then, stand_in.notices, SimpleNamespace(forget=lambda _: None)
+        ),
         details=HistoryDetails(
             live,
             stand_in.unread,
-            log,
+            PastRecords(log, SimpleNamespace(sent_in=lambda _: {})),
             lambda: stand_in.harness.running,
             lambda session: stand_in.harness.known_folder(session),
         ),
+        projects=SimpleNamespace(),
     )
     admin_requests = AdminRequests(
         FakeProcesses({}),
@@ -375,22 +385,22 @@ def app() -> tuple[App, FakeEngine]:
     # Asking runs at once in the tests, through the Harness in place when
     # each job runs, as some tests put another one in first.
     harness_now = SimpleNamespace(
-        ask=lambda session, text, refs=(), **kwargs: stand_in.harness.ask(
-            session, text, refs, **kwargs
+        ask=lambda session, question, **kwargs: stand_in.harness.ask(
+            session, question, **kwargs
         ),
-        send_now=lambda session, text, refs=(): stand_in.harness.send_now(
-            session, text, refs
-        ),
+        send_now=lambda session, question: stand_in.harness.send_now(session, question),
         withdraw=lambda session, message: stand_in.harness.withdraw(session, message),
         stop=lambda session: stand_in.harness.stop(session),
+        as_stills=lambda attachment: stand_in.harness.as_stills(attachment),
+        known_folder=lambda session: stand_in.harness.known_folder(session),
     )
     asking_reports = MainLoopReports()
     at_once = SimpleNamespace(report=asking_reports.deliver)
     stand_in.client = InProcessClient(
         InProcessParts(
             AskingJobs(
-                ask=Ask(harness_now, at_once),
-                queue=Queue(harness_now, at_once),
+                ask=Ask(harness_now, at_once, SAME_COPIES, NO_STILLS, EVERY_PICK),
+                queue=Queue(harness_now, at_once, SAME_COPIES, EVERY_PICK),
                 take_back=TakeBack(harness_now),
                 stop=Stop(harness_now),
             ),
@@ -437,10 +447,15 @@ def app() -> tuple[App, FakeEngine]:
                     lambda: stand_in.contexts,
                     lambda: stand_in.accounts.models(),
                     lambda: stand_in.models.default,
+                    lambda _: [],
                 )
             ),
             InProcessEngine(MainLoopReports(), lambda _: None),
             screen_client,
+            SimpleNamespace(keep=lambda *_: None),
+            SimpleNamespace(
+                fetched=lambda *_: None, allowed=lambda *_: True, allow=lambda *_: None
+            ),
         )
     )
     stand_in.placement.open = True
@@ -455,6 +470,9 @@ def app() -> tuple[App, FakeEngine]:
         stand_in.refresh,
         stand_in._failed,
     )
+    from thoth.ui.sidebar_folds import SidebarFolds
+
+    stand_in.folds = SidebarFolds(files, HOME)
     stand_in.history = ConversationHistory(stand_in, stand_in.client)
     stand_in.question_changes = QuestionChanges(
         stand_in.client.programs, stand_in.client, stand_in
@@ -472,7 +490,7 @@ def app() -> tuple[App, FakeEngine]:
     )
     # The tests run no main loop, so what is heard is delivered at once.
     stand_in.hearing = Hearing(
-        harness, SimpleNamespace(report=stand_in.reports.deliver)
+        harness, SimpleNamespace(report=stand_in.reports.deliver), NO_SHOWN
     )
     stand_in.load_history = lambda: setattr(
         stand_in, "histories", stand_in.histories + 1
@@ -487,14 +505,14 @@ def heard(stand_in: App, event: Event) -> None:
     """An event from the Engine, through the use case to the window's jobs.
     Built here, as some tests put another Harness in place first."""
     at_once = SimpleNamespace(report=stand_in.reports.deliver)
-    Hearing(stand_in.harness, at_once).heard(event)
+    Hearing(stand_in.harness, at_once, NO_SHOWN).heard(event)
 
 
 def asked(stand_in: App, text: str) -> Conversation:
     """A question sent on the Conversation on screen, as the drawer sends it."""
     stand_in.conversation.asked(text)
     stand_in.conversation.session, _ = stand_in.harness.ask(
-        stand_in.session, text, directory=stand_in.directory
+        stand_in.session, Question(text), directory=stand_in.directory
     )
     stand_in.conversation = stand_in.conversation
     return stand_in.conversation
@@ -577,7 +595,7 @@ def test_the_sidebar_is_refreshed_once_a_question_has_its_session_working() -> N
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.ask("make it calm")
+    stand_in.ask(Question("make it calm"))
     context, deadline = GLib.MainContext.default(), time.monotonic() + 2
     while stand_in.histories == 0 and time.monotonic() < deadline:
         context.iteration(False)
@@ -626,7 +644,7 @@ def test_a_question_sent_now_names_its_message_so_it_can_be_gone_back_to() -> No
     from gi.repository import GLib
 
     stand_in, _ = app()
-    stand_in.ask("make it calm")
+    stand_in.ask(Question("make it calm"))
     turn = stand_in.conversation.turns[-1]
     context = GLib.MainContext.default()
     for _ in range(50):
@@ -860,7 +878,7 @@ def test_the_page_to_open_comes_from_the_osiris_fields() -> None:
 def test_a_message_sent_now_waits_shown_while_the_engine_cuts_in() -> None:
     stand_in, engine = app()
     asked(stand_in, "count to sixty")
-    stand_in.send_now("stop, count to ten")
+    stand_in.send_now(Question("stop, count to ten"))
     assert engine.cut == ["ses_1"]
     assert [w.text for w in stand_in.conversation.waiting] == ["stop, count to ten"]
 

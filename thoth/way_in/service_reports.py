@@ -151,7 +151,7 @@ class ServiceReports:
             scope,
         )
 
-    def history_changed(self, session: str) -> None:
+    def history_changed(self, session: str | None = None) -> None:
         self._emit(
             "HistoryChanged", {"type": "history_changed", "session": session}, None
         )

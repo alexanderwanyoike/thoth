@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from collections.abc import Callable
+from pathlib import PurePath
 from typing import Any
 
 from thoth.engine import (
@@ -22,9 +25,11 @@ from thoth.engine import (
     Tokens,
     ToolCalled,
     ToolFinished,
+    ToolPicture,
     ToolRequested,
 )
 from thoth.engine.adapters.opencode.fields import fields_of
+from thoth.engine.adapters.opencode.model_reference import model_ref
 
 #: How a subagent's reply comes back: its child session's answer in a tag.
 _SUBAGENT = re.compile(r"\A<subagent [^>]*>\n?(.*?)\n?</subagent>\Z", re.DOTALL)
@@ -36,7 +41,8 @@ def _unwrapped(output: str) -> str:
 
 
 def _finished(session: str, data: dict[str, Any]) -> ToolFinished:
-    """The text a tool gave back; a file it gave is left out."""
+    """The text a tool gave back, and the pictures; another file it gave is
+    left out."""
     output = _unwrapped(
         "".join(
             part.get("text", "")
@@ -51,7 +57,28 @@ def _finished(session: str, data: dict[str, Any]) -> ToolFinished:
         output,
         error=(data.get("error") or {}).get("message", ""),
         exit=exit_status if isinstance(exit_status, int) else None,
+        pictures=tuple(
+            picture
+            for part in data.get("content") or []
+            if (picture := _picture(part)) is not None
+        ),
     )
+
+
+def _picture(part: dict[str, Any]) -> ToolPicture | None:
+    """A picture given inline as a data URI, as opencode gives every file a
+    tool returns unless its experimental blob store is on."""
+    mime, uri = part.get("mime", ""), part.get("uri", "")
+    head, _, body = uri.partition(",")
+    if part.get("type") != "file" or not mime.startswith("image/"):
+        return None
+    if head != f"data:{mime};base64":
+        return None
+    try:
+        data = base64.b64decode(body, validate=True)
+    except binascii.Error:
+        return None
+    return ToolPicture(mime, PurePath(part.get("name") or "picture").name, data)
 
 
 def _tool(
@@ -166,10 +193,7 @@ class EventReader:
             return made(session, data)
         match kind:
             case "session.step.started":
-                model = data["model"]
-                self._models[data["assistantMessageID"]] = ModelRef(
-                    model["providerID"], model["id"]
-                )
+                self._models[data["assistantMessageID"]] = model_ref(data["model"])
             case (
                 "session.tool.called"
                 | "permission.asked"

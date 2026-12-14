@@ -6,8 +6,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from thoth.engine import Past
+
+if TYPE_CHECKING:
+    # Only for the type checker: the conversations module imports this one.
+    from thoth.conversations import SavedProjects
 
 #: Where Programs, and so their Projects, live in a home (ADR 0017).
 CODE_DIR = "Code"
@@ -20,23 +25,36 @@ class Project:
     conversations: list[Past] = field(default_factory=list)
 
 
-def group(pasts: list[Past], home: Path) -> tuple[list[Project], list[Past]]:
+def group(
+    pasts: list[Past], home: Path, saved: SavedProjects
+) -> tuple[list[Project], list[Past]]:
     """Projects with their Conversations, and the Conversations with none.
 
-    Both keep the order given, newest first, so a Project's place is that of
-    its most recent Conversation.
+    A saved Project with no Conversation yet comes first, the newest made
+    first. The rest keep the order given, newest first, so a Project's place
+    is that of its most recent Conversation. The home folder is never a
+    Project, even saved or hidden: its Conversations are the loose ones.
     """
+    names = {created.folder: created.name for created in saved.projects}
     projects: dict[Path, Project] = {}
     loose: list[Past] = []
     for past in pasts:
         if past.directory == home:
             loose.append(past)
             continue
+        if past.directory in saved.hidden:
+            continue
         project = projects.setdefault(
-            past.directory, Project(past.directory.name, past.directory)
+            past.directory,
+            Project(names.get(past.directory, past.directory.name), past.directory),
         )
         project.conversations.append(past)
-    return list(projects.values()), loose
+    empty = [
+        Project(created.name, created.folder)
+        for created in sorted(saved.projects, key=lambda c: c.made, reverse=True)
+        if created.folder not in projects and created.folder != home
+    ]
+    return [*empty, *projects.values()], loose
 
 
 def misplaced(

@@ -1,4 +1,4 @@
-"""Match buffered deltas to completed text parts in the history snapshot."""
+"""Keep the active session tree and completed text during stream recovery."""
 
 from threading import get_ident
 from typing import Any
@@ -6,6 +6,7 @@ from typing import Any
 
 class RecoveryBoundary:
     def __init__(self) -> None:
+        self.active: dict[str, list[str]] = {}
         self._owner = get_ident()
         self._text: dict[str, set[tuple[str, int]]] = {}
 

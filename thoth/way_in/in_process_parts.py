@@ -3,9 +3,11 @@ from dataclasses import dataclass
 from thoth.conversations import AskingChange, AskingJobs, Change, HistoryJobs
 from thoth.programs import GoBack
 from thoth.way_in.accounts_client import AccountsClient
+from thoth.way_in.attachments_client import AttachmentsClient
 from thoth.way_in.auto_mode_client import AutoModeClient
 from thoth.way_in.cards_client import CardsClient
 from thoth.way_in.connectors_client import ConnectorsClient
+from thoth.way_in.embeds_client import EmbedsClient
 from thoth.way_in.engine_client import EngineClient
 from thoth.way_in.programs_client import ProgramsClient
 from thoth.way_in.report_source import ReportSource
@@ -32,3 +34,5 @@ class InProcessParts:
     workspace: WorkspaceClient
     engine: EngineClient
     screen: ScreenClient
+    attachments: AttachmentsClient
+    embeds: EmbedsClient

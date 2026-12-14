@@ -33,6 +33,19 @@ class Change:
     summary: str
     undo: Mapping[str, str] | None
     program: str | None = None
+    #: A picture the action made, to show under the answer.
+    picture: str | None = None
+
+
+def change_of(entry: Mapping[str, Any]) -> Change:
+    """A logged change; a picture that is not a path's text is left out."""
+    picture = entry.get("picture")
+    return Change(
+        entry["summary"],
+        entry["undo"],
+        entry.get("program"),
+        picture if isinstance(picture, str) else None,
+    )
 
 
 def _made_by(change: Mapping[str, Any], asking: str) -> str:
@@ -161,7 +174,7 @@ class HarnessLog:
         return self._by_question(
             session,
             "changed",
-            lambda e: Change(e["summary"], e["undo"], e.get("program")),
+            change_of,
         )
 
     def proposals_by_question(self, session: str) -> list[list[Proposal]]:
@@ -215,7 +228,5 @@ class HarnessLog:
             if entry["kind"] == "sent":
                 changes = []
             elif entry["kind"] == "changed":
-                changes.append(
-                    Change(entry["summary"], entry["undo"], entry.get("program"))
-                )
+                changes.append(change_of(entry))
         return changes
