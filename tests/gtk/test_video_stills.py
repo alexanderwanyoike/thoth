@@ -159,3 +159,20 @@ def test_a_video_held_upright_has_an_upright_still(tmp_path: Path) -> None:
     (still,) = stills(box)
     assert (still.get_width(), still.get_height()) == (160, 320)
     window.destroy()
+
+
+def test_a_video_put_back_many_times_is_read_once(tmp_path: Path) -> None:
+    """Review of #225: a turn takes a video off and puts it back as the answer
+    around it grows, and each time asked for its still again."""
+    opened = Opened(ready=lambda path: path.name != "bad")
+    window, box = shown(tmp_path, Videos(StillReader(opened)), "good", "bad")
+
+    for _ in range(5):
+        for face in list(box):
+            box.remove(face)
+            box.append(face)
+        settle(lambda: False, 0.1)
+
+    assert len(stills(box)) == 1
+    assert sorted(opened.names) == ["bad", "good"]
+    window.destroy()
