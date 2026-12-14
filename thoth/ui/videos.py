@@ -1,7 +1,10 @@
-"""The window's videos: one has a player at a time."""
+"""The window's videos: one has a player, and one is read for its still, at a
+time."""
 
 from collections.abc import Callable
 from typing import Protocol, cast
+
+from thoth.ui.still_reader import StillReader
 
 
 class Played(Protocol):
@@ -13,7 +16,8 @@ class Played(Protocol):
 
 
 class Videos:
-    def __init__(self) -> None:
+    def __init__(self, stills: StillReader | None = None) -> None:
+        self.stills = stills or StillReader()
         # Not held: a closed Conversation's video must go with its turn. This
         # is GObject's weak_ref, as Python's loses a widget only GTK holds.
         self._playing: Callable[[], object] = lambda: None

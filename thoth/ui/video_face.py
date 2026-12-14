@@ -3,7 +3,7 @@ plays."""
 
 from pathlib import Path
 
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gdk, Gio, Gtk
 
 from thoth.ui.videos import Videos
 
@@ -16,13 +16,18 @@ def _pressed(button: Gtk.Button) -> None:
     face.play()
 
 
+def _appeared(face: VideoFace) -> None:
+    face.ask_for_still()
+
+
 class VideoFace(Adw.Bin):
-    """A play button, and a player only once it is pressed: each player holds
-    about 23 open files, and GLib aborts the window when it can open no more."""
+    """A still frame with a play button, and a player only once it is pressed:
+    each player holds about 23 open files, and GLib aborts the window when it
+    can open no more."""
 
     def __init__(self, path: Path, name: str, videos: Videos) -> None:
         super().__init__()
-        self._path = path
+        self.path = path
         self._videos = videos
         self._player: Gtk.Video | None = None
         self._button = Gtk.Button(
@@ -34,22 +39,33 @@ class VideoFace(Adw.Bin):
         self._button.add_css_class("circular")
         self._button.add_css_class("osd")
         self._button.connect("clicked", _pressed)
-        self._layers = Gtk.Overlay(child=Gtk.Box(hexpand=True, vexpand=True))
+        self._still = Gtk.Picture(
+            alternative_text=name, content_fit=Gtk.ContentFit.CONTAIN
+        )
+        self._layers = Gtk.Overlay(child=self._still)
         self._layers.add_overlay(self._button)
         self.set_child(self._layers)
         # Gtk.Video plays on when it is no longer shown; its sound must not.
         self.connect("unmap", VideoFace.pause)
+        self.connect("map", _appeared)
+
+    def ask_for_still(self) -> None:
+        if self._still.get_paintable() is None:
+            self._videos.stills.want(self)
+
+    def show_still(self, still: Gdk.Texture) -> None:
+        self._still.set_paintable(still)
 
     def play(self) -> None:
         self._videos.plays(self)
         self._player = Gtk.Video(
-            file=Gio.File.new_for_path(str(self._path)), autoplay=True
+            file=Gio.File.new_for_path(str(self.path)), autoplay=True
         )
         self._button.set_visible(False)
         self._layers.add_overlay(self._player)
 
     def rest(self) -> None:
-        """Close the player, back to the play button."""
+        """Close the player, back to the still."""
         if self._player is not None:
             self._layers.remove_overlay(self._player)
             self._player = None
