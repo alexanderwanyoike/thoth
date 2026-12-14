@@ -3,7 +3,7 @@ plays."""
 
 from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from thoth.ui.videos import Videos
 
@@ -18,6 +18,12 @@ def _pressed(button: Gtk.Button) -> None:
 
 def _appeared(face: VideoFace) -> None:
     face.ask_for_still()
+
+
+def _disappeared(face: VideoFace) -> None:
+    # Later, as a turn takes a video off and puts it back at once when the
+    # answer around it grows, and what plays must play on.
+    GLib.idle_add(face.leave)
 
 
 class VideoFace(Adw.Bin):
@@ -45,8 +51,7 @@ class VideoFace(Adw.Bin):
         self._layers = Gtk.Overlay(child=self._still)
         self._layers.add_overlay(self._button)
         self.set_child(self._layers)
-        # Gtk.Video plays on when it is no longer shown; its sound must not.
-        self.connect("unmap", VideoFace.pause)
+        self.connect("unmap", _disappeared)
         self.connect("map", _appeared)
 
     def ask_for_still(self) -> None:
@@ -58,11 +63,19 @@ class VideoFace(Adw.Bin):
 
     def play(self) -> None:
         self._videos.plays(self)
-        self._player = Gtk.Video(
-            file=Gio.File.new_for_path(str(self.path)), autoplay=True
-        )
+        self._player = Gtk.Video(file=Gio.File.new_for_path(str(self.path)))
         self._button.set_visible(False)
         self._layers.add_overlay(self._player)
+        # Not autoplay, which plays a paused video each time it is mapped.
+        stream = self._player.get_media_stream()
+        if stream is not None:
+            stream.play()
+
+    def leave(self) -> bool:
+        """Gtk.Video plays on when it is no longer shown; its sound must not."""
+        if not self.get_mapped():
+            self.pause()
+        return False
 
     def rest(self) -> None:
         """Close the player, back to the still."""

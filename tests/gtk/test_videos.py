@@ -73,6 +73,7 @@ def test_a_video_in_the_conversation_opens_no_player_until_it_is_played(
     """A player holds about 23 open files and 22 threads. With one for every
     video drawn, a Conversation of 55 took the window to its limit of 1024."""
     view = drawn(asked(video(tmp_path)))
+    Gtk.Window(child=view).present()
     assert players(view) == []
 
     player = play(view)
