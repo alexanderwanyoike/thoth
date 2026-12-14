@@ -233,7 +233,7 @@ class TestContextRing:
 def test_the_effort_slider_takes_its_colours_from_the_theme() -> None:
     """Review of PR 197: a fixed white knob and dots stay white in a light
     Theme; only shadows keep a fixed black."""
-    from thoth.style import EFFORT_CSS
+    from thoth.style import MODEL_PICKER_CSS
 
-    fixed = re.findall(r"\bwhite\b|#[0-9a-fA-F]{3,8}\b|\brgba?\(", EFFORT_CSS)
+    fixed = re.findall(r"\bwhite\b|#[0-9a-fA-F]{3,8}\b|\brgba?\(", MODEL_PICKER_CSS)
     assert fixed == []

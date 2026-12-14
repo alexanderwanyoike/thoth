@@ -4,10 +4,12 @@ it shows is decided in thoth/model_menu.py; this draws it."""
 
 from collections.abc import Callable
 
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, Gtk, Pango
 
 from thoth.engine import ModelRef
 from thoth.model_menu import EffortView
+from thoth.ui.badge import badge
+from thoth.ui.maker_icon import maker_icon
 
 
 class EffortPanel(Gtk.Box):
@@ -27,24 +29,28 @@ class EffortPanel(Gtk.Box):
         self.add_css_class("harness-effort")
         self.level = Gtk.Label(xalign=0)
         self.level.add_css_class("harness-effort-level")
-        self.model = Gtk.Label(xalign=0)
+        self.model = Gtk.Label(
+            xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=19
+        )
         self.model.add_css_class("harness-meta")
-        self.model.add_css_class("dim-label")
         model_line = Gtk.Box(spacing=4)
         model_line.append(self.model)
-        chevron = Gtk.Label(label="\u203a")
+        chevron = Gtk.Image(icon_name="go-next-symbolic", pixel_size=12)
         chevron.add_css_class("dim-label")
         model_line.append(chevron)
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         names.append(self.level)
         names.append(model_line)
+        self._mark = Gtk.CenterBox(valign=Gtk.Align.CENTER)
+        header = Gtk.Box(spacing=12)
+        header.append(self._mark)
+        header.append(names)
         self.other_model = Gtk.Button(
-            child=names, hexpand=True, tooltip_text="Choose another model"
+            child=header, hexpand=True, tooltip_text="Choose another model"
         )
         self.other_model.add_css_class("flat")
         self.other_model.connect("clicked", lambda _b: on_models())
         top = Gtk.Box(spacing=10)
-        top.append(Gtk.Image(icon_name="power-profile-performance-symbolic"))
         top.append(self.other_model)
         self.reset = Gtk.Button(
             icon_name="edit-undo-symbolic",
@@ -76,6 +82,8 @@ class EffortPanel(Gtk.Box):
         self._finger = None
         self.level.set_text(view.level)
         self.model.set_text(view.model)
+        self.model.set_tooltip_text(view.model)
+        self._mark.set_center_widget(badge(maker_icon(view.maker), view.model, 26))
         self.slider.set_range(0, len(view.stops) - 1)
         self.slider.set_increments(1, 1)
         self.slider.clear_marks()
@@ -131,8 +139,11 @@ class EffortPanel(Gtk.Box):
         self._rest_on(self.slider.get_value())
 
     def on_pointer(
-        self, _controller: Gtk.EventControllerLegacy, event: Gdk.Event
+        self, controller: Gtk.EventControllerLegacy, _event: Gdk.Event | None
     ) -> bool:
+        # PyGObject can drop the signal argument, but GTK retains the live event.
+        event = controller.get_current_event()
+        assert event is not None
         match kind := event.get_event_type():
             case Gdk.EventType.BUTTON_PRESS:
                 self.hold()

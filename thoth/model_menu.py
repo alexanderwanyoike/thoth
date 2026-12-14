@@ -132,6 +132,7 @@ class EffortView:
     #: The model and level kept, which a stale level makes differ from the
     #: chosen stop's.
     in_use: ModelRef
+    maker: str | None
 
     @property
     def level(self) -> str:
@@ -157,7 +158,8 @@ def effort_view(in_use: ModelRef | None, known: KnownModels) -> EffortView | Non
     if in_use is None or not stops:
         return None
     chosen = next((index for index, stop in enumerate(stops) if stop.chosen), 0)
-    return EffortView(button_face(in_use, known).name, stops, chosen, in_use)
+    face = button_face(in_use, known)
+    return EffortView(face.name, stops, chosen, in_use, face.maker)
 
 
 def _level_name(level: str | None) -> str:
