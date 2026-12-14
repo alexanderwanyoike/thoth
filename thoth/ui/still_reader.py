@@ -5,9 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
-
-from thoth.ui.pixbuf_texture import texture_of
+from gi.repository import Gdk, GLib, Graphene, Gtk
 
 #: The largest a still is kept, as wide and as high as the drawer shows one.
 _WIDEST, _HIGHEST = 820, 320
@@ -15,6 +13,7 @@ _WIDEST, _HIGHEST = 820, 320
 _PATIENCE = 5
 #: Stills kept to draw again, about half a megabyte each.
 _MOST_KEPT = 100
+_FORMAT = Gdk.MemoryFormat.R8G8B8
 
 type _Version = tuple[Path, int, int]
 
@@ -23,6 +22,8 @@ class WantsStill(Protocol):
     path: Path
 
     def get_mapped(self) -> bool: ...
+
+    def get_native(self) -> Gtk.Native | None: ...
 
     def show_still(self, still: Gdk.Texture) -> None: ...
 
@@ -81,14 +82,16 @@ class StillReader:
         stream = self._reading.stream
         if stream.get_error() is not None:
             self._close()
-        elif stream.is_prepared():
-            frame = stream.get_current_image()
-            if isinstance(frame, Gdk.Texture):
-                self._show(self._reading.video, frame)
-                self._close()
+        elif stream.is_prepared() and isinstance(
+            # Prepared comes before the first frame, which is a texture.
+            stream.get_current_image(),
+            Gdk.Texture,
+        ):
+            self._show(self._reading.video, stream)
+            self._close()
 
-    def _show(self, video: WantsStill, frame: Gdk.Texture) -> None:
-        still = _small(frame)
+    def _show(self, video: WantsStill, stream: Gtk.MediaStream) -> None:
+        still = _still(stream, video.get_native())
         version = _version(video.path)
         if still is None:
             return
@@ -125,19 +128,22 @@ def _version(path: Path) -> _Version | None:
     return path, found.st_mtime_ns, found.st_size
 
 
-def _small(frame: Gdk.Texture) -> Gdk.Texture | None:
-    """A copy in memory, which keeps no buffer of the video's open."""
-    downloader = Gdk.TextureDownloader.new(frame)
-    downloader.set_format(Gdk.MemoryFormat.R8G8B8)
-    pixels, stride = downloader.download_bytes()
-    width, height = frame.get_width(), frame.get_height()
-    whole = GdkPixbuf.Pixbuf.new_from_bytes(
-        pixels, GdkPixbuf.Colorspace.RGB, False, 8, width, height, stride
-    )
+def _still(stream: Gtk.MediaStream, native: Gtk.Native | None) -> Gdk.Texture | None:
+    """The frame as it is shown, turned as the video says, copied to memory so
+    that it keeps no buffer of the video's open."""
+    renderer = native.get_renderer() if native is not None else None
+    width, height = stream.get_intrinsic_width(), stream.get_intrinsic_height()
+    if renderer is None or width <= 0 or height <= 0:
+        return None
     scale = min(_WIDEST / width, _HIGHEST / height, 1)
-    small = whole.scale_simple(
-        max(1, round(width * scale)),
-        max(1, round(height * scale)),
-        GdkPixbuf.InterpType.BILINEAR,
-    )
-    return texture_of(small) if small is not None else None
+    width, height = max(1, round(width * scale)), max(1, round(height * scale))
+    snapshot = Gtk.Snapshot()
+    stream.snapshot(snapshot, width, height)
+    node = snapshot.to_node()
+    if node is None:
+        return None
+    area = Graphene.Rect().init(0, 0, width, height)
+    downloader = Gdk.TextureDownloader.new(renderer.render_texture(node, area))
+    downloader.set_format(_FORMAT)
+    pixels, stride = downloader.download_bytes()
+    return Gdk.MemoryTexture.new(width, height, _FORMAT, pixels, stride)
