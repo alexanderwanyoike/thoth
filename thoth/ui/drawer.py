@@ -34,7 +34,6 @@ from thoth.ui.top_bar import TopBar
 from thoth.ui.transcript import Transcript
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
-from thoth.ui.videos import Videos
 from thoth.ui.waiting_list import WaitingList
 from thoth.widgets_place import GAP, place
 
@@ -65,7 +64,9 @@ class Drawer(Gtk.ApplicationWindow):
         self.expanded = False
         header = self._header = self._top_bar()
 
-        self.transcript = self._transcript()
+        self.transcript = Transcript(
+            turns=lambda: self.app.conversation.turns, readable=READABLE
+        )
         composer = self.composer = Composer(
             app,
             on_refresh=self.refresh,
@@ -155,10 +156,6 @@ class Drawer(Gtk.ApplicationWindow):
         keys.connect("key-pressed", self._key)
         self.add_controller(keys)
         self.connect("close-request", self._close_request)
-
-    def _transcript(self) -> Transcript:
-        self._videos = Videos()
-        return Transcript(turns=lambda: self.app.conversation.turns, readable=READABLE)
 
     def _top_bar(self) -> TopBar:
         """The top bar, and its parts the window itself works with."""
@@ -310,7 +307,7 @@ class Drawer(Gtk.ApplicationWindow):
         on the desktop without it, and stop what plays: the drawer is slid
         away and minimised, never hidden, so its videos are never unmapped."""
         self.composer.model_menu.popdown()
-        self._videos.pause()
+        self.transcript.videos.pause()
 
     def _chosen[*Ts](self, act: Callable[[*Ts], object], *args: *Ts) -> None:
         """Act on a choice in the sidebar; narrow, the list then folds away."""
@@ -436,7 +433,7 @@ class Drawer(Gtk.ApplicationWindow):
                     lambda: self.app.client.embeds,
                     self.app.background,
                 ),
-                self._videos,
+                self.transcript.videos,
             ),
         )
 
