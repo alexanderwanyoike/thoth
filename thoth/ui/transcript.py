@@ -81,6 +81,7 @@ class Transcript(Gtk.Overlay):
 
     def clear(self) -> None:
         for view in self.views:
+            view.working.stop()
             self._box.remove(view)
         self.views = []
 
