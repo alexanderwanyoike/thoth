@@ -49,6 +49,14 @@ def test_step_survives_a_json_round_trip() -> None:
     assert decode_step(json.loads(json.dumps(encode_step(minimal)))) == minimal
 
 
+@pytest.mark.parametrize("given", [{}, {"body": 12}])
+def test_a_step_cannot_reference_a_missing_or_non_text_input(given) -> None:
+    form = encode_step(Step("edit", (), input=given))
+    form["fields"]["new_text"] = {"input": "body"}
+    with pytest.raises(ValueError, match="missing or non-text input"):
+        decode_step(form)
+
+
 @pytest.mark.parametrize("state", [State.ANSWERING, State.DONE, State.FAILED])
 def test_turn_survives_a_json_round_trip(state: State) -> None:
     turn = Turn(
@@ -177,8 +185,10 @@ def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
     assert screen.turns[-1].steps == service.turns[-1].steps
 
 
-def test_a_screen_can_reopen_a_long_conversation_of_file_writes() -> None:
+@pytest.mark.parametrize("approved", [False, True])
+def test_a_screen_can_reopen_a_long_conversation_of_file_writes(approved: bool) -> None:
     from thoth.engine import Action, Finished, ToolFinished
+    from thoth.permissions import Allowed, Asking
     from thoth.way_in.rpc_client import MAX_REPLY
     from thoth.way_in.rpc_message import line_of, notification
 
@@ -187,8 +197,12 @@ def test_a_screen_can_reopen_a_long_conversation_of_file_writes() -> None:
         talk.asked("Update three files")
         for file in range(3):
             call = f"{turn}-{file}"
-            given = {"filePath": f"{file}.txt", "content": "x" * (18 * 1024)}
+            path = f"{file}.txt"
+            given = {"filePath": path, "content": "x" * (36 * 1024)}
             talk.apply(opencode_call("ses_1", call, given, False, Action.EDIT))
+            if approved:
+                talk.apply(Asking("ses_1", call, Action.EDIT, (path,), call))
+                talk.apply(Allowed("ses_1", Action.EDIT, (path,), call))
             talk.apply(ToolFinished("ses_1", call, "Written"))
         talk.apply(Finished("ses_1"))
 
