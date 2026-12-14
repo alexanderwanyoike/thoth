@@ -101,6 +101,17 @@ class Turn:
         for asking, _ in self.queued:
             yield asking
 
+    def take_approval(self, call: str) -> Step | None:
+        if self.asking is not None and self.asking.call == call:
+            held = self.held
+            self.asking, self.held = self.queued.pop(0) if self.queued else (None, None)
+            return held
+        for index, (asking, step) in enumerate(self.queued):
+            if asking.call == call:
+                del self.queued[index]
+                return step
+        return None
+
     def not_sent(self, error: str) -> None:
         """The Engine refused the question, maybe after it took it and
         began (the send timed out), so a card it opened stays for the
