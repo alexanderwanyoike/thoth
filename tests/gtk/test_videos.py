@@ -377,3 +377,19 @@ def test_a_video_tile_is_a_64_pixel_centred_crop_of_its_frame(
     assert [
         tuple(data[32 * stride + x * 3 : 32 * stride + x * 3 + 3]) for x in (2, 32, 61)
     ] == [(0, 0, 255)] * 3
+
+
+def test_the_keys_stay_with_a_video_played_from_the_keyboard(tmp_path: Path) -> None:
+    """Review of #225: the play button went with the focus on it."""
+    view = drawn(asked(video(tmp_path)))
+    window = Gtk.Window(child=view)
+    window.present()
+    next(
+        w
+        for w in widgets(view)
+        if isinstance(w, Gtk.Button) and w.get_tooltip_text() == "Play recording.webm"
+    ).grab_focus()
+
+    player = play(view)
+
+    assert window.get_focus() is player
