@@ -53,11 +53,14 @@ def players(root: Gtk.Widget) -> list[Gtk.Video]:
 
 
 def play(root: Gtk.Widget, which: int = 0) -> Gtk.Video:
-    """Press play on a video of those waiting under ``root``; its player."""
+    """Press play on a video of those waiting under ``root``; its player. The
+    name after Play tells its button from the one in GTK's own controls."""
     buttons = [
         w
         for w in widgets(root)
-        if isinstance(w, Gtk.Button) and (w.get_tooltip_text() or "").startswith("Play")
+        if isinstance(w, Gtk.Button)
+        and w.get_visible()
+        and (w.get_tooltip_text() or "").startswith("Play ")
     ]
     had = players(root)
     buttons[which].emit("clicked")
@@ -76,6 +79,25 @@ def test_a_video_in_the_conversation_opens_no_player_until_it_is_played(
 
     assert player.get_autoplay()
     assert player.get_file().get_path() == str(tmp_path / "recording.webm")
+
+
+def test_playing_a_video_closes_the_one_played_before(tmp_path: Path) -> None:
+    """Else playing one after another opens as many players as drawing them
+    all did."""
+    from .test_drawer import drawer
+
+    window, _ = drawer()
+    turn = window.app.conversation.asked("look")
+    turn.attachments = (video(tmp_path, "asked.webm"),)
+    video(tmp_path, "shown.webm")
+    turn.answer = f"![shown]({tmp_path / 'shown.webm'})"
+    window.refresh()
+    first = play(window.transcript)
+
+    second = play(window.transcript)
+
+    assert second.get_file().get_path() != first.get_file().get_path()
+    assert players(window.transcript) == [second]
 
 
 def test_a_video_no_longer_kept_draws_a_tile_that_says_so(tmp_path: Path) -> None:
