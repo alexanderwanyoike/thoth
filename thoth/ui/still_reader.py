@@ -45,24 +45,30 @@ class StillReader:
         self._opened = opened
         self._waiting: list[WantsStill] = []
         self._reading: _Reading | None = None
-        self._kept: dict[_Version, Gdk.Texture] = {}
+        #: None for a video that gave no frame, so it is not tried again.
+        self._kept: dict[_Version, Gdk.Texture | None] = {}
 
     def want(self, video: WantsStill) -> None:
-        version = _version(video.path)
-        if version is None:
-            return
-        if (kept := self._kept.get(version)) is not None:
-            video.show_still(kept)
+        if self._answered(video) or video in self._waiting:
             return
         self._waiting.append(video)
         if len(self._waiting) == 1:
             GLib.idle_add(self._next)
 
+    def _answered(self, video: WantsStill) -> bool:
+        """Show the still kept, if any; whether there is nothing to read."""
+        version = _version(video.path)
+        if version is None or version not in self._kept:
+            return version is None
+        if (still := self._kept[version]) is not None:
+            video.show_still(still)
+        return True
+
     def _next(self) -> bool:
         # From the end: the newest is at the bottom, where the person looks.
         while self._reading is None and self._waiting:
             video = self._waiting.pop()
-            if video.get_mapped():
+            if video.get_mapped() and not self._answered(video):
                 self._read(video)
         return False
 
@@ -81,33 +87,21 @@ class StillReader:
             return
         stream = self._reading.stream
         if stream.get_error() is not None:
-            self._close()
+            self._close(None)
         elif stream.is_prepared() and isinstance(
             # Prepared comes before the first frame, which is a texture.
             stream.get_current_image(),
             Gdk.Texture,
         ):
-            self._show(self._reading.video, stream)
-            self._close()
-
-    def _show(self, video: WantsStill, stream: Gtk.MediaStream) -> None:
-        still = _still(stream, video.get_native())
-        version = _version(video.path)
-        if still is None:
-            return
-        if version is not None:
-            if len(self._kept) >= _MOST_KEPT:
-                del self._kept[next(iter(self._kept))]
-            self._kept[version] = still
-        video.show_still(still)
+            self._close(_still(stream, self._reading.video.get_native()))
 
     def _give_up(self) -> bool:
         if self._reading is not None:
             self._reading.timer = 0
-            self._close()
+            self._close(None)
         return False
 
-    def _close(self) -> None:
+    def _close(self, still: Gdk.Texture | None) -> None:
         reading, self._reading = self._reading, None
         if reading is None:
             return
@@ -115,8 +109,18 @@ class StillReader:
             reading.stream.disconnect(handler)
         if reading.timer:
             GLib.source_remove(reading.timer)
+        self._keep(reading.video, still)
         # Later, as GTK still holds the stream while it reports its frame.
         GLib.idle_add(self._next)
+
+    def _keep(self, video: WantsStill, still: Gdk.Texture | None) -> None:
+        version = _version(video.path)
+        if version is not None:
+            if len(self._kept) >= _MOST_KEPT:
+                del self._kept[next(iter(self._kept))]
+            self._kept[version] = still
+        if still is not None:
+            video.show_still(still)
 
 
 def _version(path: Path) -> _Version | None:
