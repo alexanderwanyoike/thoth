@@ -77,7 +77,7 @@ def test_a_video_in_the_conversation_opens_no_player_until_it_is_played(
 
     player = play(view)
 
-    assert player.get_autoplay()
+    assert player.get_media_stream().get_playing()
     assert player.get_file().get_path() == str(tmp_path / "recording.webm")
 
 
@@ -167,6 +167,45 @@ def test_a_video_stops_when_it_is_no_longer_shown(tmp_path: Path) -> None:
     stream.play()
 
     window.set_visible(False)
+
+    assert settle(lambda: not stream.get_playing())
+
+
+def drawn_again(tmp_path: Path) -> tuple[Gtk.MediaStream, Callable[[], None]]:
+    """A video being played, and what draws it again as a word does that comes
+    after it in a list: the turn takes its widget off and puts it back."""
+    view = drawn(asked(video(tmp_path)))
+    box = Gtk.Box()
+    box.append(view)
+    window = Gtk.Window(child=box)
+    window.present()
+    player = play(view)
+    stream = Playing(83)
+    player.set_media_stream(stream)
+    stream.play()
+
+    def again() -> None:
+        box.remove(view)
+        box.append(view)
+        settle(lambda: False, 0.1)
+
+    return stream, again
+
+
+def test_a_video_plays_on_while_the_answer_around_it_grows(tmp_path: Path) -> None:
+    stream, again = drawn_again(tmp_path)
+
+    again()
+
+    assert stream.get_playing()
+
+
+def test_a_paused_video_stays_paused_when_drawn_again(tmp_path: Path) -> None:
+    """Review of #225: Gtk.Video with autoplay plays each time it is mapped."""
+    stream, again = drawn_again(tmp_path)
+    stream.pause()
+
+    again()
 
     assert not stream.get_playing()
 
