@@ -92,7 +92,7 @@ class Conversation:
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
-        #: Each tool call, kept until a decision names it.
+        #: Pending calls, kept until a decision consumes them or the tool finishes.
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
@@ -311,6 +311,7 @@ class Conversation:
             case Asking():
                 self._asking(turn, event)
             case ToolFinished(_, call, output, error, exit_status, _, shown):
+                self.calls.pop(call, None)
                 turn.steps = [
                     replace(
                         step,
