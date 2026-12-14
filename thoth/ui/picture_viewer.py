@@ -23,9 +23,7 @@ class PictureViewer(Gtk.Window):
         scale = min(largest_width / width, largest_height / height, 1)
         self.set_default_size(max(1, int(width * scale)), max(1, int(height * scale)))
         keys = Gtk.EventControllerKey()
-        keys.connect(
-            "key-pressed", lambda _c, key, _code, _state: self.close_on_key(key)
-        )
+        keys.connect("key-pressed", _key)
         self.add_controller(keys)
 
     def close_on_key(self, key: int) -> bool:
@@ -33,6 +31,15 @@ class PictureViewer(Gtk.Window):
             self.close()
             return True
         return False
+
+
+def _key(
+    keys: Gtk.EventControllerKey, key: int, _code: int, _state: Gdk.ModifierType
+) -> bool:
+    # Found from the controller: a viewer its own controller holds never goes.
+    viewer = keys.get_widget()
+    assert isinstance(viewer, PictureViewer)
+    return viewer.close_on_key(key)
 
 
 def _screen(parent: Gtk.Window | None) -> tuple[int, int]:

@@ -29,7 +29,9 @@ SUPER = (Gdk.KEY_Super_L, Gdk.KEY_Super_R)
 
 
 def _lead(info: ModelInfo) -> Gtk.Widget:
-    return badge(maker_icon(maker_of_model(info.ref, info.family)), info.name, 16)
+    mark = badge(maker_icon(maker_of_model(info.ref, info.family)), info.name, 16)
+    mark.set_valign(Gtk.Align.CENTER)
+    return mark
 
 
 class ModelMenu(Gtk.Box):
@@ -41,6 +43,7 @@ class ModelMenu(Gtk.Box):
         on_close: Callable[[], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.add_css_class("harness-model-list")
         self._on_chosen = on_chosen
         self._on_providers = on_providers
         self._on_close = on_close
@@ -73,9 +76,14 @@ class ModelMenu(Gtk.Box):
             hscrollbar_policy=Gtk.PolicyType.NEVER,
         )
         self.append(self.card)
-        self.providers = Gtk.Button(
-            child=Gtk.Label(label="Providers and accounts…", xalign=0)
+        self.append(Gtk.Separator())
+        footer = Gtk.Box(spacing=10)
+        footer.append(Gtk.Image(icon_name="preferences-system-symbolic"))
+        footer.append(
+            Gtk.Label(label="Providers and accounts…", xalign=0, hexpand=True)
         )
+        footer.append(Gtk.Image(icon_name="go-next-symbolic", pixel_size=12))
+        self.providers = Gtk.Button(child=footer)
         self.providers.add_css_class("flat")
         self.providers.connect("clicked", lambda _b: self._on_providers())
         self.append(self.providers)

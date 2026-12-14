@@ -83,10 +83,11 @@ class QuestionPictures(Adw.WrapBox):
         # The Skin rounds the picture; it must not draw past the corners.
         opener.set_overflow(Gtk.Overflow.HIDDEN)
         opener.set_child(Gtk.Picture(paintable=texture_of(fitted), can_shrink=False))
-        opener.connect("clicked", lambda _b: self._open(attachment))
+        opener.connect("clicked", _open, attachment)
         return opener
 
-    def _open(self, attachment: Attachment) -> None:
+    def open(self, attachment: Attachment) -> None:
+        """Show a picture whole, in a window of its own."""
         data = kept_bytes(attachment.path)
         if data is None:
             return
@@ -105,6 +106,14 @@ class QuestionPictures(Adw.WrapBox):
 
     def _closed(self, _viewer: PictureViewer) -> None:
         self.viewer = None
+
+
+def _open(opener: Gtk.Button, attachment: Attachment) -> None:
+    # Found from the button, as a turn's pencil finds its turn: held, it and
+    # the videos beside the picture would never be let go.
+    pictures = opener.get_ancestor(QuestionPictures)
+    assert isinstance(pictures, QuestionPictures)
+    pictures.open(attachment)
 
 
 def _tile(attachment: Attachment) -> Gtk.Widget:
