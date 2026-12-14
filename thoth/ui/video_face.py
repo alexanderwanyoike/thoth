@@ -20,6 +20,19 @@ def _appeared(face: VideoFace) -> None:
     face.ask_for_still()
 
 
+def _key(
+    keys: Gtk.EventControllerKey, key: int, _code: int, _state: Gdk.ModifierType
+) -> bool:
+    """Gtk.Video takes no keys, and its controls show only for the pointer."""
+    player = keys.get_widget()
+    assert isinstance(player, Gtk.Video)
+    stream = player.get_media_stream()
+    if stream is None or key not in (Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+        return False
+    stream.set_playing(not stream.get_playing())
+    return True
+
+
 def _disappeared(face: VideoFace) -> None:
     # Later, as a turn takes a video off and puts it back at once when the
     # answer around it grows, and what plays must play on.
@@ -64,6 +77,9 @@ class VideoFace(Adw.Bin):
     def play(self) -> None:
         self._videos.plays(self)
         self._player = Gtk.Video(file=Gio.File.new_for_path(str(self.path)))
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", _key)
+        self._player.add_controller(keys)
         self._layers.add_overlay(self._player)
         # The button goes with the focus on it, and the player's controls
         # cannot take it until the pointer shows them.
