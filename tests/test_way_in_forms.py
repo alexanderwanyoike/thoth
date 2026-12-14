@@ -185,6 +185,70 @@ def test_a_refused_call_keeps_its_input_after_a_decoded_conversation() -> None:
     assert screen.turns[-1].steps == service.turns[-1].steps
 
 
+@pytest.mark.parametrize("finish_first", [False, True])
+def test_a_fast_tool_keeps_its_edit_on_visible_and_queued_approvals(
+    finish_first: bool,
+) -> None:
+    from thoth.engine import Action, ToolFinished
+    from thoth.permissions import Allowed, Asking, Refused
+
+    talk = Conversation(session="ses_1")
+    talk.asked("Update the notes")
+    for path in ("a.txt", "b.txt"):
+        given = {"filePath": path, "content": f"New contents of {path}"}
+        talk.apply(opencode_call("ses_1", path, given, False, Action.EDIT))
+        talk.apply(Asking("ses_1", f"ask-{path}", Action.EDIT, (path,), path))
+        if finish_first:
+            talk.apply(ToolFinished("ses_1", path, ""))
+
+    screen, _ = decode_conversation(
+        json.loads(json.dumps(encode_conversation(talk, 1)))
+    )
+    for path, decision in (("a.txt", Allowed), ("b.txt", Refused)):
+        screen.apply(decision("ses_1", Action.EDIT, (path,), path))
+        if not finish_first:
+            screen.apply(ToolFinished("ses_1", path, ""))
+        step = screen.turns[-1].steps[-1]
+        assert step.input == {"filePath": path, "content": f"New contents of {path}"}
+        assert step.fields.new_text == f"New contents of {path}"
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_stopping_leaves_one_copy_of_each_pending_child_edit(finished: bool) -> None:
+    from thoth.engine import Action, Stopped, ToolFinished
+    from thoth.permissions import Allowed, Asking, Refused
+
+    talk = Conversation(session="ses_1")
+    talk.asked("Update the notes")
+    for call in ("parent", "first", "second"):
+        given = {"filePath": call, "content": f"Updated notes by {call}"}
+        talk.apply(opencode_call("ses_1", call, given, False, Action.EDIT))
+        talk.apply(
+            Asking("ses_1", call, Action.EDIT, (call,), call, child=call != "parent")
+        )
+        if finished:
+            talk.apply(ToolFinished("ses_1", call, ""))
+    talk.apply(Stopped("ses_1"))
+    talk.asked("Continue")
+
+    snapshot = json.dumps(encode_conversation(talk, 1))
+    assert "Updated notes by parent" not in snapshot
+    assert snapshot.count("Updated notes by first") == 1
+    assert snapshot.count("Updated notes by second") == 1
+    screen, _ = decode_conversation(json.loads(snapshot))
+    screen.apply(Refused("ses_1", Action.EDIT, ("second.txt",), "second", "Rule"))
+    screen.apply(Allowed("ses_1", Action.EDIT, ("first.txt",), "first"))
+    turn = screen.turns[-1]
+    assert not turn.waits_for_person
+    refused, allowed = turn.steps
+    assert refused.fields.new_text == "Updated notes by second"
+    assert refused.resources == ("second.txt",)
+    assert not refused.allowed
+    assert refused.refused_by == "Rule"
+    assert allowed.fields.new_text == "Updated notes by first"
+    assert allowed.resources == ("first.txt",)
+
+
 @pytest.mark.parametrize("approved", [False, True])
 def test_a_screen_can_reopen_a_long_conversation_of_file_writes(approved: bool) -> None:
     from thoth.engine import Action, Finished, ToolFinished

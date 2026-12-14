@@ -67,9 +67,9 @@ def _step_of(
     resources: tuple[str, ...],
     allowed: bool,
     call: str,
-    called: ToolCalled | None,
+    called: ToolCalled | Step | None,
 ) -> Step:
-    """A step, with what its tool call gave it when the call was seen."""
+    """A step with the input and fields from its tool call or approval card."""
     if called is None:
         return Step(action, resources, allowed, call)
     return Step(action, resources, allowed, call, called.input, fields=called.fields)
@@ -92,7 +92,7 @@ class Conversation:
         self.tokens_spent = 0
         #: Each step's text is written on its own, so the next starts a paragraph.
         self.step_ended = False
-        #: Pending calls, kept until a decision consumes them or the tool finishes.
+        #: Pending calls until a card or decision takes them or the tool finishes.
         self.calls: dict[str, ToolCalled] = {}
         #: Messages sent while busy, in order, until each reaches the model.
         self.waiting: list[Waiting] = []
@@ -303,10 +303,6 @@ class Conversation:
         turn: Turn,
         event: Asking | ToolCalled | Allowed | Refused | ToolFinished,
     ) -> None:
-        if isinstance(event, Allowed | Refused) and (
-            turn.asking is None or turn.asking.call == event.call
-        ):
-            turn.asking, turn.held = turn.queued.pop(0) if turn.queued else (None, None)
         match event:
             case Asking():
                 self._asking(turn, event)
@@ -329,15 +325,16 @@ class Conversation:
             case ToolCalled():
                 self._called(turn, event)
             case Allowed(_, action, resources, call):
+                held = turn.take_approval(call)
                 if not any(step.call == call for step in turn.steps if call):
-                    turn.steps.append(
-                        _step_of(action, resources, True, call, self._call(call))
-                    )
+                    details = held or self._call(call)
+                    turn.steps.append(_step_of(action, resources, True, call, details))
                 turn.doing = turn.steps[-1].doing
             case Refused(_, action, resources, call, reason):
+                details = turn.take_approval(call) or self._call(call)
                 turn.steps.append(
                     replace(
-                        _step_of(action, resources, False, call, self._call(call)),
+                        _step_of(action, resources, False, call, details),
                         refused_by=reason,
                     )
                 )
@@ -348,11 +345,10 @@ class Conversation:
         screen, and never twice."""
         turn.steps = [step for step in turn.steps if step.call != event.call]
         turn.doing = Status.WAITING.value
-        called = self.calls.get(event.call)
-        held = _step_of(event.action, event.resources, True, event.call, called)
-        waiting = [turn.asking, *(asked for asked, _ in turn.queued)]
-        if any(w is not None and w.request == event.request for w in waiting):
+        if any(card.request == event.request for card in turn.pending_approvals()):
             return
+        called = self.calls.pop(event.call, None)
+        held = _step_of(event.action, event.resources, True, event.call, called)
         if turn.asking is None:
             turn.asking, turn.held = event, held
         else:
