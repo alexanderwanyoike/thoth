@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from types import SimpleNamespace
+
+from gi.repository import GLib
 
 from thoth.conversations import Conversation
 from thoth.engine import Finished, Text
 from thoth.ui.engine_reactions import EngineReactions
-from thoth.ui.redraw_pace import RedrawTimes
+from thoth.ui.redraw_pace import RedrawPace, RedrawTimes
 
 
 class Window:
@@ -134,3 +137,28 @@ def test_the_end_of_an_answer_is_drawn_at_once() -> None:
     heard.draw(Finished("ses_1"))
 
     assert window.draws == 1
+
+
+def test_words_are_drawn_though_the_window_is_never_idle() -> None:
+    """Review of #226: with every frame slow, the wait for GTK to be done with
+    a draw never ended, and words stayed hidden until the answer did."""
+    draws: list[float] = []
+    pace = RedrawPace(lambda: draws.append(time.monotonic()), RedrawTimes())
+
+    def word() -> bool:
+        pace.soon()
+        return True
+
+    busy = GLib.idle_add(word)
+    try:
+        assert settle_busy(lambda: len(draws) >= 2, 3)
+    finally:
+        GLib.source_remove(busy)
+
+
+def settle_busy(until: Callable[[], bool], seconds: float) -> bool:
+    """Run a loop that always has work, which settle would wait on for good."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline and not until():
+        GLib.MainContext.default().iteration(False)
+    return until()
