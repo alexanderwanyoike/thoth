@@ -352,6 +352,31 @@ def test_an_action_held_for_the_person_shows_as_the_step_it_would_be() -> None:
     assert (held.action, held.input) == (Action.COMMAND, {"command": "ls -la /etc"})
 
 
+@pytest.mark.parametrize("first_card", ["held", "queued", "approved"])
+def test_a_second_permission_shows_the_full_command(first_card: str) -> None:
+    talk = Conversation()
+    turn = talk.asked("Check the notes")
+    if first_card == "queued":
+        talk.apply(Asking(S, "other", Action.READ, ("a.txt",), "c2"))
+    command = "ls -la /tmp/notes"
+    talk.apply(opencode_call(S, "c1", {"command": command}, False, Action.COMMAND))
+    talk.apply(Asking(S, "folder", Action.OUTSIDE_FOLDER, ("/tmp/notes",), "c1"))
+    approved = Allowed(S, Action.OUTSIDE_FOLDER, ("/tmp/notes",), "c1")
+    if first_card == "approved":
+        talk.apply(approved)
+    shell = Asking(S, "shell", Action.COMMAND, ("ls", "/tmp/notes"), "c1")
+    talk.apply(shell)
+    if first_card == "queued":
+        talk.apply(Allowed(S, Action.READ, ("a.txt",), "c2"))
+    if first_card != "approved":
+        talk.apply(approved)
+
+    assert turn.asking == shell
+    assert turn.held is not None
+    assert turn.held.input == {"command": command}
+    assert turn.held.fields.command == command
+
+
 def test_a_held_actions_card_goes_when_the_answer_ends() -> None:
     talk = Conversation()
     talk.asked("list /etc")
