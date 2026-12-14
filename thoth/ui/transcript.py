@@ -10,6 +10,7 @@ from thoth.markdown import InlineStyle
 from thoth.rail import ticks
 from thoth.ui.rail import Rail
 from thoth.ui.turn_view import TurnView
+from thoth.ui.videos import Videos
 
 
 class Transcript(Gtk.Overlay):
@@ -27,6 +28,8 @@ class Transcript(Gtk.Overlay):
             margin_bottom=12,
         )
         self.views: list[TurnView] = []
+        #: Shared by every turn, as one video is open at a time.
+        self.videos = Videos()
         self.clamp = Adw.Clamp(maximum_size=readable, child=self._box)
         self.scroller = Gtk.ScrolledWindow(
             child=self.clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER

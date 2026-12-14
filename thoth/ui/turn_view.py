@@ -82,7 +82,7 @@ class TurnView(Gtk.Box):
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
         asked.append(question)
-        self.pictures = QuestionPictures()
+        self.pictures = QuestionPictures(embeds.videos)
         self.pictures.draw(turn.attachments)
         self.append(self.pictures)
         self.append(asked)
@@ -92,7 +92,7 @@ class TurnView(Gtk.Box):
         self.append(self.answer)
         #: Pictures the answer's tools made or gave back: a painted wallpaper,
         #: or a PNG the model read.
-        self.made = QuestionPictures(MADE_LARGEST, Gtk.Align.START)
+        self.made = QuestionPictures(embeds.videos, MADE_LARGEST, Gtk.Align.START)
         self.append(self.made)
         self.record = ActivityRecord()
         self.append(self.record)
@@ -128,7 +128,11 @@ class TurnView(Gtk.Box):
         for block in blocks[keep:]:
             kept = shown.pop(block, None) if isinstance(block, Embed) else None
             widget = kept or block_widget(
-                block, scheme, self._embeds.folder(), self._embeds.fetch
+                block,
+                scheme,
+                self._embeds.folder(),
+                self._embeds.fetch,
+                self._embeds.videos,
             )
             self.answer.append(widget)
             self._widgets.append(widget)

@@ -1,8 +1,9 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from thoth.ui.answer_embed import Fetch, no_fetch
+from thoth.ui.videos import Videos
 
 
 def _no_folder() -> Path:
@@ -17,3 +18,4 @@ class EmbedSource:
 
     folder: Callable[[], Path] = _no_folder
     fetch: Fetch = no_fetch
+    videos: Videos = field(default_factory=Videos)

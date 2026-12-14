@@ -10,6 +10,8 @@ from typing import Protocol
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 from thoth.markdown import Embed, embed_file, on_the_web, site_of
+from thoth.ui.video_face import VideoFace
+from thoth.ui.videos import Videos
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class WebPictures(Protocol):
 
 #: Tall enough to see a screenshot, short enough to keep the answer readable.
 _HEIGHT = 320
+#: The least a video takes before its first frame says how wide it is.
+_VIDEO_WIDTH = 240
 #: Larger than the drawer shows a picture either way, so a picture is never
 #: decoded larger than shown.
 _LARGEST_SIDE = 1600
@@ -76,13 +80,15 @@ def fetch_through(
     return fetch
 
 
-def embed_widget(block: Embed, folder: Path, fetch: Fetch = no_fetch) -> Gtk.Widget:
+def embed_widget(
+    block: Embed, folder: Path, videos: Videos, fetch: Fetch = no_fetch
+) -> Gtk.Widget:
     if on_the_web(block.source):
-        return _fetched(block, fetch)
-    return _from_file(block, embed_file(block.source, folder))
+        return _fetched(block, videos, fetch)
+    return _from_file(block, embed_file(block.source, folder), videos)
 
 
-def _fetched(block: Embed, fetch: Fetch) -> Gtk.Widget:
+def _fetched(block: Embed, videos: Videos, fetch: Fetch) -> Gtk.Widget:
     what = "Video" if block.kind == "video" else "Picture"
     place = Gtk.Box()
 
@@ -96,7 +102,7 @@ def _fetched(block: Embed, fetch: Fetch) -> Gtk.Widget:
             failed = f"{what} could not be downloaded: {block.source} ({kept})"
             _show_in(place, _note(failed))
         else:
-            _show_in(place, _from_file(block, kept))
+            _show_in(place, _from_file(block, kept, videos))
 
     loading()
     fetch(block.source, done)
@@ -123,16 +129,16 @@ def _ask(to_allow: SiteToAllow, loading: Callable[[], None]) -> Gtk.Widget:
     return card
 
 
-def _from_file(block: Embed, file: Path | None) -> Gtk.Widget:
+def _from_file(block: Embed, file: Path | None, videos: Videos) -> Gtk.Widget:
     what = "Video" if block.kind == "video" else "Picture"
     if file is None or not file.is_file():
         return _note(f"{what} not found: {block.source}")
     if not os.access(file, os.R_OK):
         return _note(f"{what} cannot be read: {block.source}")
     if block.kind == "video":
-        video = Gtk.Video.new_for_filename(str(file))
-        video.set_autoplay(False)
-        return _shown(video)
+        face = _shown(VideoFace(file, block.alt or Path(block.source).name, videos))
+        face.set_size_request(_VIDEO_WIDTH, _HEIGHT)
+        return face
     picture = _picture(file)
     if isinstance(picture, str):
         return _note(f"Picture {picture}: {block.source}")
