@@ -1,4 +1,4 @@
-"""Tests for windowed Transcript rendering, LRU session caching, and rapid-switch guards."""
+"""Windowed Transcript drawing, parked Conversations and rapid switches."""
 
 from __future__ import annotations
 
