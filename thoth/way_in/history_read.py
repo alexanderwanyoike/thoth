@@ -49,3 +49,12 @@ def decode_history_read(form: HistoryReadForm) -> HistoryRead:
             frozenset(Path(folder) for folder in form["hidden"]),
         ),
     )
+
+
+def decode_history_statuses(form: HistoryReadForm) -> dict[str, Status]:
+    statuses: dict[str, Status] = {}
+    for item in form["items"]:
+        past, status = decode_history(item)
+        if status is not None:
+            statuses[past.session] = status
+    return statuses

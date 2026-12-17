@@ -13,23 +13,34 @@ class SocketPrograms(SocketArea):
     def __init__(self, rpc: RpcClient) -> None:
         super().__init__(rpc)
         self._subscribers: list[Callable[[ProgramChange], None]] = []
+        self._states: dict[str, ProgramState] = {}
+
+    def clear_cache(self) -> None:
+        self._states.clear()
 
     def state(self, name: str) -> ProgramState:
-        return self._read_or("programs.state", ProgramState(), name)
+        if (cached := self._states.get(name)) is not None:
+            return cached
+        result = self._read_or("programs.state", ProgramState(), name)
+        self._states[name] = result
+        return result
 
     def any_busy(self) -> bool:
         return self._read_or("programs.any_busy", False)
 
     def try_program(self, name: str) -> PreparedProgram | None:
+        self._states.pop(name, None)
         return cast(
             PreparedProgram | None,
             self._call("programs.try_program", name, timeout=BUILD_TIMEOUT),
         )
 
     def launched(self, name: str, launch_id: str, problem: str | None) -> bool:
+        self._states.pop(name, None)
         return cast(bool, self._call("programs.launched", name, launch_id, problem))
 
     def install(self, name: str) -> None:
+        self._states.pop(name, None)
         self._call("programs.install", name, timeout=BUILD_TIMEOUT)
 
     def fix(self, name: str, label: str) -> str | None:
@@ -42,5 +53,6 @@ class SocketPrograms(SocketArea):
         self._subscribers.extend(subscribers)
 
     def changed(self, change: ProgramChange) -> None:
+        self._states[change.name] = change.state
         for subscriber in self._subscribers:
             subscriber(change)

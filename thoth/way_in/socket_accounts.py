@@ -1,3 +1,4 @@
+import time
 from typing import cast
 
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
@@ -7,11 +8,17 @@ from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
 from thoth.way_in.socket_media import SocketMedia
 
+_SETTINGS_TTL = 2.0
+
 
 class SocketAccounts(SocketArea):
     def __init__(self, rpc: RpcClient) -> None:
         super().__init__(rpc)
         self.media = SocketMedia(rpc)
+        self._settings_cache: tuple[Models, float] | None = None
+
+    def clear_cache(self) -> None:
+        self._settings_cache = None
 
     def providers(self) -> list[Provider]:
         return cast(list[Provider], self._call("accounts.providers"))
@@ -37,7 +44,14 @@ class SocketAccounts(SocketArea):
         return cast(list[ModelInfo], self._call("accounts.models"))
 
     def settings(self) -> Models:
-        return self._read_or("accounts.settings", Models(None, None))
+        cached = self._settings_cache
+        if cached is not None and time.monotonic() - cached[1] < _SETTINGS_TTL:
+            return cached[0]
+        result = self._read_or("accounts.settings", Models(None, None))
+        self._settings_cache = (result, time.monotonic())
+        return result
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
-        return cast(Models, self._call("accounts.choose_model", session, model))
+        result = cast(Models, self._call("accounts.choose_model", session, model))
+        self._settings_cache = (result, time.monotonic())
+        return result
