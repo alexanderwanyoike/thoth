@@ -47,7 +47,8 @@ class ServiceReports:
         self._emit = emit
         self._following = following
         self._sequence: dict[str, int] = {}
-        self._served: dict[str, int] = {}
+        # Turn count and served count, so a new turn starts again at 0.
+        self._served: dict[str, tuple[int, int]] = {}
 
     def _advance(self, session: str) -> int:
         sequence = self._sequence.get(session, 0) + 1
@@ -122,8 +123,9 @@ class ServiceReports:
             return True
         if isinstance(change, ToolFinished):
             talk = self._client.conversation(session)
-            served = talk.turns[-1].served if talk is not None and talk.turns else 0
-            if served == self._served.get(session, 0):
+            turns = talk.turns if talk is not None else []
+            served = (len(turns), turns[-1].served if turns else 0)
+            if served == self._served.get(session, (len(turns), 0)):
                 return True
             self._served[session] = served
         return False
