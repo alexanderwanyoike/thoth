@@ -89,6 +89,8 @@ class Transcript(Gtk.Overlay):
         self._last_scheme: object = None
         self._rail_idle = 0
         self._loading_earlier = False
+        #: Restored views were drawn from the turns as they were when parked.
+        self._restored = False
         #: Shared by every turn, as one video is open at a time.
         self.videos = Videos()
         self.clamp = Adw.Clamp(maximum_size=readable, child=self._box)
@@ -171,6 +173,7 @@ class Transcript(Gtk.Overlay):
         self._earlier = parked.earlier
         self._last_has_video = False
         self._last_questions = parked.questions
+        self._restored = True
         self.clamp.set_child(self._box)
         adj = self.scroller.get_vadjustment()
         GLib.idle_add(_set_scroll, adj, parked.scroll_value)
@@ -216,7 +219,8 @@ class Transcript(Gtk.Overlay):
         visible = turns[self._window_start :]
         self._last_has_video = _has_video(turns)
         self._last_questions = tuple(turn.question for turn in visible)
-        fresh = len(self.views)
+        fresh = 0 if self._restored else len(self.views)
+        self._restored = False
         while len(self.views) < len(visible):
             view = make(visible[len(self.views)])
             self.views.append(view)
