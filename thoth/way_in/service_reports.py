@@ -10,6 +10,7 @@ from thoth.conversations import (
     Change,
     Conversation,
     FormResolved,
+    Turn,
 )
 from thoth.engine import (
     Answered,
@@ -47,8 +48,9 @@ class ServiceReports:
         self._emit = emit
         self._following = following
         self._sequence: dict[str, int] = {}
-        # Turn count and served count, so a new turn starts again at 0.
-        self._served: dict[str, tuple[int, int]] = {}
+        # The turn itself, not its place: a question tried again takes the
+        # place of the turn before, and its served count starts again at 0.
+        self._served: dict[str, tuple[Turn | None, int]] = {}
 
     def _advance(self, session: str) -> int:
         sequence = self._sequence.get(session, 0) + 1
@@ -127,9 +129,10 @@ class ServiceReports:
         """Keep the latest turn's served count: True when it grew, as the
         Screen cannot add an Osiris tool step from a delta."""
         talk = self._client.conversation(session)
-        turns = talk.turns if talk is not None else []
-        served = (len(turns), turns[-1].served if turns else 0)
-        if served == self._served.get(session, (len(turns), 0)):
+        turn = talk.turns[-1] if talk is not None and talk.turns else None
+        served = (turn, turn.served if turn is not None else 0)
+        last_turn, last_served = self._served.get(session, (turn, 0))
+        if last_turn is turn and last_served == served[1]:
             return False
         self._served[session] = served
         return True
