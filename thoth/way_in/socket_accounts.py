@@ -25,6 +25,7 @@ class SocketAccounts(SocketArea):
 
     def connect_key(self, provider: str, key: str) -> None:
         self._call("accounts.connect_key", provider, key)
+        self.clear_cache()
 
     def start_sign_in(self, provider: str, method: str) -> SignIn:
         return cast(SignIn, self._call("accounts.start_sign_in", provider, method))
@@ -36,6 +37,7 @@ class SocketAccounts(SocketArea):
 
     def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
         self._call("accounts.finish_sign_in", provider, attempt, code)
+        self.clear_cache()
 
     def connector_sign_in(self, integration: str) -> SignIn:
         return cast(SignIn, self._call("accounts.connector_sign_in", integration))
