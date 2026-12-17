@@ -329,3 +329,41 @@ def test_a_viewer_destroyed_with_its_window_lets_its_picture_go(
     view.pictures.viewer.destroy()
 
     assert view.pictures.viewer is None
+
+
+def test_large_image_decodes_asynchronously_and_hits_thumbnail_cache(
+    tmp_path: Path,
+) -> None:
+    import io
+    import time
+
+    from gi.repository import GLib
+    from PIL import Image
+
+    from thoth.background import off_main_loop
+    from thoth.ui.question_pictures import _THUMB_CACHE, QuestionPictures
+    from thoth.ui.videos import Videos
+
+    img = Image.effect_noise((640, 480), 40).convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    path = tmp_path / "large.png"
+    path.write_bytes(buf.getvalue())
+    att = Attachment("a1", "image/png", "large.png", path, path.stat().st_size)
+    assert att.size >= 64 * 1024
+
+    _THUMB_CACHE.clear()
+    box = QuestionPictures(
+        Videos(),
+        background=lambda work, done: off_main_loop(work, done, lambda _e: None),
+    )
+    box.draw((att,))
+    ctx = GLib.MainContext.default()
+    deadline = time.monotonic() + 5.0
+    while len(_THUMB_CACHE) < 1 and time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.01)
+    assert len(_THUMB_CACHE) == 1
+    first = box.get_first_child()
+    assert first is not None and first.get_first_child() is not None
