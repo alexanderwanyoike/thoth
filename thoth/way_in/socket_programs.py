@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable, Sequence
 from typing import cast
 
@@ -8,21 +9,24 @@ from thoth.way_in.socket_area import SocketArea
 #: The service builds a Program before it answers a try or an install.
 BUILD_TIMEOUT = 15 * 60.0
 
+_STATE_TTL = 2.0
+
 
 class SocketPrograms(SocketArea):
     def __init__(self, rpc: RpcClient) -> None:
         super().__init__(rpc)
         self._subscribers: list[Callable[[ProgramChange], None]] = []
-        self._states: dict[str, ProgramState] = {}
+        self._states: dict[str, tuple[ProgramState, float]] = {}
 
     def clear_cache(self) -> None:
         self._states.clear()
 
     def state(self, name: str) -> ProgramState:
-        if (cached := self._states.get(name)) is not None:
-            return cached
+        cached = self._states.get(name)
+        if cached is not None and time.monotonic() - cached[1] < _STATE_TTL:
+            return cached[0]
         result = self._read_or("programs.state", ProgramState(), name)
-        self._states[name] = result
+        self._states[name] = (result, time.monotonic())
         return result
 
     def any_busy(self) -> bool:
@@ -44,6 +48,7 @@ class SocketPrograms(SocketArea):
         self._call("programs.install", name, timeout=BUILD_TIMEOUT)
 
     def fix(self, name: str, label: str) -> str | None:
+        self._states.pop(name, None)
         return cast(str | None, self._call("programs.fix", name, label))
 
     def read(self, commits: Sequence[tuple[str, str]]) -> ChangesRead:
@@ -53,6 +58,6 @@ class SocketPrograms(SocketArea):
         self._subscribers.extend(subscribers)
 
     def changed(self, change: ProgramChange) -> None:
-        self._states[change.name] = change.state
+        self._states[change.name] = (change.state, time.monotonic())
         for subscriber in self._subscribers:
             subscriber(change)
