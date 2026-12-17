@@ -364,3 +364,36 @@ def test_a_reopened_conversation_gets_back_the_picture_a_change_made() -> None:
             Change("Odd entry", None),
         ]
     ]
+
+
+def test_real_file_reads_only_appended_lines_and_handles_forget(tmp_path: Path) -> None:
+    from osiris.platform import RealFileSystem
+
+    log_path = tmp_path / "log.jsonl"
+    subject = HarnessLog(RealFileSystem(), log_path)
+    subject.write("sent", session="ses_1", text="one")
+    subject.write(
+        "answered",
+        session="ses_1",
+        provider="p",
+        model="m",
+        tokens={"input": 10, "output": 5, "reasoning": 0},
+        cost=0,
+    )
+    assert subject.tokens_spent("ses_1") == 15
+
+    # Appended entry is picked up incrementally.
+    subject.write(
+        "answered",
+        session="ses_1",
+        provider="p",
+        model="m",
+        tokens={"input": 20, "output": 10, "reasoning": 5},
+        cost=0,
+    )
+    assert subject.tokens_spent("ses_1") == 50
+
+    # Forgetting rewrites the file and invalidates the cache.
+    subject.forget("ses_1")
+    assert subject.tokens_spent("ses_1") == 0
+    assert subject.asked_at("ses_1") is None
