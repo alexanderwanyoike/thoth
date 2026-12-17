@@ -25,8 +25,9 @@ class SocketPrograms(SocketArea):
         cached = self._states.get(name)
         if cached is not None and time.monotonic() - cached[1] < _STATE_TTL:
             return cached[0]
-        result = self._read_or("programs.state", ProgramState(), name)
-        self._states[name] = (result, time.monotonic())
+        result, answered = self._answered_or("programs.state", ProgramState(), name)
+        if answered:
+            self._states[name] = (result, time.monotonic())
         return result
 
     def any_busy(self) -> bool:

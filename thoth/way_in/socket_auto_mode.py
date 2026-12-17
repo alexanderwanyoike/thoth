@@ -18,8 +18,9 @@ class SocketAutoMode(SocketArea):
         cached = self._cached
         if cached is not None and time.monotonic() - cached[1] < _AUTO_MODE_TTL:
             return cached[0]
-        result = self._read_or("auto_mode.enabled", False)
-        self._cached = (result, time.monotonic())
+        result, answered = self._answered_or("auto_mode.enabled", False)
+        if answered:
+            self._cached = (result, time.monotonic())
         return result
 
     def set(self, *, on: bool) -> None:

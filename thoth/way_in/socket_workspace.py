@@ -44,8 +44,9 @@ class SocketWorkspace(SocketArea):
         cached = self._programs_cache
         if cached is not None and time.monotonic() - cached[1] < _PROGRAMS_TTL:
             return list(cached[0])
-        result = self._read_or("workspace.programs", [])
-        self._programs_cache = (list(result), time.monotonic())
+        result, answered = self._answered_or("workspace.programs", [])
+        if answered:
+            self._programs_cache = (list(result), time.monotonic())
         return result
 
     def files(self, name: str | Path) -> list[Path]:

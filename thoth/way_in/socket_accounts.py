@@ -49,8 +49,9 @@ class SocketAccounts(SocketArea):
         cached = self._settings_cache
         if cached is not None and time.monotonic() - cached[1] < _SETTINGS_TTL:
             return cached[0]
-        result = self._read_or("accounts.settings", Models(None, None))
-        self._settings_cache = (result, time.monotonic())
+        result, answered = self._answered_or("accounts.settings", Models(None, None))
+        if answered:
+            self._settings_cache = (result, time.monotonic())
         return result
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
