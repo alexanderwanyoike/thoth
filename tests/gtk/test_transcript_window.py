@@ -13,6 +13,8 @@ from thoth.ui.transcript import INITIAL_WINDOW, WINDOW_STEP, Transcript
 from thoth.ui.turn_cards import TurnCards
 from thoth.ui.turn_view import TurnView
 
+from .conftest import texts
+
 STYLE = InlineStyle(code_foreground="#ffffff", code_background="#000000")
 
 
@@ -92,3 +94,23 @@ def test_rapid_switch_ignores_stale_open_past_result() -> None:
     work_a, done_a = pending[0]
     done_a(work_a())
     assert host.conversation is talk_b
+
+
+def test_a_restored_transcript_shows_answers_changed_while_it_was_parked() -> None:
+    turns_a = _turns(20, "a")
+    turns_b = _turns(20, "b")
+    transcript = Transcript(turns=lambda: turns_a, readable=820)
+    transcript.switch_session("ses_a", turns_a)
+    transcript.draw(turns_a, _make_turn, STYLE, None, restyle=False)
+    transcript.switch_session("ses_b", turns_b)
+    transcript.draw(turns_b, _make_turn, STYLE, None, restyle=False)
+
+    # Opened again from history: new turns with the same questions, one of
+    # them answered differently since it was drawn.
+    reopened = _turns(20, "a")
+    reopened[10] = Turn("a-10", "Changed answer", State.DONE)
+    transcript.switch_session("ses_a", reopened)
+    transcript.draw(reopened, _make_turn, STYLE, None, restyle=False)
+
+    shown = transcript.views[10 - transcript._window_start]
+    assert "Changed answer" in texts(shown)
