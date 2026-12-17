@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Gtk
 
+from thoth.activity import Step
 from thoth.conversations import Conversation, State, Turn
+from thoth.engine import Attachment
 from thoth.markdown import InlineStyle
 from thoth.ui.conversation_history import ConversationHistory
 from thoth.ui.transcript import INITIAL_WINDOW, WINDOW_STEP, Transcript
@@ -114,3 +118,39 @@ def test_a_restored_transcript_shows_answers_changed_while_it_was_parked() -> No
 
     shown = transcript.views[10 - transcript._window_start]
     assert "Changed answer" in texts(shown)
+
+
+_CLIP = Attachment("clip", "video/mp4", "clip.mp4", Path("/no/such/clip.mp4"), 0)
+
+
+@pytest.mark.parametrize(
+    "with_video",
+    [
+        Turn("a-0", "Here it is: ![clip](clip.mp4)", State.DONE),
+        Turn("a-0", "Here it is.", State.DONE, shown=(_CLIP,)),
+        Turn(
+            "a-0",
+            "Here it is.",
+            State.DONE,
+            steps=[Step("record", ("clip.mp4",), pictures=(_CLIP,))],
+        ),
+    ],
+    ids=["answer", "shown", "step"],
+)
+def test_a_video_anywhere_in_a_turn_keeps_its_transcript_from_being_parked(
+    with_video: Turn,
+) -> None:
+    turns_a = [with_video, *_turns(3, "a")]
+    turns_b = _turns(3, "b")
+    transcript = Transcript(turns=lambda: turns_a, readable=820)
+    transcript.switch_session("ses_a", turns_a)
+    transcript.draw(turns_a, _make_turn, STYLE, None, restyle=False)
+    drawn = list(transcript.views)
+    transcript.switch_session("ses_b", turns_b)
+    transcript.draw(turns_b, _make_turn, STYLE, None, restyle=False)
+
+    transcript.switch_session("ses_a", turns_a)
+
+    # A video goes with its turn's view (thoth/ui/videos.py), so none of the
+    # views that held it may be kept to be put back.
+    assert not any(view in drawn for view in transcript.views)
