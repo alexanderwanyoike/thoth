@@ -103,41 +103,46 @@ class HarnessLog:
         with self._lock:
             self._lines.write(kind, **fields)
 
-    def _query_index(self) -> LogIndex[Change]:
+    def _read[T](self, view: Callable[[LogIndex[Change]], T]) -> T:
+        """What ``view`` takes from the index, read while no other thread can
+        fold new lines into it."""
         with self._lock:
-            log_entries, version, epoch = self._cached.read()
-            record_entries = [record.entries() for record in self._records]
-            if (
-                self._index is not None
-                and version == self._index_version
-                and record_entries == self._index_records
-            ):
-                return self._index
-            if (
-                self._index is not None
-                and epoch == self._index_epoch
-                and record_entries == self._index_records
-                and len(log_entries) >= self._index_count
-                and self._can_fold_tail(log_entries, record_entries)
-            ):
-                fold_entries(self._index, log_entries[self._index_count :], change_of)
-                self._index_version = version
-                self._index_count = len(log_entries)
-                return self._index
-            merged = (
-                log_entries
-                if not any(record_entries)
-                else [
-                    entry
-                    for entry, _source in _in_time_order([log_entries, *record_entries])
-                ]
-            )
-            self._index = build_index(merged, change_of)
-            self._index_version = version
-            self._index_epoch = epoch
-            self._index_count = len(log_entries)
-            self._index_records = record_entries
+            return view(self._current_index())
+
+    def _current_index(self) -> LogIndex[Change]:
+        log_entries, version, epoch = self._cached.read()
+        record_entries = [record.entries() for record in self._records]
+        if (
+            self._index is not None
+            and version == self._index_version
+            and record_entries == self._index_records
+        ):
             return self._index
+        if (
+            self._index is not None
+            and epoch == self._index_epoch
+            and record_entries == self._index_records
+            and len(log_entries) >= self._index_count
+            and self._can_fold_tail(log_entries, record_entries)
+        ):
+            fold_entries(self._index, log_entries[self._index_count :], change_of)
+            self._index_version = version
+            self._index_count = len(log_entries)
+            return self._index
+        merged = (
+            log_entries
+            if not any(record_entries)
+            else [
+                entry
+                for entry, _source in _in_time_order([log_entries, *record_entries])
+            ]
+        )
+        self._index = build_index(merged, change_of)
+        self._index_version = version
+        self._index_epoch = epoch
+        self._index_count = len(log_entries)
+        self._index_records = record_entries
+        return self._index
 
     def _can_fold_tail(
         self,
@@ -153,11 +158,11 @@ class HarnessLog:
 
     def programs_worked_on(self) -> list[tuple[str, str]]:
         """Each session that changed a Program, and the first Program it changed."""
-        return list(self._query_index().first_program.items())
+        return self._read(lambda index: list(index.first_program.items()))
 
     def programs_of(self, session: str) -> list[str]:
         """The Programs a session changed, each once, in the order it first did."""
-        return list(self._query_index().programs_of.get(session, ()))
+        return self._read(lambda index: list(index.programs_of.get(session, ())))
 
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation, from the log and
@@ -183,7 +188,7 @@ class HarnessLog:
     def tokens_spent(self, session: str) -> int:
         """The tokens a session's answers used, counted as the drawer counts
         them while it answers: input, output and reasoning."""
-        return self._query_index().tokens.get(session, 0)
+        return self._read(lambda index: index.tokens.get(session, 0))
 
     def _sources(self) -> list[list[dict[str, Any]]]:
         """The log's own entries first, then each record's."""
@@ -191,28 +196,34 @@ class HarnessLog:
 
     def asked_at(self, session: str) -> datetime | None:
         """When the session was last asked a question."""
-        when = self._query_index().asked_at.get(session)
+        when = self._read(lambda index: index.asked_at.get(session))
         return datetime.fromisoformat(when) if when is not None else None
 
     def changes_by_question(self, session: str) -> list[list[Change]]:
         """For each question the session was asked, in order, the changes it
         led to: those naming the session, logged after it."""
-        return [list(items) for items in self._query_index().changes.get(session, ())]
+        return self._read(
+            lambda index: [list(items) for items in index.changes.get(session, ())]
+        )
 
     def proposals_by_question(self, session: str) -> list[list[Proposal]]:
         """For each question the session was asked, in order, the skills
         proposed while answering it."""
-        return [list(items) for items in self._query_index().proposals.get(session, ())]
+        return self._read(
+            lambda index: [list(items) for items in index.proposals.get(session, ())]
+        )
 
     def ran_by_question(self, session: str) -> list[list[str]]:
         """For each question the session was asked, the tools of Osiris's own
         servers that ran while answering it, as the Engine names them."""
-        return [list(items) for items in self._query_index().ran.get(session, ())]
+        return self._read(
+            lambda index: [list(items) for items in index.ran.get(session, ())]
+        )
 
     def decided(self) -> dict[str, bool]:
         """Each proposed skill the person kept or declined, by name."""
-        return dict(self._query_index().decided)
+        return self._read(lambda index: dict(index.decided))
 
     def last_changes(self) -> list[Change]:
         """The changes logged since the last question was sent."""
-        return list(self._query_index().last_changes)
+        return self._read(lambda index: list(index.last_changes))
