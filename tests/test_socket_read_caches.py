@@ -2,6 +2,7 @@
 wait on the socket. A kept read must never hide a change for longer."""
 
 from collections.abc import Callable
+from functools import partial
 
 import pytest
 
@@ -87,3 +88,59 @@ def test_connecting_an_account_reads_the_model_settings_again(
     settings[0] = Models(ModelRef("provider", "model"), None)
     getattr(accounts, change)(*args)
     assert accounts.settings() == settings[0]
+
+
+def _kept_reads() -> list[tuple[str, Callable[[_Service], object], object]]:
+    """Each kept read: its method, how the window reads it, and a reply that
+    differs from what the window falls back to."""
+    from pathlib import Path
+
+    from thoth.engine import ModelRef
+    from thoth.programs import Installed, Program
+    from thoth.settings import Models
+    from thoth.way_in.socket_accounts import SocketAccounts
+    from thoth.way_in.socket_auto_mode import SocketAutoMode
+    from thoth.way_in.socket_programs import SocketPrograms
+    from thoth.way_in.socket_workspace import SocketWorkspace
+
+    timer = Program(
+        "timer", "Timer", "", None, "", (), Path("/code/timer"), Installed.NOT_INSTALLED
+    )
+    return [
+        (
+            "accounts.settings",
+            lambda rpc: SocketAccounts(rpc).settings,
+            Models(ModelRef("provider", "model"), None),
+        ),
+        ("auto_mode.enabled", lambda rpc: SocketAutoMode(rpc).enabled, True),
+        (
+            "workspace.programs",
+            lambda rpc: SocketWorkspace(rpc, Path("/home")).programs,
+            [timer],
+        ),
+        (
+            "programs.state",
+            lambda rpc: partial(SocketPrograms(rpc).state, "timer"),
+            ProgramState(problem="It broke"),
+        ),
+    ]
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_a_read_the_service_did_not_answer_is_not_kept(
+    clock: list[float], index: int
+) -> None:
+    """With the socket down for one read, the window shows what it falls
+    back to; once the service answers, it shows the answer at once."""
+    method, reader, answer = _kept_reads()[index]
+    down = [True]
+
+    def reply() -> object:
+        if down[0]:
+            raise ConnectionError("The service is restarting")
+        return answer
+
+    read = reader(_Service({method: reply}))
+    assert read() != answer
+    down[0] = False
+    assert read() == answer
