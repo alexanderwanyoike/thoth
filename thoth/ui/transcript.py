@@ -316,17 +316,14 @@ class Transcript(Gtk.Overlay):
         self._window_start = 0
 
     def _tops(self) -> list[float]:
-        """Where each question starts in the scrolled Conversation."""
+        """Where each drawn question starts in the scrolled Conversation."""
         viewport = self.scroller.get_child()
         assert isinstance(viewport, Gtk.Viewport)
         content = viewport.get_child()
         assert content is not None
-        shown = [
+        return [
             view.compute_point(content, Graphene.Point())[1].y for view in self.views
         ]
-        if not self._window_start:
-            return shown
-        return [0.0] * self._window_start + shown
 
     def update_rail(self) -> None:
         turns = self._turns()
@@ -351,8 +348,9 @@ class Transcript(Gtk.Overlay):
 
     def _jump_now(self, index: int) -> bool:
         tops = self._tops()
-        if 0 <= index < len(tops):
-            self.scroller.get_vadjustment().set_value(max(tops[index] - 12, 0))
+        drawn = index - self._window_start
+        if 0 <= drawn < len(tops):
+            self.scroller.get_vadjustment().set_value(max(tops[drawn] - 12, 0))
         return False
 
     def follow(self) -> None:
