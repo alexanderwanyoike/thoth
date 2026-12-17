@@ -90,6 +90,30 @@ def test_connecting_an_account_reads_the_model_settings_again(
     assert accounts.settings() == settings[0]
 
 
+def test_a_sign_in_finished_in_the_browser_reads_the_model_settings_again(
+    clock: list[float],
+) -> None:
+    """A sign-in with no code to type ends when the browser says so: the
+    window only asks for its state, and never calls finish_sign_in."""
+    from thoth.accounts import SignInState
+    from thoth.engine import ModelRef
+    from thoth.settings import Models
+    from thoth.way_in.socket_accounts import SocketAccounts
+
+    settings = [Models(None, None)]
+    service = _Service(
+        {
+            "accounts.settings": lambda: settings[0],
+            "accounts.sign_in_state": lambda: SignInState("complete", ""),
+        }
+    )
+    accounts = SocketAccounts(service)
+    assert accounts.settings() == Models(None, None)
+    settings[0] = Models(ModelRef("provider", "model"), None)
+    accounts.sign_in_state("provider", "attempt")
+    assert accounts.settings() == settings[0]
+
+
 def _kept_reads() -> list[tuple[str, Callable[[_Service], object], object]]:
     """Each kept read: its method, how the window reads it, and a reply that
     differs from what the window falls back to."""
