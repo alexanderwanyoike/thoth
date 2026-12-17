@@ -11,7 +11,18 @@ from thoth.conversations import (
     Conversation,
     FormResolved,
 )
-from thoth.engine import EngineNotFound, Failed, Finished, FormAsked, Stopped, Text
+from thoth.engine import (
+    Answered,
+    Delivered,
+    EngineNotFound,
+    Failed,
+    Finished,
+    FormAsked,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
 from thoth.glib_loop import on_main_loop
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
@@ -36,6 +47,7 @@ class ServiceReports:
         self._emit = emit
         self._following = following
         self._sequence: dict[str, int] = {}
+        self._served: dict[str, int] = {}
 
     def _advance(self, session: str) -> int:
         sequence = self._sequence.get(session, 0) + 1
@@ -103,6 +115,19 @@ class ServiceReports:
             )
         self.history_changed(session)
 
+    def _can_omit_snapshot(self, session: str, change: Change) -> bool:
+        if isinstance(
+            change, Text | Answered | ToolCalled | Allowed | Refused | Delivered
+        ):
+            return True
+        if isinstance(change, ToolFinished):
+            talk = self._client.conversation(session)
+            served = talk.turns[-1].served if talk is not None and talk.turns else 0
+            if served == self._served.get(session, 0):
+                return True
+            self._served[session] = served
+        return False
+
     def changed(self, change: Change) -> None:
         session = change.session
         sequence = self._advance(session)
@@ -112,10 +137,10 @@ class ServiceReports:
                 {
                     "type": "conversation_change",
                     "change": encode_change(change, sequence),
-                    # Streamed words are most of the traffic; a Screen adds
-                    # each to its copy and asks again after a gap.
+                    # Streamed words and routine tool/answer events apply as
+                    # deltas on the Screen; a gap triggers a fresh snapshot.
                     "snapshot": None
-                    if isinstance(change, Text)
+                    if self._can_omit_snapshot(session, change)
                     else self._snapshot(session),
                 },
                 scope,

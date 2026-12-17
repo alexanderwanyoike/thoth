@@ -9,7 +9,7 @@ from thoth.way_in.rpc_message import Message, Request, RpcFailure, line_of, repl
 from thoth.way_in.rpc_session import RpcSession
 
 MAX_LINE = 4 * 1024 * 1024
-MAX_OUTPUT = 8 * 1024 * 1024
+MAX_OUTPUT = 32 * 1024 * 1024
 MAX_PENDING_CALLS = 16
 READ_CONDITIONS = GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR
 
