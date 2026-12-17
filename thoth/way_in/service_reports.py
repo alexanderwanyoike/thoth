@@ -117,18 +117,22 @@ class ServiceReports:
         self.history_changed(session)
 
     def _can_omit_snapshot(self, session: str, change: Change) -> bool:
-        if isinstance(
-            change, Text | Answered | ToolCalled | Allowed | Refused | Delivered
-        ):
-            return True
         if isinstance(change, ToolFinished):
-            talk = self._client.conversation(session)
-            turns = talk.turns if talk is not None else []
-            served = (len(turns), turns[-1].served if turns else 0)
-            if served == self._served.get(session, (len(turns), 0)):
-                return True
-            self._served[session] = served
-        return False
+            return not self._note_served(session)
+        return isinstance(
+            change, Text | Answered | ToolCalled | Allowed | Refused | Delivered
+        )
+
+    def _note_served(self, session: str) -> bool:
+        """Keep the latest turn's served count: True when it grew, as the
+        Screen cannot add an Osiris tool step from a delta."""
+        talk = self._client.conversation(session)
+        turns = talk.turns if talk is not None else []
+        served = (len(turns), turns[-1].served if turns else 0)
+        if served == self._served.get(session, (len(turns), 0)):
+            return False
+        self._served[session] = served
+        return True
 
     def changed(self, change: Change) -> None:
         session = change.session
