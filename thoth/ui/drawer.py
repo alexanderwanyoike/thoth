@@ -178,6 +178,9 @@ class Drawer(Gtk.ApplicationWindow):
     def _canvas(self) -> Canvas:
         """The Canvas, hidden until opened. Its toolbar sits at the top bar's
         right, shown with the Canvas toggle; any of its buttons opens it."""
+        self._pending_canvas: (
+            tuple[list[tuple[Program, list[Path]]], str | None] | None
+        ) = None
         canvas = Canvas(
             read=lambda path: path.read_text(errors="replace"),
             open_in_code=open_in_code,
@@ -337,12 +340,16 @@ class Drawer(Gtk.ApplicationWindow):
         """What the Conversation made; the Canvas opens the first time there is
         something to show."""
         had = self.canvas_toggle.get_sensitive()
-        self.canvas.show_programs(programs, conversation)
         self.canvas_toggle.set_sensitive(bool(programs))
         if programs and not had:
             self.canvas_toggle.set_active(True)
         elif not programs:
             self.canvas_toggle.set_active(False)
+        if self.canvas.get_visible():
+            self._pending_canvas = None
+            self.canvas.show_programs(programs, conversation)
+        else:
+            self._pending_canvas = (programs, conversation)
 
     def _open_canvas(self) -> None:
         self.canvas_toggle.set_sensitive(True)
@@ -357,7 +364,12 @@ class Drawer(Gtk.ApplicationWindow):
         # A breakpoint hides only the toggle: one setting the Canvas's own
         # visibility would restore, on widening, what it was before narrowing.
         toggle = self.canvas_toggle
-        self.canvas.set_visible(toggle.get_visible() and toggle.get_active())
+        visible = toggle.get_visible() and toggle.get_active()
+        self.canvas.set_visible(visible)
+        if visible and self._pending_canvas is not None:
+            programs, conversation = self._pending_canvas
+            self._pending_canvas = None
+            self.canvas.show_programs(programs, conversation)
 
     def show_history(self, view: SidebarView) -> None:
         self.sidebar.show_history(view)
@@ -387,6 +399,7 @@ class Drawer(Gtk.ApplicationWindow):
         conversation, look = self.app.conversation, self.app.look
         if restyle:
             self._restyle_colours()
+        self.transcript.switch_session(conversation.session, conversation.turns)
         self.transcript.draw(
             conversation.turns,
             self._turn_view,
