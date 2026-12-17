@@ -60,3 +60,30 @@ def test_fixing_a_program_reads_its_state_again(clock: list[float]) -> None:
     states[0] = ProgramState()
     programs.fix("timer", "Timer")
     assert programs.state("timer").problem is None
+
+
+@pytest.mark.parametrize(
+    ("change", "args"),
+    [
+        ("connect_key", ("provider", "test-key")),
+        ("finish_sign_in", ("provider", "attempt", "code")),
+    ],
+)
+def test_connecting_an_account_reads_the_model_settings_again(
+    clock: list[float], change: str, args: tuple[str, ...]
+) -> None:
+    """A new account can change the models the person has, so the window
+    must not show the settings it kept from before."""
+    from thoth.engine import ModelRef
+    from thoth.settings import Models
+    from thoth.way_in.socket_accounts import SocketAccounts
+
+    settings = [Models(None, None)]
+    service = _Service(
+        {"accounts.settings": lambda: settings[0], f"accounts.{change}": lambda: None}
+    )
+    accounts = SocketAccounts(service)
+    assert accounts.settings() == Models(None, None)
+    settings[0] = Models(ModelRef("provider", "model"), None)
+    getattr(accounts, change)(*args)
+    assert accounts.settings() == settings[0]
