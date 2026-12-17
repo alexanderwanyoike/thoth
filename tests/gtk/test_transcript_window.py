@@ -154,3 +154,27 @@ def test_a_video_anywhere_in_a_turn_keeps_its_transcript_from_being_parked(
     # A video goes with its turn's view (thoth/ui/videos.py), so none of the
     # views that held it may be kept to be put back.
     assert not any(view in drawn for view in transcript.views)
+
+
+def test_the_rail_lights_no_question_that_is_not_drawn_yet() -> None:
+    from .test_composer_picker import settle
+    from .test_rail import marks
+
+    turns = _turns(40)
+    transcript = Transcript(turns=lambda: turns, readable=820)
+    transcript.draw(turns, _make_turn, STYLE, None, restyle=False)
+    window = Gtk.Window(child=transcript, default_width=900, default_height=400)
+    window.present()
+    settle()
+    transcript.update_rail()
+
+    # At the top, only the button that shows earlier questions is above the
+    # first drawn question: no earlier question is on screen.
+    start = transcript._window_start
+    lit = [m.has_css_class("lit") for m in marks(transcript.rail)]
+    current = [m.has_css_class("current") for m in marks(transcript.rail)]
+    assert start > 0
+    assert transcript.scroller.get_vadjustment().get_value() == 0
+    assert not any(lit[:start])
+    assert current.index(True) == start
+    window.destroy()
