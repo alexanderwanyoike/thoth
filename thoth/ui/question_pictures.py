@@ -60,6 +60,10 @@ class QuestionPictures(Adw.WrapBox):
         #: The picture open at full size, if any.
         self.viewer: PictureViewer | None = None
 
+    @property
+    def has_video(self) -> bool:
+        return any(shown.mime.startswith("video/") for shown in self._shown)
+
     def draw(self, attachments: tuple[Attachment, ...]) -> None:
         if attachments == self._shown:
             return

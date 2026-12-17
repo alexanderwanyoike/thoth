@@ -55,12 +55,6 @@ def _make_box() -> Gtk.Box:
     )
 
 
-def _has_video(turns: list[Turn]) -> bool:
-    return any(
-        att.mime.startswith("video/") for turn in turns for att in turn.attachments
-    )
-
-
 def _matches_cached(parked: _ParkedTranscript, turns: list[Turn]) -> bool:
     end = parked.window_start + len(parked.views)
     if len(turns) < end:
@@ -82,7 +76,6 @@ class Transcript(Gtk.Overlay):
         self._earlier: Gtk.Button | None = None
         self._session: str | None = None
         self._cache: OrderedDict[str, _ParkedTranscript] = OrderedDict()
-        self._last_has_video = False
         self._last_questions: tuple[str, ...] = ()
         self._last_make: Callable[[Turn], TurnView] | None = None
         self._last_style: InlineStyle | None = None
@@ -149,7 +142,7 @@ class Transcript(Gtk.Overlay):
             view.working.stop()
         if self._session is None or not self.views:
             return
-        if self._last_has_video:
+        if any(view.has_video for view in self.views):
             self._reset_active()
             return
         scroll_val = self.scroller.get_vadjustment().get_value()
@@ -171,7 +164,6 @@ class Transcript(Gtk.Overlay):
         self.views = parked.views
         self._window_start = parked.window_start
         self._earlier = parked.earlier
-        self._last_has_video = False
         self._last_questions = parked.questions
         self._restored = True
         self.clamp.set_child(self._box)
@@ -217,7 +209,6 @@ class Transcript(Gtk.Overlay):
             self._window_start = len(turns) - INITIAL_WINDOW
         self._sync_earlier_button()
         visible = turns[self._window_start :]
-        self._last_has_video = _has_video(turns)
         self._last_questions = tuple(turn.question for turn in visible)
         fresh = 0 if self._restored else len(self.views)
         self._restored = False
