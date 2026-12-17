@@ -31,9 +31,12 @@ class SocketAccounts(SocketArea):
         return cast(SignIn, self._call("accounts.start_sign_in", provider, method))
 
     def sign_in_state(self, provider: str, attempt: str) -> SignInState:
-        return cast(
+        state = cast(
             SignInState, self._call("accounts.sign_in_state", provider, attempt)
         )
+        if state.status == "complete":
+            self.clear_cache()
+        return state
 
     def finish_sign_in(self, provider: str, attempt: str, code: str | None) -> None:
         self._call("accounts.finish_sign_in", provider, attempt, code)
