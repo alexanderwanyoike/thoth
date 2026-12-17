@@ -31,3 +31,25 @@ def test_routine_tool_and_answered_events_omit_full_snapshots() -> None:
     changed = [params for method, params in emitted if method == "Changed"]
     assert len(changed) == 3
     assert all(params["snapshot"] is None for params in changed)
+
+
+def test_a_new_turn_that_serves_as_many_osiris_tools_sends_its_snapshot() -> None:
+    talk = Conversation(session="ses_1")
+    emitted: list[tuple[str, dict[str, object]]] = []
+    client = SimpleNamespace(conversation=lambda _s: talk)
+    reports = ServiceReports(
+        client,
+        lambda method, params, _scope: emitted.append((method, params)),
+        lambda _s: frozenset({"screen_1"}),
+    )
+
+    for question, call in (("apply nord", "c1"), ("apply everforest", "c2")):
+        talk.asked(question)
+        talk.ran(["osiris_apply_theme"])
+        finished = ToolFinished("ses_1", call, "ok\n", "", 0)
+        talk.apply(finished)
+        reports.changed(finished)
+
+    changed = [params for method, params in emitted if method == "Changed"]
+    assert len(changed) == 2
+    assert changed[1]["snapshot"] is not None
