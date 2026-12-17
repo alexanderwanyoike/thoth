@@ -44,7 +44,7 @@ class SocketWorkspace(SocketArea):
         cached = self._programs_cache
         if cached is not None and time.monotonic() - cached[1] < _PROGRAMS_TTL:
             return list(cached[0])
-        result, answered = self._answered_or("workspace.programs", [])
+        result, answered = self._answered_or("workspace.programs", list[Program]())
         if answered:
             self._programs_cache = (list(result), time.monotonic())
         return result
