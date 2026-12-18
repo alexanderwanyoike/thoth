@@ -188,6 +188,21 @@ def test_other_providers_appear_only_when_searched_for() -> None:
     assert "302.AI" not in shown(page)
 
 
+def test_searched_providers_show_below_the_search_box() -> None:
+    accounts = FakeAccounts(
+        listed=[
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+            Provider("groq", "Groq", (KEY,), False),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    search = find(page, Gtk.SearchEntry, "Search other providers")
+    search.set_text("gro")
+    order = list(widgets(page))
+    groq = next(w for w in order if isinstance(w, Gtk.Label) and w.get_text() == "Groq")
+    assert order.index(search) < order.index(groq)
+
+
 def test_a_connected_provider_shows_whatever_the_search() -> None:
     accounts = FakeAccounts(
         listed=[
