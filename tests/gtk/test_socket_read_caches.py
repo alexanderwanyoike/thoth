@@ -8,8 +8,6 @@ import pytest
 
 from thoth.programs import ProgramState
 
-pytest.importorskip("gi")
-
 
 class _Service:
     """A socket that answers each method from ``replies`` and counts calls."""
