@@ -14,11 +14,6 @@ class ProviderCard:
         """Shown whatever the search; the rest show only when searched for."""
         return self.provider.id in FEATURED or self.provider.has_account
 
-    def visible(self, query: str) -> bool:
-        if self.pinned:
-            return True
-        return bool(query) and query in self.provider.name.lower()
-
     @property
     def sign_in_again(self) -> str | None:
         pages = self.provider.sign_in_pages()
@@ -49,6 +44,8 @@ MOST_RESULTS = 5
 
 def search_results(cards: list[ProviderCard], query: str) -> list[ProviderCard]:
     """The cards a search reveals: those not pinned whose name holds the query."""
-    found = [card for card in cards if not card.pinned and card.visible(query)]
+    if not query:
+        return []
+    found = [c for c in cards if not c.pinned and query in c.provider.name.lower()]
     found.sort(key=lambda card: not card.provider.name.lower().startswith(query))
     return found[:MOST_RESULTS]
