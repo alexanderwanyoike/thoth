@@ -3,14 +3,21 @@ from typing import cast
 
 from thoth.conversations import PanelRead, WorkspaceLocation
 from thoth.programs import Program
+from thoth.way_in.kept_reads import KeptReads
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
+
+_PROGRAMS_TTL = 2.0
 
 
 class SocketWorkspace(SocketArea):
     def __init__(self, rpc: RpcClient, home: Path) -> None:
         super().__init__(rpc)
         self._home = home
+        self._kept = KeptReads[str, list[Program]](_PROGRAMS_TTL)
+
+    def clear_cache(self) -> None:
+        self._kept.clear()
 
     def location(
         self, session: str | None, draft_folder: Path | None
@@ -34,7 +41,11 @@ class SocketWorkspace(SocketArea):
         )
 
     def programs(self) -> list[Program]:
-        return self._read_or("workspace.programs", [])
+        kept = self._kept.read(
+            "programs",
+            lambda: self._answered_or("workspace.programs", list[Program]()),
+        )
+        return list(kept)
 
     def files(self, name: str | Path) -> list[Path]:
         return cast(list[Path], self._call("workspace.files", name))

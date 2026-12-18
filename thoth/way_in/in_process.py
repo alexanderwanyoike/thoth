@@ -60,9 +60,21 @@ class InProcessClient:
         return self._history.details.conversation(session)
 
     def open_past(self, session: str) -> Conversation:
+        live = self._history.on_main(
+            lambda: self._history.details.conversation(session)
+        )
+        if live is not None:
+            self._history.open.mark_read(session)
+            changes, proposals = self._history.details.read_records(session)
+            refreshed = self._history.on_main(
+                lambda: self._history.details.apply_records(session, changes, proposals)
+            )
+            if refreshed is not None:
+                return refreshed
         past = self._history.open.open(session)
+        built = self._history.details.restored(session, past)
         return self._history.on_main(
-            lambda: self._history.details.opened(session, past)
+            lambda: self._history.details.opened_built(session, built)
         )
 
     def archive(self, session: str) -> None:
