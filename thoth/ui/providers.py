@@ -19,7 +19,7 @@ from thoth.model_menu import PROVIDER_MAKERS
 from thoth.ui.badge import badge
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.provider_parts import add_key, connected_chip, needs_sign_in_chip
-from thoth.ui.providers_presenter import ProviderCard, provider_cards
+from thoth.ui.providers_presenter import ProviderCard, provider_cards, search_results
 from thoth.ui.setting_choices import SettingChoices
 from thoth.way_in import AccountsClient
 
@@ -37,6 +37,14 @@ def _badge(provider: Provider) -> Gtk.Widget:
 
 
 _AS_THEY_ARE = SettingChoices()
+
+
+def _empty(box: Gtk.Box) -> None:
+    child = box.get_first_child()
+    while child is not None:
+        following = child.get_next_sibling()
+        box.remove(child)
+        child = following
 
 
 def _model_picker() -> Gtk.DropDown:
@@ -78,6 +86,7 @@ class ProvidersPage(Gtk.Box):
         self._open_page = open_page
         self._later = later
         self._list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._problem = Gtk.Label(xalign=0, wrap=True, visible=False)
         self._problem.add_css_class("harness-error")
         self._default = choices.default_model
@@ -114,8 +123,10 @@ class ProvidersPage(Gtk.Box):
         self.append(allow_line)
         self.append(self._list)
         self.append(self._search)
+        self.append(self._results)
         self.append(self._problem)
-        self._cards: list[tuple[ProviderCard, Gtk.Widget]] = []
+        self._cards: list[ProviderCard] = []
+        self._sections: dict[str, Gtk.Box] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -139,19 +150,17 @@ class ProvidersPage(Gtk.Box):
             self._on_model_chosen(self._default)
 
     def _show(self, providers: list[Provider]) -> None:
-        child = self._list.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self._list.remove(child)
-            child = following
-        self._cards = []
-        for card in provider_cards(providers):
+        _empty(self._list)
+        self._cards = provider_cards(providers)
+        self._sections = {}
+        for card in self._cards:
             section = self._section(card)
-            self._list.append(section)
-            self._cards.append((card, section))
+            self._sections[card.provider.id] = section
+            if card.pinned:
+                self._list.append(section)
         self._filter()
 
-    def _section(self, card: ProviderCard) -> Gtk.Widget:
+    def _section(self, card: ProviderCard) -> Gtk.Box:
         provider = card.provider
         section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         section.add_css_class("harness-provider-card")
@@ -183,8 +192,9 @@ class ProvidersPage(Gtk.Box):
 
     def _filter(self, *_args: object) -> None:
         query = self._search.get_text().strip().lower()
-        for card, section in self._cards:
-            section.set_visible(card.visible(query))
+        _empty(self._results)
+        for card in search_results(self._cards, query):
+            self._results.append(self._sections[card.provider.id])
 
     def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
@@ -212,7 +222,8 @@ class ProvidersPage(Gtk.Box):
     def _signing_in(self, sign_in: SignIn) -> None:
         self._open_page(sign_in.url)
         if sign_in.needs_code:
-            self._list.append(self._code_form(sign_in))
+            card = self._sections.get(sign_in.provider, self._list)
+            card.append(self._code_form(sign_in))
         else:
             self._later(self.POLL_SECONDS, lambda: self._check(sign_in))
 

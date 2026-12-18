@@ -143,6 +143,31 @@ def test_a_sign_in_that_returns_a_code_takes_it_from_the_person() -> None:
     assert finished == [("openai", "att", "ABCD-1234")]
 
 
+def test_a_code_asked_for_by_a_searched_provider_opens_under_its_card() -> None:
+    class WithCode(FakeAccounts):
+        def start_sign_in(self, provider: str, method: str) -> SignIn:
+            return SignIn(
+                provider, "att", "https://auth.example.org/d", "Paste the code", True
+            )
+
+    pro = Method(id="claude-pro", kind="oauth", label="Sign in with Claude Pro")
+    accounts = WithCode(
+        listed=[
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+            Provider("anthropic", "Anthropic", (pro,), False),
+        ]
+    )
+    page = ProvidersPage(
+        accounts, background=now, open_page=lambda _u: None, later=lambda _s, then: None
+    )
+    search = find(page, Gtk.SearchEntry, "Search other providers")
+    search.set_text("anth")
+    find(page, Gtk.Button, "Sign in with Claude Pro").emit("clicked")
+    order = list(widgets(page))
+    labels = {w.get_text(): order.index(w) for w in order if isinstance(w, Gtk.Label)}
+    assert order.index(search) < labels["Anthropic"] < labels["Paste the code"]
+
+
 def test_the_default_model_is_chosen_from_the_models_the_engine_can_reach() -> None:
     chosen: list[ModelRef] = []
     page = ProvidersPage(
@@ -188,6 +213,30 @@ def test_other_providers_appear_only_when_searched_for() -> None:
     assert "302.AI" not in shown(page)
 
 
+def test_searched_providers_show_below_the_search_box() -> None:
+    accounts = FakeAccounts(
+        listed=[
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+            Provider("groq", "Groq", (KEY,), False),
+        ]
+    )
+    page = ProvidersPage(accounts, background=now)
+    search = find(page, Gtk.SearchEntry, "Search other providers")
+    search.set_text("gro")
+    order = list(widgets(page))
+    groq = next(w for w in order if isinstance(w, Gtk.Label) and w.get_text() == "Groq")
+    assert order.index(search) < order.index(groq)
+
+
+def test_a_search_shows_only_its_best_few_providers_in_order() -> None:
+    others = [Provider(f"g{n}", f"Groq {n}", (KEY,), False) for n in range(7)]
+    accounts = FakeAccounts(listed=[Provider("agro", "Agro", (KEY,), False), *others])
+    page = ProvidersPage(accounts, background=now)
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("gro")
+    found = [t for t in shown(page) if "gro" in t.lower()]
+    assert found == ["Groq 0", "Groq 1", "Groq 2", "Groq 3", "Groq 4"]
+
+
 def test_a_connected_provider_shows_whatever_the_search() -> None:
     accounts = FakeAccounts(
         listed=[
@@ -211,7 +260,8 @@ def test_connected_providers_come_after_the_featured_and_before_the_rest() -> No
         ]
     )
     page = ProvidersPage(accounts, background=now)
-    names = [t for t in texts(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("302")
+    names = [t for t in shown(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
     assert names == ["OpenAI", "Claude Agent", "302.AI"]
 
 
@@ -234,6 +284,7 @@ def test_a_provider_osiris_has_a_logo_for_shows_it_and_others_get_a_monogram() -
         ]
     )
     page = ProvidersPage(accounts, background=now)
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("groq")
     icons = [w.get_icon_name() for w in widgets(page) if isinstance(w, Gtk.Image)]
     assert "osiris-provider-openai-symbolic" in icons
     monograms = [
@@ -320,8 +371,9 @@ def test_an_account_to_sign_in_to_again_shows_and_says_how() -> None:
     assert "Groq" not in seen
     assert {"Claude Agent", "Needs signing in", how} <= set(seen)
     assert "Connected" not in seen
-    everything = texts(page)
-    assert everything.index("Claude Agent") < everything.index("Groq")
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("groq")
+    seen = shown(page)
+    assert seen.index("Claude Agent") < seen.index("Groq")
 
 
 def test_an_expired_account_offers_to_sign_in_again_or_add_a_key() -> None:
