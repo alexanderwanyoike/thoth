@@ -9,8 +9,13 @@ from thoth.accounts import FEATURED, Provider, SignInPage
 class ProviderCard:
     provider: Provider
 
+    @property
+    def pinned(self) -> bool:
+        """Shown whatever the search; the rest show only when searched for."""
+        return self.provider.id in FEATURED or self.provider.has_account
+
     def visible(self, query: str) -> bool:
-        if self.provider.id in FEATURED or self.provider.has_account:
+        if self.pinned:
             return True
         return bool(query) and query in self.provider.name.lower()
 

@@ -150,7 +150,7 @@ class ProvidersPage(Gtk.Box):
         self._cards = []
         for card in provider_cards(providers):
             section = self._section(card)
-            (self._list if card.visible("") else self._results).append(section)
+            (self._list if card.pinned else self._results).append(section)
             self._cards.append((card, section))
         self._filter()
 
