@@ -143,6 +143,31 @@ def test_a_sign_in_that_returns_a_code_takes_it_from_the_person() -> None:
     assert finished == [("openai", "att", "ABCD-1234")]
 
 
+def test_a_code_asked_for_by_a_searched_provider_opens_under_its_card() -> None:
+    class WithCode(FakeAccounts):
+        def start_sign_in(self, provider: str, method: str) -> SignIn:
+            return SignIn(
+                provider, "att", "https://auth.example.org/d", "Paste the code", True
+            )
+
+    pro = Method(id="claude-pro", kind="oauth", label="Sign in with Claude Pro")
+    accounts = WithCode(
+        listed=[
+            Provider("openai", "OpenAI", (CHATGPT,), False),
+            Provider("anthropic", "Anthropic", (pro,), False),
+        ]
+    )
+    page = ProvidersPage(
+        accounts, background=now, open_page=lambda _u: None, later=lambda _s, then: None
+    )
+    search = find(page, Gtk.SearchEntry, "Search other providers")
+    search.set_text("anth")
+    find(page, Gtk.Button, "Sign in with Claude Pro").emit("clicked")
+    order = list(widgets(page))
+    labels = {w.get_text(): order.index(w) for w in order if isinstance(w, Gtk.Label)}
+    assert order.index(search) < labels["Anthropic"] < labels["Paste the code"]
+
+
 def test_the_default_model_is_chosen_from_the_models_the_engine_can_reach() -> None:
     chosen: list[ModelRef] = []
     page = ProvidersPage(
