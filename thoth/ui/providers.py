@@ -19,7 +19,7 @@ from thoth.model_menu import PROVIDER_MAKERS
 from thoth.ui.badge import badge
 from thoth.ui.maker_icon import maker_icon
 from thoth.ui.provider_parts import add_key, connected_chip, needs_sign_in_chip
-from thoth.ui.providers_presenter import ProviderCard, provider_cards
+from thoth.ui.providers_presenter import ProviderCard, provider_cards, search_results
 from thoth.ui.setting_choices import SettingChoices
 from thoth.way_in import AccountsClient
 
@@ -37,6 +37,14 @@ def _badge(provider: Provider) -> Gtk.Widget:
 
 
 _AS_THEY_ARE = SettingChoices()
+
+
+def _empty(box: Gtk.Box) -> None:
+    child = box.get_first_child()
+    while child is not None:
+        following = child.get_next_sibling()
+        box.remove(child)
+        child = following
 
 
 def _model_picker() -> Gtk.DropDown:
@@ -117,7 +125,8 @@ class ProvidersPage(Gtk.Box):
         self.append(self._search)
         self.append(self._results)
         self.append(self._problem)
-        self._cards: list[tuple[ProviderCard, Gtk.Widget]] = []
+        self._cards: list[ProviderCard] = []
+        self._unpinned: dict[str, Gtk.Widget] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -141,17 +150,15 @@ class ProvidersPage(Gtk.Box):
             self._on_model_chosen(self._default)
 
     def _show(self, providers: list[Provider]) -> None:
-        for box in (self._list, self._results):
-            child = box.get_first_child()
-            while child is not None:
-                following = child.get_next_sibling()
-                box.remove(child)
-                child = following
-        self._cards = []
-        for card in provider_cards(providers):
+        _empty(self._list)
+        self._cards = provider_cards(providers)
+        self._unpinned = {}
+        for card in self._cards:
             section = self._section(card)
-            (self._list if card.pinned else self._results).append(section)
-            self._cards.append((card, section))
+            if card.pinned:
+                self._list.append(section)
+            else:
+                self._unpinned[card.provider.id] = section
         self._filter()
 
     def _section(self, card: ProviderCard) -> Gtk.Widget:
@@ -186,8 +193,9 @@ class ProvidersPage(Gtk.Box):
 
     def _filter(self, *_args: object) -> None:
         query = self._search.get_text().strip().lower()
-        for card, section in self._cards:
-            section.set_visible(card.visible(query))
+        _empty(self._results)
+        for card in search_results(self._cards, query):
+            self._results.append(self._unpinned[card.provider.id])
 
     def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
