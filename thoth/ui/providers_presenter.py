@@ -50,4 +50,5 @@ MOST_RESULTS = 5
 def search_results(cards: list[ProviderCard], query: str) -> list[ProviderCard]:
     """The cards a search reveals: those not pinned whose name holds the query."""
     found = [card for card in cards if not card.pinned and card.visible(query)]
+    found.sort(key=lambda card: not card.provider.name.lower().startswith(query))
     return found[:MOST_RESULTS]
