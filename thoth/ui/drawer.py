@@ -447,6 +447,7 @@ class Drawer(Gtk.ApplicationWindow):
                     self.app.background,
                 ),
                 self.transcript.videos,
+                background=self.app.background,
             ),
         )
 
