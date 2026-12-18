@@ -141,10 +141,20 @@ def test_what_osiris_did_is_kept_folded_under_the_answer() -> None:
     assert record.get_label() == "Used 2 tools"
     assert not record.get_expanded()
     steps = record.get_child()
+    assert steps.get_first_child() is None
+    record.set_expanded(True)
     assert "Edited pomodoro/main.py" in texts(steps)
     assert "Not allowed to run ls /etc" in texts(steps)
     icons = [w.get_icon_name() for w in widgets(steps) if isinstance(w, Gtk.Image)]
     assert icons == ["object-select-symbolic", "changes-prevent-symbolic"]
+
+
+def _opened_step(view: TurnView) -> Gtk.Expander:
+    record = find(view, Gtk.Expander)
+    record.set_expanded(True)
+    step = find(record.get_child(), Gtk.Expander)
+    step.set_expanded(True)
+    return step
 
 
 def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
@@ -158,9 +168,12 @@ def test_a_step_opens_to_show_what_it_asked_and_what_came_back() -> None:
         )
     ]
     record = find(drawn(turn), Gtk.Expander)
+    record.set_expanded(True)
     step = find(record.get_child(), Gtk.Expander)
     assert texts(step.get_label_widget()) == ["Ran ls /etc"]
     assert not step.get_expanded()
+    assert step.get_child() is None
+    step.set_expanded(True)
     assert {"ls /etc | head -2", "NetworkManager", "UPower"} <= set(
         texts(step.get_child())
     )
@@ -171,9 +184,25 @@ def test_a_step_shows_its_output_once_it_arrives() -> None:
     running = Step(Action.COMMAND, ("ls /etc",), fields=ActionFields(command="ls /etc"))
     turn.steps = [running]
     view = drawn(turn)
+    step = _opened_step(view)
     turn.steps = [replace(running, output="NetworkManager\n")]
     view.update(turn, STYLE, None)
-    step = find(find(view, Gtk.Expander).get_child(), Gtk.Expander)
+    assert "NetworkManager" in texts(step.get_child())
+
+
+def test_a_collapsed_step_rebuilds_its_detail_when_reopened_after_output_arrives() -> (
+    None
+):
+    turn = Turn("list /etc", "", State.ANSWERING)
+    running = Step(Action.COMMAND, ("ls /etc",), fields=ActionFields(command="ls /etc"))
+    turn.steps = [running]
+    view = drawn(turn)
+    step = _opened_step(view)
+    step.set_expanded(False)
+    turn.steps = [replace(running, output="NetworkManager\n")]
+    view.update(turn, STYLE, None)
+    assert step.get_child() is None
+    step.set_expanded(True)
     assert "NetworkManager" in texts(step.get_child())
 
 
@@ -186,7 +215,7 @@ def test_an_edit_step_marks_the_lines_it_removed_and_added() -> None:
             fields=ActionFields(path="main.py", old_text="a = 1", new_text="a = 2"),
         )
     ]
-    step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
+    step = _opened_step(drawn(turn))
     marked = {
         w.get_text(): w.get_css_classes()
         for w in widgets(step.get_child())
@@ -202,7 +231,7 @@ def test_long_output_is_folded_until_asked_for() -> None:
     turn.steps = [
         Step(Action.COMMAND, ("seq",), input={"command": "seq"}, output=output)
     ]
-    step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
+    step = _opened_step(drawn(turn))
     assert "line 39" not in texts(step.get_child())
     more = find(step.get_child(), Gtk.Button)
     assert more.get_label() == f"Show {40 - FOLD} more lines"
@@ -215,7 +244,7 @@ def test_a_refused_step_shows_the_rule_that_refused_it() -> None:
     turn.steps = [
         Step(Action.COMMAND, ("ls",), allowed=False, refused_by="Runs only with X on")
     ]
-    step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
+    step = _opened_step(drawn(turn))
     note = next(
         w
         for w in widgets(step.get_child())
@@ -227,7 +256,7 @@ def test_a_refused_step_shows_the_rule_that_refused_it() -> None:
 def test_a_tool_shows_its_inputs() -> None:
     turn = finished()
     turn.steps = [Step("osiris_apply_theme", ("*",), input={"name": "calm-night"})]
-    step = find(find(drawn(turn), Gtk.Expander).get_child(), Gtk.Expander)
+    step = _opened_step(drawn(turn))
     assert "name: calm-night" in texts(step.get_child())
 
 
