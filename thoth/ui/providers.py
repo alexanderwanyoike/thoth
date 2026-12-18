@@ -78,6 +78,7 @@ class ProvidersPage(Gtk.Box):
         self._open_page = open_page
         self._later = later
         self._list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._problem = Gtk.Label(xalign=0, wrap=True, visible=False)
         self._problem.add_css_class("harness-error")
         self._default = choices.default_model
@@ -114,6 +115,7 @@ class ProvidersPage(Gtk.Box):
         self.append(allow_line)
         self.append(self._list)
         self.append(self._search)
+        self.append(self._results)
         self.append(self._problem)
         self._cards: list[tuple[ProviderCard, Gtk.Widget]] = []
         self.reload()
@@ -139,15 +141,16 @@ class ProvidersPage(Gtk.Box):
             self._on_model_chosen(self._default)
 
     def _show(self, providers: list[Provider]) -> None:
-        child = self._list.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self._list.remove(child)
-            child = following
+        for box in (self._list, self._results):
+            child = box.get_first_child()
+            while child is not None:
+                following = child.get_next_sibling()
+                box.remove(child)
+                child = following
         self._cards = []
         for card in provider_cards(providers):
             section = self._section(card)
-            self._list.append(section)
+            (self._list if card.visible("") else self._results).append(section)
             self._cards.append((card, section))
         self._filter()
 
