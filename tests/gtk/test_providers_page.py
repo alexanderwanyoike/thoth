@@ -235,7 +235,8 @@ def test_connected_providers_come_after_the_featured_and_before_the_rest() -> No
         ]
     )
     page = ProvidersPage(accounts, background=now)
-    names = [t for t in texts(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("302")
+    names = [t for t in shown(page) if t in ("302.AI", "Claude Agent", "OpenAI")]
     assert names == ["OpenAI", "Claude Agent", "302.AI"]
 
 
@@ -258,6 +259,7 @@ def test_a_provider_osiris_has_a_logo_for_shows_it_and_others_get_a_monogram() -
         ]
     )
     page = ProvidersPage(accounts, background=now)
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("groq")
     icons = [w.get_icon_name() for w in widgets(page) if isinstance(w, Gtk.Image)]
     assert "osiris-provider-openai-symbolic" in icons
     monograms = [
@@ -344,8 +346,9 @@ def test_an_account_to_sign_in_to_again_shows_and_says_how() -> None:
     assert "Groq" not in seen
     assert {"Claude Agent", "Needs signing in", how} <= set(seen)
     assert "Connected" not in seen
-    everything = texts(page)
-    assert everything.index("Claude Agent") < everything.index("Groq")
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("groq")
+    seen = shown(page)
+    assert seen.index("Claude Agent") < seen.index("Groq")
 
 
 def test_an_expired_account_offers_to_sign_in_again_or_add_a_key() -> None:
