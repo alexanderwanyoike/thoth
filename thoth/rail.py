@@ -52,13 +52,16 @@ def ticks(
     turns: list[Turn], tops: list[float], total: float, top: float, height: float
 ) -> list[Tick]:
     """A tick for each question, from where each starts in a Conversation
-    ``total`` tall, scrolled to show ``height`` from ``top``."""
-    seen = on_screen(tops, total, top, height)
+    ``total`` tall, scrolled to show ``height`` from ``top``. ``tops`` are
+    the newest questions', those drawn; the ones before are not drawn yet,
+    so none of them is on screen."""
+    hidden = len(turns) - len(tops)
+    seen = [False] * hidden + on_screen(tops, total, top, height)
     first = seen.index(True) if True in seen else -1
     return [
         Tick(at, lit, tone_of(turn), title_of(turn.question), index == first)
         for index, (turn, at, lit) in enumerate(
-            zip(turns, placed(tops, total), seen, strict=True)
+            zip(turns, [0.0] * hidden + placed(tops, total), seen, strict=True)
         )
     ]
 

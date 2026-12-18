@@ -2,11 +2,10 @@ from collections.abc import Callable
 from typing import cast
 
 from thoth.conversations import Change, ConversationRefreshed
-from thoth.engine import Text
 from thoth.programs import ProgramChange
 from thoth.way_in.change import ChangeForm, decode_change
 from thoth.way_in.conversation import ConversationForm, decode_conversation
-from thoth.way_in.conversations_view import ConversationsView
+from thoth.way_in.conversations_view import DELTA_CHANGES, ConversationsView
 from thoth.way_in.engine_state import EngineState
 from thoth.way_in.rpc_message import Message
 from thoth.way_in.socket_asking import SocketAsking
@@ -75,7 +74,7 @@ class SocketEvents:
         change, sequence = decode_change(cast(ChangeForm, params["change"]))
         if params["snapshot"] is not None:
             self._snapshot(params)
-        elif isinstance(change, Text) and (
+        elif isinstance(change, DELTA_CHANGES) and (
             self._view.follow_on(change, sequence) is None
         ):
             if change.session not in self._refetching:

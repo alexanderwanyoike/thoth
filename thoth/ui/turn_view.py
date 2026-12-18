@@ -82,7 +82,7 @@ class TurnView(Gtk.Box):
         asked.add_css_class("harness-question-row")
         asked.append(self._pencil)
         asked.append(question)
-        self.pictures = QuestionPictures(embeds.videos)
+        self.pictures = QuestionPictures(embeds.videos, background=embeds.background)
         self.pictures.draw(turn.attachments)
         self.append(self.pictures)
         self.append(asked)
@@ -92,7 +92,9 @@ class TurnView(Gtk.Box):
         self.append(self.answer)
         #: Pictures the answer's tools made or gave back: a painted wallpaper,
         #: or a PNG the model read.
-        self.made = QuestionPictures(embeds.videos, MADE_LARGEST, Gtk.Align.START)
+        self.made = QuestionPictures(
+            embeds.videos, MADE_LARGEST, Gtk.Align.START, background=embeds.background
+        )
         self.append(self.made)
         self.record = ActivityRecord()
         self.append(self.record)
@@ -148,6 +150,19 @@ class TurnView(Gtk.Box):
             self._widgets.append(widget)
         self._blocks = blocks
         self._selection.refresh(self.answer)
+
+    @property
+    def has_video(self) -> bool:
+        """Whether a video is drawn in it, anywhere: the question's, the
+        answer's or a tool's."""
+        return (
+            self.pictures.has_video
+            or self.made.has_video
+            or any(
+                isinstance(block, Embed) and block.kind == "video"
+                for block in self._blocks
+            )
+        )
 
     def restyle(
         self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None

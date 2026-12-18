@@ -3,11 +3,14 @@ drawer can offer to undo them."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from itertools import count
 from pathlib import Path
+from typing import Any
 
+import pytest
 from osiris.platform import FakeFileSystem
 from osiris.records.tools import RECORD_FILE, ToolRecord
 
@@ -364,3 +367,107 @@ def test_a_reopened_conversation_gets_back_the_picture_a_change_made() -> None:
             Change("Odd entry", None),
         ]
     ]
+
+
+def test_real_file_reads_only_appended_lines_and_handles_forget(tmp_path: Path) -> None:
+    from osiris.platform import RealFileSystem
+
+    log_path = tmp_path / "log.jsonl"
+    subject = HarnessLog(RealFileSystem(), log_path)
+    subject.write("sent", session="ses_1", text="one")
+    subject.write(
+        "answered",
+        session="ses_1",
+        provider="p",
+        model="m",
+        tokens={"input": 10, "output": 5, "reasoning": 0},
+        cost=0,
+    )
+    assert subject.tokens_spent("ses_1") == 15
+
+    # Appended entry is picked up incrementally.
+    subject.write(
+        "answered",
+        session="ses_1",
+        provider="p",
+        model="m",
+        tokens={"input": 20, "output": 10, "reasoning": 5},
+        cost=0,
+    )
+    assert subject.tokens_spent("ses_1") == 50
+
+    # Forgetting rewrites the file and invalidates the cache.
+    subject.forget("ses_1")
+    assert subject.tokens_spent("ses_1") == 0
+    assert subject.asked_at("ses_1") is None
+
+
+class _ReadUnderLock(dict[str, Any]):
+    """A part of the index that fails if it is read without the log's lock."""
+
+    def __init__(self, data: dict[str, Any], lock: threading.Lock) -> None:
+        super().__init__(data)
+        self._lock = lock
+
+    def _held(self) -> None:
+        assert self._lock.locked(), "the index was read without the log's lock"
+
+    def get(self, *args: Any) -> Any:
+        self._held()
+        return super().get(*args)
+
+    def items(self) -> Any:
+        self._held()
+        return super().items()
+
+    def keys(self) -> Any:
+        self._held()
+        return super().keys()
+
+    def __iter__(self) -> Iterator[str]:
+        self._held()
+        return super().__iter__()
+
+
+class _ListReadUnderLock(list[Any]):
+    def __init__(self, data: list[Any], lock: threading.Lock) -> None:
+        super().__init__(data)
+        self._lock = lock
+
+    def __iter__(self) -> Iterator[Any]:
+        assert self._lock.locked(), "the index was read without the log's lock"
+        return super().__iter__()
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        lambda subject: subject.programs_worked_on(),
+        lambda subject: subject.programs_of("ses_1"),
+        lambda subject: subject.tokens_spent("ses_1"),
+        lambda subject: subject.asked_at("ses_1"),
+        lambda subject: subject.changes_by_question("ses_1"),
+        lambda subject: subject.proposals_by_question("ses_1"),
+        lambda subject: subject.ran_by_question("ses_1"),
+        lambda subject: subject.decided(),
+        lambda subject: subject.last_changes(),
+    ],
+)
+def test_a_query_reads_the_index_only_while_no_other_thread_can_add_to_it(
+    query: Callable[[HarnessLog], object],
+) -> None:
+    """Another thread's question folds new lines into the same index; a read
+    outside the lock can see a dictionary change size mid-read. A thread race
+    is not repeatable, so the test checks the lock is held at each read."""
+    subject = log()
+    subject.write("sent", session="ses_1", text="build a timer")
+    subject.write("changed", summary="Made Pomodoro", undo=None, program="pomodoro")
+    query(subject)
+    index, lock = subject._index, subject._lock
+    assert index is not None
+    for name, value in vars(index).items():
+        if isinstance(value, dict):
+            setattr(index, name, _ReadUnderLock(value, lock))
+        elif isinstance(value, list):
+            setattr(index, name, _ListReadUnderLock(value, lock))
+    query(subject)

@@ -14,6 +14,34 @@ from thoth.ui.sidebar_line import SidebarLine
 from thoth.ui.sidebar_mark import conversation_mark, status_icon
 
 
+def _structure_of(view: SidebarView) -> object:
+    """Layout identity: projects, folds, headings, and ordered (session, title)."""
+    projects = tuple(
+        (
+            p.name,
+            p.folder,
+            p.folded,
+            p.status,
+            tuple((c.session, c.title) for c in p.conversations),
+        )
+        for p in view.projects
+    )
+    loose = (
+        bool(view.loose or view.loose_folded),
+        view.loose_folded,
+        view.loose_status,
+        tuple((c.session, c.title) for c in view.loose),
+    )
+    return projects, loose
+
+
+def _rows_in(view: SidebarView) -> list[ConversationRow]:
+    rows = [c for project in view.projects for c in project.conversations]
+    if view.loose or view.loose_folded:
+        rows.extend(view.loose)
+    return rows
+
+
 class Sidebar(Gtk.Box):
     def __init__(self, actions: SidebarActions):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -22,6 +50,9 @@ class Sidebar(Gtk.Box):
         self._headings: dict[Gtk.ListBoxRow, Path | None] = {}
         self._known = KnownModels()
         self._conversations: dict[SidebarLine, ConversationRow] = {}
+        self._by_session: dict[str, SidebarLine] = {}
+        self._last_view: SidebarView | None = None
+        self._last_structure: object = None
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("navigation-sidebar")
         self.list.connect("row-activated", self._activated)
@@ -35,10 +66,13 @@ class Sidebar(Gtk.Box):
     def show_models(self, known: KnownModels) -> None:
         self._known = known
         for row, conversation in self._conversations.items():
-            mark = row.box.get_first_child()
-            assert mark is not None
-            row.box.remove(mark)
-            self._show_model(row, conversation)
+            self._replace_mark(row, conversation)
+
+    def _replace_mark(self, row: SidebarLine, conversation: ConversationRow) -> None:
+        mark = row.box.get_first_child()
+        assert mark is not None
+        row.box.remove(mark)
+        self._show_model(row, conversation)
 
     def _show_model(self, row: SidebarLine, conversation: ConversationRow) -> None:
         name, maker = conversation.model_details(self._known)
@@ -46,8 +80,42 @@ class Sidebar(Gtk.Box):
         row.box.prepend(conversation_mark(maker, conversation.status))
 
     def show_history(self, view: SidebarView) -> None:
+        if view == self._last_view:
+            return
+        structure = _structure_of(view)
+        if self._last_view is not None and structure == self._last_structure:
+            self._update_in_place(view)
+            self._last_view = view
+            return
+        self._rebuild(view, structure)
+
+    def _update_in_place(self, view: SidebarView) -> None:
+        selected: SidebarLine | None = None
+        for conversation in _rows_in(view):
+            row = self._by_session[conversation.session]
+            previous = self._conversations[row]
+            self._conversations[row] = conversation
+            if conversation.unread != previous.unread:
+                if conversation.unread:
+                    row.title.add_css_class("harness-unread")
+                else:
+                    row.title.remove_css_class("harness-unread")
+            if (conversation.status, conversation.model) != (
+                previous.status,
+                previous.model,
+            ):
+                self._replace_mark(row, conversation)
+            if conversation.current:
+                selected = row
+        if selected is not None:
+            self.list.select_row(selected)
+        else:
+            self.list.unselect_all()
+
+    def _rebuild(self, view: SidebarView, structure: object) -> None:
         self._headings.clear()
         self._conversations.clear()
+        self._by_session.clear()
         self.list.remove_all()
         self._row("New conversation", icon="list-add-symbolic", action="new")
         self._row("New project", icon="folder-new-symbolic", action="new-project")
@@ -77,6 +145,8 @@ class Sidebar(Gtk.Box):
             self._heading("Conversations", None, view.loose_folded, view.loose_status)
             for conversation in view.loose:
                 self._conversation(conversation)
+        self._last_view = view
+        self._last_structure = structure
 
     def _row(self, text: str, *, icon: str | None, action: str | None) -> SidebarLine:
         row = SidebarLine(text, icon=icon, action=action)
@@ -104,6 +174,7 @@ class Sidebar(Gtk.Box):
         title, session = conversation.title, conversation.session
         row = self._row(title, icon=None, action=session)
         self._conversations[row] = conversation
+        self._by_session[session] = row
         self._show_model(row, conversation)
         row.add_css_class("harness-sidebar-conversation")
         if conversation.unread:

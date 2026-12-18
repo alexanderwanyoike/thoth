@@ -10,3 +10,6 @@ class OpenPast:
     def open(self, session: str) -> list[PastTurn]:
         self._unread.read(session)
         return self._pasts.resume(session)
+
+    def mark_read(self, session: str) -> None:
+        self._unread.read(session)

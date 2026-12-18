@@ -46,18 +46,28 @@ class SocketClient:
         self.accounts = SocketAccounts(rpc)
         self.workspace = SocketWorkspace(rpc, home)
         self.programs = SocketPrograms(rpc)
+        self.programs.subscribe(lambda _c: self.workspace.clear_cache())
         self.skills = SocketSkills(rpc)
         self.connectors = SocketConnectors(rpc)
         self.rules = SocketRules(rpc)
         self.auto_mode = SocketAutoMode(rpc)
         self.attachments = SocketAttachments(rpc)
         self.embeds = SocketEmbeds(rpc)
+
+        def before_connect() -> None:
+            view.reset_sequences()
+            self._history.clear_cache()
+            self.accounts.clear_cache()
+            self.auto_mode.clear_cache()
+            self.programs.clear_cache()
+            self.workspace.clear_cache()
+
         self.engine = SocketEngine(
             rpc,
             deliver,
             reconnect=reconnect,
             on_ready=self._history.resync,
-            before_connect=view.reset_sequences,
+            before_connect=before_connect,
         )
         self.screen = self._history
         self._deliver = deliver

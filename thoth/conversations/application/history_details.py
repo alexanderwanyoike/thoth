@@ -6,6 +6,8 @@ from thoth.conversations.application.past_records import PastRecords
 from thoth.conversations.application.unread import Unread
 from thoth.conversations.domain import Conversation, State
 from thoth.engine import PastTurn
+from thoth.log import Change as ProgramChange
+from thoth.proposals import Proposal
 from thoth.status import Status, status_of
 
 
@@ -54,6 +56,32 @@ class HistoryDetails:
         if live is None:
             return self.replaced(session, past)
         self.refresh_records(session)
+        return live
+
+    def opened_built(self, session: str, built: Conversation) -> Conversation:
+        live = self._live.get(session)
+        if live is None:
+            self._live.keep(session, built)
+            return built
+        return live
+
+    def read_records(
+        self, session: str
+    ) -> tuple[list[list[ProgramChange]], list[list[Proposal]]]:
+        return (
+            self._log.changes_by_question(session),
+            self._log.proposals_by_question(session),
+        )
+
+    def apply_records(
+        self,
+        session: str,
+        changes: list[list[ProgramChange]],
+        proposals: list[list[Proposal]],
+    ) -> Conversation | None:
+        live = self._live.get(session)
+        if live is not None and not live.busy and not live.waiting:
+            live.restore_records(changes, proposals)
         return live
 
     def replaced(self, session: str, past: list[PastTurn]) -> Conversation:

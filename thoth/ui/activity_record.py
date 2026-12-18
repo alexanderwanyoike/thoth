@@ -7,6 +7,54 @@ from thoth.detail import Kind, Line, detail, folded
 from thoth.ui.step_labels import exact_label, input_labels
 
 
+def _record_expanded(record: ActivityRecord, _spec: object) -> None:
+    if record.get_expanded():
+        record.populate()
+
+
+def _step_expanded(row: _StepRow, _spec: object) -> None:
+    if row.get_expanded():
+        row.ensure_detail()
+
+
+class _StepRow(Gtk.Expander):
+    """One step row whose detail widgets are built only once opened."""
+
+    def __init__(self, step: Step) -> None:
+        header = Gtk.Box(spacing=8)
+        header.add_css_class("harness-step")
+        if not step.allowed:
+            header.add_css_class("refused")
+        header.append(
+            Gtk.Image(
+                icon_name="object-select-symbolic"
+                if step.allowed
+                else "changes-prevent-symbolic"
+            )
+        )
+        header.append(
+            Gtk.Label(label=step.record, xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        )
+        super().__init__(label_widget=header)
+        self._step = step
+        self._built = False
+        self.connect("notify::expanded", _step_expanded)
+
+    def ensure_detail(self) -> None:
+        if not self._built:
+            self.set_child(_step_detail(self._step))
+            self._built = True
+
+    def update_step(self, step: Step) -> None:
+        self._step = step
+        if self.get_expanded():
+            self.set_child(_step_detail(step))
+            self._built = True
+        elif self._built:
+            self.set_child(None)
+            self._built = False
+
+
 class ActivityRecord(Gtk.Expander):
     """Every step of an answer, folded away under it."""
 
@@ -15,40 +63,34 @@ class ActivityRecord(Gtk.Expander):
         self.add_css_class("harness-activity")
         self._steps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.set_child(self._steps)
+        #: Steps waiting to be drawn once opened.
+        self._pending: list[Step] = []
         #: Each step drawn so far, and its row.
-        self._rows: list[tuple[Step, Gtk.Expander]] = []
+        self._rows: list[tuple[Step, _StepRow]] = []
+        self.connect("notify::expanded", _record_expanded)
 
     def show_steps(self, steps: list[Step]) -> None:
-        """New steps are added; a step whose result has since come is redrawn."""
-        for index, step in enumerate(steps):
+        """Keep the steps; rows are built only once the record is opened."""
+        self._pending = list(steps)
+        self.set_label(summary(steps))
+        self.set_visible(bool(steps))
+        if self.get_expanded():
+            self.populate()
+
+    def populate(self) -> None:
+        """Draw any new or changed step rows once the record is expanded."""
+        while len(self._rows) > len(self._pending):
+            _, removed = self._rows.pop()
+            self._steps.remove(removed)
+        for index, step in enumerate(self._pending):
             if index == len(self._rows):
-                row = self._row(step)
+                row = _StepRow(step)
                 self._steps.append(row)
                 self._rows.append((step, row))
             elif self._rows[index][0] != step:
                 row = self._rows[index][1]
-                row.set_child(_step_detail(step))
+                row.update_step(step)
                 self._rows[index] = (step, row)
-        self.set_label(summary(steps))
-        self.set_visible(bool(steps))
-
-    @staticmethod
-    def _row(step: Step) -> Gtk.Expander:
-        row = Gtk.Box(spacing=8)
-        row.add_css_class("harness-step")
-        if not step.allowed:
-            row.add_css_class("refused")
-        row.append(
-            Gtk.Image(
-                icon_name="object-select-symbolic"
-                if step.allowed
-                else "changes-prevent-symbolic"
-            )
-        )
-        row.append(
-            Gtk.Label(label=step.record, xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        )
-        return Gtk.Expander(label_widget=row, child=_step_detail(step))
 
 
 def _step_detail(step: Step) -> Gtk.Widget:
