@@ -9,10 +9,10 @@ from thoth.accounts import FEATURED, Provider, SignInPage
 class ProviderCard:
     provider: Provider
 
-    def visible(self, query: str) -> bool:
-        if self.provider.id in FEATURED or self.provider.has_account:
-            return True
-        return bool(query) and query in self.provider.name.lower()
+    @property
+    def pinned(self) -> bool:
+        """Shown whatever the search; the rest show only when searched for."""
+        return self.provider.id in FEATURED or self.provider.has_account
 
     @property
     def sign_in_again(self) -> str | None:
@@ -36,3 +36,16 @@ def provider_cards(providers: list[Provider]) -> list[ProviderCard]:
         providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.has_account)
     )
     return [ProviderCard(provider) for provider in ordered]
+
+
+#: Enough to find a Provider by name, few enough to read at a glance.
+MOST_RESULTS = 5
+
+
+def search_results(cards: list[ProviderCard], query: str) -> list[ProviderCard]:
+    """The cards a search reveals: those not pinned whose name holds the query."""
+    if not query:
+        return []
+    found = [c for c in cards if not c.pinned and query in c.provider.name.lower()]
+    found.sort(key=lambda card: not card.provider.name.lower().startswith(query))
+    return found[:MOST_RESULTS]
