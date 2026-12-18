@@ -117,7 +117,7 @@ environment for a machine with no desktop; see the `gtk` job in
 `.github/workflows/ci.yml`.
 
 ```
-PYTHONPATH=../osiris/shell/themes xvfb-run -a -s "-screen 0 1920x1080x24" pytest tests/gtk
+PYTHONPATH=../osiris/shell/themes xvfb-run -a -s "-screen 0 1920x1080x24 -crtcs 1@1920x1080" pytest tests/gtk
 ```
 
 ## Package
