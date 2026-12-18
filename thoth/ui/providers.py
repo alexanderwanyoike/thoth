@@ -126,7 +126,7 @@ class ProvidersPage(Gtk.Box):
         self.append(self._results)
         self.append(self._problem)
         self._cards: list[ProviderCard] = []
-        self._unpinned: dict[str, Gtk.Widget] = {}
+        self._sections: dict[str, Gtk.Box] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -152,16 +152,15 @@ class ProvidersPage(Gtk.Box):
     def _show(self, providers: list[Provider]) -> None:
         _empty(self._list)
         self._cards = provider_cards(providers)
-        self._unpinned = {}
+        self._sections = {}
         for card in self._cards:
             section = self._section(card)
+            self._sections[card.provider.id] = section
             if card.pinned:
                 self._list.append(section)
-            else:
-                self._unpinned[card.provider.id] = section
         self._filter()
 
-    def _section(self, card: ProviderCard) -> Gtk.Widget:
+    def _section(self, card: ProviderCard) -> Gtk.Box:
         provider = card.provider
         section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         section.add_css_class("harness-provider-card")
@@ -195,7 +194,7 @@ class ProvidersPage(Gtk.Box):
         query = self._search.get_text().strip().lower()
         _empty(self._results)
         for card in search_results(self._cards, query):
-            self._results.append(self._unpinned[card.provider.id])
+            self._results.append(self._sections[card.provider.id])
 
     def _sign_in_button(self, provider: str, label: str, method_id: str) -> Gtk.Widget:
         button = Gtk.Button(label=label, halign=Gtk.Align.START)
@@ -223,7 +222,8 @@ class ProvidersPage(Gtk.Box):
     def _signing_in(self, sign_in: SignIn) -> None:
         self._open_page(sign_in.url)
         if sign_in.needs_code:
-            self._list.append(self._code_form(sign_in))
+            card = self._sections.get(sign_in.provider, self._list)
+            card.append(self._code_form(sign_in))
         else:
             self._later(self.POLL_SECONDS, lambda: self._check(sign_in))
 
