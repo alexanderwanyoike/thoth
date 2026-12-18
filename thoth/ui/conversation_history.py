@@ -56,6 +56,7 @@ class ConversationHistory:
         self._read = HistoryRead([], frozenset())
         self._statuses: dict[str, Status] = {}
         self._reveal: str | None = None
+        self._opening = 0
 
     def load(self) -> None:
         def show(read: HistoryRead) -> None:
@@ -173,17 +174,19 @@ class ConversationHistory:
             return
         if not self._host.leave():
             return
+        self._opening += 1
+        token = self._opening
         # Kept by its session so events reach it while resume is under way.
         live = self._client.conversation(session)
         if live is not None:
             self._host.conversation = live
-            self._host.window().clear()
             self._host.window().refresh()
 
         def opened(past: Conversation) -> None:
+            if token != self._opening:
+                return
             if live is None:
                 self._host.conversation = past
-                self._host.window().clear()
             self._host.window().refresh()
             self._reveal = session
             self._host.load_history()

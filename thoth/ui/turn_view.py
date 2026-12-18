@@ -149,6 +149,19 @@ class TurnView(Gtk.Box):
         self._blocks = blocks
         self._selection.refresh(self.answer)
 
+    @property
+    def has_video(self) -> bool:
+        """Whether a video is drawn in it, anywhere: the question's, the
+        answer's or a tool's."""
+        return (
+            self.pictures.has_video
+            or self.made.has_video
+            or any(
+                isinstance(block, Embed) and block.kind == "video"
+                for block in self._blocks
+            )
+        )
+
     def restyle(
         self, turn: Turn, style: InlineStyle, scheme: GtkSource.StyleScheme | None
     ) -> None:
