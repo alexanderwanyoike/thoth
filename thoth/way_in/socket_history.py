@@ -1,4 +1,3 @@
-import time
 from threading import Lock
 from typing import cast
 
@@ -12,6 +11,7 @@ from thoth.way_in.history_read import (
     decode_history_read,
     decode_history_statuses,
 )
+from thoth.way_in.kept_reads import KeptReads
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
 
@@ -24,21 +24,24 @@ class SocketHistory(SocketArea):
         self._view = view
         self._presence = Lock()
         self._shown: tuple[str | None, bool] = (None, False)
-        self._statuses_cache: tuple[dict[str, Status], float] | None = None
+        self._kept = KeptReads[str, dict[str, Status]](_STATUS_TTL)
 
     def clear_cache(self) -> None:
-        self._statuses_cache = None
+        self._kept.clear()
 
     def load_history(self) -> HistoryRead:
         raw = cast(HistoryReadForm, self._raw("history.load_history"))
-        self._statuses_cache = (decode_history_statuses(raw), time.monotonic())
+        self._kept.keep("statuses", decode_history_statuses(raw))
         return decode_history_read(raw)
 
     def history_statuses(self) -> dict[str, Status]:
-        cached = self._statuses_cache
-        if cached is not None and time.monotonic() - cached[1] < _STATUS_TTL:
-            return dict(cached[0])
-        return self._read_or("history.statuses", {})
+        # Only a full history load keeps the statuses: this read is the
+        # fallback for between loads, as it was before reads were kept.
+        kept = self._kept.read(
+            "statuses",
+            lambda: (self._read_or("history.statuses", dict[str, Status]()), False),
+        )
+        return dict(kept)
 
     def conversation(self, session: str) -> Conversation | None:
         return self._view.get(session) or self._read(session)

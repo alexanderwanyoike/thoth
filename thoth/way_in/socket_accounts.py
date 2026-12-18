@@ -1,9 +1,9 @@
-import time
 from typing import cast
 
 from thoth.accounts import ModelInfo, Provider, SignIn, SignInState
 from thoth.engine import ModelRef
 from thoth.settings import Models
+from thoth.way_in.kept_reads import KeptReads
 from thoth.way_in.rpc_client import RpcClient
 from thoth.way_in.socket_area import SocketArea
 from thoth.way_in.socket_media import SocketMedia
@@ -15,10 +15,10 @@ class SocketAccounts(SocketArea):
     def __init__(self, rpc: RpcClient) -> None:
         super().__init__(rpc)
         self.media = SocketMedia(rpc)
-        self._settings_cache: tuple[Models, float] | None = None
+        self._kept = KeptReads[str, Models](_SETTINGS_TTL)
 
     def clear_cache(self) -> None:
-        self._settings_cache = None
+        self._kept.clear()
 
     def providers(self) -> list[Provider]:
         return cast(list[Provider], self._call("accounts.providers"))
@@ -49,15 +49,12 @@ class SocketAccounts(SocketArea):
         return cast(list[ModelInfo], self._call("accounts.models"))
 
     def settings(self) -> Models:
-        cached = self._settings_cache
-        if cached is not None and time.monotonic() - cached[1] < _SETTINGS_TTL:
-            return cached[0]
-        result, answered = self._answered_or("accounts.settings", Models(None, None))
-        if answered:
-            self._settings_cache = (result, time.monotonic())
-        return result
+        return self._kept.read(
+            "settings",
+            lambda: self._answered_or("accounts.settings", Models(None, None)),
+        )
 
     def choose_model(self, session: str | None, model: ModelRef) -> Models:
         result = cast(Models, self._call("accounts.choose_model", session, model))
-        self._settings_cache = (result, time.monotonic())
+        self._kept.keep("settings", result)
         return result
