@@ -2,8 +2,28 @@ from collections.abc import Callable
 from threading import get_ident
 
 from thoth.conversations import Conversation, Turn
-from thoth.engine import Text
+from thoth.engine import (
+    Answered,
+    Delivered,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
 from thoth.loop_call import call_on_loop
+from thoth.permissions import Allowed, Refused
+
+type DeltaChange = (
+    Text | Answered | ToolCalled | ToolFinished | Allowed | Refused | Delivered
+)
+DELTA_CHANGES = (
+    Text,
+    Answered,
+    ToolCalled,
+    ToolFinished,
+    Allowed,
+    Refused,
+    Delivered,
+)
 
 
 class ConversationsView:
@@ -60,9 +80,9 @@ class ConversationsView:
 
         return self.on_owner(apply)
 
-    def follow_on(self, change: Text, sequence: int) -> bool | None:
-        """Add a streamed word that follows on to the copy: True when added,
-        False when the copy already has it, None after a gap."""
+    def follow_on(self, change: DeltaChange, sequence: int) -> bool | None:
+        """Apply an ordered incremental change to the local copy: True when
+        applied, False when already seen, None after a sequence gap."""
 
         def apply() -> bool | None:
             talk = self._talks.get(change.session)

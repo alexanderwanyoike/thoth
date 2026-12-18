@@ -11,7 +11,7 @@ from thoth.way_in.remote_error import RemoteError as RemoteError
 from thoth.way_in.rpc_message import VERSION, Message, line_of
 from thoth.way_in.socket_write import write_before
 
-MAX_REPLY = 8 * 1024 * 1024
+MAX_REPLY = 32 * 1024 * 1024
 CALL_TIMEOUT = 30
 
 

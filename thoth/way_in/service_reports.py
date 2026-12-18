@@ -10,8 +10,20 @@ from thoth.conversations import (
     Change,
     Conversation,
     FormResolved,
+    Turn,
 )
-from thoth.engine import EngineNotFound, Failed, Finished, FormAsked, Stopped, Text
+from thoth.engine import (
+    Answered,
+    Delivered,
+    EngineNotFound,
+    Failed,
+    Finished,
+    FormAsked,
+    Stopped,
+    Text,
+    ToolCalled,
+    ToolFinished,
+)
 from thoth.glib_loop import on_main_loop
 from thoth.permissions import Allowed, Asking, Refused
 from thoth.programs import ProgramChange
@@ -36,6 +48,9 @@ class ServiceReports:
         self._emit = emit
         self._following = following
         self._sequence: dict[str, int] = {}
+        # The turn itself, not its place: a question tried again takes the
+        # place of the turn before, and its served count starts again at 0.
+        self._served: dict[str, tuple[Turn | None, int]] = {}
 
     def _advance(self, session: str) -> int:
         sequence = self._sequence.get(session, 0) + 1
@@ -103,6 +118,25 @@ class ServiceReports:
             )
         self.history_changed(session)
 
+    def _can_omit_snapshot(self, session: str, change: Change) -> bool:
+        if isinstance(change, ToolFinished):
+            return not self._note_served(session)
+        return isinstance(
+            change, Text | Answered | ToolCalled | Allowed | Refused | Delivered
+        )
+
+    def _note_served(self, session: str) -> bool:
+        """Keep the latest turn's served count: True when it grew, as the
+        Screen cannot add an Osiris tool step from a delta."""
+        talk = self._client.conversation(session)
+        turn = talk.turns[-1] if talk is not None and talk.turns else None
+        served = (turn, turn.served if turn is not None else 0)
+        last_turn, last_served = self._served.get(session, (turn, 0))
+        if last_turn is turn and last_served == served[1]:
+            return False
+        self._served[session] = served
+        return True
+
     def changed(self, change: Change) -> None:
         session = change.session
         sequence = self._advance(session)
@@ -112,10 +146,10 @@ class ServiceReports:
                 {
                     "type": "conversation_change",
                     "change": encode_change(change, sequence),
-                    # Streamed words are most of the traffic; a Screen adds
-                    # each to its copy and asks again after a gap.
+                    # Streamed words and routine tool/answer events apply as
+                    # deltas on the Screen; a gap triggers a fresh snapshot.
                     "snapshot": None
-                    if isinstance(change, Text)
+                    if self._can_omit_snapshot(session, change)
                     else self._snapshot(session),
                 },
                 scope,
