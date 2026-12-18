@@ -41,3 +41,13 @@ def provider_cards(providers: list[Provider]) -> list[ProviderCard]:
         providers, key=lambda p: (rank.get(p.id, len(FEATURED)), not p.has_account)
     )
     return [ProviderCard(provider) for provider in ordered]
+
+
+#: Enough to find a Provider by name, few enough to read at a glance.
+MOST_RESULTS = 5
+
+
+def search_results(cards: list[ProviderCard], query: str) -> list[ProviderCard]:
+    """The cards a search reveals: those not pinned whose name holds the query."""
+    found = [card for card in cards if not card.pinned and card.visible(query)]
+    return found[:MOST_RESULTS]
