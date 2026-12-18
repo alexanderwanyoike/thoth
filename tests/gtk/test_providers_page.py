@@ -203,6 +203,15 @@ def test_searched_providers_show_below_the_search_box() -> None:
     assert order.index(search) < order.index(groq)
 
 
+def test_a_search_shows_only_its_best_few_providers_in_order() -> None:
+    others = [Provider(f"g{n}", f"Groq {n}", (KEY,), False) for n in range(7)]
+    accounts = FakeAccounts(listed=[Provider("agro", "Agro", (KEY,), False), *others])
+    page = ProvidersPage(accounts, background=now)
+    find(page, Gtk.SearchEntry, "Search other providers").set_text("gro")
+    found = [t for t in shown(page) if "gro" in t.lower()]
+    assert found == ["Groq 0", "Groq 1", "Groq 2", "Groq 3", "Groq 4"]
+
+
 def test_a_connected_provider_shows_whatever_the_search() -> None:
     accounts = FakeAccounts(
         listed=[
