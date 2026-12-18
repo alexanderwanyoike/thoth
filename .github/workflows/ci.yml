@@ -184,7 +184,10 @@ jobs:
           COVERAGE_FILE: .coverage.gtk
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/osiris-checkout/shell/themes"
-          dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" \
+          # Xvfb 26 reports a 1280x1024 monitor whatever the screen size, and
+          # GTK keeps a window inside its monitor; -crtcs sets the monitor.
+          dbus-run-session -- xvfb-run -a \
+            -s "-screen 0 1920x1080x24 -crtcs 1@1920x1080" \
             /opt/venv/bin/pytest -rs --junitxml=gtk-results.xml \
             --cov --cov-report= --cov-fail-under=0 tests/gtk
 
