@@ -22,7 +22,7 @@ from osiris.platform import FileSystem
 from osiris.records.lines import JsonLines, now
 
 from thoth.log.application import CachedLines
-from thoth.log.domain import LogIndex, build_index, fold_entries
+from thoth.log.domain import LogIndex, build_index, fold_entries, made_by
 from thoth.proposals import Proposal
 
 #: Relative to the home: the person's data, not configuration.
@@ -49,13 +49,6 @@ def change_of(entry: Mapping[str, Any]) -> Change:
         entry.get("program"),
         picture if isinstance(picture, str) else None,
     )
-
-
-def _made_by(change: Mapping[str, Any], asking: str) -> str:
-    """The session a change was made for; one logged before changes named
-    their session belongs to the session asked last."""
-    session = change.get("session", asking)
-    return session if isinstance(session, str) else asking
 
 
 def _in_time_order(
@@ -166,7 +159,7 @@ class HarnessLog:
 
     def forget(self, session: str) -> None:
         """Erase everything logged for a deleted Conversation, from the log and
-        each record: what its questions show, by the same rule (_made_by), so
+        each record: what its questions show, by the same rule (made_by), so
         an entry naming no session goes with the question asked last before
         it, in whichever file that is."""
         with self._lock:
@@ -176,7 +169,7 @@ class HarnessLog:
             for entry, source in _in_time_order(sources):
                 if entry["kind"] == "sent":
                     asking = entry.get("session", "")
-                if _made_by(entry, asking) != session:
+                if made_by(entry, asking) != session:
                     kept[source].append(entry)
             self._lines.keep(kept[0])
             for record, entries in zip(self._records, kept[1:], strict=True):

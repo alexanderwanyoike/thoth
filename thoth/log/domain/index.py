@@ -9,7 +9,9 @@ from typing import Any
 from thoth.proposals import Proposal
 
 
-def _made_by(change: Mapping[str, Any], asking: str) -> str:
+def made_by(change: Mapping[str, Any], asking: str) -> str:
+    """The session a change was made for; one logged before changes named
+    their session belongs to the session asked last."""
     session = change.get("session", asking)
     return session if isinstance(session, str) else asking
 
@@ -117,7 +119,7 @@ def _on_changed[ChangeT](
     if "summary" in entry and "undo" in entry:
         change = make_change(entry)
         index.last_changes.append(change)
-        owner = _made_by(entry, asking)
+        owner = made_by(entry, asking)
         _append_bucket(index.changes, owner, entry, change)
     program = entry.get("program")
     if program:
@@ -142,7 +144,7 @@ def _on_answered[ChangeT](index: LogIndex[ChangeT], entry: Mapping[str, Any]) ->
 def _on_proposed[ChangeT](
     index: LogIndex[ChangeT], entry: Mapping[str, Any], asking: str
 ) -> None:
-    owner = _made_by(entry, asking)
+    owner = made_by(entry, asking)
     proposal = Proposal(entry["name"], entry["description"], entry["body"])
     _append_bucket(index.proposals, owner, entry, proposal)
 
@@ -150,5 +152,5 @@ def _on_proposed[ChangeT](
 def _on_ran[ChangeT](
     index: LogIndex[ChangeT], entry: Mapping[str, Any], asking: str
 ) -> None:
-    owner = _made_by(entry, asking)
+    owner = made_by(entry, asking)
     _append_bucket(index.ran, owner, entry, str(entry["tool"]))
